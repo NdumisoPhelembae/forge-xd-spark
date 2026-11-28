@@ -210,8 +210,8 @@ Priority:
 | Tier names | Free, Starter, Pro, Agency, Enterprise. Features per tier are locked in section 3.1. Prices are still open (section 6) |
 | Visibility Gap Calculator | Needs an account (it handles the user's own Search Console data). No usage limit on any plan, because it costs nothing to run. CSV upload is available on every plan, paid ones included, alongside the live Search Console connection |
 | Two separate products | The free on-page audit tool and its widget stay as they are, with their own purpose. The new SEO tool (Free, Starter, Pro, Agency, Enterprise) is built separately and has its own free tier. Do not mix features or limits between them. The new tool has no embeddable widget |
-| GEO checks | Free tier: 2 checks per month. Counted on the server (hashed IP plus a device signature, deleted after 30 days), so clearing the cache or switching browser does not reset it. What the prompt offers after 2 checks is still open (section 6) |
-| DataForSEO use | Standard queue only, never live mode. Results for the same keyword and country are shared across users for 7 days, so a lookup is paid once. Allowances are counted on the server |
+| GEO checks | Free tier: 2 checks per month. Counted on the server (hashed IP plus a device signature, deleted after 30 days), so clearing the cache or switching browser does not reset it. The whole new tool needs an account, so after 2 checks the prompt offers an upgrade to Starter |
+| DataForSEO use | Standard queue only, never live mode. Search volume lookups from all users are grouped into one task a day (up to 1,000 keywords per task), so competitor results arrive within a few hours rather than instantly. Rates checked 28 November 2026: SERP $0.0006 per 10 results, search volume $0.06 per task. Confirm whether CPC is included before building ad spend from DataForSEO. Results for the same keyword and country are shared across users for 7 days, so a lookup is paid once. Allowances are counted on the server |
 | Widget (free on-page tool only) | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
 | Free tool | Ungated, with no account needed (Authority SEO Framework: "Ungate your resources") |
 | Strategy work | The Digital Business Strategy Framework is consulting, not a tool feature. The tool hands off to it when results show a business problem rather than an SEO one |
@@ -223,7 +223,7 @@ Priority:
 | Who it's for | Owner curious about their numbers | Owner fixing one site | Business growing one main site | Agencies and freelancers | Large sites, groups |
 | Job | See the gap | Fix the gap | Build authority | Run it for clients | Custom |
 | Sites | 1 | 1 | Up to 3 | Up to 10 to 15 | Custom |
-| Visibility Gap (SOP-001) | CSV upload, no limit | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
+| Visibility Gap (SOP-001) | CSV upload, no limit; keeps the latest report only, no export | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
 | Branded split, missed clicks as ad spend | Yes (own CPC) | Yes | Yes | Yes, DataForSEO CPC | Yes |
 | CTR Optimization log, 28-day check (SOP-003) | No | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
@@ -233,10 +233,14 @@ Priority:
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
 | Competitor Keyword Matrix | No | No | 2 keywords | Monthly lookup credits | Custom |
 | White-label PDF reports, client seats | No | No | No | Yes | Yes |
-| History and export | 30 days | 12 months, PDF and CSV | 12 months | Unlimited | Unlimited |
+| History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months | Unlimited | Unlimited |
 
-Exact numbers still to set with prices: Starter GEO allowance, Pro crawl page limit,
-Agency site count and lookup credits, and whether Free keeps one saved site.
+Why Free keeps only the latest report: a Search Console query export does not say which
+site it came from, so uploads cannot be tied to one site. Free limits what users keep,
+not what they run. On paid plans every upload is assigned to one of the plan's sites.
+
+Proposed numbers, awaiting approval: Starter 20 GEO checks a month; Pro 500 pages per
+crawl and 4 crawls a month; Agency 15 sites and 100 competitor keywords a month.
 
 ---
 
@@ -297,10 +301,7 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-1. **Prices**, now that features per tier are set (section 3.1), with the exact numbers
-   listed under that table.
-2. **GEO prompt after 2 checks:** if the whole new tool needs a free account
-   (recommended), the prompt offers an upgrade to Starter. If GEO checks work without
-   logging in, the prompt first offers a free account, then an upgrade later.
+1. **Approve the proposed numbers** under the table in section 3.1.
+2. **Prices** for Starter, Pro and Agency, once the numbers are approved.
 
 When one is decided, move it into sections 2 to 4 and delete it here.
