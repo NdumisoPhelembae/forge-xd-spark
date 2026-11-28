@@ -56,8 +56,16 @@ describe("accounts, sessions and meters", { skip: !hasDb }, () => {
 
   it("creates a user once and updates the profile on later sign ins", async () => {
     const sub = `sub${unique()}`;
-    const id = await accounts.upsertGoogleUser({ sub, email: `a${sub}@example.com`, name: "First" });
-    const again = await accounts.upsertGoogleUser({ sub, email: `b${sub}@example.com`, name: "Second" });
+    const id = await accounts.upsertGoogleUser({
+      sub,
+      email: `a${sub}@example.com`,
+      name: "First",
+    });
+    const again = await accounts.upsertGoogleUser({
+      sub,
+      email: `b${sub}@example.com`,
+      name: "Second",
+    });
     assert.equal(again, id);
     const token = await accounts.createSession(id, "test");
     const user = await accounts.userForSession(token);
@@ -69,7 +77,10 @@ describe("accounts, sessions and meters", { skip: !hasDb }, () => {
   it("stores only a hash of the session token and ends sessions", async () => {
     const id = await accounts.upsertGoogleUser({ sub: `s${unique()}`, email: "s@example.com" });
     const token = await accounts.createSession(id);
-    const stored = await database.first<{ id: string }>("SELECT id FROM sessions WHERE user_id = ?", [id]);
+    const stored = await database.first<{ id: string }>(
+      "SELECT id FROM sessions WHERE user_id = ?",
+      [id],
+    );
     assert.notEqual(stored?.id, token);
     assert.equal(stored?.id, crypto.sha256(token));
     await accounts.deleteSession(token);
@@ -80,9 +91,10 @@ describe("accounts, sessions and meters", { skip: !hasDb }, () => {
   it("ignores expired sessions", async () => {
     const id = await accounts.upsertGoogleUser({ sub: `e${unique()}`, email: "e@example.com" });
     const token = await accounts.createSession(id);
-    await database.exec("UPDATE sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id = ?", [
-      crypto.sha256(token),
-    ]);
+    await database.exec(
+      "UPDATE sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id = ?",
+      [crypto.sha256(token)],
+    );
     assert.equal(await accounts.userForSession(token), null);
   });
 
@@ -118,7 +130,8 @@ describe("accounts, sessions and meters", { skip: !hasDb }, () => {
   it("limits by device across accounts", async () => {
     const fingerprint = usage.deviceFingerprint(`10.0.0.${unique().slice(-3)}`, `agent${unique()}`);
     const tries = [];
-    for (let i = 0; i < 4; i++) tries.push(await usage.consumeForDevice(fingerprint, "geo_check", 2));
+    for (let i = 0; i < 4; i++)
+      tries.push(await usage.consumeForDevice(fingerprint, "geo_check", 2));
     assert.deepEqual(tries, [true, true, false, false]);
   });
 });
@@ -130,10 +143,19 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.startsWith("https://oauth2.googleapis.com/token")) {
-        return Response.json({ access_token: "at", expires_in: 3600, scope: "openid email profile" });
+        return Response.json({
+          access_token: "at",
+          expires_in: 3600,
+          scope: "openid email profile",
+        });
       }
       if (url.startsWith("https://openidconnect.googleapis.com/v1/userinfo")) {
-        return Response.json({ sub, email: `${sub}@example.com`, email_verified: true, name: "Test User" });
+        return Response.json({
+          sub,
+          email: `${sub}@example.com`,
+          email_verified: true,
+          name: "Test User",
+        });
       }
       throw new Error(`Unexpected fetch ${url}`);
     }) as typeof fetch;
@@ -152,12 +174,18 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
     const location = new URL(response!.headers.get("location")!);
     assert.equal(location.host, "accounts.google.com");
     assert.equal(location.searchParams.get("scope"), "openid email profile");
-    assert.equal(location.searchParams.get("redirect_uri"), "https://forgexd.co.za/app/auth/google/callback");
+    assert.equal(
+      location.searchParams.get("redirect_uri"),
+      "https://forgexd.co.za/app/auth/google/callback",
+    );
     assert.match(response!.headers.get("set-cookie") ?? "", /fx_oauth_state=login\./);
   });
 
   it("rejects a callback whose state does not match", async () => {
-    const response = await get("/app/auth/google/callback?code=x&state=login.abc", "fx_oauth_state=login.xyz");
+    const response = await get(
+      "/app/auth/google/callback?code=x&state=login.abc",
+      "fx_oauth_state=login.xyz",
+    );
     assert.equal(response?.headers.get("location"), "/app?error=state");
   });
 
@@ -169,7 +197,10 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
   it("signs in, creates the user and sets a session cookie, then signs out", async () => {
     const start = await get("/app/auth/google");
     const state = new URL(start!.headers.get("location")!).searchParams.get("state")!;
-    const callback = await get(`/app/auth/google/callback?code=abc&state=${state}`, `fx_oauth_state=${state}`);
+    const callback = await get(
+      `/app/auth/google/callback?code=abc&state=${state}`,
+      `fx_oauth_state=${state}`,
+    );
     assert.equal(callback?.headers.get("location"), "/app");
     const cookies = callback!.headers.getSetCookie();
     const session = cookies.find((c) => c.startsWith("fx_session="))!;
