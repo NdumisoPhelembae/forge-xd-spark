@@ -189,28 +189,129 @@ export async function createCheckout(
   return url;
 }
 
+async function stripeSubscriptionFor(
+  userId: number,
+): Promise<{ sub: StripeObject; itemId: string }> {
+  const row = await first<{ subscription_id: string; status: string }>(
+    "SELECT subscription_id, status FROM subscriptions WHERE user_id = ? AND provider = 'stripe'",
+    [userId],
+  );
+  if (!row || !ACTIVE.has(row.status)) {
+    throw new BillingError("No active subscription was found to change.");
+  }
+  const sub = await stripe("GET", `/subscriptions/${row.subscription_id}`, {
+    "expand[]": "default_payment_method",
+  });
+  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const itemId = items[0]?.["id"];
+  if (typeof itemId !== "string") throw new BillingError("That subscription cannot be changed.");
+  return { sub, itemId };
+}
+
+export type PlanChangePreview = {
+  /** Cents charged now; negative means a credit to the next invoice. */
+  dueNowCents: number;
+  card: string | null;
+  nextAmountCents: number;
+  nextDate: string | null;
+  prorationDate: number;
+};
+
+/** A line on a preview invoice that comes from the plan change itself. */
+function isProration(line: StripeObject): boolean {
+  if (line["proration"] === true) return true;
+  const parent = line["parent"] as StripeObject | undefined;
+  const details = (parent?.["subscription_item_details"] ?? parent?.["invoice_item_details"]) as
+    StripeObject | undefined;
+  return details?.["proration"] === true;
+}
+
+async function cardFor(sub: StripeObject): Promise<string | null> {
+  let method = sub["default_payment_method"] as StripeObject | string | null | undefined;
+  if (!method) {
+    const customer = await stripe("GET", `/customers/${String(sub["customer"])}`, {
+      "expand[]": "invoice_settings.default_payment_method",
+    });
+    method = (customer["invoice_settings"] as StripeObject | undefined)?.[
+      "default_payment_method"
+    ] as StripeObject | string | null | undefined;
+  }
+  if (typeof method === "string") method = await stripe("GET", `/payment_methods/${method}`);
+  const card = (method as StripeObject | null | undefined)?.["card"] as StripeObject | undefined;
+  if (!card) return null;
+  const brand = String(card["brand"] ?? "card");
+  const name =
+    brand === "amex" ? "American Express" : brand.charAt(0).toUpperCase() + brand.slice(1);
+  return `${name} ending ${String(card["last4"] ?? "")}`;
+}
+
+/** Shows exactly what a plan change would charge or credit, before anything happens. */
+export async function previewPlanChange(
+  userId: number,
+  plan: PaidPlan,
+  interval: Interval,
+): Promise<PlanChangePreview> {
+  const { sub, itemId } = await stripeSubscriptionFor(userId);
+  const price = await priceFor(plan, interval);
+  const prorationDate = Math.floor(Date.now() / 1000);
+  let invoice: StripeObject;
+  try {
+    invoice = await stripe("POST", "/invoices/create_preview", {
+      customer: String(sub["customer"]),
+      subscription: String(sub["id"]),
+      subscription_details: {
+        items: [{ id: itemId, price }],
+        proration_behavior: "always_invoice",
+        proration_date: prorationDate,
+      },
+    });
+  } catch {
+    // Older API versions only have the upcoming invoice endpoint.
+    invoice = await stripe("GET", "/invoices/upcoming", {
+      customer: String(sub["customer"]),
+      subscription: String(sub["id"]),
+      subscription_items: [{ id: itemId, price }],
+      subscription_proration_behavior: "always_invoice",
+      subscription_proration_date: prorationDate,
+    });
+  }
+  const lines = ((invoice["lines"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const dueNowCents = lines
+    .filter(isProration)
+    .reduce((sum, line) => sum + Number(line["amount"] ?? 0), 0);
+  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
+  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const periodEnd = Number(sub["current_period_end"] ?? items[0]?.["current_period_end"]);
+  return {
+    dueNowCents,
+    card: await cardFor(sub),
+    nextAmountCents: Math.round((amount ?? 0) * 100),
+    nextDate:
+      Number.isFinite(periodEnd) && periodEnd > 0 ? new Date(periodEnd * 1000).toISOString() : null,
+    prorationDate,
+  };
+}
+
 /**
- * Moves an existing subscription to another plan or billing period. The
- * difference is charged (or credited) straight away, and if the card fails
- * nothing changes.
+ * Moves an existing subscription to another plan or billing period, using the
+ * same proration time as the preview so the charge matches what was shown.
+ * If the card fails, nothing changes.
  */
 export async function changePlan(
   userId: number,
   plan: PaidPlan,
   interval: Interval,
+  prorationDate?: number,
 ): Promise<void> {
-  const row = await first<{ subscription_id: string }>(
-    "SELECT subscription_id FROM subscriptions WHERE user_id = ? AND provider = 'stripe'",
-    [userId],
-  );
-  if (!row) throw new BillingError("No subscription was found to change.");
-  const sub = await stripe("GET", `/subscriptions/${row.subscription_id}`);
-  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
-  const itemId = items[0]?.["id"];
-  if (typeof itemId !== "string") throw new BillingError("That subscription cannot be changed.");
-  const updated = await stripe("POST", `/subscriptions/${row.subscription_id}`, {
+  const { sub, itemId } = await stripeSubscriptionFor(userId);
+  const now = Math.floor(Date.now() / 1000);
+  // Stripe only accepts a recent proration time; a preview is honoured for 30 minutes.
+  const when =
+    prorationDate && prorationDate <= now && now - prorationDate < 30 * 60 ? prorationDate : now;
+  const updated = await stripe("POST", `/subscriptions/${String(sub["id"])}`, {
     items: [{ id: itemId, price: await priceFor(plan, interval) }],
     proration_behavior: "always_invoice",
+    proration_date: when,
     payment_behavior: "error_if_incomplete",
     cancel_at_period_end: "false",
     metadata: { user_id: userId, plan, interval },

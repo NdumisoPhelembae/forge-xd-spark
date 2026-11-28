@@ -1,9 +1,12 @@
-import { Check } from "lucide-react";
-import { useState } from "react";
-import type { BillingState } from "../../lib/billing";
+import { useRouter } from "@tanstack/react-router";
+import { Check, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { confirmChange, previewChange, type BillingState } from "../../lib/billing";
+import type { PlanChangePreview } from "../../lib/server/billing.server";
 import { PLAN_FEATURES, PLANS, type PlanId } from "../../lib/plans";
 
-const PAID: Array<"starter" | "pro" | "agency"> = ["starter", "pro", "agency"];
+type PaidId = "starter" | "pro" | "agency";
+const PAID: PaidId[] = ["starter", "pro", "agency"];
 
 const NOTICES: Record<string, string> = {
   success:
@@ -42,6 +45,7 @@ export function BillingPanel({
   const [interval, setInterval] = useState<"month" | "year">(sub?.interval ?? "month");
   const hasSubscription = Boolean(sub && ["active", "trialing", "past_due"].includes(sub.status));
   const current = PLANS[plan];
+  const [change, setChange] = useState<{ plan: PaidId; interval: "month" | "year" } | null>(null);
 
   return (
     <section id="billing" className="mt-10 space-y-6">
@@ -154,19 +158,17 @@ export function BillingPanel({
                   <p className="mt-8 border border-foreground/20 px-5 py-3 text-center text-sm font-semibold text-muted-foreground">
                     Your current plan
                   </p>
-                ) : (
-                  <form
-                    method="post"
-                    action="/app/billing/checkout"
-                    className="mt-8"
-                    onSubmit={(event) => {
-                      if (!hasSubscription) return;
-                      const ok = window.confirm(
-                        `Switch to ${p.name} at $${price} a ${interval}? The difference for the rest of this billing period is charged or credited to your card now.`,
-                      );
-                      if (!ok) event.preventDefault();
-                    }}
+                ) : hasSubscription ? (
+                  <button
+                    type="button"
+                    disabled={!billing.available}
+                    onClick={() => setChange({ plan: id, interval })}
+                    className="mt-8 w-full bg-brand-orange px-5 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
                   >
+                    Switch to {p.name}
+                  </button>
+                ) : (
+                  <form method="post" action="/app/billing/checkout" className="mt-8">
                     <input type="hidden" name="plan" value={id} />
                     <input type="hidden" name="interval" value={interval} />
                     <button
@@ -174,7 +176,7 @@ export function BillingPanel({
                       disabled={!billing.available}
                       className="w-full bg-brand-orange px-5 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {hasSubscription ? `Switch to ${p.name}` : `Choose ${p.name}`}
+                      Choose {p.name}
                     </button>
                   </form>
                 )}
@@ -194,6 +196,170 @@ export function BillingPanel({
           .
         </p>
       </div>
+      {change && (
+        <ChangePlanDialog
+          from={plan}
+          to={change.plan}
+          interval={change.interval}
+          onClose={() => setChange(null)}
+        />
+      )}
     </section>
+  );
+}
+
+const money = (cents: number) =>
+  (Math.abs(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function ChangePlanDialog({
+  from,
+  to,
+  interval,
+  onClose,
+}: {
+  from: PlanId;
+  to: PaidId;
+  interval: "month" | "year";
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [preview, setPreview] = useState<PlanChangePreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const target = PLANS[to];
+  const rank: Record<PlanId, number> = { free: 0, starter: 1, pro: 2, agency: 3, enterprise: 4 };
+  const verb = rank[to] > rank[from] ? "Upgrade" : rank[to] < rank[from] ? "Downgrade" : "Switch";
+
+  useEffect(() => {
+    let live = true;
+    previewChange({ data: { plan: to, interval } })
+      .then((result) => {
+        if (!live) return;
+        if (result.ok) setPreview(result.preview);
+        else setError(result.error);
+      })
+      .catch(() => live && setError("The price could not be worked out. Please try again."));
+    return () => {
+      live = false;
+    };
+  }, [to, interval]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  async function confirm() {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    const result = await confirmChange({
+      data: { plan: to, interval, prorationDate: preview.prorationDate },
+    }).catch(() => ({
+      ok: false as const,
+      error: "The change did not go through. Please try again.",
+    }));
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error);
+      return;
+    }
+    window.history.replaceState(null, "", "/app?billing=changed#billing");
+    await router.invalidate();
+    window.location.reload();
+  }
+
+  const period = interval === "month" ? "month" : "year";
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-ink/60 p-4"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="change-plan-title"
+        className="w-full max-w-lg border border-foreground/15 bg-card p-7 shadow-2xl md:p-9"
+      >
+        <p className="text-xs font-bold uppercase text-brand-orange">{target.job}</p>
+        <h2 id="change-plan-title" className="mt-3 font-display text-3xl font-medium">
+          {verb} to {target.name}
+        </h2>
+
+        {!preview && !error && (
+          <p className="mt-6 flex items-center gap-3 text-base text-muted-foreground">
+            <Loader2 size={18} className="animate-spin" /> Working out the exact amount
+          </p>
+        )}
+
+        {preview && (
+          <dl className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10 text-base">
+            <div className="flex items-start justify-between gap-6 py-4">
+              <dt className="text-muted-foreground">
+                {preview.dueNowCents >= 0 ? "You pay now" : "Credit to your next invoice"}
+                <span className="mt-1 block text-sm">For the rest of this billing period</span>
+              </dt>
+              <dd className="font-display text-2xl font-medium">{money(preview.dueNowCents)}</dd>
+            </div>
+            {preview.card && preview.dueNowCents > 0 && (
+              <div className="flex justify-between gap-6 py-4">
+                <dt className="text-muted-foreground">Charged to</dt>
+                <dd className="font-semibold">{preview.card}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-6 py-4">
+              <dt className="text-muted-foreground">
+                {preview.nextDate
+                  ? `From ${new Date(preview.nextDate).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}`
+                  : "Then"}
+              </dt>
+              <dd className="whitespace-nowrap font-semibold">
+                {money(preview.nextAmountCents)} a {period}
+              </dd>
+            </div>
+          </dl>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={confirm}
+            disabled={!preview || busy}
+            className="inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy && <Loader2 size={16} className="animate-spin" />}
+            {preview && preview.dueNowCents > 0
+              ? `Confirm and pay ${money(preview.dueNowCents)}`
+              : `Confirm ${verb.toLowerCase()}`}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="border border-foreground/25 px-6 py-4 text-sm font-semibold transition-colors hover:border-foreground disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
