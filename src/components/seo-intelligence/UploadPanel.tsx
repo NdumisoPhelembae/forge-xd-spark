@@ -22,7 +22,10 @@ async function readExport(file: File): Promise<{ rows: QueryRow[]; months: numbe
   if (typeof DecompressionStream === "undefined") {
     throw new ExportError("Your browser cannot open zip files. Unzip it and upload Queries.csv.");
   }
-  const entries = readZip(bytes);
+  // Skip the hidden copies macOS adds when it zips a folder.
+  const entries = readZip(bytes).filter(
+    (e) => !e.name.startsWith("__MACOSX/") && !/(^|\/)\._/.test(e.name),
+  );
   const queries = entries.find(
     (e) => /quer/i.test(e.name) && e.name.toLowerCase().endsWith(".csv"),
   );
@@ -40,7 +43,11 @@ async function readExport(file: File): Promise<{ rows: QueryRow[]; months: numbe
       }
     }
   }
-  if (!rows) throw new ExportError("We could not find Queries.csv inside that zip file.");
+  if (!rows) {
+    throw new ExportError(
+      "We could not open Queries.csv inside that zip file. Double click the zip to unzip it, then upload Queries.csv from the folder.",
+    );
+  }
   return { rows, months: filters ? monthsFromFilters(await filters.read()) : null };
 }
 
