@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
@@ -234,6 +234,11 @@ function Dashboard({
     setTab(next);
     window.history.replaceState(null, "", next === "gap" ? "/app" : `/app#${next}`);
   }
+  // Show a billing notice once, then drop it from the address so a refresh
+  // does not repeat it.
+  useEffect(() => {
+    if (billingNotice) window.history.replaceState(null, "", "/app#billing");
+  }, [billingNotice]);
   const [uploading, setUploading] = useState(false);
   const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
   const kpiValues = analysis
