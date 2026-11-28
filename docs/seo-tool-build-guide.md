@@ -63,6 +63,10 @@ These are the values the tool uses. Each one names its source and where it appli
 - Flag any query showing exactly 2.5% CTR as a likely Search Console placeholder, not a
   measured rate.
 - Data window: at least the last 90 days. Recommended minimum of 20 to 30 keywords.
+- Branded and non-branded queries are separated before scoring. Branded CTR runs far
+  higher at the same position and would hide the real gaps.
+- Missed clicks are also shown as their monthly Google Ads cost: missed clicks × CPC.
+  The user enters the CPC; higher tiers can pull it from DataForSEO.
 
 ### 2.2 CTR Optimization (SOP-003)
 
@@ -182,6 +186,12 @@ Priority:
 - Never recommend removing a page without a 301 redirect.
 - Output: the SEO Audit Action Memo.
 
+### 2.13 Dashboards
+
+- Built for leaders making decisions, not analysts reading tables.
+- Order: KPI cards first (missed clicks, ad value, keywords to fix), then filters by page
+  and date range, then rolled-up charts. Raw tables come last, if at all.
+
 ---
 
 ## 3. Locked product and technical decisions
@@ -195,8 +205,11 @@ Priority:
 | Data sources | Search Console API and PageSpeed Insights API (free). DataForSEO pay as you go only on tiers whose price covers it |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
 | AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated |
-| Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise. Exact tier prices are still open (section 6) |
-| Widget | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
+| Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
+| Tier names | Free, Starter, Pro, Agency, Enterprise. What each tier offers and its price are still open (section 6) |
+| Visibility Gap Calculator | Free tier, but needs an account (it handles the user's own Search Console data). Kept separate from the no-account on-page tool. Usage limits still open (section 6) |
+| GEO checks in the free tool | Metered: 2 free checks, then a prompt. Counted on the server, so clearing the cache or switching browser does not reset it. Period and what the prompt offers still open (section 6) |
+| Widget (under review, section 6) | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
 | Free tool | Ungated, with no account needed (Authority SEO Framework: "Ungate your resources") |
 | Strategy work | The Digital Business Strategy Framework is consulting, not a tool feature. The tool hands off to it when results show a business problem rather than an SEO one |
 
@@ -259,19 +272,14 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-These were proposed and still need Ndumiso's yes before they are built:
+These still need Ndumiso's yes before they are built:
 
-1. **Tier names, prices and contents.** Proposed: Starter about $19, Pro about $49,
-   Agency $149 to $199, Enterprise custom.
-2. **Branded and non-branded split.** Proposed: separate branded queries before Visibility
-   Gap scoring, because branded CTR runs far higher at the same position.
-3. **Missed clicks as ad spend.** Proposed: show missed clicks as their monthly Google Ads
-   cost, using a CPC the user enters (DataForSEO CPC on higher tiers).
-4. **Free Visibility Gap Calculator.** Proposed: CSV upload of a Search Console export,
-   SOP-001 run in the browser, no account. It leads into Pro's live version.
-5. **Dashboard principle.** Proposed: KPI cards first (missed clicks, ad value, keywords
-   to fix), then filters by page and date, then rolled-up charts. It's built for leaders
-   making decisions, not analysts reading tables.
-6. **Free tool additions.** Proposed: add GEO citation structure checks to the free audit.
+1. **Tier contents and prices.** Names are locked. Proposed prices: Starter about $19,
+   Pro about $49, Agency $149 to $199, Enterprise custom.
+2. **Visibility Gap Calculator limits** for free accounts.
+3. **GEO meter details:** the period (per month or for good) and what the prompt offers
+   after 2 checks (a free account or a paid plan).
+4. **The embeddable widget:** keep it (on-page audit only, same limits as the site) or
+   remove it now that the tool has paid plans.
 
 When one is decided, move it into sections 2 to 4 and delete it here.
