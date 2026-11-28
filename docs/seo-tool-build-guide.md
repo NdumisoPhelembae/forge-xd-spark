@@ -202,16 +202,18 @@ Priority:
 | Hosting | xCloud (Node, PM2 process `lovable-forgexd.co.za`). No Supabase |
 | Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |
 | Adding packages | Use `bun add <package> --lockfile-only`, then check the lockfile diff touches only that package before pushing. A full install is blocked from the build environment, but lockfile-only works (tested with mysql2: 21 lines added, nothing else changed) |
-| Payments | Stripe and PayPal, priced in USD |
+| Payments | Ndumiso's existing Stripe and PayPal accounts, priced in USD. ForgeXD sells globally, not to South Africa specifically, so no ZAR pricing. Prices are shown excluding VAT |
+| Google sign in | Request only `webmasters.readonly` plus basic sign in scopes. Never add Drive, Gmail or other restricted scopes (they need a paid yearly security assessment). Get the app verified by Google before launch: an unverified app is capped at 100 users for the lifetime of the project |
+| PageSpeed Insights | Free but capped at 25,000 queries a day per project, and more cannot be bought. Run it on 10 sampled pages per site per crawl (homepage plus top pages by clicks), mobile only, and cache results. Alert at 20,000 a day. Never create extra projects to get more quota |
 | Data sources | Search Console API and PageSpeed Insights API (free). DataForSEO pay as you go only on tiers whose price covers it |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
 | AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated |
 | Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
-| Tier names | Free, Starter, Pro, Agency, Enterprise. Features per tier are locked in section 3.1. Prices are still open (section 6) |
+| Tier names and prices | Free $0. Starter $19 a month or $190 a year. Pro $49 a month or $490 a year. Agency $179 a month or $1,790 a year. Enterprise custom. Annual billing gives 2 months free. Features per tier are in section 3.1 |
 | Visibility Gap Calculator | Needs an account (it handles the user's own Search Console data). No usage limit on any plan, because it costs nothing to run. CSV upload is available on every plan, paid ones included, alongside the live Search Console connection |
 | Two separate products | The free on-page audit tool and its widget stay as they are, with their own purpose. The new SEO tool (Free, Starter, Pro, Agency, Enterprise) is built separately and has its own free tier. Do not mix features or limits between them. The new tool has no embeddable widget |
 | GEO checks | Free tier: 2 checks per month. Counted on the server (hashed IP plus a device signature, deleted after 30 days), so clearing the cache or switching browser does not reset it. The whole new tool needs an account, so after 2 checks the prompt offers an upgrade to Starter |
-| DataForSEO use | Standard queue only, never live mode. Search volume lookups from all users are grouped into one task a day (up to 1,000 keywords per task), so competitor results arrive within a few hours rather than instantly. Rates checked 28 November 2026: SERP $0.0006 per 10 results, search volume $0.06 per task. Confirm whether CPC is included before building ad spend from DataForSEO. Results for the same keyword and country are shared across users for 7 days, so a lookup is paid once. Allowances are counted on the server |
+| DataForSEO use | Standard queue only, never live mode. Search volume lookups from all users are grouped into one task a day (up to 1,000 keywords per task), so competitor results arrive within a few hours rather than instantly. Rates checked 28 November 2026: SERP $0.0006 per 10 results (each extra 10 results costs the same again), search volume $0.06 per task, Labs $0.012 per task plus $0.00012 per row. The search volume response already includes CPC and competition, so ad spend needs no extra call. Set a daily spending limit in the DataForSEO dashboard and an internal monthly budget per account (Agency $25), after which refreshes pause until next month. Results for the same keyword and country are shared across users for 7 days, so a lookup is paid once. Allowances are counted on the server |
 | Widget (free on-page tool only) | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
 | Free tool | Ungated, with no account needed (Authority SEO Framework: "Ungate your resources") |
 | Strategy work | The Digital Business Strategy Framework is consulting, not a tool feature. The tool hands off to it when results show a business problem rather than an SEO one |
@@ -231,13 +233,33 @@ Priority:
 | Site audit and SEO Audit Action Memo | No | No | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
-| Competitor Keyword Matrix | No | No | 2 keywords | 100 keywords a month | Custom |
+| Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20 | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site | Custom |
 | White-label PDF reports, client seats | No | No | No | Yes | Yes |
 | History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months | Unlimited | Unlimited |
 
 Why Free keeps only the latest report: a Search Console query export does not say which
 site it came from, so uploads cannot be tied to one site. Free limits what users keep,
 not what they run. On paid plans every upload is assigned to one of the plan's sites.
+
+Caps that protect margin (counted on the server):
+
+| Limit | Pro | Agency |
+|---|---|---|
+| Competitor keywords | 50 per account | 1,000 per account, max 150 per site |
+| Refresh | Weekly automatic | Weekly automatic, 1 manual refresh per keyword per week |
+| SERP depth | Top 20 | Top 20 |
+| Competitors | 3 per site | 3 per site, 1 swap per site per month |
+| Countries and devices | 1 country, 1 device per site | Same; extra combinations count against the pool |
+| Competitor data (Labs) | 500 rows per competitor per monthly pull | Same; competitor discovery once per site per month |
+| Crawl | 500 pages, 4 crawls a month, no JavaScript rendering | Same, per site |
+| PageSpeed | 10 sampled pages per site per crawl, mobile | Same |
+
+Daily refresh and deeper results are where costs multiply (daily is 7 times weekly, top 100
+is 10 times top 10), so neither is in a standard plan. They belong to Enterprise.
+
+Margin check (research, November 2026): worst case gross margin about 77% Starter,
+84% Pro and 76% Agency; typical 82% to 92%. Payment fees, not APIs, are the biggest cost
+line, which is another reason to push annual billing.
 
 
 ---
@@ -299,7 +321,10 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-1. **Prices** for Starter, Pro and Agency, checked against running costs (DataForSEO,
-   Google API quotas, crawl load) so every tier stays profitable.
+1. **Agency seats and history:** research suggests 3 team seats plus 15 view only client
+   seats, and 16 months of history (matching Search Console's own retention) instead of
+   unlimited.
+2. **Add-on packs:** research suggests 5 extra sites for $49 a month and 500 extra
+   competitor keywords for $15 a month.
 
 When one is decided, move it into sections 2 to 4 and delete it here.
