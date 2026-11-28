@@ -222,16 +222,16 @@ Priority:
 |---|---|---|---|---|---|
 | Who it's for | Owner curious about their numbers | Owner fixing one site | Business growing one main site | Agencies and freelancers | Large sites, groups |
 | Job | See the gap | Fix the gap | Build authority | Run it for clients | Custom |
-| Sites | 1 | 1 | Up to 3 | Up to 10 to 15 | Custom |
+| Sites | 1 | 1 | Up to 3 | 15 | Custom |
 | Visibility Gap (SOP-001) | CSV upload, no limit; keeps the latest report only, no export | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
 | Branded split, missed clicks as ad spend | Yes (own CPC) | Yes | Yes | Yes, DataForSEO CPC | Yes |
 | CTR Optimization log, 28-day check (SOP-003) | No | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
-| GEO page checks | 2 per month | More per month | Full Citation Readiness score with Level 3 questionnaire | Full | Full |
-| Site audit and SEO Audit Action Memo | No | No | Yes (page limit per crawl) | Yes | Custom crawl size |
+| GEO page checks | 2 per month | 20 per month | Full Citation Readiness score with Level 3 questionnaire | Full | Full |
+| Site audit and SEO Audit Action Memo | No | No | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
-| Competitor Keyword Matrix | No | No | 2 keywords | Monthly lookup credits | Custom |
+| Competitor Keyword Matrix | No | No | 2 keywords | 100 keywords a month | Custom |
 | White-label PDF reports, client seats | No | No | No | Yes | Yes |
 | History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months | Unlimited | Unlimited |
 
@@ -239,8 +239,6 @@ Why Free keeps only the latest report: a Search Console query export does not sa
 site it came from, so uploads cannot be tied to one site. Free limits what users keep,
 not what they run. On paid plans every upload is assigned to one of the plan's sites.
 
-Proposed numbers, awaiting approval: Starter 20 GEO checks a month; Pro 500 pages per
-crawl and 4 crawls a month; Agency 15 sites and 100 competitor keywords a month.
 
 ---
 
@@ -301,7 +299,7 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-1. **Approve the proposed numbers** under the table in section 3.1.
-2. **Prices** for Starter, Pro and Agency, once the numbers are approved.
+1. **Prices** for Starter, Pro and Agency, checked against running costs (DataForSEO,
+   Google API quotas, crawl load) so every tier stays profitable.
 
 When one is decided, move it into sections 2 to 4 and delete it here.
