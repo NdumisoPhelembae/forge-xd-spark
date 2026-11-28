@@ -1,0 +1,192 @@
+// Sites and Visibility Gap reports for SEO Intelligence. Server only.
+import { exec, first, rows } from "./db.server";
+import { planFor, type PlanId } from "../plans";
+import {
+  MAX_ROWS,
+  brandFromUrl,
+  cleanRow,
+  parseBrandTerms,
+  type GapSettings,
+  type QueryRow,
+} from "../visibility-gap";
+
+export const GAP_KIND = "visibility_gap";
+
+export type SiteInfo = { id: number; url: string; brandTerms: string };
+
+export type StoredGapReport = {
+  id: number;
+  site: SiteInfo;
+  source: "csv" | "search_console";
+  settings: GapSettings;
+  rows: QueryRow[];
+  createdAt: string;
+};
+
+export class ReportError extends Error {}
+
+/** Normalises what a user types as their site into a bare host, e.g. example.com. */
+export function normaliseSiteUrl(input: string): string {
+  const host = input
+    .trim()
+    .toLowerCase()
+    .replace(/^sc-domain:/, "")
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#]/)[0]
+    ?.replace(/:\d+$/, "");
+  if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || host.length > 253) {
+    throw new ReportError("Enter your website address, for example example.com.");
+  }
+  return host;
+}
+
+export function cleanSettings(input: unknown, siteUrl: string): GapSettings {
+  const s = (input ?? {}) as Record<string, unknown>;
+  const typed = typeof s["brandTerms"] === "string" ? s["brandTerms"] : "";
+  // The user's own spelling wins; the domain name is added when it is new.
+  const terms = parseBrandTerms(`${typed}, ${brandFromUrl(siteUrl)}`);
+  const cpc = typeof s["cpc"] === "number" && Number.isFinite(s["cpc"]) ? s["cpc"] : 0;
+  const months = typeof s["months"] === "number" && Number.isFinite(s["months"]) ? s["months"] : 3;
+  return {
+    brandTerms: terms.slice(0, 20),
+    cpc: Math.min(1000, Math.max(0, Math.round(cpc * 100) / 100)),
+    months: Math.min(16, Math.max(0.25, months)),
+  };
+}
+
+type SiteRow = { id: number; url: string; brand_terms: string | null };
+
+async function siteForUpload(userId: number, plan: PlanId, url: string): Promise<SiteInfo> {
+  const existing = await first<SiteRow>(
+    "SELECT id, url, brand_terms FROM sites WHERE user_id = ? AND url = ?",
+    [userId, url],
+  );
+  if (existing) return { id: Number(existing.id), url, brandTerms: existing.brand_terms ?? "" };
+  const owned = await rows<SiteRow>(
+    "SELECT id, url, brand_terms FROM sites WHERE user_id = ? ORDER BY id",
+    [userId],
+  );
+  const limit = planFor(plan).limits.sites;
+  if (owned.length >= limit) {
+    if (limit === 1 && owned[0]) {
+      // One site plans switch their site instead of adding a second one. The
+      // old site's reports go with it.
+      const site = owned[0];
+      await exec("DELETE FROM reports WHERE site_id = ?", [site.id]);
+      await exec("UPDATE sites SET url = ?, brand_terms = NULL, gsc_property = NULL WHERE id = ?", [
+        url,
+        site.id,
+      ]);
+      return { id: Number(site.id), url, brandTerms: "" };
+    }
+    throw new ReportError(
+      `Your plan includes ${limit} sites. Remove one or upgrade to add ${url}.`,
+    );
+  }
+  const result = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
+  return { id: Number(result.insertId), url, brandTerms: "" };
+}
+
+/** Saves an uploaded Visibility Gap export. Free keeps the latest report only. */
+export async function saveGapReport(
+  userId: number,
+  plan: PlanId,
+  input: { siteUrl: unknown; settings: unknown; rows: unknown },
+): Promise<number> {
+  const url = normaliseSiteUrl(typeof input.siteUrl === "string" ? input.siteUrl : "");
+  if (!Array.isArray(input.rows)) throw new ReportError("No rows were uploaded.");
+  const clean = input.rows
+    .slice(0, MAX_ROWS)
+    .map(cleanRow)
+    .filter((row): row is QueryRow => row !== null);
+  if (!clean.length) throw new ReportError("We could not find any queries in that file.");
+  const settings = cleanSettings(input.settings, url);
+  const site = await siteForUpload(userId, plan, url);
+  await exec("UPDATE sites SET brand_terms = ? WHERE id = ?", [
+    settings.brandTerms.join(", "),
+    site.id,
+  ]);
+  const result = await exec(
+    "INSERT INTO reports (user_id, site_id, kind, source, settings, data) VALUES (?, ?, ?, 'csv', ?, ?)",
+    [userId, site.id, GAP_KIND, JSON.stringify(settings), JSON.stringify(clean)],
+  );
+  const id = Number(result.insertId);
+  if (planFor(plan).limits.historyMonths === "latest") {
+    await exec("DELETE FROM reports WHERE user_id = ? AND kind = ? AND id <> ?", [
+      userId,
+      GAP_KIND,
+      id,
+    ]);
+  }
+  return id;
+}
+
+/** Changes brand terms, CPC or months on the latest report without a new upload. */
+export async function updateGapSettings(userId: number, settingsInput: unknown): Promise<void> {
+  const latest = await latestGapReport(userId);
+  if (!latest) throw new ReportError("Upload an export first.");
+  const settings = cleanSettings(settingsInput, latest.site.url);
+  await exec("UPDATE reports SET settings = ? WHERE id = ? AND user_id = ?", [
+    JSON.stringify(settings),
+    latest.id,
+    userId,
+  ]);
+  await exec("UPDATE sites SET brand_terms = ? WHERE id = ? AND user_id = ?", [
+    settings.brandTerms.join(", "),
+    latest.site.id,
+    userId,
+  ]);
+}
+
+type ReportRow = {
+  id: number;
+  source: string;
+  settings: unknown;
+  data: string;
+  created_at: Date | string;
+  site_id: number;
+  url: string;
+  brand_terms: string | null;
+};
+
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (value && typeof value === "object") return value as T;
+  if (typeof value !== "string") return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function latestGapReport(userId: number): Promise<StoredGapReport | null> {
+  const row = await first<ReportRow>(
+    `SELECT r.id, r.source, r.settings, r.data, r.created_at, s.id AS site_id, s.url, s.brand_terms
+       FROM reports r JOIN sites s ON s.id = r.site_id
+      WHERE r.user_id = ? AND r.kind = ?
+      ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
+    [userId, GAP_KIND],
+  );
+  if (!row) return null;
+  const site = { id: Number(row.site_id), url: row.url, brandTerms: row.brand_terms ?? "" };
+  return {
+    id: Number(row.id),
+    site,
+    source: row.source === "search_console" ? "search_console" : "csv",
+    settings: cleanSettings(
+      (() => {
+        const s = parseJson<Record<string, unknown>>(row.settings, {});
+        return {
+          ...s,
+          brandTerms: Array.isArray(s["brandTerms"]) ? s["brandTerms"].join(", ") : "",
+        };
+      })(),
+      row.url,
+    ),
+    rows: parseJson<unknown[]>(row.data, [])
+      .map(cleanRow)
+      .filter((r): r is QueryRow => r !== null),
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}

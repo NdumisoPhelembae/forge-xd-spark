@@ -71,6 +71,24 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "002_reports",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS reports (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        kind VARCHAR(40) NOT NULL,
+        source VARCHAR(20) NOT NULL,
+        settings JSON NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY reports_site_kind (site_id, kind, created_at),
+        CONSTRAINT reports_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT reports_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

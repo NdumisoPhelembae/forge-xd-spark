@@ -16,6 +16,7 @@ const database = await import("./db.server");
 const usage = await import("./usage.server");
 const routes = await import("./app-routes.server");
 const plans = await import("../plans");
+const reportsModule = await import("./reports.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -224,5 +225,74 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
     const body = (await response!.json()) as Record<string, unknown>;
     assert.equal(body["ok"], true);
     assert.equal(JSON.stringify(body).includes("test-client-secret"), false);
+  });
+});
+
+describe("Visibility Gap reports", { skip: !hasDb }, () => {
+  const r0 = reportsModule;
+  after(async () => {
+    await database.closeDatabase();
+  });
+  const row = (query: string) => ({ query, clicks: 5, impressions: 500, ctr: 0.01, position: 2.2 });
+
+  it("stores an upload, keeps only the latest on Free, and switches the one site", async () => {
+    const r = r0;
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "R" });
+    const first = await r.saveGapReport(userId, "free", {
+      siteUrl: "https://www.Example-Shop.com/blog",
+      settings: { brandTerms: "Example Shop", cpc: 1.5, months: 3 },
+      rows: [row("shoes"), row("example shop login"), { query: "bad", ctr: 9 }],
+    });
+    const latest = await r.latestGapReport(userId);
+    assert.equal(latest?.id, first);
+    assert.equal(latest?.site.url, "example-shop.com");
+    assert.equal(latest?.rows.length, 2);
+    assert.deepEqual(latest?.settings.brandTerms, ["Example Shop"]);
+    assert.equal(latest?.settings.cpc, 1.5);
+
+    const second = await r.saveGapReport(userId, "free", {
+      siteUrl: "example-shop.com",
+      settings: {},
+      rows: [row("boots")],
+    });
+    const count = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM reports WHERE user_id = ?",
+      [userId],
+    );
+    assert.equal(Number(count?.n), 1);
+    assert.equal((await r.latestGapReport(userId))?.id, second);
+
+    await r.saveGapReport(userId, "free", { siteUrl: "other.org", settings: {}, rows: [row("x")] });
+    const sites = await database.rows<{ url: string }>("SELECT url FROM sites WHERE user_id = ?", [
+      userId,
+    ]);
+    assert.deepEqual(
+      sites.map((s) => s.url),
+      ["other.org"],
+    );
+
+    await r.updateGapSettings(userId, { brandTerms: "Other", cpc: 3, months: 6 });
+    const updated = await r.latestGapReport(userId);
+    assert.equal(updated?.settings.cpc, 3);
+    assert.equal(updated?.settings.months, 6);
+
+    await assert.rejects(
+      r.saveGapReport(userId, "free", { siteUrl: "not a site", settings: {}, rows: [row("x")] }),
+      r.ReportError,
+    );
+  });
+
+  it("enforces the site limit on multi site plans", async () => {
+    const r = r0;
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });
+    for (const site of ["a.com", "b.com", "c.com"]) {
+      await r.saveGapReport(userId, "pro", { siteUrl: site, settings: {}, rows: [row("x")] });
+    }
+    await assert.rejects(
+      r.saveGapReport(userId, "pro", { siteUrl: "d.com", settings: {}, rows: [row("x")] }),
+      /3 sites/,
+    );
   });
 });

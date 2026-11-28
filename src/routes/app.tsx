@@ -1,9 +1,16 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
+import { GapReport } from "../components/seo-intelligence/GapReport";
+import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
 import { getAppSession, type AppSession } from "../lib/app-session";
+import { usd } from "../lib/gap-format";
+import { getGapReport } from "../lib/gap-report";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
+import type { StoredGapReport } from "../lib/server/reports.server";
+import { analyse } from "../lib/visibility-gap";
 
 // The signed in area of ForgeXD SEO Intelligence. Private: noindex, never
 // cached (see src/server.ts).
@@ -18,7 +25,11 @@ export const Route = createFileRoute("/app")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  loader: () => getAppSession(),
+  loader: async () => {
+    const session = await getAppSession();
+    const report = session.status === "signed-in" ? await getGapReport() : null;
+    return { session, report };
+  },
   component: AppPage,
 });
 
@@ -31,9 +42,12 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const session = Route.useLoaderData() as AppSession;
+  const { session, report } = Route.useLoaderData() as {
+    session: AppSession;
+    report: StoredGapReport | null;
+  };
   const { error } = Route.useSearch();
-  if (session.status === "signed-in") return <Dashboard user={session.user} />;
+  if (session.status === "signed-in") return <Dashboard user={session.user} report={report} />;
   return <SignIn unavailable={session.status === "unavailable"} error={error} />;
 }
 
@@ -164,8 +178,17 @@ const KPIS = [
   },
 ];
 
-function Dashboard({ user }: { user: AppUser }) {
+function Dashboard({ user, report }: { user: AppUser; report: StoredGapReport | null }) {
   const plan = planFor(user.plan);
+  const [uploading, setUploading] = useState(false);
+  const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
+  const kpiValues = analysis
+    ? [
+        analysis.missedClicksPerMonth.toLocaleString("en-US"),
+        report && report.settings.cpc > 0 ? usd(analysis.adValuePerMonth) : "Add CPC",
+        analysis.nonBranded.underperforming.length.toLocaleString("en-US"),
+      ]
+    : ["0", "0", "0"];
   const firstName = user.name?.split(" ")[0] ?? "there";
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -214,12 +237,16 @@ function Dashboard({ user }: { user: AppUser }) {
           aria-label="Key numbers"
           className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3"
         >
-          {KPIS.map(({ label, icon: Icon, hint }) => (
+          {KPIS.map(({ label, icon: Icon, hint }, index) => (
             <div key={label} className="bg-card p-7">
               <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
                 <Icon size={15} className="text-brand-orange" /> {label}
               </p>
-              <p className="mt-4 font-display text-4xl font-medium text-foreground/30">0</p>
+              <p
+                className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
+              >
+                {kpiValues[index]}
+              </p>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
             </div>
           ))}
@@ -230,25 +257,52 @@ function Dashboard({ user }: { user: AppUser }) {
             <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
               <Globe size={15} /> Your sites
             </p>
-            <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-              Your first report starts with a Search Console export
-            </h2>
-            <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
-              <li>1. In Search Console, open Performance and choose the last 3 months.</li>
-              <li>2. Open the Queries tab and click Export, then download the CSV file.</li>
-              <li>3. Upload it here to see your Visibility Gap report.</li>
-            </ol>
-            <button
-              type="button"
-              disabled
-              className="mt-8 inline-flex cursor-not-allowed items-center gap-3 bg-brand-orange/40 px-6 py-4 text-sm font-semibold text-primary-foreground"
-            >
-              <Upload size={17} /> Upload an export
-            </button>
-            <p className="mt-3 text-sm text-muted-foreground">Uploads open in the next update.</p>
+            {report && !uploading ? (
+              <>
+                <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                  {report.site.url}
+                </h2>
+                <p className="mt-4 text-lg leading-8 text-muted-foreground">
+                  Your report uses the export you uploaded. Upload a fresh one whenever you want new
+                  numbers.
+                  {plan.limits.historyMonths === "latest" &&
+                    " A new upload replaces this report on the Free plan."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setUploading(true)}
+                  className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
+                >
+                  <Upload size={17} /> Upload a new export
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                  {report
+                    ? "Upload a new export"
+                    : "Your first report starts with a Search Console export"}
+                </h2>
+                <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
+                  <li>1. In Search Console, open Performance and choose the last 3 months.</li>
+                  <li>2. Click Export at the top right, then Download CSV.</li>
+                  <li>3. Upload the zip file here. Queries.csv from inside it works too.</li>
+                </ol>
+                <UploadPanel
+                  {...(report
+                    ? {
+                        siteUrl: report.site.url,
+                        brandTerms: report.settings.brandTerms.join(", "),
+                        cpc: report.settings.cpc,
+                        onCancel: () => setUploading(false),
+                      }
+                    : {})}
+                />
+              </>
+            )}
           </section>
 
-          <section className="border border-foreground/15 bg-card p-8 md:p-10">
+          <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
             <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
             <h2 className="mt-4 font-display text-2xl font-medium">
               {plan.name}
@@ -282,6 +336,8 @@ function Dashboard({ user }: { user: AppUser }) {
             </Link>
           </section>
         </div>
+
+        {report && analysis && <GapReport report={report} analysis={analysis} />}
       </div>
     </main>
   );

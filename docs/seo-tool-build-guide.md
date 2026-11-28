@@ -67,6 +67,11 @@ These are the values the tool uses. Each one names its source and where it appli
   higher at the same position and would hide the real gaps.
 - Missed clicks are also shown as their monthly Google Ads cost: missed clicks × CPC.
   The user enters the CPC; higher tiers can pull it from DataForSEO.
+- How the tool applies this (built in Phase 2): the CSV or the Search Console zip is read
+  in the browser and only the query rows are sent to the server, which rescores them.
+  Missed clicks over the export window are divided by the months it covers (read from
+  Filters.csv in the zip, or chosen by the user) to give monthly figures. The domain name
+  is always added as a brand term. Code: `src/lib/visibility-gap.ts`.
 
 ### 2.2 CTR Optimization (SOP-003)
 

@@ -1,0 +1,299 @@
+// Visibility Gap engine (SOP-001). Pure functions, safe on the client and the
+// server. Rules: docs/seo-tool-build-guide.md, section 2.1.
+
+export type QueryRow = {
+  query: string;
+  clicks: number;
+  impressions: number;
+  /** Click through rate as a fraction: 0.034 means 3.4%. */
+  ctr: number;
+  position: number;
+};
+
+export type ScoredRow = QueryRow & {
+  expectedCtr: number;
+  missedClicks: number;
+  status: "underperforming" | "on-track";
+  placeholder: boolean;
+};
+
+export type GapGroup = {
+  scored: ScoredRow[];
+  underperforming: ScoredRow[];
+  missedClicks: number;
+};
+
+export type GapSettings = {
+  brandTerms: string[];
+  /** Cost per click in US dollars, entered by the user. */
+  cpc: number;
+  /** How many months the export covers. */
+  months: number;
+};
+
+export type GapAnalysis = {
+  totalQueries: number;
+  inScope: number;
+  outOfScope: number;
+  placeholders: number;
+  nonBranded: GapGroup;
+  branded: GapGroup;
+  /** Non branded missed clicks per month. */
+  missedClicksPerMonth: number;
+  /** What those monthly missed clicks would cost in Google Ads, in USD. */
+  adValuePerMonth: number;
+  fewKeywords: boolean;
+};
+
+export const MAX_POSITION = 5;
+export const MIN_KEYWORDS = 20;
+export const MAX_ROWS = 5000;
+
+/** Expected CTR by average position, or null when the query is out of scope. */
+export function expectedCtr(position: number): number | null {
+  if (!Number.isFinite(position) || position <= 0 || position > MAX_POSITION) return null;
+  if (position < 2) return 0.28;
+  if (position < 3) return 0.15;
+  if (position < 4) return 0.11;
+  if (position < 5) return 0.08;
+  return 0.06;
+}
+
+function squash(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+export function parseBrandTerms(input: string): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  for (const part of input.split(/[,\n]/)) {
+    const term = part.trim().slice(0, 60);
+    if (term.length < 2 || seen.has(squash(term))) continue;
+    seen.add(squash(term));
+    terms.push(term);
+    if (terms.length >= 20) break;
+  }
+  return terms;
+}
+
+/** The main word of a domain, used as the default brand term. */
+export function brandFromUrl(url: string): string {
+  const host = url
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#:]/)[0];
+  return host?.split(".")[0] ?? "";
+}
+
+export function isBranded(query: string, brandTerms: string[]): boolean {
+  const q = squash(query);
+  return brandTerms.some((term) => {
+    const t = squash(term);
+    return t.length >= 2 && q.includes(t);
+  });
+}
+
+function scoreRow(row: QueryRow): ScoredRow | null {
+  const expected = expectedCtr(row.position);
+  if (expected === null) return null;
+  const missed = Math.max(0, Math.round((expected - row.ctr) * row.impressions));
+  return {
+    ...row,
+    expectedCtr: expected,
+    missedClicks: missed,
+    status: row.ctr < expected ? "underperforming" : "on-track",
+    // Exactly 2.5% is a common Search Console placeholder, not a measured rate.
+    placeholder: Math.abs(row.ctr - 0.025) < 0.00005,
+  };
+}
+
+function group(rows: ScoredRow[]): GapGroup {
+  const underperforming = rows
+    .filter((row) => row.status === "underperforming")
+    .sort((a, b) => b.missedClicks - a.missedClicks || b.impressions - a.impressions);
+  return {
+    scored: rows,
+    underperforming,
+    missedClicks: underperforming.reduce((sum, row) => sum + row.missedClicks, 0),
+  };
+}
+
+export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
+  const scored: ScoredRow[] = [];
+  let outOfScope = 0;
+  for (const row of rows) {
+    const result = scoreRow(row);
+    if (result) scored.push(result);
+    else outOfScope += 1;
+  }
+  const brandedRows = scored.filter((row) => isBranded(row.query, settings.brandTerms));
+  const nonBrandedRows = scored.filter((row) => !isBranded(row.query, settings.brandTerms));
+  const nonBranded = group(nonBrandedRows);
+  const months = settings.months > 0 ? settings.months : 1;
+  const missedClicksPerMonth = Math.round(nonBranded.missedClicks / months);
+  const cpc = Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
+  return {
+    totalQueries: rows.length,
+    inScope: scored.length,
+    outOfScope,
+    placeholders: scored.filter((row) => row.placeholder).length,
+    nonBranded,
+    branded: group(brandedRows),
+    missedClicksPerMonth,
+    adValuePerMonth: Math.round(missedClicksPerMonth * cpc * 100) / 100,
+    fewKeywords: nonBrandedRows.length < MIN_KEYWORDS,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Search Console export parsing
+
+export class ExportError extends Error {}
+
+/** Splits CSV text into rows, handling quotes, escaped quotes and new lines. */
+export function parseCsv(text: string): string[][] {
+  const input = text.replace(/^\uFEFF/, "");
+  const delimiter = detectDelimiter(input);
+  const out: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i];
+    if (quoted) {
+      if (char === '"') {
+        if (input[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else quoted = false;
+      } else field += char;
+    } else if (char === '"') quoted = true;
+    else if (char === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && input[i + 1] === "\n") i += 1;
+      row.push(field);
+      out.push(row);
+      row = [];
+      field = "";
+    } else field += char;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    out.push(row);
+  }
+  return out.filter((r) => r.some((cell) => cell.trim() !== ""));
+}
+
+function detectDelimiter(text: string): string {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const counts = [",", ";", "\t"].map((d) => [d, firstLine.split(d).length] as const);
+  counts.sort((a, b) => b[1] - a[1]);
+  return counts[0]![1] > 1 ? counts[0]![0] : ",";
+}
+
+function parseCount(value: string): number {
+  const digits = value.replace(/[^\d]/g, "");
+  return digits ? Number(digits) : NaN;
+}
+
+function parseDecimal(value: string): number {
+  let v = value.replace(/[%\s\u00a0]/g, "");
+  // "3,45" style decimals from some locales.
+  if (/^\d+,\d+$/.test(v)) v = v.replace(",", ".");
+  else v = v.replace(/,/g, "");
+  return v === "" ? NaN : Number(v);
+}
+
+function parseRate(value: string): number {
+  const n = parseDecimal(value);
+  if (!Number.isFinite(n)) return NaN;
+  return value.includes("%") || n > 1 ? n / 100 : n;
+}
+
+const HEADER_PATTERNS = {
+  clicks: /click/i,
+  impressions: /impression/i,
+  ctr: /ctr/i,
+  position: /position/i,
+};
+
+/** Reads the Queries export (Queries.csv) from Search Console. */
+export function parseQueriesCsv(text: string): QueryRow[] {
+  const table = parseCsv(text);
+  if (table.length < 2) throw new ExportError("That file has no rows.");
+  const header = table[0]!.map((cell) => cell.trim());
+  if (/page/i.test(header[0] ?? "") && !/quer/i.test(header[0] ?? "")) {
+    throw new ExportError(
+      "This is the Pages export. Upload Queries.csv, or the whole zip file Search Console gave you.",
+    );
+  }
+  const find = (pattern: RegExp, fallback: number) => {
+    const index = header.findIndex((cell) => pattern.test(cell));
+    return index >= 0 ? index : fallback;
+  };
+  const col = {
+    query: 0,
+    clicks: find(HEADER_PATTERNS.clicks, 1),
+    impressions: find(HEADER_PATTERNS.impressions, 2),
+    ctr: find(HEADER_PATTERNS.ctr, 3),
+    position: find(HEADER_PATTERNS.position, 4),
+  };
+  const rows: QueryRow[] = [];
+  for (const cells of table.slice(1)) {
+    const query = (cells[col.query] ?? "").trim();
+    const row: QueryRow = {
+      query: query.slice(0, 300),
+      clicks: parseCount(cells[col.clicks] ?? ""),
+      impressions: parseCount(cells[col.impressions] ?? ""),
+      ctr: parseRate(cells[col.ctr] ?? ""),
+      position: parseDecimal(cells[col.position] ?? ""),
+    };
+    if (!query || ![row.clicks, row.impressions, row.ctr, row.position].every(Number.isFinite)) {
+      continue;
+    }
+    rows.push(row);
+    if (rows.length >= MAX_ROWS) break;
+  }
+  if (!rows.length) {
+    throw new ExportError(
+      "We could not find any queries in that file. Upload Queries.csv from the Search Console Performance report.",
+    );
+  }
+  return rows;
+}
+
+/** Months covered, read from the Filters.csv in a Search Console zip. */
+export function monthsFromFilters(text: string): number | null {
+  const lower = text.toLowerCase();
+  if (/28\s*days/.test(lower)) return 1;
+  const match = lower.match(/(\d+)\s*months?/);
+  if (match) return Math.min(16, Math.max(1, Number(match[1])));
+  if (/7\s*days|24\s*hours/.test(lower)) return 0.25;
+  return null;
+}
+
+/** Checks a row coming from the browser before it is stored. */
+export function cleanRow(input: unknown): QueryRow | null {
+  if (!input || typeof input !== "object") return null;
+  const r = input as Record<string, unknown>;
+  const query = typeof r["query"] === "string" ? r["query"].trim().slice(0, 300) : "";
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  const row = {
+    query,
+    clicks: Math.max(0, Math.round(num(r["clicks"]))),
+    impressions: Math.max(0, Math.round(num(r["impressions"]))),
+    ctr: num(r["ctr"]),
+    position: num(r["position"]),
+  };
+  if (!query || !Number.isFinite(row.clicks) || !Number.isFinite(row.impressions)) return null;
+  if (!(row.ctr >= 0 && row.ctr <= 1) || !(row.position > 0 && row.position < 1000)) return null;
+  return row;
+}
