@@ -209,7 +209,7 @@ Priority:
 | Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
 | Tier names | Free, Starter, Pro, Agency, Enterprise. What each tier offers and its price are still open (section 6) |
 | Visibility Gap Calculator | Free tier, but needs an account (it handles the user's own Search Console data). Kept separate from the no-account on-page tool. Usage limits still open (section 6) |
-| Two separate products | The free on-page audit tool and its widget stay as they are, with their own purpose. The new SEO tool (Free, Starter, Pro, Agency, Enterprise) is built separately and has its own free tier. Do not mix features or limits between them |
+| Two separate products | The free on-page audit tool and its widget stay as they are, with their own purpose. The new SEO tool (Free, Starter, Pro, Agency, Enterprise) is built separately and has its own free tier. Do not mix features or limits between them. The new tool has no embeddable widget |
 | GEO checks | Belong to the new tool's free tier, metered: 2 free checks, then a prompt. Counted on the server (hashed IP plus a device signature, deleted after 30 days), so clearing the cache or switching browser does not reset it. Period and what the prompt offers still open (section 6) |
 | Widget (free on-page tool only) | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
 | Free tool | Ungated, with no account needed (Authority SEO Framework: "Ungate your resources") |
@@ -274,12 +274,12 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-These still need Ndumiso's yes before they are built:
+Decide in this order. Items 2 to 4 depend on item 1.
 
-1. **Tier contents and prices.** Names are locked. Proposed prices: Starter about $19,
-   Pro about $49, Agency $149 to $199, Enterprise custom.
-2. **Visibility Gap Calculator limits** for free accounts.
-3. **GEO meter details:** the period (per month or for good) and what the prompt offers
-   after 2 checks (a free account or a paid plan).
+1. **What each tier offers** (features per plan).
+2. **Prices**, set once the features per plan are agreed.
+3. **Visibility Gap Calculator limits** for free accounts.
+4. **GEO meter details:** the period (per month or for good) and what the prompt offers
+   after 2 checks.
 
 When one is decided, move it into sections 2 to 4 and delete it here.
