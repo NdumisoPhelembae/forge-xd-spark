@@ -98,8 +98,8 @@ const SECTIONS: LegalSection[] = [
       <>
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            Paid plans are billed in US dollars, monthly or yearly, in advance, through Stripe or
-            PayPal. Prices exclude VAT and other taxes, which are added where the law requires.
+            Paid plans are billed in US dollars, monthly or yearly, in advance, through our payment
+            providers. Prices exclude VAT and other taxes, which are added where the law requires.
           </li>
           <li>
             Subscriptions renew automatically at the end of each billing period until you cancel.
@@ -197,9 +197,9 @@ const SECTIONS: LegalSection[] = [
     title: "Third party services",
     body: (
       <p>
-        The services rely on others, including Google, DataForSEO, Stripe, PayPal and our hosting
-        provider. Their terms apply to your use of their services, and we are not responsible for
-        their availability or changes to the data they provide.
+        The services rely on other providers, including Google and the companies that supply our
+        hosting, payments and search data. Their terms apply to your use of their services, and we
+        are not responsible for their availability or changes to the data they provide.
       </p>
     ),
   },
@@ -271,7 +271,11 @@ const SECTIONS: LegalSection[] = [
     title: "Contact us",
     body: (
       <p>
-        Questions about these terms? Reach us through our{" "}
+        Questions about these terms? Email{" "}
+        <a href="mailto:hello@forgexd.co.za" className={link}>
+          hello@forgexd.co.za
+        </a>{" "}
+        or use our{" "}
         <Link to="/contact" className={link}>
           contact page
         </Link>

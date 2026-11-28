@@ -92,8 +92,8 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong className="text-foreground">Billing details:</strong> your plan, invoices and
-            payment status. Card and PayPal details are handled by Stripe and PayPal. We never see
-            or store your full card number.
+            payment status. Payment details are handled by our payment processors. We never see or
+            store your full card number.
           </li>
           <li>
             <strong className="text-foreground">Technical information:</strong> IP address, browser
@@ -195,24 +195,25 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            <strong className="text-foreground">xCloud:</strong> hosting for our website, servers
-            and database.
+            <strong className="text-foreground">Hosting providers</strong> that run our website,
+            servers and database.
           </li>
           <li>
-            <strong className="text-foreground">Stripe and PayPal:</strong> payment processing.
+            <strong className="text-foreground">Payment processors</strong> that handle card and
+            other payments.
           </li>
           <li>
-            <strong className="text-foreground">DataForSEO:</strong> search ranking and keyword
-            data. We send keywords, website addresses and countries only, never your personal
-            details.
+            <strong className="text-foreground">Search data providers</strong> that supply ranking
+            and keyword data. We send them keywords, website addresses and countries only, never
+            your personal details.
           </li>
           <li>
-            <strong className="text-foreground">Google:</strong> Search Console, PageSpeed Insights
-            and Chrome UX Report data, and Google Analytics for website statistics.
+            <strong className="text-foreground">Google</strong>, when you connect Search Console,
+            and for page speed data about public pages.
           </li>
           <li>
-            <strong className="text-foreground">Email providers:</strong> to send account emails and
-            our newsletter.
+            <strong className="text-foreground">Analytics and email providers</strong> that help us
+            understand how the website is used and send account emails and our newsletter.
           </li>
         </ul>
         <p>
@@ -263,8 +264,8 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           We use essential cookies to keep you signed in and to protect forms from abuse. With your
-          agreement where the law requires it, we use Google Analytics to understand how visitors
-          use the website. You can block or delete cookies in your browser settings.
+          agreement where the law requires it, we use an analytics service to understand how
+          visitors use the website. You can block or delete cookies in your browser settings.
         </p>
         <p>
           To apply the free plan&rsquo;s monthly limits fairly, we record a scrambled (hashed)
@@ -301,7 +302,14 @@ const SECTIONS: LegalSection[] = [
           <li>Withdraw consent you gave earlier.</li>
         </ul>
         <p>
-          To make a request, use our{" "}
+          To make a request, email{" "}
+          <a
+            href="mailto:hello@forgexd.co.za"
+            className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+          >
+            hello@forgexd.co.za
+          </a>{" "}
+          or use our{" "}
           <Link
             to="/contact"
             className="text-foreground underline underline-offset-4 hover:text-brand-orange"
@@ -342,7 +350,14 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         For any question about this policy or your personal information, contact our Information
-        Officer, Ndumiso Khoza, through our{" "}
+        Officer, Ndumiso Khoza, at{" "}
+        <a
+          href="mailto:hello@forgexd.co.za"
+          className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+        >
+          hello@forgexd.co.za
+        </a>{" "}
+        or through our{" "}
         <Link
           to="/contact"
           className="text-foreground underline underline-offset-4 hover:text-brand-orange"
