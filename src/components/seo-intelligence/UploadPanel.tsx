@@ -170,7 +170,7 @@ export function UploadPanel({
         </div>
         <div>
           <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
-            Cost per click in USD (optional)
+            Average cost per click in USD (optional)
           </label>
           <input
             id={`${id}-cpc`}
@@ -184,7 +184,8 @@ export function UploadPanel({
             className={field}
           />
           <p className="mt-2 text-sm text-muted-foreground">
-            Used to show missed clicks as ad spend.
+            Your typical Google Ads CPC across these keywords. Used to show missed clicks as ad
+            spend.
           </p>
         </div>
       </div>

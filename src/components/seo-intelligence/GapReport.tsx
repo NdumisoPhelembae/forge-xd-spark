@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
-import { AlertTriangle, ChevronDown, Loader2 } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Loader2 } from "lucide-react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { saveGapSettings } from "../../lib/gap-report";
 import type { StoredGapReport } from "../../lib/server/reports.server";
 import { MIN_KEYWORDS, type GapAnalysis, type ScoredRow } from "../../lib/visibility-gap";
@@ -13,30 +13,120 @@ function periodLabel(months: number) {
   return PERIODS.find((p) => p.value === months)?.label ?? `${months} months`;
 }
 
+type SortKey = "query" | "position" | "impressions" | "ctr" | "expectedCtr" | "missedClicks";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+
+// Missed clicks, biggest first, is the SOP-001 priority order.
+const DEFAULT_SORT: Sort = { key: "missedClicks", dir: "desc" };
+
+function sortRows(rows: ScoredRow[], sort: Sort): ScoredRow[] {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const result =
+      sort.key === "query" ? a.query.localeCompare(b.query) : a[sort.key] - b[sort.key];
+    return result * sign || b.missedClicks - a.missedClicks;
+  });
+}
+
+function SortHeader({
+  label,
+  column,
+  sort,
+  onSort,
+  align = "right",
+}: {
+  label: string;
+  column: SortKey;
+  sort: Sort;
+  onSort: (key: SortKey) => void;
+  align?: "left" | "right";
+}) {
+  const active = sort.key === column;
+  const Icon = active ? (sort.dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  return (
+    <th
+      scope="col"
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+      className={`sticky top-0 z-10 bg-background px-4 py-3 border-b border-foreground/15 ${
+        align === "left" ? "left-0 z-20 text-left" : "text-right"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        className={`inline-flex items-center gap-1.5 uppercase hover:text-foreground ${
+          active ? "text-foreground" : ""
+        }`}
+      >
+        {label}
+        <Icon size={13} className={active ? "text-brand-orange" : "opacity-50"} aria-hidden />
+      </button>
+    </th>
+  );
+}
+
 function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; months: number }) {
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? rows : rows.slice(0, 25);
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
+  const visible = showAll ? sorted : sorted.slice(0, 25);
+  const isDefault = sort.key === DEFAULT_SORT.key && sort.dir === DEFAULT_SORT.dir;
+
+  function onSort(key: SortKey) {
+    setSort((current) =>
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+        : // Text and position read best smallest first; the numbers biggest first.
+          { key, dir: key === "query" || key === "position" ? "asc" : "desc" },
+    );
+  }
+
+  const header = { sort, onSort };
   return (
     <>
-      <div className="mt-6 overflow-x-auto border border-foreground/15">
-        <table className="w-full min-w-[720px] text-left text-base">
-          <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <p>
+          {isDefault
+            ? "Sorted by missed clicks, biggest gap first. Click a column to sort by it."
+            : "Click a column again to reverse the order."}
+        </p>
+        {!isDefault && (
+          <button
+            type="button"
+            onClick={() => setSort(DEFAULT_SORT)}
+            className="font-semibold text-brand-orange hover:text-brand-ember"
+          >
+            Back to priority order
+          </button>
+        )}
+      </div>
+      <div className="mt-3 max-h-[75vh] overflow-auto border border-foreground/15">
+        <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-base">
+          <thead className="text-xs font-bold uppercase text-muted-foreground">
             <tr>
-              <th className="px-4 py-3">Keyword</th>
-              <th className="px-4 py-3 text-right">Position</th>
-              <th className="px-4 py-3 text-right">Impressions</th>
-              <th className="px-4 py-3 text-right">CTR</th>
-              <th className="px-4 py-3 text-right">Expected</th>
-              <th className="px-4 py-3 text-right">Missed clicks a month</th>
-              {cpc > 0 && <th className="px-4 py-3 text-right">Ad value a month</th>}
+              <SortHeader label="Keyword" column="query" align="left" {...header} />
+              <SortHeader label="Position" column="position" {...header} />
+              <SortHeader label="Impressions" column="impressions" {...header} />
+              <SortHeader label="CTR" column="ctr" {...header} />
+              <SortHeader label="Expected" column="expectedCtr" {...header} />
+              <SortHeader label="Missed clicks a month" column="missedClicks" {...header} />
+              {cpc > 0 && (
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-background px-4 py-3 text-right border-b border-foreground/15"
+                >
+                  Ad value a month
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {visible.map((row) => {
               const monthly = Math.round(row.missedClicks / months);
+              const cell = "border-t border-foreground/10 px-4 py-3 [tr:first-child_&]:border-t-0";
               return (
-                <tr key={row.query} className="border-t border-foreground/10">
-                  <td className="px-4 py-3">
+                <tr key={row.query}>
+                  <td className={`${cell} sticky left-0 bg-card`}>
                     {row.query}
                     {row.placeholder && (
                       <span className="ml-2 inline-block border border-foreground/20 px-2 py-0.5 text-xs text-muted-foreground">
@@ -44,17 +134,17 @@ function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; month
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{row.position.toFixed(1)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{num(row.impressions)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{pct(row.ctr)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                  <td className={`${cell} text-right tabular-nums`}>{row.position.toFixed(1)}</td>
+                  <td className={`${cell} text-right tabular-nums`}>{num(row.impressions)}</td>
+                  <td className={`${cell} text-right tabular-nums`}>{pct(row.ctr)}</td>
+                  <td className={`${cell} text-right tabular-nums text-muted-foreground`}>
                     {pct(row.expectedCtr)}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                  <td className={`${cell} text-right font-semibold tabular-nums`}>
                     {num(monthly)}
                   </td>
                   {cpc > 0 && (
-                    <td className="px-4 py-3 text-right tabular-nums">{usd(monthly * cpc)}</td>
+                    <td className={`${cell} text-right tabular-nums`}>{usd(monthly * cpc)}</td>
                   )}
                 </tr>
               );
@@ -68,7 +158,7 @@ function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; month
           onClick={() => setShowAll((v) => !v)}
           className="mt-4 text-sm font-semibold text-brand-orange hover:text-brand-ember"
         >
-          {showAll ? "Show the top 25" : `Show all ${rows.length} keywords`}
+          {showAll ? "Show the first 25" : `Show all ${rows.length} keywords`}
         </button>
       )}
     </>
@@ -115,7 +205,7 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
       </div>
       <div>
         <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
-          Cost per click (USD)
+          Average cost per click (USD)
         </label>
         <input
           id={`${id}-cpc`}
