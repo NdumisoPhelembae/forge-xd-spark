@@ -204,7 +204,7 @@ Priority:
 | Adding packages | Use `bun add <package> --lockfile-only`, then check the lockfile diff touches only that package before pushing. A full install is blocked from the build environment, but lockfile-only works (tested with mysql2: 21 lines added, nothing else changed) |
 | Payments | Ndumiso's existing Stripe and PayPal accounts, priced in USD. ForgeXD sells globally, not to South Africa specifically, so no ZAR pricing. Prices are shown excluding VAT |
 | Google sign in | Request only `webmasters.readonly` plus basic sign in scopes. Never add Drive, Gmail or other restricted scopes (they need a paid yearly security assessment). Get the app verified by Google before launch: an unverified app is capped at 100 users for the lifetime of the project |
-| PageSpeed Insights | Free but capped at 25,000 queries a day per project, and more cannot be bought. Run it on 10 sampled pages per site per crawl (homepage plus top pages by clicks), mobile only, and cache results. Alert at 20,000 a day. Never create extra projects to get more quota |
+| Page speed (Core Web Vitals) | The real user data Google ranks on (field data) is a rolling 28 day average, so checking more often than every 28 days is wasted. Page speed is not tied to the crawl: one scheduled check per site every 28 days on 10 sampled pages (homepage plus top pages by clicks), mobile, results cached. Use the Chrome UX Report API for field data first; fall back to PageSpeed Insights (lab data) for pages without enough traffic for field data. A manual recheck after a fix uses lab data, which updates immediately, capped at 10 per site per month and labelled as lab data. PageSpeed Insights is free but capped at 25,000 queries a day per project and cannot be bought: alert at 20,000 a day and never create extra projects for quota. Neither API supplies Search Console data; that comes only from the Search Console API |
 | Data sources | Search Console API and PageSpeed Insights API (free). DataForSEO pay as you go only on tiers whose price covers it |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
 | AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated |
@@ -234,8 +234,9 @@ Priority:
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
 | Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20 | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site | Custom |
-| White-label PDF reports, client seats | No | No | No | Yes | Yes |
-| History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months | Unlimited | Unlimited |
+| White-label PDF reports | No | No | No | Yes | Yes |
+| Seats | 1 | 1 | 1 | 3 team seats + 15 view only client seats | Custom |
+| History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months, PDF and CSV | 16 months (matches Search Console's own retention), PDF and CSV | Custom |
 
 Why Free keeps only the latest report: a Search Console query export does not say which
 site it came from, so uploads cannot be tied to one site. Free limits what users keep,
@@ -252,7 +253,10 @@ Caps that protect margin (counted on the server):
 | Countries and devices | 1 country, 1 device per site | Same; extra combinations count against the pool |
 | Competitor data (Labs) | 500 rows per competitor per monthly pull | Same; competitor discovery once per site per month |
 | Crawl | 500 pages, 4 crawls a month, no JavaScript rendering | Same, per site |
-| PageSpeed | 10 sampled pages per site per crawl, mobile | Same |
+| Page speed | 10 sampled pages per site, every 28 days, plus 10 manual lab rechecks per site a month | Same |
+
+Add-on packs (Agency): 5 extra sites for $49 a month; 500 extra competitor keywords for
+$15 a month.
 
 Daily refresh and deeper results are where costs multiply (daily is 7 times weekly, top 100
 is 10 times top 10), so neither is in a standard plan. They belong to Enterprise.
@@ -321,10 +325,4 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-1. **Agency seats and history:** research suggests 3 team seats plus 15 view only client
-   seats, and 16 months of history (matching Search Console's own retention) instead of
-   unlimited.
-2. **Add-on packs:** research suggests 5 extra sites for $49 a month and 500 extra
-   competitor keywords for $15 a month.
-
-When one is decided, move it into sections 2 to 4 and delete it here.
+None. The plan is complete. Next step: agree the build order.
