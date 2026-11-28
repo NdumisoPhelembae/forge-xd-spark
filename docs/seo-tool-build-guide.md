@@ -1,8 +1,8 @@
-# ForgeXD SEO Tool: Build Guide
+# ForgeXD SEO Intelligence: Build Guide
 
 Version 1.0, 28 November 2026. Owner: Ndumiso Khoza.
 
-This is the guide for anyone building the ForgeXD SEO tool, free or paid. Read it before
+This is the guide for anyone building ForgeXD SEO Intelligence (the new tool) or the free on-page audit tool. Read it before
 starting any work on the tool. It records how sources are read, which rules are locked,
 and how the work is done, so the same questions are not argued twice.
 
@@ -198,7 +198,8 @@ Priority:
 
 | Area | Decision |
 |---|---|
-| Location | Everything lives on forgexd.co.za. Free on-page tool: /tools/free-on-page-seo-audit-tool. New tool: logged-in area at /app, with a public landing page for the tool alongside it. Tool name still to be chosen (needed before submitting Google verification) |
+| Location | Everything lives on forgexd.co.za. Free on-page tool: /tools/free-on-page-seo-audit-tool. New tool: logged-in area at /app, with a public landing page for the tool alongside it. |
+| Name and copy | Product name: **ForgeXD SEO Intelligence**. Short name in the interface: **SEO Intelligence**. The same name goes on Google's sign in screen and verification. Brand block, used exactly as written: "ForgeXD / SEO Intelligence / UNDERSTAND. ANALYSE. OPTIMISE. / Turn website content into actionable SEO insights. Identify weaknesses, uncover optimisation opportunities and prioritise improvements that matter." Keep its British spelling (analyse, optimise, prioritise) |
 | Hosting | xCloud (Node, PM2 process `lovable-forgexd.co.za`). No Supabase |
 | Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |
 | Adding packages | Use `bun add <package> --lockfile-only`, then check the lockfile diff touches only that package before pushing. A full install is blocked from the build environment, but lockfile-only works (tested with mysql2: 21 lines added, nothing else changed) |
@@ -325,7 +326,7 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-1. **Tool name.** Needed before Google verification is submitted (it shows on the sign in screen).
+None.
 
 Build order (agreed in outline): Phase 0 setup (Google Cloud project and verification,
 MySQL database, DataForSEO account, Stripe and PayPal keys), Phase 1 foundation (accounts,
