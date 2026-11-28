@@ -1,0 +1,197 @@
+// Integration tests for SEO Intelligence accounts, sessions, meters and Google
+// sign in. They need a MySQL or MariaDB database in the DB_* environment
+// variables and are skipped without one.
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { randomBytes } from "node:crypto";
+
+const hasDb = Boolean(process.env["DB_HOST"]);
+process.env["APP_ENCRYPTION_KEY"] ??= randomBytes(32).toString("base64");
+process.env["GOOGLE_CLIENT_ID"] ??= "test-client-id";
+process.env["GOOGLE_CLIENT_SECRET"] ??= "test-client-secret";
+
+const accounts = await import("./accounts.server");
+const crypto = await import("./crypto.server");
+const database = await import("./db.server");
+const usage = await import("./usage.server");
+const routes = await import("./app-routes.server");
+const plans = await import("../plans");
+
+const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
+
+describe("crypto", () => {
+  it("encrypts and decrypts, and rejects tampering", () => {
+    const sealed = crypto.encrypt("secret token");
+    assert.notEqual(sealed, "secret token");
+    assert.equal(crypto.decrypt(sealed), "secret token");
+    const [iv, tag, data] = sealed.split(".");
+    const flipped = `${iv}.${tag}.${data!.slice(0, -2)}AA`;
+    assert.throws(() => crypto.decrypt(flipped));
+  });
+});
+
+describe("plans", () => {
+  it("matches the build guide", () => {
+    assert.equal(plans.PLANS.free.limits.geoChecksPerMonth, 2);
+    assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
+    assert.equal(plans.PLANS.pro.limits.competitorKeywords, 50);
+    assert.equal(plans.PLANS.agency.limits.sites, 15);
+    assert.equal(plans.PLANS.agency.limits.competitorKeywords, 1000);
+    assert.equal(plans.planFor("nonsense").id, "free");
+  });
+});
+
+describe("accounts, sessions and meters", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("runs migrations once and reconnects cleanly", async () => {
+    await database.db();
+    await database.closeDatabase();
+    await database.db();
+    const status = await database.databaseStatus();
+    assert.equal(status.connected, true);
+  });
+
+  it("creates a user once and updates the profile on later sign ins", async () => {
+    const sub = `sub${unique()}`;
+    const id = await accounts.upsertGoogleUser({ sub, email: `a${sub}@example.com`, name: "First" });
+    const again = await accounts.upsertGoogleUser({ sub, email: `b${sub}@example.com`, name: "Second" });
+    assert.equal(again, id);
+    const token = await accounts.createSession(id, "test");
+    const user = await accounts.userForSession(token);
+    assert.equal(user?.email, `b${sub}@example.com`);
+    assert.equal(user?.plan, "free");
+    assert.equal(user?.searchConsoleConnected, false);
+  });
+
+  it("stores only a hash of the session token and ends sessions", async () => {
+    const id = await accounts.upsertGoogleUser({ sub: `s${unique()}`, email: "s@example.com" });
+    const token = await accounts.createSession(id);
+    const stored = await database.first<{ id: string }>("SELECT id FROM sessions WHERE user_id = ?", [id]);
+    assert.notEqual(stored?.id, token);
+    assert.equal(stored?.id, crypto.sha256(token));
+    await accounts.deleteSession(token);
+    assert.equal(await accounts.userForSession(token), null);
+    assert.equal(await accounts.userForSession("not-a-real-token"), null);
+  });
+
+  it("ignores expired sessions", async () => {
+    const id = await accounts.upsertGoogleUser({ sub: `e${unique()}`, email: "e@example.com" });
+    const token = await accounts.createSession(id);
+    await database.exec("UPDATE sessions SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id = ?", [
+      crypto.sha256(token),
+    ]);
+    assert.equal(await accounts.userForSession(token), null);
+  });
+
+  it("marks Search Console as connected and keeps tokens encrypted", async () => {
+    const id = await accounts.upsertGoogleUser({ sub: `g${unique()}`, email: "g@example.com" });
+    await accounts.saveGoogleConnection(id, {
+      accessToken: "access-123",
+      refreshToken: "refresh-456",
+      scope: "openid email https://www.googleapis.com/auth/webmasters.readonly",
+      expiresIn: 3600,
+    });
+    const row = await database.first<{ access_token_enc: string; refresh_token_enc: string }>(
+      "SELECT access_token_enc, refresh_token_enc FROM google_connections WHERE user_id = ?",
+      [id],
+    );
+    assert.ok(row && !row.access_token_enc.includes("access-123"));
+    assert.equal(crypto.decrypt(row!.refresh_token_enc), "refresh-456");
+    const user = await accounts.userForSession(await accounts.createSession(id));
+    assert.equal(user?.searchConsoleConnected, true);
+  });
+
+  it("never lets parallel requests go over a limit", async () => {
+    const id = await accounts.upsertGoogleUser({ sub: `u${unique()}`, email: "u@example.com" });
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => usage.consume(id, "geo_check", 2)),
+    );
+    assert.equal(results.filter((r) => r.allowed).length, 2);
+    assert.equal(await usage.usageFor(id, "geo_check"), 2);
+    const nextMonth = await usage.consume(id, "geo_check", 2, "2099-01");
+    assert.equal(nextMonth.allowed, true);
+  });
+
+  it("limits by device across accounts", async () => {
+    const fingerprint = usage.deviceFingerprint(`10.0.0.${unique().slice(-3)}`, `agent${unique()}`);
+    const tries = [];
+    for (let i = 0; i < 4; i++) tries.push(await usage.consumeForDevice(fingerprint, "geo_check", 2));
+    assert.deepEqual(tries, [true, true, false, false]);
+  });
+});
+
+describe("Google sign in routes", { skip: !hasDb }, () => {
+  const realFetch = globalThis.fetch;
+  const sub = `oauth${unique()}`;
+  before(() => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("https://oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "at", expires_in: 3600, scope: "openid email profile" });
+      }
+      if (url.startsWith("https://openidconnect.googleapis.com/v1/userinfo")) {
+        return Response.json({ sub, email: `${sub}@example.com`, email_verified: true, name: "Test User" });
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    }) as typeof fetch;
+  });
+  after(async () => {
+    globalThis.fetch = realFetch;
+    await database.closeDatabase();
+  });
+
+  const get = (path: string, cookie = "") =>
+    routes.handleAppRoute(new Request(`https://forgexd.co.za${path}`, { headers: { cookie } }));
+
+  it("starts sign in with basic scopes only and a state cookie", async () => {
+    const response = await get("/app/auth/google");
+    assert.equal(response?.status, 302);
+    const location = new URL(response!.headers.get("location")!);
+    assert.equal(location.host, "accounts.google.com");
+    assert.equal(location.searchParams.get("scope"), "openid email profile");
+    assert.equal(location.searchParams.get("redirect_uri"), "https://forgexd.co.za/app/auth/google/callback");
+    assert.match(response!.headers.get("set-cookie") ?? "", /fx_oauth_state=login\./);
+  });
+
+  it("rejects a callback whose state does not match", async () => {
+    const response = await get("/app/auth/google/callback?code=x&state=login.abc", "fx_oauth_state=login.xyz");
+    assert.equal(response?.headers.get("location"), "/app?error=state");
+  });
+
+  it("asks for Search Console only when connecting, and only when signed in", async () => {
+    const anonymous = await get("/app/auth/google?connect=search-console");
+    assert.equal(anonymous?.headers.get("location"), "/app?error=signin_required");
+  });
+
+  it("signs in, creates the user and sets a session cookie, then signs out", async () => {
+    const start = await get("/app/auth/google");
+    const state = new URL(start!.headers.get("location")!).searchParams.get("state")!;
+    const callback = await get(`/app/auth/google/callback?code=abc&state=${state}`, `fx_oauth_state=${state}`);
+    assert.equal(callback?.headers.get("location"), "/app");
+    const cookies = callback!.headers.getSetCookie();
+    const session = cookies.find((c) => c.startsWith("fx_session="))!;
+    assert.match(session, /HttpOnly; Secure; SameSite=Lax/);
+    const token = session.split(";")[0]!.split("=")[1]!;
+    const user = await accounts.userForSession(token);
+    assert.equal(user?.email, `${sub}@example.com`);
+
+    const signout = await routes.handleAppRoute(
+      new Request("https://forgexd.co.za/app/auth/signout", {
+        method: "POST",
+        headers: { cookie: `fx_session=${token}`, origin: "https://forgexd.co.za" },
+      }),
+    );
+    assert.match(signout!.headers.get("set-cookie") ?? "", /fx_session=; .*Max-Age=0/);
+    assert.equal(await accounts.userForSession(token), null);
+  });
+
+  it("reports health without exposing secrets", async () => {
+    const response = await get("/api/health");
+    const body = (await response!.json()) as Record<string, unknown>;
+    assert.equal(body["ok"], true);
+    assert.equal(JSON.stringify(body).includes("test-client-secret"), false);
+  });
+});

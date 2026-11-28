@@ -1,0 +1,288 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from "lucide-react";
+import logoAsset from "../assets/forgexd-logo-cropped.png";
+import { getAppSession, type AppSession } from "../lib/app-session";
+import { planFor } from "../lib/plans";
+import type { AppUser } from "../lib/server/accounts.server";
+
+// The signed in area of ForgeXD SEO Intelligence. Private: noindex, never
+// cached (see src/server.ts).
+export const Route = createFileRoute("/app")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    error: typeof search["error"] === "string" ? search["error"] : undefined,
+    connected: typeof search["connected"] === "string" ? search["connected"] : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: "SEO Intelligence | ForgeXD" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
+  loader: () => getAppSession(),
+  component: AppPage,
+});
+
+const ERRORS: Record<string, string> = {
+  unavailable: "Sign in is not available right now. Please try again shortly.",
+  signin_required: "Please sign in first.",
+  state: "That sign in link expired. Please try again.",
+  cancelled: "Sign in was cancelled.",
+  google: "Google could not complete the sign in. Please try again.",
+};
+
+function AppPage() {
+  const session = Route.useLoaderData() as AppSession;
+  const { error } = Route.useSearch();
+  if (session.status === "signed-in") return <Dashboard user={session.user} />;
+  return <SignIn unavailable={session.status === "unavailable"} error={error} />;
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden>
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  );
+}
+
+function SignIn({ unavailable, error }: { unavailable: boolean; error: string | undefined }) {
+  return (
+    <main className="grid min-h-screen bg-background text-foreground lg:grid-cols-2">
+      <section className="flex flex-col justify-between bg-brand-ink p-8 text-primary-foreground md:p-12 lg:p-16">
+        <Link to="/" aria-label="ForgeXD home">
+          <img src={logoAsset} alt="ForgeXD" width={160} height={67} className="h-12 w-auto" />
+        </Link>
+        <div className="my-16">
+          <p className="text-xs font-semibold uppercase text-brand-orange">ForgeXD</p>
+          <h1 className="mt-4 font-display text-5xl font-medium leading-[1.05] md:text-6xl">
+            SEO Intelligence
+          </h1>
+          <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/80">
+            UNDERSTAND. ANALYSE. OPTIMISE.
+          </p>
+          <p className="mt-6 max-w-md text-lg leading-8 text-primary-foreground/72">
+            Turn website content into actionable SEO insights. Identify weaknesses, uncover
+            optimisation opportunities and prioritise improvements that matter.
+          </p>
+        </div>
+        <p className="text-sm text-primary-foreground/55">© 2026 ForgeXD</p>
+      </section>
+
+      <section className="flex items-center justify-center p-8 md:p-12">
+        <div className="w-full max-w-md">
+          {unavailable ? (
+            <>
+              <h2 className="font-display text-3xl font-medium">Opening soon</h2>
+              <p className="mt-4 text-lg leading-8 text-muted-foreground">
+                SEO Intelligence is not open for sign in yet. Join the early access list and we will
+                email you as soon as it is.
+              </p>
+              <Link
+                to="/seo-intelligence"
+                hash="early-access"
+                className="mt-8 inline-flex items-center bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
+              >
+                Join early access
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2 className="font-display text-3xl font-medium">Sign in to SEO Intelligence</h2>
+              <p className="mt-4 text-lg leading-8 text-muted-foreground">
+                Use your Google account. It is the same account you use for Search Console, and a
+                free account is created the first time you sign in.
+              </p>
+              {error && ERRORS[error] && (
+                <p
+                  role="alert"
+                  className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base"
+                >
+                  {ERRORS[error]}
+                </p>
+              )}
+              <a
+                href="/app/auth/google"
+                className="mt-8 flex w-full items-center justify-center gap-3 border border-foreground/20 bg-white px-6 py-4 text-base font-semibold text-[#1f1f1f] transition-colors hover:bg-[#f2f2f2]"
+              >
+                <GoogleMark />
+                Continue with Google
+              </a>
+              <p className="mt-6 text-sm leading-6 text-muted-foreground">
+                Signing in only shares your name, email address and profile picture. Search Console
+                access is asked for separately, only when you choose to connect it. By continuing
+                you agree to our{" "}
+                <Link to="/terms" className="underline underline-offset-4 hover:text-brand-orange">
+                  terms
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/privacy-policy"
+                  className="underline underline-offset-4 hover:text-brand-orange"
+                >
+                  privacy policy
+                </Link>
+                .
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+const KPIS = [
+  {
+    label: "Missed clicks",
+    icon: BarChart3,
+    hint: "Clicks your top five rankings should be earning",
+  },
+  {
+    label: "Ad value",
+    icon: DollarSign,
+    hint: "What those missed clicks would cost in Google Ads",
+  },
+  {
+    label: "Keywords to fix",
+    icon: ListChecks,
+    hint: "Underperforming keywords, biggest gap first",
+  },
+];
+
+function Dashboard({ user }: { user: AppUser }) {
+  const plan = planFor(user.plan);
+  const firstName = user.name?.split(" ")[0] ?? "there";
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
+          <Link to="/app" className="flex items-center gap-4">
+            <img src={logoAsset} alt="ForgeXD" width={120} height={50} className="h-8 w-auto" />
+            <span className="hidden border-l border-primary-foreground/25 pl-4 font-display text-lg sm:inline">
+              SEO Intelligence
+            </span>
+          </Link>
+          <div className="flex items-center gap-4">
+            <span className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange">
+              {plan.name}
+            </span>
+            {user.avatarUrl && (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                width={32}
+                height={32}
+                referrerPolicy="no-referrer"
+                className="h-8 w-8 rounded-full"
+              />
+            )}
+            <form method="post" action="/app/auth/signout">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 text-sm text-primary-foreground/70 hover:text-primary-foreground"
+              >
+                <LogOut size={16} /> <span className="hidden sm:inline">Sign out</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
+        <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
+        <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
+          Welcome, {firstName}
+        </h1>
+        <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
+
+        <section
+          aria-label="Key numbers"
+          className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3"
+        >
+          {KPIS.map(({ label, icon: Icon, hint }) => (
+            <div key={label} className="bg-card p-7">
+              <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
+                <Icon size={15} className="text-brand-orange" /> {label}
+              </p>
+              <p className="mt-4 font-display text-4xl font-medium text-foreground/30">0</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
+            </div>
+          ))}
+        </section>
+
+        <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <section className="border border-foreground/15 bg-card p-8 md:p-10">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+              <Globe size={15} /> Your sites
+            </p>
+            <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+              Your first report starts with a Search Console export
+            </h2>
+            <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
+              <li>1. In Search Console, open Performance and choose the last 3 months.</li>
+              <li>2. Open the Queries tab and click Export, then download the CSV file.</li>
+              <li>3. Upload it here to see your Visibility Gap report.</li>
+            </ol>
+            <button
+              type="button"
+              disabled
+              className="mt-8 inline-flex cursor-not-allowed items-center gap-3 bg-brand-orange/40 px-6 py-4 text-sm font-semibold text-primary-foreground"
+            >
+              <Upload size={17} /> Upload an export
+            </button>
+            <p className="mt-3 text-sm text-muted-foreground">Uploads open in the next update.</p>
+          </section>
+
+          <section className="border border-foreground/15 bg-card p-8 md:p-10">
+            <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
+            <h2 className="mt-4 font-display text-2xl font-medium">
+              {plan.name}
+              <span className="ml-3 text-base font-normal text-muted-foreground">{plan.job}</span>
+            </h2>
+            <ul className="mt-6 space-y-3 text-base">
+              {[
+                `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
+                "Visibility Gap from CSV uploads, no limit",
+                plan.limits.geoChecksPerMonth === "full"
+                  ? "Full Citation Readiness score"
+                  : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
+                user.searchConsoleConnected
+                  ? "Search Console connected"
+                  : plan.limits.liveSearchConsole
+                    ? "Live Search Console connection available"
+                    : "Live Search Console connection on Starter and above",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3">
+                  <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Link
+              to="/seo-intelligence"
+              hash="plans"
+              className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+            >
+              Compare plans
+            </Link>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}

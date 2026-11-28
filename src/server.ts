@@ -91,6 +91,22 @@ export default {
       return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
     }
 
+    // SEO Intelligence: Google sign in, sign out and the health check.
+    const pathname = new URL(request.url).pathname;
+    if (pathname.startsWith("/app/auth/") || pathname === "/api/health") {
+      try {
+        const { handleAppRoute } = await import("./lib/server/app-routes.server");
+        const response = await handleAppRoute(request);
+        if (response) return response;
+      } catch (error) {
+        console.error(error);
+        return new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        });
+      }
+    }
+
     try {
       const handler = await getServerEntry();
       const response = await normalizeCatastrophicSsrResponse(
@@ -102,6 +118,17 @@ export default {
         const headers = new Headers(response.headers);
         headers.delete("x-frame-options");
         headers.set("content-security-policy", "frame-ancestors *");
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
+      // Signed in pages are private: never cached, never indexed.
+      if (pathname === "/app" || pathname.startsWith("/app/")) {
+        const headers = new Headers(response.headers);
+        headers.set("cache-control", "private, no-store");
+        headers.set("x-robots-tag", "noindex, nofollow");
         return new Response(response.body, {
           status: response.status,
           statusText: response.statusText,

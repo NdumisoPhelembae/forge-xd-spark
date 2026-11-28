@@ -1,0 +1,98 @@
+// Database schema for SEO Intelligence. Each migration runs once, in order,
+// and is recorded in schema_migrations. Never edit a migration that has
+// shipped: add a new one instead.
+import type { Pool, RowDataPacket } from "mysql2/promise";
+
+export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
+  {
+    id: "001_accounts",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS users (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        google_sub VARCHAR(64) NOT NULL,
+        email VARCHAR(320) NOT NULL,
+        name VARCHAR(200) NULL,
+        avatar_url VARCHAR(1024) NULL,
+        plan VARCHAR(20) NOT NULL DEFAULT 'free',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        last_login_at DATETIME NULL,
+        UNIQUE KEY users_google_sub (google_sub),
+        KEY users_email (email)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS sessions (
+        id CHAR(64) NOT NULL PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NOT NULL,
+        last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        user_agent VARCHAR(255) NULL,
+        KEY sessions_user (user_id),
+        KEY sessions_expires (expires_at),
+        CONSTRAINT sessions_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS google_connections (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        scope TEXT NOT NULL,
+        access_token_enc TEXT NOT NULL,
+        refresh_token_enc TEXT NULL,
+        expires_at DATETIME NOT NULL,
+        connected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT google_connections_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS sites (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(255) NOT NULL,
+        label VARCHAR(120) NULL,
+        gsc_property VARCHAR(255) NULL,
+        brand_terms VARCHAR(500) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY sites_user_url (user_id, url),
+        CONSTRAINT sites_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS usage_counters (
+        user_id BIGINT UNSIGNED NOT NULL,
+        metric VARCHAR(40) NOT NULL,
+        period CHAR(7) NOT NULL,
+        used INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, metric, period),
+        CONSTRAINT usage_counters_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS usage_fingerprints (
+        metric VARCHAR(40) NOT NULL,
+        period CHAR(7) NOT NULL,
+        fingerprint CHAR(64) NOT NULL,
+        used INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (metric, period, fingerprint),
+        KEY usage_fingerprints_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
+];
+
+export async function runMigrations(pool: Pool): Promise<void> {
+  const connection = await pool.getConnection();
+  try {
+    // One process at a time, so two app instances never migrate together.
+    await connection.query("SELECT GET_LOCK('forgexd_migrations', 30)");
+    await connection.query(
+      `CREATE TABLE IF NOT EXISTS schema_migrations (
+        id VARCHAR(64) NOT NULL PRIMARY KEY,
+        applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    );
+    const [done] = await connection.query<RowDataPacket[]>("SELECT id FROM schema_migrations");
+    const applied = new Set(done.map((row) => String(row["id"])));
+    for (const migration of MIGRATIONS) {
+      if (applied.has(migration.id)) continue;
+      for (const statement of migration.statements) await connection.query(statement);
+      await connection.query("INSERT INTO schema_migrations (id) VALUES (?)", [migration.id]);
+    }
+  } finally {
+    await connection.query("SELECT RELEASE_LOCK('forgexd_migrations')").catch(() => undefined);
+    connection.release();
+  }
+}
