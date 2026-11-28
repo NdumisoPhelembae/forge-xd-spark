@@ -17,6 +17,7 @@ const usage = await import("./usage.server");
 const routes = await import("./app-routes.server");
 const plans = await import("../plans");
 const reportsModule = await import("./reports.server");
+const geoModule = await import("./geo.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -294,5 +295,56 @@ describe("Visibility Gap reports", { skip: !hasDb }, () => {
       r.saveGapReport(userId, "pro", { siteUrl: "d.com", settings: {}, rows: [row("x")] }),
       /3 sites/,
     );
+  });
+});
+
+describe("GEO page checks", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("stops at the monthly limit before fetching, and keeps the latest result on Free", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "G" });
+    const user = { id: userId, plan: "free" as const };
+    const fingerprint = `fp${sub}`;
+
+    const bad = await geoModule.startGeoCheck(user, "ftp://example.com", fingerprint);
+    assert.equal(bad.ok, false);
+    assert.equal(bad.usage.used, 0);
+
+    await usage.consume(userId, "geo_check", 2);
+    await usage.consume(userId, "geo_check", 2);
+    const blocked = await geoModule.startGeoCheck(user, "https://example.com/", fingerprint);
+    assert.equal(blocked.ok, false);
+    assert.equal(!blocked.ok && blocked.limitReached, true);
+    assert.deepEqual(blocked.usage, { used: 2, limit: 2 });
+
+    await usage.refund(userId, "geo_check");
+    assert.equal(await usage.usageFor(userId, "geo_check"), 1);
+
+    const result = {
+      url: "ignored",
+      title: "Page",
+      score: 50,
+      rating: "developing",
+      words: 300,
+      groups: [{ id: "level1", label: "AI Identity and Clarity", checks: [] }],
+    };
+    for (const url of ["https://a.com/1", "https://a.com/2"]) {
+      const row = await database.exec("INSERT INTO geo_checks (user_id, url) VALUES (?, ?)", [
+        userId,
+        url,
+      ]);
+      assert.equal(await geoModule.saveGeoResult(user, Number(row.insertId), result), true);
+      assert.equal(await geoModule.saveGeoResult(user, Number(row.insertId), result), false);
+    }
+    const latest = await geoModule.latestGeoCheck(userId);
+    assert.equal(latest?.result.url, "https://a.com/2");
+    const count = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM geo_checks WHERE user_id = ?",
+      [userId],
+    );
+    assert.equal(Number(count?.n), 1);
   });
 });

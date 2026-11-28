@@ -3,12 +3,15 @@ import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from 
 import { useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
+import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
 import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
 import { getAppSession, type AppSession } from "../lib/app-session";
 import { usd } from "../lib/gap-format";
 import { getGapReport } from "../lib/gap-report";
+import { getGeoState } from "../lib/geo";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
+import type { GeoUsage, StoredGeoCheck } from "../lib/server/geo.server";
 import type { StoredGapReport } from "../lib/server/reports.server";
 import { analyse } from "../lib/visibility-gap";
 
@@ -27,8 +30,9 @@ export const Route = createFileRoute("/app")({
   }),
   loader: async () => {
     const session = await getAppSession();
-    const report = session.status === "signed-in" ? await getGapReport() : null;
-    return { session, report };
+    if (session.status !== "signed-in") return { session, report: null, geo: null };
+    const [report, geo] = await Promise.all([getGapReport(), getGeoState()]);
+    return { session, report, geo };
   },
   component: AppPage,
 });
@@ -42,12 +46,14 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report } = Route.useLoaderData() as {
+  const { session, report, geo } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
+    geo: GeoState | null;
   };
   const { error } = Route.useSearch();
-  if (session.status === "signed-in") return <Dashboard user={session.user} report={report} />;
+  if (session.status === "signed-in")
+    return <Dashboard user={session.user} report={report} geo={geo} />;
   return <SignIn unavailable={session.status === "unavailable"} error={error} />;
 }
 
@@ -178,8 +184,31 @@ const KPIS = [
   },
 ];
 
-function Dashboard({ user, report }: { user: AppUser; report: StoredGapReport | null }) {
+type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
+type Tab = "gap" | "geo";
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "gap", label: "Visibility Gap" },
+  { id: "geo", label: "GEO page check" },
+];
+
+function Dashboard({
+  user,
+  report,
+  geo,
+}: {
+  user: AppUser;
+  report: StoredGapReport | null;
+  geo: GeoState | null;
+}) {
   const plan = planFor(user.plan);
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && window.location.hash === "#geo" ? "geo" : "gap",
+  );
+  function openTab(next: Tab) {
+    setTab(next);
+    window.history.replaceState(null, "", next === "geo" ? "#geo" : window.location.pathname);
+  }
   const [uploading, setUploading] = useState(false);
   const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
   const kpiValues = analysis
@@ -233,111 +262,142 @@ function Dashboard({ user, report }: { user: AppUser; report: StoredGapReport | 
         </h1>
         <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
 
-        <section
-          aria-label="Key numbers"
-          className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3"
+        <div
+          role="tablist"
+          aria-label="Tools"
+          className="mt-10 flex gap-8 border-b border-foreground/15"
         >
-          {KPIS.map(({ label, icon: Icon, hint }, index) => (
-            <div key={label} className="bg-card p-7">
-              <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
-                <Icon size={15} className="text-brand-orange" /> {label}
-              </p>
-              <p
-                className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
-              >
-                {kpiValues[index]}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
-            </div>
-          ))}
-        </section>
-
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <section className="border border-foreground/15 bg-card p-8 md:p-10">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
-              <Globe size={15} /> Your sites
-            </p>
-            {report && !uploading ? (
-              <>
-                <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-                  {report.site.url}
-                </h2>
-                <p className="mt-4 text-lg leading-8 text-muted-foreground">
-                  Your report uses the export you uploaded. Upload a fresh one whenever you want new
-                  numbers.
-                  {plan.limits.historyMonths === "latest" &&
-                    " A new upload replaces this report on the Free plan."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setUploading(true)}
-                  className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
-                >
-                  <Upload size={17} /> Upload a new export
-                </button>
-              </>
-            ) : (
-              <>
-                <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-                  {report
-                    ? "Upload a new export"
-                    : "Your first report starts with a Search Console export"}
-                </h2>
-                <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
-                  <li>1. In Search Console, open Performance and choose the last 3 months.</li>
-                  <li>2. Click Export at the top right, then Download CSV.</li>
-                  <li>3. Upload the zip file here. Queries.csv from inside it works too.</li>
-                </ol>
-                <UploadPanel
-                  {...(report
-                    ? {
-                        siteUrl: report.site.url,
-                        brandTerms: report.settings.brandTerms.join(", "),
-                        cpc: report.settings.cpc,
-                        onCancel: () => setUploading(false),
-                      }
-                    : {})}
-                />
-              </>
-            )}
-          </section>
-
-          <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
-            <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
-            <h2 className="mt-4 font-display text-2xl font-medium">
-              {plan.name}
-              <span className="ml-3 text-base font-normal text-muted-foreground">{plan.job}</span>
-            </h2>
-            <ul className="mt-6 space-y-3 text-base">
-              {[
-                `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
-                "Visibility Gap from CSV uploads, no limit",
-                plan.limits.geoChecksPerMonth === "full"
-                  ? "Full Citation Readiness score"
-                  : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
-                user.searchConsoleConnected
-                  ? "Search Console connected"
-                  : plan.limits.liveSearchConsole
-                    ? "Live Search Console connection available"
-                    : "Live Search Console connection on Starter and above",
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-3">
-                  <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <Link
-              to="/seo-intelligence"
-              hash="plans"
-              className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => openTab(t.id)}
+              className={`-mb-px border-b-2 pb-3 text-base font-semibold transition-colors ${
+                tab === t.id
+                  ? "border-brand-orange text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
             >
-              Compare plans
-            </Link>
-          </section>
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {report && analysis && <GapReport report={report} analysis={analysis} />}
+        {tab === "geo" && geo && <GeoCheckPanel latest={geo.latest} usage={geo.usage} />}
+
+        {tab === "gap" && (
+          <>
+            <section
+              aria-label="Key numbers"
+              className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3"
+            >
+              {KPIS.map(({ label, icon: Icon, hint }, index) => (
+                <div key={label} className="bg-card p-7">
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
+                    <Icon size={15} className="text-brand-orange" /> {label}
+                  </p>
+                  <p
+                    className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
+                  >
+                    {kpiValues[index]}
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
+                </div>
+              ))}
+            </section>
+
+            <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+              <section className="border border-foreground/15 bg-card p-8 md:p-10">
+                <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+                  <Globe size={15} /> Your sites
+                </p>
+                {report && !uploading ? (
+                  <>
+                    <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                      {report.site.url}
+                    </h2>
+                    <p className="mt-4 text-lg leading-8 text-muted-foreground">
+                      Your report uses the export you uploaded. Upload a fresh one whenever you want
+                      new numbers.
+                      {plan.limits.historyMonths === "latest" &&
+                        " A new upload replaces this report on the Free plan."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setUploading(true)}
+                      className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
+                    >
+                      <Upload size={17} /> Upload a new export
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                      {report
+                        ? "Upload a new export"
+                        : "Your first report starts with a Search Console export"}
+                    </h2>
+                    <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
+                      <li>1. In Search Console, open Performance and choose the last 3 months.</li>
+                      <li>2. Click Export at the top right, then Download CSV.</li>
+                      <li>3. Upload the zip file here. Queries.csv from inside it works too.</li>
+                    </ol>
+                    <UploadPanel
+                      {...(report
+                        ? {
+                            siteUrl: report.site.url,
+                            brandTerms: report.settings.brandTerms.join(", "),
+                            cpc: report.settings.cpc,
+                            onCancel: () => setUploading(false),
+                          }
+                        : {})}
+                    />
+                  </>
+                )}
+              </section>
+
+              <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
+                <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
+                <h2 className="mt-4 font-display text-2xl font-medium">
+                  {plan.name}
+                  <span className="ml-3 text-base font-normal text-muted-foreground">
+                    {plan.job}
+                  </span>
+                </h2>
+                <ul className="mt-6 space-y-3 text-base">
+                  {[
+                    `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
+                    "Visibility Gap from CSV uploads, no limit",
+                    plan.limits.geoChecksPerMonth === "full"
+                      ? "Full Citation Readiness score"
+                      : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
+                    user.searchConsoleConnected
+                      ? "Search Console connected"
+                      : plan.limits.liveSearchConsole
+                        ? "Live Search Console connection available"
+                        : "Live Search Console connection on Starter and above",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-3">
+                      <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/seo-intelligence"
+                  hash="plans"
+                  className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+                >
+                  Compare plans
+                </Link>
+              </section>
+            </div>
+
+            {report && analysis && <GapReport report={report} analysis={analysis} />}
+          </>
+        )}
       </div>
     </main>
   );

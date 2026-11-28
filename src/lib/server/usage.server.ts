@@ -52,6 +52,14 @@ export async function consume(
   };
 }
 
+/** Gives a unit back, for example when the work it paid for failed. */
+export async function refund(userId: number, metric: Metric, period = currentPeriod()) {
+  await exec(
+    "UPDATE usage_counters SET used = used - 1 WHERE user_id = ? AND metric = ? AND period = ? AND used > 0",
+    [userId, metric, period],
+  );
+}
+
 /**
  * A second meter keyed on a scrambled IP address plus a device signature, so
  * opening extra free accounts on the same device does not reset free limits.
@@ -86,4 +94,11 @@ export async function deleteOldFingerprints(): Promise<number> {
       "DELETE FROM usage_fingerprints WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY",
     )
   ).affectedRows;
+}
+
+export async function refundDevice(fingerprint: string, metric: Metric, period = currentPeriod()) {
+  await exec(
+    "UPDATE usage_fingerprints SET used = used - 1 WHERE metric = ? AND period = ? AND fingerprint = ? AND used > 0",
+    [metric, period, fingerprint],
+  );
 }

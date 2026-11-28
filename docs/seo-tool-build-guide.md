@@ -179,6 +179,14 @@ Priority:
   the top, question or answer headings, specific verifiable claims, schema present and
   correctly typed, Open Graph matching the page, and meta descriptions not duplicated.
 - Level 3 (earned presence) is a guided self-assessment. It cannot be crawled.
+- How the GEO page check applies this (built in Phase 2): eight on-page checks, each
+  Weak, Developing or Strong (0, 1 or 2 points), scored out of 100 (Strong 75 and up,
+  Developing 40 and up). Level 1 AI Identity and Clarity: specific verifiable claims, schema
+  typed for the content, Open Graph matching the page, meta description not copied from the
+  homepage. Level 2 Citation Structure: answer in the first 150 words, summary list in the
+  first third, question or answer headings (40% or more), closing section naming the brand
+  (GEO Playbook, Step 4). The server fetches and meters; the browser analyses. A page that
+  cannot be loaded does not use a check. Code: `src/lib/geo-check.ts`.
 
 ### 2.12 Site audit (SEO Audit SOP)
 
