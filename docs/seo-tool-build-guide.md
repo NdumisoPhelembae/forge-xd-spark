@@ -1,0 +1,277 @@
+# ForgeXD SEO Tool: Build Guide
+
+Version 1.0, 28 November 2026. Owner: Ndumiso Khoza.
+
+This is the guide for anyone building the ForgeXD SEO tool, free or paid. Read it before
+starting any work on the tool. It records how sources are read, which rules are locked,
+and how the work is done, so the same questions are not argued twice.
+
+If something here is wrong or out of date, Ndumiso decides and this file is updated in
+the same commit as the change.
+
+---
+
+## 1. How to read the ForgeXD sources
+
+### 1.1 Order of authority
+
+When two sources give different answers, the higher one wins:
+
+1. **Ndumiso's direct decisions** in conversation. These override everything below.
+2. **ForgeXD SOPs and frameworks**: the methods of record (SOP-001, SOP-002, SOP-003,
+   SEO Audit SOP, SEO Content Production SOP, SEO Checklist, Meta Description Framework,
+   Keyword Research and Mapping Playbook, Topical Authority Playbook, Authority SEO
+   Framework, GEO Framework, GEO Playbook).
+3. **ForgeXD internal strategy documents**: the SEO Social Listening Strategy, the Content
+   Calendar and the Competitor Keyword Matrix.
+4. **ForgeXD public guides**: written for readers and simplified on purpose (for example
+   Content Gap Analysis Through Social Listening).
+5. **Course notes and training exercises**: where the methods came from (the course notes
+   and the M1 Visibility Gap answer key). They explain the thinking but do not set values.
+
+### 1.2 Context before conflict
+
+Before calling two documents contradictory, check what each one is for:
+
+| Check | Example |
+|---|---|
+| Method or teaching exercise? | SOP-001 benchmarks versus the M1 answer key's exercise values |
+| General rule or a specialised workflow inside it? | Meta 120 to 156 characters (any page) versus 140 to 155 (CTR rewrites) |
+| Who is the reader: client, internal team or public? | SOP-002 (client) versus the public Content Gap guide |
+| Target or minimum? | Write 800+ words (production target) versus pass at 500+ (audit minimum) |
+| Original or refinement? | The course's flat "CTR below 4%" rule versus SOP-001's position benchmarks |
+
+It is only a real conflict when two sources have the **same job and the same reader** and
+still give different answers. Then ask Ndumiso. Do not pick one silently, and do not
+report a difference as a contradiction without doing this check first.
+
+---
+
+## 2. Locked method rules
+
+These are the values the tool uses. Each one names its source and where it applies.
+
+### 2.1 Visibility Gap (SOP-001)
+
+- Scope: queries with average position 5.0 or better only. Positions 6 and beyond are a
+  ranking problem, not a CTR problem.
+- Expected CTR by position: 1.0 to 1.9 = 28%, 2.0 to 2.9 = 15%, 3.0 to 3.9 = 11%,
+  4.0 to 4.9 = 8%, 5.0 = 6%.
+- Missed clicks = max(0, round((expected CTR minus actual CTR) × impressions)).
+- Status: Underperforming when actual CTR is below expected, otherwise On Track.
+- Order: filter to Underperforming, sort by missed clicks, highest first.
+- Flag any query showing exactly 2.5% CTR as a likely Search Console placeholder, not a
+  measured rate.
+- Data window: at least the last 90 days. Recommended minimum of 20 to 30 keywords.
+
+### 2.2 CTR Optimization (SOP-003)
+
+- Input: the Underperforming list from SOP-001.
+- New title: keyword near the front, 50 to 60 characters, at least one click trigger
+  (number, bracketed note, question, year or direct benefit), matched to search intent.
+- New meta description: 140 to 155 characters, keyword used naturally, a value statement,
+  not a repeat of the title.
+- Title and meta are always rewritten together.
+- While a test runs: do not change the slug, H1 or body content.
+- Measure after 28 days, never earlier. Improved keywords move to On Track. The rest
+  queue for a second rewrite.
+- Every change is logged: keyword, URL, old and new title, old and new meta, date.
+- Before suggesting a rewrite, warn when CTR fell but position did not move. The cause may
+  be the SERP layout (ads, featured snippet, AI answer, People Also Ask), which no rewrite
+  fixes.
+
+### 2.3 Meta descriptions (Meta Description Framework)
+
+- General audit range: 120 to 156 characters. (The SOP-003 range of 140 to 155 applies
+  only inside the CTR rewrite workflow.)
+- Order: mirror the searcher's intent, state the outcome, close with a CTA.
+- CTA by intent:
+  - Informational: Learn more, Read the full guide, Find out how.
+  - Consideration: See how it works, Compare your options, Find out if it's right for you.
+  - Transactional: Shop now, Get started, Enroll today, Join now.
+- Keyphrase used once. Unique on the site. No hyphens or em dashes.
+
+### 2.4 Titles
+
+- Free on-page audit: measured in pixels, 400 to 600px (Google's display width).
+- CTR rewrite workflow: 50 to 60 characters, per SOP-003.
+
+### 2.5 Content length
+
+| Content type | Audit minimum (tool pass mark) | Production target (what ForgeXD writes) |
+|---|---|---|
+| Standard blog post | 500+ words | 800 to 1,500 words |
+| Cornerstone | 900+ words, best 1,500 | 1,500 to 2,500 words |
+| Product or service page | 200+ words | 200+ words |
+
+The tool checks the minimum. The production target belongs to the Content Production SOP.
+
+### 2.6 On-page writing checks (Content Production SOP and SEO Checklist)
+
+- Keyphrase in the introduction, SEO title, meta description, slug and at least one image alt.
+- 30% to 75% of H2 and H3 headings carry the keyphrase or a synonym.
+- Keyphrase density 0.5% to 3.0%, spread across the page.
+- Sentences over 20 words: no more than 25%. Passive voice: under 10%.
+- Paragraphs: 150 words at most. Transition words: at least 30% of sentences.
+- No three sentences in a row starting with the same word.
+- A subheading at least every 300 words. One H1 only.
+- 2 to 5 internal links with descriptive anchors (no "click here" or "read more").
+- Outbound links never use the focus keyphrase as anchor.
+- At least 2 images.
+- Keyphrase not used on another page of the same site (needs site data, so paid tiers).
+
+### 2.7 Keyword mapping (Keyword Research and Mapping Playbook)
+
+- One keyphrase per page, never repeated across the site.
+- Every keyphrase has an intent: informational, consideration or transactional.
+- Research each market separately (South Africa, UK, US).
+- Cornerstone pages are built first.
+- Cannibalisation check from real data: a query where two or more pages of the same site rank.
+
+### 2.8 Competitor gap types (Competitor Keyword Matrix and course notes)
+
+| Gap type | Rule | Strategy |
+|---|---|---|
+| Dominated | A competitor in positions 1 to 3; you absent or below 5 | Close the gap with deeper, more specific content |
+| Untapped | Nobody in the top 10 | Publish first and most completely |
+| Defend | You in positions 1 to 3; competitors absent or weak | Refresh, interlink and add media to hold the position |
+| Contest | Everyone between 4 and 10, nobody dominant | Differentiate on depth and business framing |
+
+Priority:
+
+- High: volume above 5,000 and transactional intent and a competitor gap.
+- Mid: volume 1,000 to 5,000, or informational intent with a clear angle.
+- Low: volume under 1,000, or no clear way to stand out.
+
+### 2.9 Content gaps from social listening
+
+- Discovery (course framework): Collect from 3+ platforms, Code into 3 to 5 themes,
+  Gap test against the top 10 results, Frame the angle.
+- Angle formula: audience segment + specific pain point + the honest answer competitors avoid.
+- **Tool scoring uses SOP-002**: search volume potential, audience pain level and
+  competitor coverage, each scored 1 to 5. Act at 10 or more.
+- Before logging a gap, check it against the site's existing content.
+- The public guide's 8-point scoring and the internal strategy's weighted scoring stay in
+  their own documents. The tool does not use them.
+
+### 2.10 Clusters (Topical Authority Playbook and Authority SEO Framework)
+
+- One cluster per offer. Six posts: cost, comparison, question, examples, template and listicle.
+- Each post links to at least 2 others in the cluster and to the destination page.
+- The destination page converts. It does not link back into the cluster.
+- Publishing order: cost and comparison first, then question, then examples and templates.
+- Brandjacking: 10% to 20% of output at most, one per cluster at most.
+
+### 2.11 GEO (GEO Framework and GEO Playbook)
+
+- Three levels, fixed in this order: AI Identity and Clarity, Topical Authority, Earned Presence.
+- Citation Readiness: 9 components, each rated Weak, Developing or Strong.
+- The tool can measure on the page: an answer in the first 150 words, a summary list near
+  the top, question or answer headings, specific verifiable claims, schema present and
+  correctly typed, Open Graph matching the page, and meta descriptions not duplicated.
+- Level 3 (earned presence) is a guided self-assessment. It cannot be crawled.
+
+### 2.12 Site audit (SEO Audit SOP)
+
+- Checks: 404s with their linking pages, missing titles, missing meta, broken or
+  redirected internal links, LCP above 2.5 seconds, cannibalisation.
+- Severity: Critical (blocks indexing or causes 404s), High (affects rankings),
+  Medium (affects CTR or experience).
+- Plan: Week 1 Critical, Week 2 High, Week 3 Core Web Vitals, Week 4 recrawl and resubmit
+  the sitemap.
+- Never recommend removing a page without a 301 redirect.
+- Output: the SEO Audit Action Memo.
+
+---
+
+## 3. Locked product and technical decisions
+
+| Area | Decision |
+|---|---|
+| Location | The tool lives on forgexd.co.za. Free tool: /tools/free-on-page-seo-audit-tool |
+| Hosting | xCloud (Node, PM2 process `lovable-forgexd.co.za`). No Supabase |
+| Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |
+| Payments | Stripe and PayPal, priced in USD |
+| Data sources | Search Console API and PageSpeed Insights API (free). DataForSEO pay as you go only on tiers whose price covers it |
+| Not built | Domain age, DNS lookup and mobile friendliness checks |
+| AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated |
+| Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise. Exact tier prices are still open (section 6) |
+| Widget | Credit line lives only in the host page snippet. The frame never prints its own. A confirmed missing, hidden or nofollow credit link stops the tool immediately, with no grace period. Pages the server cannot read are never blocked |
+| Free tool | Ungated, with no account needed (Authority SEO Framework: "Ungate your resources") |
+| Strategy work | The Digital Business Strategy Framework is consulting, not a tool feature. The tool hands off to it when results show a business problem rather than an SEO one |
+
+---
+
+## 4. Method to feature map
+
+| Method | Feature | Data | Running cost |
+|---|---|---|---|
+| Content Production SOP + Checklist | Free on-page audit (live) | Pasted content, file or URL | None |
+| SOP-001 | Visibility Gap report | Search Console | Free |
+| SOP-003 | CTR Optimization workflow and log, 28-day check | Search Console + fetcher | Free |
+| Keyword Mapping Playbook | Cannibalisation finder | Search Console | Free |
+| SEO Audit SOP | Site crawl + SEO Audit Action Memo | Crawler + PageSpeed API | Server load |
+| Topical Authority Playbook | Cluster architecture audit | Crawler | Server load |
+| GEO Framework | Citation Readiness score | Fetcher + questionnaire | None |
+| Competitor Keyword Matrix | Gap type classification | DataForSEO | Paid per lookup |
+| SOP-002 | Gap tracker feeding the content calendar | Manual entry first | None |
+
+Each paid feature carries its method's name in the interface and links to the playbook
+behind it. The named methods are the product's proof (GEO Framework, Level 2: proprietary proof).
+
+---
+
+## 5. How the work is done
+
+### 5.1 Code and repo
+
+- Work through GitHub: pull from `NdumisoPhelembae/forge-xd-spark`, push to `main`.
+- Never force push, rebase, amend or squash pushed commits. The repo syncs with Lovable.
+- Commit as `NdumisoPhelembae <82335263+NdumisoPhelembae@users.noreply.github.com>`.
+- Run lint, typecheck and tests before every push.
+- Hand-edit `src/routeTree.gen.ts` when adding or renaming routes.
+- Check a change in a real browser (desktop and mobile widths) before calling it done.
+
+### 5.2 Writing and design
+
+- No hyphens or em dashes in any user-facing copy. URLs and code are fine.
+- When Ndumiso supplies copy, use his exact words.
+- No AI lingo (delve, leverage, unlock, game changer, cutting edge, seamlessly, robust).
+- Brand: body text 18px, labels 12px, headings in a single colour.
+- Background images and patterns sit behind content as backgrounds. They never take a
+  column or space in the layout.
+- Put a feature where its user needs it (for example the embed code under the tool),
+  not in a new standalone section.
+- Before inventing a pattern, check how it was already done on GhostTraders or the
+  existing site and match it.
+
+### 5.3 Lessons already learned
+
+| Mistake | Rule that came out of it |
+|---|---|
+| CTA image added as a column, pushing text to the centre | Backgrounds stay backgrounds. When asked to remove something, remove it entirely |
+| Embed code given its own big section with unwrapped code | Keep features in context. Wrap code blocks |
+| Two "Powered by ForgeXD" lines from a fallback in the frame | One source of truth for anything shown once |
+| "Open the full tool" link sending widget users away | Never add a CTA that takes users away from something they already have |
+| Called document differences contradictions without checking context | Run the check in section 1.2 first |
+
+---
+
+## 6. Open decisions (not locked)
+
+These were proposed and still need Ndumiso's yes before they are built:
+
+1. **Tier names, prices and contents.** Proposed: Starter about $19, Pro about $49,
+   Agency $149 to $199, Enterprise custom.
+2. **Branded and non-branded split.** Proposed: separate branded queries before Visibility
+   Gap scoring, because branded CTR runs far higher at the same position.
+3. **Missed clicks as ad spend.** Proposed: show missed clicks as their monthly Google Ads
+   cost, using a CPC the user enters (DataForSEO CPC on higher tiers).
+4. **Free Visibility Gap Calculator.** Proposed: CSV upload of a Search Console export,
+   SOP-001 run in the browser, no account. It leads into Pro's live version.
+5. **Dashboard principle.** Proposed: KPI cards first (missed clicks, ad value, keywords
+   to fix), then filters by page and date, then rolled-up charts. It's built for leaders
+   making decisions, not analysts reading tables.
+6. **Free tool additions.** Proposed: add GEO citation structure checks to the free audit.
+
+When one is decided, move it into sections 2 to 4 and delete it here.

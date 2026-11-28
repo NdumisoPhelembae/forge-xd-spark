@@ -13,3 +13,4 @@
 
 - Use the uploaded ForgeXD signature artwork and logo as CDN-backed brand assets because they are the authoritative visual identity.
 - Keep the home page as a focused agency overview, with dedicated service routes for detailed offers, because each service needs room for useful decision-making content.
+- Read `docs/seo-tool-build-guide.md` before working on the SEO audit tool (free or paid). It records the source order, locked method rules, product decisions and working conventions.
