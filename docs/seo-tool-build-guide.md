@@ -303,6 +303,7 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 - No hyphens or em dashes in any user-facing copy. URLs and code are fine.
 - When Ndumiso supplies copy, use his exact words.
+- Never name service providers (hosting, payments, data, email, analytics) in public copy or legal pages. Describe them by what they do. Google is the exception where users connect it directly. Contact email: hello@forgexd.co.za.
 - No AI lingo (delve, leverage, unlock, game changer, cutting edge, seamlessly, robust).
 - Brand: body text 18px, labels 12px, headings in a single colour.
 - Background images and patterns sit behind content as backgrounds. They never take a
