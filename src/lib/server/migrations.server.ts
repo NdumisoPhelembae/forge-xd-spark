@@ -103,6 +103,31 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "004_billing",
+    statements: [
+      "ALTER TABLE users ADD COLUMN stripe_customer_id VARCHAR(64) NULL, ADD KEY users_stripe_customer (stripe_customer_id)",
+      `CREATE TABLE IF NOT EXISTS subscriptions (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        provider VARCHAR(20) NOT NULL,
+        subscription_id VARCHAR(64) NOT NULL,
+        customer_id VARCHAR(64) NULL,
+        plan VARCHAR(20) NOT NULL,
+        billing_interval VARCHAR(10) NOT NULL,
+        status VARCHAR(30) NOT NULL,
+        current_period_end DATETIME NULL,
+        cancel_at_period_end TINYINT(1) NOT NULL DEFAULT 0,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY subscriptions_subscription (subscription_id),
+        CONSTRAINT subscriptions_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS billing_events (
+        id VARCHAR(80) NOT NULL PRIMARY KEY,
+        type VARCHAR(80) NOT NULL,
+        received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

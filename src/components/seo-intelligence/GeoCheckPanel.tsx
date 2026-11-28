@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Loader2, Search } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { saveGeo, startGeo } from "../../lib/geo";
@@ -116,9 +116,11 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
 export function GeoCheckPanel({
   latest,
   usage,
+  onUpgrade,
 }: {
   latest: StoredGeoCheck | null;
   usage: GeoUsage;
+  onUpgrade: () => void;
 }) {
   const router = useRouter();
   const id = useId();
@@ -181,13 +183,13 @@ export function GeoCheckPanel({
             Your checks reset on the 1st of next month. Starter includes 20 GEO checks a month, plus
             live Search Console data and the CTR Optimization log.
           </p>
-          <Link
-            to="/seo-intelligence"
-            hash="plans"
+          <button
+            type="button"
+            onClick={onUpgrade}
             className="mt-5 inline-flex items-center bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
           >
             See Starter
-          </Link>
+          </button>
         </div>
       ) : (
         <form onSubmit={submit} className="mt-8" noValidate>

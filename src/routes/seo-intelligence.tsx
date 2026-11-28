@@ -1,3 +1,4 @@
+import { PLAN_FEATURES } from "../lib/plans";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, Check } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
@@ -127,27 +128,14 @@ const PLANS: Plan[] = [
     job: "See the gap",
     monthly: 0,
     yearly: null,
-    features: [
-      "1 site",
-      "Visibility Gap from a CSV upload, unlimited runs",
-      "Branded split and missed clicks as ad spend",
-      "2 GEO page checks a month",
-      "Latest report kept",
-    ],
+    features: PLAN_FEATURES.free,
   },
   {
     name: "Starter",
     job: "Fix the gap",
     monthly: 19,
     yearly: 190,
-    features: [
-      "1 site",
-      "Live Search Console connection, refreshed weekly",
-      "CTR Optimization log with 28 day check",
-      "Cannibalisation finder",
-      "20 GEO page checks a month",
-      "12 months history, PDF and CSV export",
-    ],
+    features: PLAN_FEATURES.starter,
   },
   {
     name: "Pro",
@@ -155,39 +143,21 @@ const PLANS: Plan[] = [
     monthly: 49,
     yearly: 490,
     featured: true,
-    features: [
-      "Up to 3 sites",
-      "Everything in Starter",
-      "Site audit: 500 pages per crawl, 4 crawls a month",
-      "Cluster audit and full Citation Readiness score",
-      "Content gap tracker and calendar",
-      "Competitor Keyword Matrix: 50 keywords",
-    ],
+    features: PLAN_FEATURES.pro,
   },
   {
     name: "Agency",
     job: "Run it for clients",
     monthly: 179,
     yearly: 1790,
-    features: [
-      "15 sites",
-      "Everything in Pro, on every site",
-      "1,000 competitor keywords, 3 competitors per site",
-      "White label PDF reports",
-      "3 team seats and 15 client seats",
-      "16 months history",
-    ],
+    features: PLAN_FEATURES.agency,
   },
   {
     name: "Enterprise",
     job: "Custom",
     monthly: null,
     yearly: null,
-    features: [
-      "More sites and larger crawls",
-      "Daily tracking and deeper results",
-      "Terms to suit your organisation",
-    ],
+    features: PLAN_FEATURES.enterprise,
   },
 ];
 

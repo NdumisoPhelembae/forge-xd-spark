@@ -3,11 +3,13 @@ import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from 
 import { useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
+import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
 import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
 import { getAppSession, type AppSession } from "../lib/app-session";
 import { usd } from "../lib/gap-format";
 import { getGapReport } from "../lib/gap-report";
+import { getBillingState, type BillingState } from "../lib/billing";
 import { getGeoState } from "../lib/geo";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/app")({
   validateSearch: (search: Record<string, unknown>) => ({
     error: typeof search["error"] === "string" ? search["error"] : undefined,
     connected: typeof search["connected"] === "string" ? search["connected"] : undefined,
+    billing: typeof search["billing"] === "string" ? search["billing"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -30,9 +33,15 @@ export const Route = createFileRoute("/app")({
   }),
   loader: async () => {
     const session = await getAppSession();
-    if (session.status !== "signed-in") return { session, report: null, geo: null };
-    const [report, geo] = await Promise.all([getGapReport(), getGeoState()]);
-    return { session, report, geo };
+    if (session.status !== "signed-in") {
+      return { session, report: null, geo: null, billing: null };
+    }
+    const [report, geo, billing] = await Promise.all([
+      getGapReport(),
+      getGeoState(),
+      getBillingState(),
+    ]);
+    return { session, report, geo, billing };
   },
   component: AppPage,
 });
@@ -46,14 +55,23 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo } = Route.useLoaderData() as {
+  const { session, report, geo, billing } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
     geo: GeoState | null;
+    billing: BillingState | null;
   };
-  const { error } = Route.useSearch();
+  const { error, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
-    return <Dashboard user={session.user} report={report} geo={geo} />;
+    return (
+      <Dashboard
+        user={session.user}
+        report={report}
+        geo={geo}
+        billing={billing}
+        billingNotice={billingNotice}
+      />
+    );
   return <SignIn unavailable={session.status === "unavailable"} error={error} />;
 }
 
@@ -185,29 +203,36 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo";
+type Tab = "gap" | "geo" | "billing";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "geo", label: "GEO page check" },
+  { id: "billing", label: "Plan and billing" },
 ];
 
 function Dashboard({
   user,
   report,
   geo,
+  billing,
+  billingNotice,
 }: {
   user: AppUser;
   report: StoredGapReport | null;
   geo: GeoState | null;
+  billing: BillingState | null;
+  billingNotice: string | undefined;
 }) {
   const plan = planFor(user.plan);
-  const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && window.location.hash === "#geo" ? "geo" : "gap",
-  );
+  const [tab, setTab] = useState<Tab>(() => {
+    if (billingNotice) return "billing";
+    const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
+    return hash === "geo" || hash === "billing" ? hash : "gap";
+  });
   function openTab(next: Tab) {
     setTab(next);
-    window.history.replaceState(null, "", next === "geo" ? "#geo" : window.location.pathname);
+    window.history.replaceState(null, "", next === "gap" ? "/app" : `/app#${next}`);
   }
   const [uploading, setUploading] = useState(false);
   const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
@@ -261,7 +286,6 @@ function Dashboard({
           Welcome, {firstName}
         </h1>
         <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
-
         <div
           role="tablist"
           aria-label="Tools"
@@ -283,10 +307,17 @@ function Dashboard({
               {t.label}
             </button>
           ))}
-        </div>
-
-        {tab === "geo" && geo && <GeoCheckPanel latest={geo.latest} usage={geo.usage} />}
-
+        </div>{" "}
+        {tab === "geo" && geo && (
+          <GeoCheckPanel
+            latest={geo.latest}
+            usage={geo.usage}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
+        {tab === "billing" && billing && (
+          <BillingPanel plan={user.plan} billing={billing} notice={billingNotice} />
+        )}
         {tab === "gap" && (
           <>
             <section
@@ -384,14 +415,14 @@ function Dashboard({
                       {item}
                     </li>
                   ))}
-                </ul>
-                <Link
-                  to="/seo-intelligence"
-                  hash="plans"
+                </ul>{" "}
+                <button
+                  type="button"
+                  onClick={() => openTab("billing")}
                   className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
                 >
-                  Compare plans
-                </Link>
+                  {plan.id === "free" ? "Compare plans and upgrade" : "Plan and billing"}
+                </button>
               </section>
             </div>
 

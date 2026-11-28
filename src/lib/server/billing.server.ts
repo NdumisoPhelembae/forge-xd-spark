@@ -1,0 +1,388 @@
+// Stripe billing for SEO Intelligence: checkout, the customer portal and the
+// webhook that keeps each user's plan in step with their subscription.
+// Talks to the Stripe API directly (no SDK). Server only.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { exec, first } from "./db.server";
+import { PLANS, isPlanId, type PlanId } from "../plans";
+
+export type Interval = "month" | "year";
+export type PaidPlan = "starter" | "pro" | "agency";
+
+export const PAID_PLANS: PaidPlan[] = ["starter", "pro", "agency"];
+const API = "https://api.stripe.com/v1";
+
+export class BillingError extends Error {}
+
+export function stripeConfigured(): boolean {
+  return Boolean(process.env["STRIPE_SECRET_KEY"]?.trim());
+}
+
+export function stripeMode(): "test" | "live" | null {
+  const key = process.env["STRIPE_SECRET_KEY"]?.trim() ?? "";
+  if (key.startsWith("sk_test_") || key.startsWith("rk_test_")) return "test";
+  if (key.startsWith("sk_live_") || key.startsWith("rk_live_")) return "live";
+  return null;
+}
+
+export function isPaidPlan(value: unknown): value is PaidPlan {
+  return typeof value === "string" && (PAID_PLANS as string[]).includes(value);
+}
+
+/** Stripe expects form encoding with bracketed keys for nested values. */
+export function formEncode(data: Record<string, unknown>, prefix = ""): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined || value === null) continue;
+    const name = prefix ? `${prefix}[${key}]` : key;
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => {
+        if (item && typeof item === "object") {
+          parts.push(formEncode(item as Record<string, unknown>, `${name}[${i}]`));
+        } else
+          parts.push(`${encodeURIComponent(`${name}[${i}]`)}=${encodeURIComponent(String(item))}`);
+      });
+    } else if (typeof value === "object") {
+      parts.push(formEncode(value as Record<string, unknown>, name));
+    } else {
+      parts.push(`${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`);
+    }
+  }
+  return parts.filter(Boolean).join("&");
+}
+
+type StripeObject = Record<string, unknown>;
+
+export async function stripe(
+  method: "GET" | "POST",
+  path: string,
+  data?: Record<string, unknown>,
+  idempotencyKey?: string,
+): Promise<StripeObject> {
+  const key = process.env["STRIPE_SECRET_KEY"]?.trim();
+  if (!key) throw new BillingError("Payments are not set up yet.");
+  const body = data ? formEncode(data) : "";
+  const url = method === "GET" && body ? `${API}${path}?${body}` : `${API}${path}`;
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${key}`,
+    "stripe-version": "2024-06-20",
+  };
+  if (method === "POST") headers["content-type"] = "application/x-www-form-urlencoded";
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+  const response = await fetch(url, {
+    method,
+    headers,
+    ...(method === "POST" ? { body } : {}),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const json = (await response.json().catch(() => ({}))) as StripeObject;
+  if (!response.ok) {
+    const error = (json["error"] ?? {}) as Record<string, unknown>;
+    console.error("Stripe error:", response.status, error["type"], error["message"]);
+    throw new BillingError("The payment service could not be reached. Please try again.");
+  }
+  return json;
+}
+
+// ---------------------------------------------------------------------------
+// Prices. Each plan and interval has one Stripe price, found by its lookup
+// key and created the first time it is needed, so nothing is set up by hand
+// in the Stripe dashboard. Changing a price in plans.ts creates a new one.
+
+export function lookupKey(plan: PaidPlan, interval: Interval): string {
+  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
+  return `seo_intelligence_${plan}_${interval}_usd_${amount}`;
+}
+
+export function planFromLookupKey(key: unknown): { plan: PaidPlan; interval: Interval } | null {
+  if (typeof key !== "string") return null;
+  const match = key.match(/^seo_intelligence_(starter|pro|agency)_(month|year)_usd_\d+$/);
+  return match ? { plan: match[1] as PaidPlan, interval: match[2] as Interval } : null;
+}
+
+const priceCache = new Map<string, string>();
+
+export async function priceFor(plan: PaidPlan, interval: Interval): Promise<string> {
+  const key = lookupKey(plan, interval);
+  const cached = priceCache.get(key);
+  if (cached) return cached;
+  const found = await stripe("GET", "/prices", { "lookup_keys[]": key, active: "true", limit: 1 });
+  const existing = (found["data"] as StripeObject[] | undefined)?.[0];
+  let id = typeof existing?.["id"] === "string" ? existing["id"] : null;
+  if (!id) {
+    const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
+    if (!amount) throw new BillingError("That plan cannot be bought online.");
+    const created = await stripe(
+      "POST",
+      "/prices",
+      {
+        currency: "usd",
+        unit_amount: Math.round(amount * 100),
+        recurring: { interval },
+        lookup_key: key,
+        product_data: { name: `ForgeXD SEO Intelligence ${PLANS[plan].name}` },
+        metadata: { plan, interval },
+      },
+      `price-${key}`,
+    );
+    id = String(created["id"]);
+  }
+  priceCache.set(key, id);
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// Customers, checkout and the portal
+
+type BillingRow = {
+  stripe_customer_id: string | null;
+  email: string;
+  name: string | null;
+};
+
+async function customerFor(userId: number): Promise<string> {
+  const row = await first<BillingRow>(
+    "SELECT stripe_customer_id, email, name FROM users WHERE id = ?",
+    [userId],
+  );
+  if (!row) throw new BillingError("Please sign in again.");
+  if (row.stripe_customer_id) return row.stripe_customer_id;
+  const customer = await stripe(
+    "POST",
+    "/customers",
+    { email: row.email, name: row.name ?? undefined, metadata: { user_id: userId } },
+    `customer-${userId}`,
+  );
+  const id = String(customer["id"]);
+  await exec(
+    "UPDATE users SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL",
+    [id, userId],
+  );
+  return id;
+}
+
+export async function createCheckout(
+  userId: number,
+  plan: PaidPlan,
+  interval: Interval,
+  appUrl: string,
+): Promise<string> {
+  const current = await subscriptionFor(userId);
+  if (current && ACTIVE.has(current.status)) {
+    // Already subscribed: change the existing subscription, so nobody pays twice.
+    await changePlan(userId, plan, interval);
+    return `${appUrl}/app?billing=changed#billing`;
+  }
+  const customer = await customerFor(userId);
+  const session = await stripe("POST", "/checkout/sessions", {
+    mode: "subscription",
+    customer,
+    client_reference_id: String(userId),
+    line_items: [{ price: await priceFor(plan, interval), quantity: 1 }],
+    allow_promotion_codes: "true",
+    success_url: `${appUrl}/app?billing=success#billing`,
+    cancel_url: `${appUrl}/app?billing=cancelled#billing`,
+    subscription_data: { metadata: { user_id: userId, plan, interval } },
+    metadata: { user_id: userId, plan, interval },
+  });
+  const url = session["url"];
+  if (typeof url !== "string") throw new BillingError("Checkout could not be started.");
+  return url;
+}
+
+/**
+ * Moves an existing subscription to another plan or billing period. The
+ * difference is charged (or credited) straight away, and if the card fails
+ * nothing changes.
+ */
+export async function changePlan(
+  userId: number,
+  plan: PaidPlan,
+  interval: Interval,
+): Promise<void> {
+  const row = await first<{ subscription_id: string }>(
+    "SELECT subscription_id FROM subscriptions WHERE user_id = ? AND provider = 'stripe'",
+    [userId],
+  );
+  if (!row) throw new BillingError("No subscription was found to change.");
+  const sub = await stripe("GET", `/subscriptions/${row.subscription_id}`);
+  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const itemId = items[0]?.["id"];
+  if (typeof itemId !== "string") throw new BillingError("That subscription cannot be changed.");
+  const updated = await stripe("POST", `/subscriptions/${row.subscription_id}`, {
+    items: [{ id: itemId, price: await priceFor(plan, interval) }],
+    proration_behavior: "always_invoice",
+    payment_behavior: "error_if_incomplete",
+    cancel_at_period_end: "false",
+    metadata: { user_id: userId, plan, interval },
+  });
+  await applySubscription(updated);
+}
+
+export async function createPortal(userId: number, appUrl: string): Promise<string> {
+  const customer = await customerFor(userId);
+  const session = await stripe("POST", "/billing_portal/sessions", {
+    customer,
+    return_url: `${appUrl}/app#billing`,
+  });
+  const url = session["url"];
+  if (typeof url !== "string") throw new BillingError("The billing page could not be opened.");
+  return url;
+}
+
+// ---------------------------------------------------------------------------
+// Subscriptions and plans
+
+/** Statuses where the paid plan applies. past_due keeps access while Stripe retries the card. */
+const ACTIVE = new Set(["active", "trialing", "past_due"]);
+
+export type SubscriptionInfo = {
+  plan: PlanId;
+  interval: Interval;
+  status: string;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+export async function subscriptionFor(userId: number): Promise<SubscriptionInfo | null> {
+  const row = await first<{
+    plan: string;
+    billing_interval: string;
+    status: string;
+    current_period_end: Date | string | null;
+    cancel_at_period_end: number;
+  }>(
+    `SELECT plan, billing_interval, status, current_period_end, cancel_at_period_end
+       FROM subscriptions WHERE user_id = ?`,
+    [userId],
+  );
+  if (!row) return null;
+  return {
+    plan: isPlanId(row.plan) ? row.plan : "free",
+    interval: row.billing_interval === "year" ? "year" : "month",
+    status: row.status,
+    currentPeriodEnd: row.current_period_end
+      ? new Date(row.current_period_end).toISOString()
+      : null,
+    cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+  };
+}
+
+/** Saves a Stripe subscription and sets the user's plan from it. */
+export async function applySubscription(sub: StripeObject): Promise<void> {
+  const metadata = (sub["metadata"] ?? {}) as Record<string, string>;
+  const customer = String(sub["customer"] ?? "");
+  let userId = Number(metadata["user_id"]);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    const row = await first<{ id: number }>("SELECT id FROM users WHERE stripe_customer_id = ?", [
+      customer,
+    ]);
+    userId = Number(row?.id);
+  }
+  if (!Number.isInteger(userId) || userId <= 0) {
+    console.error("Stripe subscription for an unknown customer:", customer);
+    return;
+  }
+  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const price = (items[0]?.["price"] ?? {}) as StripeObject;
+  const fromPrice = planFromLookupKey(price["lookup_key"]);
+  const interval: Interval =
+    fromPrice?.interval ??
+    ((price["recurring"] as StripeObject | undefined)?.["interval"] === "year" ? "year" : "month");
+  const plan: PlanId =
+    fromPrice?.plan ?? (isPaidPlan(metadata["plan"]) ? metadata["plan"] : "free");
+  const status = String(sub["status"] ?? "incomplete");
+  const periodEnd = Number(sub["current_period_end"] ?? items[0]?.["current_period_end"]);
+  const end = Number.isFinite(periodEnd) && periodEnd > 0 ? new Date(periodEnd * 1000) : null;
+
+  await exec(
+    `INSERT INTO subscriptions
+       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end)
+     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE provider = VALUES(provider), subscription_id = VALUES(subscription_id),
+       customer_id = VALUES(customer_id), plan = VALUES(plan), billing_interval = VALUES(billing_interval),
+       status = VALUES(status), current_period_end = VALUES(current_period_end),
+       cancel_at_period_end = VALUES(cancel_at_period_end)`,
+    [
+      userId,
+      String(sub["id"]),
+      customer,
+      plan,
+      interval,
+      status,
+      end,
+      sub["cancel_at_period_end"] ? 1 : 0,
+    ],
+  );
+  await exec("UPDATE users SET plan = ? WHERE id = ?", [
+    ACTIVE.has(status) ? plan : "free",
+    userId,
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Webhook
+
+/** Checks the Stripe-Signature header. Rejects anything older than 5 minutes. */
+export function verifySignature(
+  payload: string,
+  header: string | null,
+  secret: string,
+  now = Date.now(),
+): boolean {
+  if (!header || !secret) return false;
+  const parts = header.split(",").map((p) => p.split("=") as [string, string]);
+  const timestamp = Number(parts.find(([k]) => k === "t")?.[1]);
+  const signatures = parts.filter(([k]) => k === "v1").map(([, v]) => v);
+  if (!Number.isFinite(timestamp) || !signatures.length) return false;
+  if (Math.abs(now / 1000 - timestamp) > 300) return false;
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest();
+  return signatures.some((sig) => {
+    const given = Buffer.from(sig, "hex");
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+const HANDLED = new Set([
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+]);
+
+export async function handleWebhook(payload: string, signature: string | null): Promise<number> {
+  const secret = process.env["STRIPE_WEBHOOK_SECRET"]?.trim() ?? "";
+  if (!verifySignature(payload, signature, secret)) return 400;
+  const event = JSON.parse(payload) as StripeObject;
+  const type = String(event["type"] ?? "");
+  if (!HANDLED.has(type)) return 200;
+
+  // Each event is handled once, even when Stripe sends it again.
+  const seen = await exec("INSERT IGNORE INTO billing_events (id, type) VALUES (?, ?)", [
+    String(event["id"]),
+    type,
+  ]);
+  if (seen.affectedRows === 0) return 200;
+
+  try {
+    const object = ((event["data"] as StripeObject | undefined)?.["object"] ?? {}) as StripeObject;
+    if (type === "checkout.session.completed") {
+      const subscriptionId = object["subscription"];
+      if (typeof subscriptionId === "string") {
+        // Read the subscription fresh, so the newest state always wins.
+        await applySubscription(await stripe("GET", `/subscriptions/${subscriptionId}`));
+      }
+    } else {
+      const fresh =
+        type === "customer.subscription.deleted"
+          ? object
+          : await stripe("GET", `/subscriptions/${String(object["id"])}`);
+      await applySubscription(fresh);
+    }
+    return 200;
+  } catch (error) {
+    // Let Stripe retry later.
+    await exec("DELETE FROM billing_events WHERE id = ?", [String(event["id"])]);
+    console.error("Stripe webhook failed:", error);
+    return 500;
+  }
+}

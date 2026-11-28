@@ -18,6 +18,7 @@ const routes = await import("./app-routes.server");
 const plans = await import("../plans");
 const reportsModule = await import("./reports.server");
 const geoModule = await import("./geo.server");
+const billing = await import("./billing.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -346,5 +347,83 @@ describe("GEO page checks", { skip: !hasDb }, () => {
       [userId],
     );
     assert.equal(Number(count?.n), 1);
+  });
+});
+
+describe("billing helpers", () => {
+  it("form encodes nested Stripe parameters", () => {
+    assert.equal(
+      billing.formEncode({ a: 1, line_items: [{ price: "p_1", quantity: 1 }], m: { k: "v w" } }),
+      "a=1&line_items%5B0%5D%5Bprice%5D=p_1&line_items%5B0%5D%5Bquantity%5D=1&m%5Bk%5D=v%20w",
+    );
+  });
+  it("round trips plan lookup keys and reflects the price", () => {
+    const key = billing.lookupKey("pro", "year");
+    assert.equal(key, "seo_intelligence_pro_year_usd_490");
+    assert.deepEqual(billing.planFromLookupKey(key), { plan: "pro", interval: "year" });
+    assert.equal(billing.planFromLookupKey("something_else"), null);
+  });
+  it("verifies Stripe signatures and rejects old or forged ones", async () => {
+    const { createHmac } = await import("node:crypto");
+    const secret = "whsec_test";
+    const payload = '{"id":"evt_1"}';
+    const t = Math.floor(Date.now() / 1000);
+    const sig = createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex");
+    assert.equal(billing.verifySignature(payload, `t=${t},v1=${sig}`, secret), true);
+    assert.equal(billing.verifySignature(payload + " ", `t=${t},v1=${sig}`, secret), false);
+    assert.equal(billing.verifySignature(payload, `t=${t - 600},v1=${sig}`, secret), false);
+    assert.equal(billing.verifySignature(payload, null, secret), false);
+  });
+});
+
+describe("subscriptions", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("sets the plan from a subscription, and drops to Free when it is deleted", async () => {
+    const { createHmac } = await import("node:crypto");
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "S" });
+    const subscription = (status: string) => ({
+      id: `sub_${sub}`,
+      customer: `cus_${sub}`,
+      status,
+      cancel_at_period_end: false,
+      current_period_end: 1_800_000_000,
+      metadata: { user_id: String(userId) },
+      items: { data: [{ price: { lookup_key: billing.lookupKey("starter", "month") } }] },
+    });
+    await billing.applySubscription(subscription("active"));
+    assert.equal(
+      (await accounts.userForSession(await accounts.createSession(userId)))?.plan,
+      "starter",
+    );
+    const info = await billing.subscriptionFor(userId);
+    assert.equal(info?.plan, "starter");
+    assert.equal(info?.interval, "month");
+
+    await billing.applySubscription(subscription("past_due"));
+    assert.equal(
+      (await accounts.userForSession(await accounts.createSession(userId)))?.plan,
+      "starter",
+    );
+
+    process.env["STRIPE_WEBHOOK_SECRET"] = "whsec_test";
+    const event = JSON.stringify({
+      id: `evt_${sub}`,
+      type: "customer.subscription.deleted",
+      data: { object: subscription("canceled") },
+    });
+    const t = Math.floor(Date.now() / 1000);
+    const sig = createHmac("sha256", "whsec_test").update(`${t}.${event}`).digest("hex");
+    assert.equal(await billing.handleWebhook(event, `t=${t},v1=${sig}`), 200);
+    assert.equal(await billing.handleWebhook(event, `t=${t},v1=${sig}`), 200);
+    assert.equal(await billing.handleWebhook(event, `t=${t},v1=bad`), 400);
+    assert.equal(
+      (await accounts.userForSession(await accounts.createSession(userId)))?.plan,
+      "free",
+    );
+    assert.equal((await billing.subscriptionFor(userId))?.status, "canceled");
   });
 });

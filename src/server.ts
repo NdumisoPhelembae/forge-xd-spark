@@ -91,9 +91,14 @@ export default {
       return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
     }
 
-    // SEO Intelligence: Google sign in, sign out and the health check.
+    // SEO Intelligence: Google sign in, sign out, billing and the health check.
     const pathname = new URL(request.url).pathname;
-    if (pathname.startsWith("/app/auth/") || pathname === "/api/health") {
+    if (
+      pathname.startsWith("/app/auth/") ||
+      pathname.startsWith("/app/billing/") ||
+      pathname.startsWith("/api/billing/") ||
+      pathname === "/api/health"
+    ) {
       try {
         const { handleAppRoute } = await import("./lib/server/app-routes.server");
         const response = await handleAppRoute(request);

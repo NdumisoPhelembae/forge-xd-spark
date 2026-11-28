@@ -185,3 +185,43 @@ export function geoAllowance(plan: Plan): number {
     ? Number.POSITIVE_INFINITY
     : plan.limits.geoChecksPerMonth;
 }
+
+/** Plan features as shown to people, on the landing page and in /app. */
+export const PLAN_FEATURES: Record<PlanId, string[]> = {
+  free: [
+    "1 site",
+    "Visibility Gap from a CSV upload, unlimited runs",
+    "Branded split and missed clicks as ad spend",
+    "2 GEO page checks a month",
+    "Latest report kept",
+  ],
+  starter: [
+    "1 site",
+    "Live Search Console connection, refreshed weekly",
+    "CTR Optimization log with 28 day check",
+    "Cannibalisation finder",
+    "20 GEO page checks a month",
+    "12 months history, PDF and CSV export",
+  ],
+  pro: [
+    "Up to 3 sites",
+    "Everything in Starter",
+    "Site audit: 500 pages per crawl, 4 crawls a month",
+    "Cluster audit and full Citation Readiness score",
+    "Content gap tracker and calendar",
+    "Competitor Keyword Matrix: 50 keywords",
+  ],
+  agency: [
+    "15 sites",
+    "Everything in Pro, on every site",
+    "1,000 competitor keywords, 3 competitors per site",
+    "White label PDF reports",
+    "3 team seats and 15 client seats",
+    "16 months history",
+  ],
+  enterprise: [
+    "More sites and larger crawls",
+    "Daily tracking and deeper results",
+    "Terms to suit your organisation",
+  ],
+};
