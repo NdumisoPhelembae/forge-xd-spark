@@ -50,6 +50,12 @@ describe("analyseGeo", () => {
     assert.equal(byId(result, "schema").rating, "weak");
     assert.equal(byId(result, "open-graph").rating, "weak");
     assert.equal(byId(result, "question-headings").rating, "weak");
+    assert.deepEqual(byId(result, "question-headings").examples?.items, ["Excellence"]);
+    assert.deepEqual(byId(result, "meta-description").examples?.items, ["Welcome to our site"]);
+    assert.equal(
+      cleanGeoResult(JSON.parse(JSON.stringify(result)))?.groups[0]?.checks[3]?.examples?.label,
+      "Current description",
+    );
     assert.equal(byId(result, "answer-first").rating, "weak");
     assert.equal(byId(result, "summary-list").rating, "weak");
     assert.equal(result.rating, "weak");
@@ -61,6 +67,20 @@ describe("analyseGeo", () => {
     const result = analyseGeo(doc(html), "https://example.com/x");
     assert.equal(byId(result, "summary-list").rating, "weak");
     assert.match(byId(result, "schema").found, /JSON errors/);
+  });
+
+  it("points to the figures that have no source", () => {
+    const html = STRONG.replace("According to our risk study, traders", "Traders").replace(
+      "our data from 1,200 student accounts showed",
+      "about 1,200 accounts showed",
+    );
+    const check = byId(
+      analyseGeo(doc(html), "https://ghosttraders.co/lot-size"),
+      "specific-claims",
+    );
+    assert.equal(check.rating, "developing");
+    assert.equal(check.examples?.label, "Figures with no source yet");
+    assert.ok(check.examples?.items.some((t) => t.includes("$0.10 per pip")));
   });
 
   it("marks og:url pointing elsewhere", () => {

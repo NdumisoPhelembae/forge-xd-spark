@@ -11,6 +11,8 @@ export type GeoCheckItem = {
   rating: Rating;
   found: string;
   fix: string | null;
+  /** The exact places on the page the check refers to, shown under the fix. */
+  examples?: { label: string; items: string[]; more: number } | undefined;
 };
 
 export type GeoGroup = { id: "level1" | "level2"; label: string; checks: GeoCheckItem[] };
@@ -23,6 +25,25 @@ export type GeoResult = {
   groups: GeoGroup[];
   words: number;
 };
+
+const MAX_EXAMPLES = 6;
+
+function cut(text: string, max = 220): string {
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+/** Attaches evidence to a check that is not Strong. */
+function withExamples(item: GeoCheckItem, label: string, list: string[]): GeoCheckItem {
+  if (item.rating === "strong" || !list.length) return item;
+  return {
+    ...item,
+    examples: {
+      label,
+      items: list.slice(0, MAX_EXAMPLES).map((t) => cut(t)),
+      more: Math.max(0, list.length - MAX_EXAMPLES),
+    },
+  };
+}
 
 const POINTS: Record<Rating, number> = { weak: 0, developing: 1, strong: 2 };
 
@@ -130,6 +151,9 @@ function answerFirst(blocks: ReturnType<typeof blockList>, h1: string): GeoCheck
     id: "answer-first",
     label: "Answer in the first 150 words",
   };
+  const openingLines = sentences(first150).slice(0, 2);
+  const show = (item: GeoCheckItem) =>
+    withExamples(item, "Your opening", openingLines.length ? [openingLines.join(" ")] : []);
   if (words(first150).length < 40) {
     return {
       ...base,
@@ -148,19 +172,19 @@ function answerFirst(blocks: ReturnType<typeof blockList>, h1: string): GeoCheck
     };
   }
   if (overlap(first150, h1) > 0) {
-    return {
+    return show({
       ...base,
       rating: "developing",
       found: "The opening mentions the topic but does not state a clear answer or definition.",
       fix: "Make the first or second sentence a plain answer: what it is, or what the reader will get.",
-    };
+    });
   }
-  return {
+  return show({
     ...base,
     rating: "weak",
     found: "The first 150 words do not mention the page's main topic.",
     fix: "Move the direct answer to the top. AI tools often quote the opening section.",
-  };
+  });
 }
 
 function summaryList(root: Element, total: number): GeoCheckItem {
@@ -181,12 +205,21 @@ function summaryList(root: Element, total: number): GeoCheckItem {
     };
   }
   if (lists.length) {
-    return {
-      ...base,
-      rating: "developing",
-      found: "The page has lists, but none in the first third.",
-      fix: "Add a short bulleted summary of the key points near the top. Many AI citations come from the first third of a page.",
-    };
+    const where = lists.map((list, i) => {
+      const first = clean(list.querySelector("li")?.textContent);
+      const down = total > 0 ? Math.round(((offsets[i] ?? total) / total) * 100) : 0;
+      return `About ${down}% down the page, starting "${cut(first, 90)}"`;
+    });
+    return withExamples(
+      {
+        ...base,
+        rating: "developing",
+        found: "The page has lists, but none in the first third.",
+        fix: "Add a short bulleted summary of the key points near the top. Many AI citations come from the first third of a page.",
+      },
+      "Lists found",
+      where,
+    );
   }
   return {
     ...base,
@@ -209,47 +242,60 @@ function questionHeadings(root: Element): GeoCheckItem {
       fix: 'Break the page into sections with headings like "What is X" and "How to do X".',
     };
   }
-  const asking = headings.filter(
-    (h) => h.endsWith("?") || QUESTION.test(h) || /^how to\b/i.test(h),
-  );
+  const isAsking = (h: string) => h.endsWith("?") || QUESTION.test(h) || /^how to\b/i.test(h);
+  const asking = headings.filter(isAsking);
+  const rewrite = headings.filter((h) => !isAsking(h));
   const share = asking.length / headings.length;
   const found = `${asking.length} of ${headings.length} headings are questions or direct answers.`;
   if (asking.length >= 2 && share >= 0.4) return { ...base, rating: "strong", found, fix: null };
   if (asking.length >= 1) {
-    return {
-      ...base,
-      rating: "developing",
-      found,
-      fix: "Rewrite more headings as the questions your readers ask. They are easier for AI tools to cite than creative headings.",
-    };
+    return withExamples(
+      {
+        ...base,
+        rating: "developing",
+        found,
+        fix: "Rewrite more headings as the questions your readers ask. They are easier for AI tools to cite than creative headings.",
+      },
+      "Headings to rewrite",
+      rewrite,
+    );
   }
-  return {
-    ...base,
-    rating: "weak",
-    found,
-    fix: 'Rewrite headings as questions or direct answers, for example "What is X" or "How to do X".',
-  };
+  return withExamples(
+    {
+      ...base,
+      rating: "weak",
+      found,
+      fix: 'Rewrite headings as questions or direct answers, for example "What is X" or "How to do X".',
+    },
+    "Headings to rewrite",
+    rewrite,
+  );
 }
 
-function specificClaims(text: string): GeoCheckItem {
-  const base = { id: "specific-claims", label: "Specific, verifiable claims" };
-  const all = sentences(text);
+function specificClaims(paragraphs: string[]): GeoCheckItem {
+  const base = { id: "specific-claims", label: "Specific, verifiable claims" }; // Split each block on its own so list items never merge with the next paragraph.
+  const all = paragraphs.flatMap((p) => sentences(p));
   const specific = all.filter((s) => FIGURE.test(s));
   const attributed = all.filter((s) => ATTRIBUTED.test(s));
+  const unsourced = specific.filter((s) => !ATTRIBUTED.test(s));
   const found = `${specific.length} sentence${specific.length === 1 ? "" : "s"} with specific figures, ${attributed.length} with a named source or evidence.`;
   if (specific.length >= 5 && attributed.length >= 1) {
     return { ...base, rating: "strong", found, fix: null };
   }
   if (specific.length >= 2) {
-    return {
-      ...base,
-      rating: "developing",
-      found,
-      fix:
-        attributed.length === 0
-          ? "Say where your figures come from: your own data, a named study or a real outcome."
-          : "Add more specific numbers, dates and outcomes. Vague statements are skipped; specific ones are cited.",
-    };
+    return withExamples(
+      {
+        ...base,
+        rating: "developing",
+        found,
+        fix:
+          attributed.length === 0
+            ? "Say where your figures come from: your own data, a named study or a real outcome."
+            : "Add more specific numbers, dates and outcomes. Vague statements are skipped; specific ones are cited.",
+      },
+      attributed.length === 0 ? "Figures with no source yet" : "Your specific claims so far",
+      attributed.length === 0 ? unsourced : specific,
+    );
   }
   return {
     ...base,
@@ -367,12 +413,22 @@ function openGraph(doc: Document, pageUrl: string, title: string): GeoCheckItem 
       fix: null,
     };
   }
-  return {
-    ...base,
-    rating: present.length >= 2 ? "developing" : "weak",
-    found: `${problems.slice(0, 3).join("; ")}.`,
-    fix: "Set og:title, og:description, og:url and og:image for this page, so every platform describes it the same way.",
-  };
+  return withExamples(
+    {
+      ...base,
+      rating: present.length >= 2 ? "developing" : "weak",
+      found: `${problems.slice(0, 3).join("; ")}.`,
+      fix: "Set og:title, og:description, og:url and og:image for this page, so every platform describes it the same way.",
+    },
+    "What the page has now",
+    [
+      `Page title: ${title || "none"}`,
+      `og:title: ${og.title || "missing"}`,
+      `og:url: ${og.url || "missing"}`,
+      `og:description: ${og.description || "missing"}`,
+      `og:image: ${og.image || "missing"}`,
+    ],
+  );
 }
 
 function metaDescription(
@@ -398,12 +454,16 @@ function metaDescription(
     }
   })();
   if (!isHome && homeDescription && squash(homeDescription) === squash(description)) {
-    return {
-      ...base,
-      rating: "weak",
-      found: "This page uses the same meta description as the homepage.",
-      fix: "Write a description for this page. A copied site description tells AI tools nothing about the page.",
-    };
+    return withExamples(
+      {
+        ...base,
+        rating: "weak",
+        found: "This page uses the same meta description as the homepage.",
+        fix: "Write a description for this page. A copied site description tells AI tools nothing about the page.",
+      },
+      "Current description",
+      [description],
+    );
   }
   const length = description.length;
   if (length >= 120 && length <= 156) {
@@ -414,12 +474,19 @@ function metaDescription(
       fix: null,
     };
   }
-  return {
-    ...base,
-    rating: "developing",
-    found: `Unique description, ${length} characters.`,
-    fix: "Keep the description between 120 and 156 characters so it shows in full.",
-  };
+  return withExamples(
+    {
+      ...base,
+      rating: "developing",
+      found: `Unique description, ${length} characters.`,
+      fix:
+        length < 120
+          ? `Add at least ${120 - length} characters, staying under 156, so it uses the space Google shows.`
+          : `Trim at least ${length - 156} characters so Google does not cut it off.`,
+    },
+    "Current description",
+    [description],
+  );
 }
 
 function closingAnchor(
@@ -443,20 +510,29 @@ function closingAnchor(
       fix: null,
     };
   }
+  const closing = tail ? [tail] : [];
   if (keys.length && names(fullText)) {
-    return {
-      ...base,
-      rating: "developing",
-      found: "The brand is named on the page, but not in the closing section.",
-      fix: "End with a short conclusion that names the brand and its point of view. It gives AI tools an attribution anchor.",
-    };
+    return withExamples(
+      {
+        ...base,
+        rating: "developing",
+        found: "The brand is named on the page, but not in the closing section.",
+        fix: "End with a short conclusion that names the brand and its point of view. It gives AI tools an attribution anchor.",
+      },
+      "Your closing text",
+      closing,
+    );
   }
-  return {
-    ...base,
-    rating: "weak",
-    found: "The page content never names the brand.",
-    fix: "Name the brand in the content, and close with a short section that states its position.",
-  };
+  return withExamples(
+    {
+      ...base,
+      rating: "weak",
+      found: "The page content never names the brand.",
+      fix: "Name the brand in the content, and close with a short section that states its position.",
+    },
+    "Your closing text",
+    closing,
+  );
 }
 
 /** Brand names for the closing check: og:site_name, schema publisher and the domain. */
@@ -490,7 +566,7 @@ export function analyseGeo(
   const h1 = clean(doc.querySelector("h1")?.textContent) || title;
 
   const level1: GeoCheckItem[] = [
-    specificClaims(text),
+    specificClaims(blocks.filter((b) => !/^H[1-6]$/.test(b.el.tagName)).map((b) => b.text)),
     schemaCheck(doc),
     openGraph(doc, pageUrl, title || h1),
     metaDescription(doc, pageUrl, homeDescription),
@@ -540,13 +616,25 @@ export function cleanGeoResult(input: unknown): GeoResult | null {
     for (const c of g["checks"].slice(0, 12) as Record<string, unknown>[]) {
       const rt = rating(c?.["rating"]);
       if (!rt) return null;
-      checks.push({
+      const ex = c["examples"] as Record<string, unknown> | undefined;
+      const items = Array.isArray(ex?.["items"])
+        ? (ex["items"] as unknown[]).slice(0, MAX_EXAMPLES).map((t) => str(t, 400))
+        : [];
+      const item: GeoCheckItem = {
         id: str(c["id"], 40),
         label: str(c["label"], 120),
         rating: rt,
         found: str(c["found"], 600),
         fix: c["fix"] ? str(c["fix"], 400) : null,
-      });
+      };
+      if (items.length) {
+        item.examples = {
+          label: str(ex?.["label"], 80),
+          items,
+          more: typeof ex?.["more"] === "number" ? Math.max(0, Math.round(ex["more"])) : 0,
+        };
+      }
+      checks.push(item);
     }
     groups.push({ id: g["id"], label: str(g["label"], 80), checks });
   }

@@ -72,6 +72,28 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
                 <div className="text-base leading-7">
                   <p className="text-muted-foreground">{check.found}</p>
                   {check.fix && <p className="mt-2">{check.fix}</p>}
+                  {check.examples && (
+                    <div className="mt-4">
+                      <p className="text-xs font-bold uppercase text-muted-foreground">
+                        {check.examples.label}
+                      </p>
+                      <ul className="mt-2 space-y-2">
+                        {check.examples.items.map((item) => (
+                          <li
+                            key={item}
+                            className="border-l-2 border-foreground/20 bg-background px-3 py-2 text-sm leading-6"
+                          >
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                      {check.examples.more > 0 && (
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          and {check.examples.more} more
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="md:text-right">
                   <RatingTag rating={check.rating} />
