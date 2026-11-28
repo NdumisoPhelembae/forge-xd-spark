@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
@@ -29,6 +32,21 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeoIntelligenceRoute = SeoIntelligenceRouteImport.update({
+  id: '/seo-intelligence',
+  path: '/seo-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -83,6 +101,9 @@ const ServicesWebDesignDevelopmentRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
@@ -96,6 +117,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
@@ -110,6 +134,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
@@ -125,6 +152,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/privacy-policy'
+    | '/terms'
+    | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
     | '/services/digital-business-launch-package'
@@ -138,6 +168,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/privacy-policy'
+    | '/terms'
+    | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
     | '/services/digital-business-launch-package'
@@ -151,6 +184,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/privacy-policy'
+    | '/terms'
+    | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
     | '/services/digital-business-launch-package'
@@ -165,6 +201,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  TermsRoute: typeof TermsRoute
+  SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   ContactRoute: typeof ContactRoute
   BlogSlugRoute: typeof BlogSlugRoute
   ServicesDigitalBusinessLaunchPackageRoute: typeof ServicesDigitalBusinessLaunchPackageRoute
@@ -190,6 +229,27 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/seo-intelligence': {
+      id: '/seo-intelligence'
+      path: '/seo-intelligence'
+      fullPath: '/seo-intelligence'
+      preLoaderRoute: typeof SeoIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -261,6 +321,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
+  TermsRoute: TermsRoute,
+  SeoIntelligenceRoute: SeoIntelligenceRoute,
   ContactRoute: ContactRoute,
   BlogSlugRoute: BlogSlugRoute,
   ServicesDigitalBusinessLaunchPackageRoute:

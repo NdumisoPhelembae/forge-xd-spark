@@ -1,0 +1,374 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { LegalPage, type LegalSection } from "../components/LegalPage";
+import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
+
+const PATH = "/privacy-policy";
+const TITLE = "Privacy Policy | ForgeXD";
+const DESCRIPTION =
+  "How ForgeXD collects, uses and protects personal information across forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO Intelligence.";
+
+export const Route = createFileRoute("/privacy-policy")({
+  head: () => ({
+    links: [canonicalLink(PATH)],
+    meta: [
+      ...socialMeta(PATH),
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESCRIPTION },
+      { property: "og:type", content: "website" },
+      {
+        "script:ld+json": breadcrumbSchema([
+          { name: "Home", path: "/" },
+          { name: "Privacy policy", path: PATH },
+        ]),
+      },
+    ],
+  }),
+  component: PrivacyPolicy,
+});
+
+const ext = (href: string, label: string) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener"
+    className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+  >
+    {label}
+  </a>
+);
+
+const SECTIONS: LegalSection[] = [
+  {
+    id: "who-we-are",
+    title: "Who we are",
+    body: (
+      <>
+        <p>
+          ForgeXD is a digital strategy, design, development and growth studio based in Mpumalanga,
+          South Africa. We run forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO
+          Intelligence, our SEO analysis product. In this policy, &ldquo;ForgeXD&rdquo;,
+          &ldquo;we&rdquo;, &ldquo;us&rdquo; and &ldquo;our&rdquo; mean ForgeXD.
+        </p>
+        <p>
+          We are the responsible party for the personal information described here under South
+          Africa&rsquo;s Protection of Personal Information Act (POPIA), and the controller for
+          visitors covered by the EU and UK General Data Protection Regulation (GDPR). Our
+          Information Officer is Ndumiso Khoza.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "what-we-collect",
+    title: "What we collect",
+    body: (
+      <>
+        <p>We only collect what we need for each service:</p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>
+            <strong className="text-foreground">Contact and newsletter forms:</strong> your name,
+            email address, company and the message you send us.
+          </li>
+          <li>
+            <strong className="text-foreground">Free on-page SEO audit tool:</strong> nothing that
+            identifies you. Pasted or uploaded content is analysed in your browser and never stored.
+            When you audit a URL, our server fetches that public page once to read it and does not
+            keep a copy.
+          </li>
+          <li>
+            <strong className="text-foreground">ForgeXD SEO Intelligence accounts:</strong> your
+            name, email address, password (stored only as a secure hash), the websites you add, your
+            plan and your settings.
+          </li>
+          <li>
+            <strong className="text-foreground">Google Search Console data</strong> for the websites
+            you choose to connect. Section 4 explains exactly how we handle it.
+          </li>
+          <li>
+            <strong className="text-foreground">Files you upload</strong>, such as Search Console
+            exports, and the reports we create from them.
+          </li>
+          <li>
+            <strong className="text-foreground">Billing details:</strong> your plan, invoices and
+            payment status. Card and PayPal details are handled by Stripe and PayPal. We never see
+            or store your full card number.
+          </li>
+          <li>
+            <strong className="text-foreground">Technical information:</strong> IP address, browser
+            type, device information and pages visited, used for security, usage limits and
+            analytics.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "how-we-use",
+    title: "How we use your information",
+    body: (
+      <>
+        <p>We use personal information to:</p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>Provide the services you ask for, including reports, audits and exports.</li>
+          <li>
+            Create and secure your account, and send the emails the service needs, such as sign in
+            links and report notices.
+          </li>
+          <li>Process payments and manage subscriptions.</li>
+          <li>Enforce fair usage limits on each plan and prevent abuse.</li>
+          <li>Reply to your enquiries.</li>
+          <li>Send our newsletter, only if you subscribed. Every email has an unsubscribe link.</li>
+          <li>Understand how the website is used so we can improve it.</li>
+          <li>Meet our legal, tax and accounting obligations.</li>
+        </ul>
+        <p>
+          We process information because it is needed to provide a service you asked for, because
+          you consented, because the law requires it, or because we have a legitimate interest in
+          running a secure and reliable service that does not override your rights.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "google-user-data",
+    title: "Google user data",
+    body: (
+      <>
+        <p>
+          ForgeXD SEO Intelligence lets you connect Google Search Console. When you do, you sign in
+          with Google and choose which access to grant. We request read only access to Search
+          Console (the <code className="text-foreground">webmasters.readonly</code> permission)
+          together with your basic Google profile (name, email address and profile picture) to
+          identify your account.
+        </p>
+        <p>
+          <strong className="text-foreground">What we access:</strong> the list of Search Console
+          properties you have access to, and search performance data for the properties you connect,
+          such as queries, pages, clicks, impressions, click through rate and average position.
+        </p>
+        <p>
+          <strong className="text-foreground">How we use it:</strong> only to provide the features
+          you see in ForgeXD SEO Intelligence, such as the Visibility Gap report, the CTR
+          Optimization log and the cannibalisation finder. We never change anything in your Search
+          Console account.
+        </p>
+        <p>
+          <strong className="text-foreground">What we never do:</strong> we do not sell Google user
+          data, use it for advertising, transfer it to data brokers, or use it to train artificial
+          intelligence or machine learning models. People at ForgeXD do not read it, except with
+          your permission to help with a support request, when needed for security, or when the law
+          requires it.
+        </p>
+        <p>
+          <strong className="text-foreground">How we store and protect it:</strong> on our servers,
+          encrypted in transit, with access tokens stored encrypted. We keep Search Console data for
+          up to 16 months, the same period Google keeps it, or less on plans with shorter history.
+        </p>
+        <p>
+          <strong className="text-foreground">How to remove access:</strong> disconnect Google in
+          your account settings, or remove ForgeXD SEO Intelligence from your{" "}
+          {ext("https://myaccount.google.com/permissions", "Google account permissions")}. When you
+          disconnect or delete your account, we delete the stored Google data within 30 days.
+        </p>
+        <p>
+          ForgeXD SEO Intelligence&rsquo;s use and transfer to any other app of information received
+          from Google APIs will adhere to the{" "}
+          {ext(
+            "https://developers.google.com/terms/api-services-user-data-policy",
+            "Google API Services User Data Policy",
+          )}
+          , including the Limited Use requirements.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "sharing",
+    title: "Who we share information with",
+    body: (
+      <>
+        <p>
+          We do not sell personal information. We share it only with service providers who help us
+          run ForgeXD, under contracts that require them to protect it:
+        </p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>
+            <strong className="text-foreground">xCloud:</strong> hosting for our website, servers
+            and database.
+          </li>
+          <li>
+            <strong className="text-foreground">Stripe and PayPal:</strong> payment processing.
+          </li>
+          <li>
+            <strong className="text-foreground">DataForSEO:</strong> search ranking and keyword
+            data. We send keywords, website addresses and countries only, never your personal
+            details.
+          </li>
+          <li>
+            <strong className="text-foreground">Google:</strong> Search Console, PageSpeed Insights
+            and Chrome UX Report data, and Google Analytics for website statistics.
+          </li>
+          <li>
+            <strong className="text-foreground">Email providers:</strong> to send account emails and
+            our newsletter.
+          </li>
+        </ul>
+        <p>
+          We may also disclose information when the law requires it, to protect our rights or users,
+          or as part of a sale or restructuring of the business, in which case this policy continues
+          to apply.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "transfers",
+    title: "International transfers",
+    body: (
+      <p>
+        Some of our providers store or process information outside South Africa, including in the
+        United States and Europe. When that happens, we rely on providers that offer protection
+        comparable to POPIA and the GDPR, such as standard contractual clauses.
+      </p>
+    ),
+  },
+  {
+    id: "retention",
+    title: "How long we keep information",
+    body: (
+      <ul className="list-disc space-y-2 pl-6">
+        <li>
+          Account information: while your account is open, then deleted within 30 days of closing
+          it.
+        </li>
+        <li>
+          Reports and Search Console data: up to 16 months, or your plan&rsquo;s history limit if
+          shorter.
+        </li>
+        <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
+        <li>Billing records: as long as tax law requires, usually five years.</li>
+        <li>
+          Contact form messages: up to two years, unless they become part of a client project.
+        </li>
+        <li>Newsletter subscriptions: until you unsubscribe.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "cookies",
+    title: "Cookies and usage limits",
+    body: (
+      <>
+        <p>
+          We use essential cookies to keep you signed in and to protect forms from abuse. With your
+          agreement where the law requires it, we use Google Analytics to understand how visitors
+          use the website. You can block or delete cookies in your browser settings.
+        </p>
+        <p>
+          To apply the free plan&rsquo;s monthly limits fairly, we record a scrambled (hashed)
+          version of your IP address together with basic device information. The original IP address
+          is not stored, and these records are deleted after 30 days.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "security",
+    title: "Security",
+    body: (
+      <p>
+        We protect information with encrypted connections (HTTPS), hashed passwords, encrypted
+        access tokens, access controls and regular backups. No system is perfectly secure, but if a
+        breach ever affects your personal information, we will tell you and the relevant regulator
+        as the law requires.
+      </p>
+    ),
+  },
+  {
+    id: "your-rights",
+    title: "Your rights",
+    body: (
+      <>
+        <p>Depending on where you live, you can ask us to:</p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>Confirm whether we hold your personal information and give you a copy.</li>
+          <li>Correct or update it.</li>
+          <li>Delete it.</li>
+          <li>Restrict or object to how we use it, including for marketing.</li>
+          <li>Give it to you in a portable format.</li>
+          <li>Withdraw consent you gave earlier.</li>
+        </ul>
+        <p>
+          To make a request, use our{" "}
+          <Link
+            to="/contact"
+            className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+          >
+            contact page
+          </Link>
+          . We reply within 30 days. You can also complain to the Information Regulator of South
+          Africa ({ext("https://inforegulator.org.za", "inforegulator.org.za")}) or the data
+          protection authority where you live.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "children",
+    title: "Children",
+    body: (
+      <p>
+        Our services are for businesses and are not aimed at anyone under 18. We do not knowingly
+        collect personal information from children.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    body: (
+      <p>
+        We may update this policy as our services change. The date at the top shows the latest
+        version. If a change materially affects how we use your information, we will tell account
+        holders by email before it takes effect.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact us",
+    body: (
+      <p>
+        For any question about this policy or your personal information, contact our Information
+        Officer, Ndumiso Khoza, through our{" "}
+        <Link
+          to="/contact"
+          className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+        >
+          contact page
+        </Link>
+        .
+      </p>
+    ),
+  },
+];
+
+function PrivacyPolicy() {
+  return (
+    <LegalPage
+      label="Privacy policy"
+      title="How we handle your information"
+      intro={
+        <p>
+          This policy explains what personal information ForgeXD collects across forgexd.co.za, the
+          free on-page SEO audit tool and ForgeXD SEO Intelligence, why we collect it, and the
+          choices you have.
+        </p>
+      }
+      updated="28 November 2026"
+      sections={SECTIONS}
+    />
+  );
+}

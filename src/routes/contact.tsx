@@ -3,6 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import signaturePattern from "../assets/forgexd-signature-pattern.png";
+import { FooterLinks } from "../components/FooterLinks";
 import { SiteHeader } from "../components/SiteHeader";
 import { sendContactMessage } from "../lib/contact";
 import { canonicalLink, socialMeta } from "../lib/site";
@@ -220,9 +221,7 @@ function Contact() {
       <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
-          <Link to="/" className="hover:text-primary-foreground">
-            Back to home
-          </Link>
+          <FooterLinks />
         </div>
       </footer>
     </main>

@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import signatureBackground from "../assets/forgexd-signature-background.webp";
+import { FooterLinks } from "../components/FooterLinks";
 import { SiteHeader } from "../components/SiteHeader";
 import { canonicalLink, socialMeta } from "../lib/site";
 
@@ -232,9 +233,7 @@ function Index() {
           </p>
           <footer className="mt-10 flex flex-col gap-4 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 ForgeXD</span>
-            <Link className="hover:text-primary-foreground" to="/contact">
-              Contact
-            </Link>
+            <FooterLinks />
           </footer>
         </div>
       </section>

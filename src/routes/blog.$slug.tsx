@@ -1,5 +1,6 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { FooterLinks } from "../components/FooterLinks";
 import { SiteHeader } from "../components/SiteHeader";
 import { NewsletterSignup } from "../components/NewsletterSignup";
 import { formatDate, siteAuthor } from "../lib/blog";
@@ -197,9 +198,7 @@ function BlogPost() {
       <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:justify-between">
           <span>© 2026 ForgeXD</span>
-          <Link className="hover:text-primary-foreground" to="/contact">
-            Contact
-          </Link>
+          <FooterLinks />
         </div>
       </footer>
     </main>

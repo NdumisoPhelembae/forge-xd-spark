@@ -198,7 +198,7 @@ Priority:
 
 | Area | Decision |
 |---|---|
-| Location | Everything lives on forgexd.co.za. Free on-page tool: /tools/free-on-page-seo-audit-tool. New tool: logged-in area at /app, with a public landing page for the tool alongside it. |
+| Location | Everything lives on forgexd.co.za. Free on-page tool: /tools/free-on-page-seo-audit-tool. New tool: logged-in area at /app, public landing page at /seo-intelligence. Legal pages: /privacy-policy (includes the Google API Limited Use statement) and /terms. Every page footer links to both through `FooterLinks` |
 | Name and copy | Product name: **ForgeXD SEO Intelligence**. Short name in the interface: **SEO Intelligence**. The same name goes on Google's sign in screen and verification. Brand block, used exactly as written: "ForgeXD / SEO Intelligence / UNDERSTAND. ANALYSE. OPTIMISE. / Turn website content into actionable SEO insights. Identify weaknesses, uncover optimisation opportunities and prioritise improvements that matter." Keep its British spelling (analyse, optimise, prioritise) |
 | Hosting | xCloud (Node, PM2 process `lovable-forgexd.co.za`). No Supabase |
 | Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |

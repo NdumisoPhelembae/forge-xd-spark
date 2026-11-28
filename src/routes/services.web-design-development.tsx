@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { FooterLinks } from "../components/FooterLinks";
 import {
   ArrowDownRight,
   ArrowLeft,
@@ -354,9 +355,7 @@ function WebDesignDevelopment() {
         </div>
         <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
-          <Link to="/contact" className="hover:text-primary-foreground">
-            Contact
-          </Link>
+          <FooterLinks />
         </footer>
       </section>
     </main>
