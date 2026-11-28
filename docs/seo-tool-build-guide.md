@@ -198,7 +198,7 @@ Priority:
 
 | Area | Decision |
 |---|---|
-| Location | The tool lives on forgexd.co.za. Free tool: /tools/free-on-page-seo-audit-tool |
+| Location | Everything lives on forgexd.co.za. Free on-page tool: /tools/free-on-page-seo-audit-tool. New tool: logged-in area at /app, with a public landing page for the tool alongside it. Tool name still to be chosen (needed before submitting Google verification) |
 | Hosting | xCloud (Node, PM2 process `lovable-forgexd.co.za`). No Supabase |
 | Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |
 | Adding packages | Use `bun add <package> --lockfile-only`, then check the lockfile diff touches only that package before pushing. A full install is blocked from the build environment, but lockfile-only works (tested with mysql2: 21 lines added, nothing else changed) |
@@ -325,4 +325,9 @@ behind it. The named methods are the product's proof (GEO Framework, Level 2: pr
 
 ## 6. Open decisions (not locked)
 
-None. The plan is complete. Next step: agree the build order.
+1. **Tool name.** Needed before Google verification is submitted (it shows on the sign in screen).
+
+Build order (agreed in outline): Phase 0 setup (Google Cloud project and verification,
+MySQL database, DataForSEO account, Stripe and PayPal keys), Phase 1 foundation (accounts,
+sites, plans and meters, app shell), Phase 2 Free tier launch, Phase 3 payments, Phase 4
+Starter, Phase 5 Pro, Phase 6 Agency. Enterprise handled manually.
