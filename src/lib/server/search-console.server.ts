@@ -75,7 +75,7 @@ export async function accessTokenFor(
   return fresh.access_token;
 }
 
-async function gsc(
+export async function gsc(
   userId: number,
   path: string,
   body?: unknown,
@@ -139,7 +139,7 @@ export async function listProperties(
     );
 }
 
-function day(offset: number, now = new Date()): string {
+export function day(offset: number, now = new Date()): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   d.setUTCDate(d.getUTCDate() - offset);
   return d.toISOString().slice(0, 10);

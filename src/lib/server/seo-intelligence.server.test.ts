@@ -20,6 +20,7 @@ const reportsModule = await import("./reports.server");
 const geoModule = await import("./geo.server");
 const billing = await import("./billing.server");
 const searchConsole = await import("./search-console.server");
+const ctrModule = await import("./ctr.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -559,5 +560,115 @@ describe("live Search Console", { skip: !hasDb }, () => {
       return error instanceof searchConsole.GscError && error.code === "reconnect";
     });
     assert.equal(await searchConsole.isConnected(userId), false);
+  });
+});
+
+describe("CTR Optimization log", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+
+  it("reads title and meta from HTML", () => {
+    const html =
+      '<html><head><title> Lot Size &amp; Risk | GT </title><meta content="It&#39;s simple" name="description"></head></html>';
+    assert.equal(ctrModule.titleFromHtml(html), "Lot Size & Risk | GT");
+    assert.equal(ctrModule.metaFromHtml(html), "It's simple");
+  });
+
+  it("logs a rule-checked rewrite with a baseline, then measures it after 28 days", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: "x",
+      expiresIn: 3600,
+    });
+    const site = await database.exec(
+      "INSERT INTO sites (user_id, url, gsc_property) VALUES (?, 'example.invalid', 'sc-domain:example.invalid')",
+      [userId],
+    );
+    assert.ok(site.insertId);
+    let phase: "before" | "after" = "before";
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      bodies.push(body);
+      if (Array.isArray(body["dimensions"])) {
+        return json({
+          rows: [
+            {
+              keys: ["https://example.invalid/lot-size/"],
+              clicks: 40,
+              impressions: 2000,
+              ctr: 0.02,
+              position: 2.2,
+            },
+          ],
+        });
+      }
+      return json({
+        rows: [
+          phase === "before"
+            ? { clicks: 15, impressions: 700, ctr: 0.021, position: 2.2 }
+            : { clicks: 120, impressions: 720, ctr: 0.167, position: 2.1 },
+        ],
+      });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      ctrModule.prepareRewrite(userId, "free", "lot size calculator", null, fetcher),
+      /Starter/,
+    );
+    const start = await ctrModule.prepareRewrite(
+      userId,
+      "starter",
+      "lot size calculator",
+      null,
+      fetcher,
+    );
+    assert.equal(start.pageUrl, "https://example.invalid/lot-size/");
+    assert.equal(start.pageRead, false);
+    assert.equal(start.expectedCtr, 0.15);
+    assert.equal(start.attempt, 1);
+
+    const input = {
+      keyword: "lot size calculator",
+      pageUrl: start.pageUrl,
+      oldTitle: "Lot Size Calculator | GhostTraders",
+      oldMeta: "Calculate lot sizes.",
+      newTitle: "Lot Size Calculator: Find Your Exact Position Size (2026)",
+      newMeta:
+        "Use this free lot size calculator to work out your position size from account balance, risk and stop loss in seconds, for forex pairs and gold. Try it now.",
+    };
+    await assert.rejects(
+      ctrModule.startTest(userId, "starter", { ...input, newTitle: "Too short" }, fetcher),
+      /SOP-003/,
+    );
+    const id = await ctrModule.startTest(userId, "starter", input, fetcher);
+    await assert.rejects(
+      ctrModule.startTest(userId, "starter", input, fetcher),
+      /already being tested/,
+    );
+
+    let [test] = await ctrModule.listTests(userId);
+    assert.equal(test?.status, "testing");
+    assert.equal(test?.before?.ctr, 0.021);
+
+    // Pretend 28 days and the data lag have passed.
+    await database.exec(
+      "UPDATE ctr_tests SET started_on = UTC_DATE() - INTERVAL 31 DAY, measure_on = UTC_DATE() - INTERVAL 3 DAY WHERE id = ?",
+      [id],
+    );
+    phase = "after";
+    assert.equal(await ctrModule.measureDue(userId, 5, fetcher), 1);
+    [test] = await ctrModule.listTests(userId);
+    assert.equal(test?.status, "on_track");
+    assert.equal(test?.after?.clicks, 120);
+    const measured = bodies.at(-1) as { startDate: string; endDate: string };
+    assert.ok(measured.startDate < measured.endDate);
   });
 });

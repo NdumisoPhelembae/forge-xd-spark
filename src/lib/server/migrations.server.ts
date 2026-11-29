@@ -134,6 +134,41 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE subscriptions ADD COLUMN scheduled_plan VARCHAR(20) NULL, ADD COLUMN scheduled_interval VARCHAR(10) NULL, ADD COLUMN scheduled_at DATETIME NULL",
     ],
   },
+  {
+    id: "006_ctr_tests",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ctr_tests (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        keyword VARCHAR(300) NOT NULL,
+        page_url VARCHAR(2048) NOT NULL,
+        old_title VARCHAR(500) NOT NULL,
+        old_meta VARCHAR(1000) NOT NULL,
+        new_title VARCHAR(500) NOT NULL,
+        new_meta VARCHAR(1000) NOT NULL,
+        attempt INT UNSIGNED NOT NULL DEFAULT 1,
+        started_on DATE NOT NULL,
+        measure_on DATE NOT NULL,
+        baseline_clicks INT UNSIGNED NULL,
+        baseline_impressions INT UNSIGNED NULL,
+        baseline_ctr DOUBLE NULL,
+        baseline_position DOUBLE NULL,
+        after_clicks INT UNSIGNED NULL,
+        after_impressions INT UNSIGNED NULL,
+        after_ctr DOUBLE NULL,
+        after_position DOUBLE NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'testing',
+        serp_warning TINYINT(1) NOT NULL DEFAULT 0,
+        measured_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY ctr_tests_user (user_id, created_at),
+        KEY ctr_tests_due (status, measure_on),
+        CONSTRAINT ctr_tests_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT ctr_tests_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

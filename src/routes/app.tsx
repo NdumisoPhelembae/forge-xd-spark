@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { CtrPanel } from "../components/seo-intelligence/CtrPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
 import { LiveSearchConsole } from "../components/seo-intelligence/LiveSearchConsole";
 import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
@@ -12,6 +13,7 @@ import { getAppSession, type AppSession } from "../lib/app-session";
 import { usd } from "../lib/gap-format";
 import { getGapReport } from "../lib/gap-report";
 import { getBillingState, type BillingState } from "../lib/billing";
+import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { planFor } from "../lib/plans";
@@ -37,15 +39,16 @@ export const Route = createFileRoute("/app")({
   loader: async () => {
     const session = await getAppSession();
     if (session.status !== "signed-in") {
-      return { session, report: null, geo: null, billing: null, gsc: null };
+      return { session, report: null, geo: null, billing: null, gsc: null, ctr: null };
     }
-    const [report, geo, billing, gsc] = await Promise.all([
+    const [report, geo, billing, gsc, ctr] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
       getGscState(),
+      getCtrState(),
     ]);
-    return { session, report, geo, billing, gsc };
+    return { session, report, geo, billing, gsc, ctr };
   },
   component: AppPage,
 });
@@ -61,12 +64,13 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc } = Route.useLoaderData() as {
+  const { session, report, geo, billing, gsc, ctr } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
     geo: GeoState | null;
     billing: BillingState | null;
     gsc: GscState | null;
+    ctr: CtrState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -78,6 +82,7 @@ function AppPage() {
         billing={billing}
         billingNotice={billingNotice}
         gsc={gsc}
+        ctr={ctr}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -217,11 +222,12 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "billing";
+type Tab = "gap" | "geo" | "ctr" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
+  { id: "ctr", label: "CTR Optimization" },
   { id: "geo", label: "GEO page check" },
 ];
 
@@ -232,6 +238,7 @@ function Dashboard({
   billing,
   billingNotice,
   gsc,
+  ctr,
   appError,
   connectedNotice,
 }: {
@@ -241,6 +248,7 @@ function Dashboard({
   billing: BillingState | null;
   billingNotice: string | undefined;
   gsc: GscState | null;
+  ctr: CtrState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -248,7 +256,7 @@ function Dashboard({
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
-    return hash === "geo" || hash === "billing" ? hash : "gap";
+    return hash === "geo" || hash === "ctr" || hash === "billing" ? hash : "gap";
   });
   function openTab(next: Tab) {
     setTab(next);
@@ -261,6 +269,7 @@ function Dashboard({
     else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
   }, [billingNotice, appError, connectedNotice]);
   const [uploading, setUploading] = useState(false);
+  const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
   const kpiValues = analysis
     ? [
@@ -334,6 +343,23 @@ function Dashboard({
             onUpgrade={() => openTab("billing")}
           />
         )}
+        {tab === "ctr" && ctr && (
+          <CtrPanel
+            state={ctr}
+            initialKeyword={rewriteKeyword}
+            candidates={(analysis?.nonBranded.underperforming ?? []).map((row) => ({
+              query: row.query,
+              position: row.position,
+              ctr: row.ctr,
+              expectedCtr: row.expectedCtr,
+              impressions: row.impressions,
+              missedPerMonth: Math.round(row.missedClicks / (report?.settings.months || 1)),
+            }))}
+            onUpgrade={() => openTab("billing")}
+            onConnect={() => openTab("gap")}
+          />
+        )}
+
         {tab === "billing" && (
           <button
             type="button"
@@ -482,7 +508,20 @@ function Dashboard({
               </section>
             </div>
 
-            {report && analysis && <GapReport report={report} analysis={analysis} />}
+            {report && analysis && (
+              <GapReport
+                report={report}
+                analysis={analysis}
+                {...(ctr?.available && ctr.connected
+                  ? {
+                      onRewrite: (keyword: string) => {
+                        setRewriteKeyword(keyword);
+                        openTab("ctr");
+                      },
+                    }
+                  : {})}
+              />
+            )}
           </>
         )}
       </div>

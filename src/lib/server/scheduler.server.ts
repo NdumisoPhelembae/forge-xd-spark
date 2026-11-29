@@ -20,6 +20,8 @@ export async function runJobs(): Promise<void> {
         console.error(`Weekly Search Console refresh failed for user ${user.id}:`, error);
       }
     }
+    const ctr = await import("./ctr.server");
+    await ctr.measureDue(null, 25);
     await gsc.pruneHistory();
     const { deleteOldFingerprints } = await import("./usage.server");
     await deleteOldFingerprints();

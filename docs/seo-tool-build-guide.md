@@ -92,6 +92,19 @@ These are the values the tool uses. Each one names its source and where it appli
 - Before suggesting a rewrite, warn when CTR fell but position did not move. The cause may
   be the SERP layout (ads, featured snippet, AI answer, People Also Ask), which no rewrite
   fixes.
+- How the tool applies this (built in Phase 4, CTR Optimization tab, Starter and above with
+  Search Console connected): the keyword comes from the Visibility Gap fix list (or Rewrite
+  on a table row). The ranking page is read from Search Console (query filter, page
+  dimension, last 90 days) and its current title and meta are read from the live page, or
+  pasted when it cannot be read. Saving needs every check to pass: title 50 to 60 characters,
+  every keyword word within the first part of the title, a click trigger, meta 140 to 155
+  characters with the keyword, meta not a restatement of the title, no dashes between words,
+  and both rewritten. Baseline: the 28 settled days before the change for that query on that
+  page. After 28 days plus the 2 day data lag, the hourly job (or opening the log) measures
+  the 28 days after: On Track when CTR reaches the benchmark for the new position, otherwise
+  Needs a second rewrite, which a new attempt replaces. The SERP layout warning shows when CTR
+  fell and position moved less than 0.5. Code: `src/lib/ctr-rules.ts`,
+  `src/lib/server/ctr.server.ts`.
 
 ### 2.3 Meta descriptions (Meta Description Framework)
 

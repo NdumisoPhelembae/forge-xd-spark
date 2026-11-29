@@ -1,0 +1,78 @@
+// Server functions for the CTR Optimization log (SOP-003) in /app.
+import { createServerFn } from "@tanstack/react-start";
+import type { CtrTest, RewriteStart } from "./server/ctr.server";
+
+export type CtrState = { available: boolean; connected: boolean; tests: CtrTest[] };
+type Fail = { ok: false; error: string };
+
+async function signedInUser() {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const { readCookie, SESSION_COOKIE, userForSession } = await import("./server/accounts.server");
+  return userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
+}
+
+async function explain(error: unknown): Promise<Fail> {
+  const { CtrError } = await import("./server/ctr.server");
+  const { GscError } = await import("./server/search-console.server");
+  if (error instanceof CtrError || error instanceof GscError)
+    return { ok: false, error: error.message };
+  console.error("CTR Optimization failed:", error);
+  return { ok: false, error: "Something went wrong. Please try again." };
+}
+
+export const getCtrState = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CtrState | null> => {
+    const user = await signedInUser();
+    if (!user) return null;
+    const { planFor } = await import("./plans");
+    const available = planFor(user.plan).limits.ctrOptimization;
+    const gsc = await import("./server/search-console.server");
+    const connected = Boolean((await gsc.isConnected(user.id)) && (await gsc.liveSite(user.id)));
+    if (!available) return { available, connected, tests: [] };
+    const { listTests } = await import("./server/ctr.server");
+    return { available, connected, tests: await listTests(user.id) };
+  },
+);
+
+export const prepareCtrRewrite = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => {
+    const d = (data ?? {}) as Record<string, unknown>;
+    return {
+      keyword: String(d["keyword"] ?? "").slice(0, 300),
+      page: typeof d["page"] === "string" ? d["page"].slice(0, 2048) : null,
+    };
+  })
+  .handler(async ({ data }): Promise<{ ok: true; start: RewriteStart } | Fail> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const { prepareRewrite } = await import("./server/ctr.server");
+    try {
+      return { ok: true, start: await prepareRewrite(user.id, user.plan, data.keyword, data.page) };
+    } catch (error) {
+      return explain(error);
+    }
+  });
+
+export const startCtrTest = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => (data ?? {}) as Record<string, unknown>)
+  .handler(async ({ data }): Promise<{ ok: true } | Fail> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const { startTest } = await import("./server/ctr.server");
+    try {
+      await startTest(user.id, user.plan, data);
+      return { ok: true };
+    } catch (error) {
+      return explain(error);
+    }
+  });
+
+export const deleteCtrTest = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({ id: Number((data as { id?: unknown } | null)?.id) }))
+  .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false };
+    const { deleteTest } = await import("./server/ctr.server");
+    await deleteTest(user.id, data.id);
+    return { ok: true };
+  });

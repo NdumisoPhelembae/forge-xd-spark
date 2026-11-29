@@ -70,7 +70,17 @@ function SortHeader({
   );
 }
 
-function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; months: number }) {
+function GapTable({
+  rows,
+  cpc,
+  months,
+  onRewrite,
+}: {
+  rows: ScoredRow[];
+  cpc: number;
+  months: number;
+  onRewrite?: ((keyword: string) => void) | undefined;
+}) {
   const [showAll, setShowAll] = useState(false);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
@@ -123,6 +133,14 @@ function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; month
                   Ad value a month
                 </th>
               )}
+              {onRewrite && (
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 border-b border-foreground/15 bg-background px-4 py-3"
+                >
+                  <span className="sr-only">Action</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -150,6 +168,17 @@ function GapTable({ rows, cpc, months }: { rows: ScoredRow[]; cpc: number; month
                   </td>
                   {cpc > 0 && (
                     <td className={`${cell} text-right tabular-nums`}>{usd(monthly * cpc)}</td>
+                  )}
+                  {onRewrite && (
+                    <td className={`${cell} text-right`}>
+                      <button
+                        type="button"
+                        onClick={() => onRewrite(row.query)}
+                        className="text-sm font-semibold text-brand-orange hover:text-brand-ember"
+                      >
+                        Rewrite
+                      </button>
+                    </td>
                   )}
                 </tr>
               );
@@ -289,9 +318,11 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
 export function GapReport({
   report,
   analysis,
+  onRewrite,
 }: {
   report: StoredGapReport;
   analysis: GapAnalysis;
+  onRewrite?: (keyword: string) => void;
 }) {
   const { cpc, months } = report.settings;
   const rows = analysis.nonBranded.underperforming;
@@ -300,7 +331,19 @@ export function GapReport({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Visibility Gap report</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-bold uppercase text-brand-orange">Visibility Gap report</p>
+        {report.source === "search_console" ? (
+          <span className="inline-flex items-center gap-2 border border-brand-olive px-3 py-1 text-xs font-bold uppercase text-brand-olive">
+            <span className="h-2 w-2 rounded-full bg-brand-olive" aria-hidden /> Live from Search
+            Console
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-2 border border-foreground/25 px-3 py-1 text-xs font-bold uppercase text-muted-foreground">
+            From your uploaded export
+          </span>
+        )}
+      </div>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         {rows.length
           ? `${rows.length} keyword${rows.length === 1 ? "" : "s"} in your top five are earning fewer clicks than they should`
@@ -362,7 +405,7 @@ export function GapReport({
         )}
       </ul>
 
-      {rows.length > 0 && <GapTable rows={rows} cpc={cpc} months={months} />}
+      {rows.length > 0 && <GapTable rows={rows} cpc={cpc} months={months} onRewrite={onRewrite} />}
 
       {analysis.branded.scored.length > 0 && (
         <div className="mt-10 border-t border-foreground/10 pt-6">
