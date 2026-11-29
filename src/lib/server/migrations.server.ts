@@ -128,6 +128,12 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "005_scheduled_changes",
+    statements: [
+      "ALTER TABLE subscriptions ADD COLUMN scheduled_plan VARCHAR(20) NULL, ADD COLUMN scheduled_interval VARCHAR(10) NULL, ADD COLUMN scheduled_at DATETIME NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

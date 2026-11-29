@@ -191,7 +191,7 @@ export async function createCheckout(
 
 async function stripeSubscriptionFor(
   userId: number,
-): Promise<{ sub: StripeObject; itemId: string }> {
+): Promise<{ sub: StripeObject; itemId: string; priceId: string }> {
   const row = await first<{ subscription_id: string; status: string }>(
     "SELECT subscription_id, status FROM subscriptions WHERE user_id = ? AND provider = 'stripe'",
     [userId],
@@ -204,11 +204,34 @@ async function stripeSubscriptionFor(
   });
   const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
   const itemId = items[0]?.["id"];
-  if (typeof itemId !== "string") throw new BillingError("That subscription cannot be changed.");
-  return { sub, itemId };
+  const priceId = (items[0]?.["price"] as StripeObject | undefined)?.["id"];
+  if (typeof itemId !== "string" || typeof priceId !== "string") {
+    throw new BillingError("That subscription cannot be changed.");
+  }
+  return { sub, itemId, priceId };
+}
+
+const RANK: Record<PlanId, number> = { free: 0, starter: 1, pro: 2, agency: 3, enterprise: 4 };
+
+/**
+ * Downgrades (a lower plan, or yearly to monthly on the same plan) wait for
+ * the renewal date: the customer keeps what they paid for, with no credit.
+ * Upgrades happen now and charge the difference.
+ */
+export function changeTiming(
+  from: { plan: PlanId; interval: Interval },
+  to: { plan: PaidPlan; interval: Interval },
+): "now" | "renewal" {
+  if (RANK[to.plan] < RANK[from.plan]) return "renewal";
+  if (to.plan === from.plan && from.interval === "year" && to.interval === "month") {
+    return "renewal";
+  }
+  return "now";
 }
 
 export type PlanChangePreview = {
+  /** "now" changes and charges straight away; "renewal" waits for the renewal date. */
+  when: "now" | "renewal";
   /** Cents charged now; negative means a credit to the next invoice. */
   dueNowCents: number;
   card: string | null;
@@ -245,15 +268,39 @@ async function cardFor(sub: StripeObject): Promise<string | null> {
   return `${name} ending ${String(card["last4"] ?? "")}`;
 }
 
+function periodEndOf(sub: StripeObject): number | null {
+  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+  const end = Number(sub["current_period_end"] ?? items[0]?.["current_period_end"]);
+  return Number.isFinite(end) && end > 0 ? end : null;
+}
+
+async function currentPlanOf(userId: number): Promise<{ plan: PlanId; interval: Interval }> {
+  const info = await subscriptionFor(userId);
+  if (!info) throw new BillingError("No active subscription was found to change.");
+  return { plan: info.plan, interval: info.interval };
+}
+
 /** Shows exactly what a plan change would charge or credit, before anything happens. */
 export async function previewPlanChange(
   userId: number,
   plan: PaidPlan,
   interval: Interval,
 ): Promise<PlanChangePreview> {
+  const when = changeTiming(await currentPlanOf(userId), { plan, interval });
   const { sub, itemId } = await stripeSubscriptionFor(userId);
   const price = await priceFor(plan, interval);
   const prorationDate = Math.floor(Date.now() / 1000);
+  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
+  const end = periodEndOf(sub);
+  const base = {
+    when,
+    nextAmountCents: Math.round((amount ?? 0) * 100),
+    nextDate: end ? new Date(end * 1000).toISOString() : null,
+    prorationDate,
+  };
+  if (when === "renewal") {
+    return { ...base, dueNowCents: 0, card: await cardFor(sub) };
+  }
   let invoice: StripeObject;
   try {
     invoice = await stripe("POST", "/invoices/create_preview", {
@@ -279,23 +326,21 @@ export async function previewPlanChange(
   const dueNowCents = lines
     .filter(isProration)
     .reduce((sum, line) => sum + Number(line["amount"] ?? 0), 0);
-  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
-  const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
-  const periodEnd = Number(sub["current_period_end"] ?? items[0]?.["current_period_end"]);
-  return {
-    dueNowCents,
-    card: await cardFor(sub),
-    nextAmountCents: Math.round((amount ?? 0) * 100),
-    nextDate:
-      Number.isFinite(periodEnd) && periodEnd > 0 ? new Date(periodEnd * 1000).toISOString() : null,
-    prorationDate,
-  };
+  return { ...base, dueNowCents, card: await cardFor(sub) };
+}
+
+async function releaseSchedule(sub: StripeObject): Promise<void> {
+  const schedule = sub["schedule"];
+  const id = typeof schedule === "string" ? schedule : (schedule as StripeObject | null)?.["id"];
+  if (typeof id === "string") await stripe("POST", `/subscription_schedules/${id}/release`);
 }
 
 /**
- * Moves an existing subscription to another plan or billing period, using the
- * same proration time as the preview so the charge matches what was shown.
- * If the card fails, nothing changes.
+ * Changes an existing subscription. Upgrades happen now, using the same
+ * proration time as the preview so the charge matches what was shown; if the
+ * card fails, nothing changes. Downgrades are scheduled for the renewal date
+ * with a Stripe subscription schedule, so the customer keeps the plan they
+ * paid for until then.
  */
 export async function changePlan(
   userId: number,
@@ -303,20 +348,67 @@ export async function changePlan(
   interval: Interval,
   prorationDate?: number,
 ): Promise<void> {
-  const { sub, itemId } = await stripeSubscriptionFor(userId);
+  const when = changeTiming(await currentPlanOf(userId), { plan, interval });
+  const { sub, itemId, priceId } = await stripeSubscriptionFor(userId);
+  const newPrice = await priceFor(plan, interval);
+
+  if (when === "renewal") {
+    let scheduleId =
+      typeof sub["schedule"] === "string"
+        ? sub["schedule"]
+        : ((sub["schedule"] as StripeObject | null)?.["id"] as string | undefined);
+    if (!scheduleId) {
+      const created = await stripe("POST", "/subscription_schedules", {
+        from_subscription: String(sub["id"]),
+      });
+      scheduleId = String(created["id"]);
+    }
+    const schedule = await stripe("GET", `/subscription_schedules/${scheduleId}`);
+    const phase = (schedule["current_phase"] ?? {}) as StripeObject;
+    const start = Number(phase["start_date"]);
+    const end = Number(phase["end_date"] ?? periodEndOf(sub));
+    await stripe("POST", `/subscription_schedules/${scheduleId}`, {
+      end_behavior: "release",
+      proration_behavior: "none",
+      phases: [
+        { items: [{ price: priceId, quantity: 1 }], start_date: start, end_date: end },
+        { items: [{ price: newPrice, quantity: 1 }], iterations: 1 },
+      ],
+      metadata: { user_id: userId, plan, interval },
+    });
+    await exec(
+      `UPDATE subscriptions SET scheduled_plan = ?, scheduled_interval = ?, scheduled_at = ?
+        WHERE user_id = ?`,
+      [plan, interval, Number.isFinite(end) ? new Date(end * 1000) : null, userId],
+    );
+    return;
+  }
+
+  // An upgrade replaces any downgrade that was waiting.
+  await releaseSchedule(sub);
   const now = Math.floor(Date.now() / 1000);
   // Stripe only accepts a recent proration time; a preview is honoured for 30 minutes.
-  const when =
+  const at =
     prorationDate && prorationDate <= now && now - prorationDate < 30 * 60 ? prorationDate : now;
   const updated = await stripe("POST", `/subscriptions/${String(sub["id"])}`, {
-    items: [{ id: itemId, price: await priceFor(plan, interval) }],
+    items: [{ id: itemId, price: newPrice }],
     proration_behavior: "always_invoice",
-    proration_date: when,
+    proration_date: at,
     payment_behavior: "error_if_incomplete",
     cancel_at_period_end: "false",
     metadata: { user_id: userId, plan, interval },
   });
   await applySubscription(updated);
+}
+
+/** Cancels a downgrade that is waiting for the renewal date. */
+export async function cancelScheduledChange(userId: number): Promise<void> {
+  const { sub } = await stripeSubscriptionFor(userId);
+  await releaseSchedule(sub);
+  await exec(
+    "UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL WHERE user_id = ?",
+    [userId],
+  );
 }
 
 export async function createPortal(userId: number, appUrl: string): Promise<string> {
@@ -342,6 +434,8 @@ export type SubscriptionInfo = {
   status: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  /** A downgrade waiting for the renewal date. */
+  scheduled: { plan: PlanId; interval: Interval; at: string | null } | null;
 };
 
 export async function subscriptionFor(userId: number): Promise<SubscriptionInfo | null> {
@@ -351,8 +445,12 @@ export async function subscriptionFor(userId: number): Promise<SubscriptionInfo 
     status: string;
     current_period_end: Date | string | null;
     cancel_at_period_end: number;
+    scheduled_plan: string | null;
+    scheduled_interval: string | null;
+    scheduled_at: Date | string | null;
   }>(
-    `SELECT plan, billing_interval, status, current_period_end, cancel_at_period_end
+    `SELECT plan, billing_interval, status, current_period_end, cancel_at_period_end,
+            scheduled_plan, scheduled_interval, scheduled_at
        FROM subscriptions WHERE user_id = ?`,
     [userId],
   );
@@ -365,6 +463,14 @@ export async function subscriptionFor(userId: number): Promise<SubscriptionInfo 
       ? new Date(row.current_period_end).toISOString()
       : null,
     cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+    scheduled:
+      row.scheduled_plan && isPlanId(row.scheduled_plan)
+        ? {
+            plan: row.scheduled_plan,
+            interval: row.scheduled_interval === "year" ? "year" : "month",
+            at: row.scheduled_at ? new Date(row.scheduled_at).toISOString() : null,
+          }
+        : null,
   };
 }
 
@@ -413,6 +519,12 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
       end,
       sub["cancel_at_period_end"] ? 1 : 0,
     ],
+  ); // A scheduled downgrade is finished once Stripe has no schedule left, or the
+  // subscription is already on the scheduled plan.
+  await exec(
+    `UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL
+      WHERE user_id = ? AND (? OR (scheduled_plan = ? AND scheduled_interval = ?))`,
+    [userId, sub["schedule"] ? 0 : 1, plan, interval],
   );
   await exec("UPDATE users SET plan = ? WHERE id = ?", [
     ACTIVE.has(status) ? plan : "free",

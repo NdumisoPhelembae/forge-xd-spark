@@ -86,3 +86,18 @@ export const confirmChange = createServerFn({ method: "POST" })
       };
     }
   });
+
+export const cancelScheduled = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: boolean; error?: string }> => {
+    const user = await billingUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const billing = await import("./server/billing.server");
+    try {
+      await billing.cancelScheduledChange(user.id);
+      return { ok: true };
+    } catch (error) {
+      console.error("Cancelling a scheduled change failed:", error);
+      return { ok: false, error: "That could not be cancelled. Please try again." };
+    }
+  },
+);

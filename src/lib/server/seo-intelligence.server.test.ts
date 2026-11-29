@@ -363,6 +363,26 @@ describe("billing helpers", () => {
     assert.deepEqual(billing.planFromLookupKey(key), { plan: "pro", interval: "year" });
     assert.equal(billing.planFromLookupKey("something_else"), null);
   });
+  it("upgrades now and downgrades at renewal", () => {
+    const t = billing.changeTiming;
+    assert.equal(
+      t({ plan: "starter", interval: "month" }, { plan: "pro", interval: "month" }),
+      "now",
+    );
+    assert.equal(
+      t({ plan: "agency", interval: "month" }, { plan: "pro", interval: "month" }),
+      "renewal",
+    );
+    assert.equal(t({ plan: "pro", interval: "month" }, { plan: "pro", interval: "year" }), "now");
+    assert.equal(
+      t({ plan: "pro", interval: "year" }, { plan: "pro", interval: "month" }),
+      "renewal",
+    );
+    assert.equal(
+      t({ plan: "pro", interval: "year" }, { plan: "agency", interval: "month" }),
+      "now",
+    );
+  });
   it("verifies Stripe signatures and rejects old or forged ones", async () => {
     const { createHmac } = await import("node:crypto");
     const secret = "whsec_test";
@@ -402,6 +422,16 @@ describe("subscriptions", { skip: !hasDb }, () => {
     const info = await billing.subscriptionFor(userId);
     assert.equal(info?.plan, "starter");
     assert.equal(info?.interval, "month");
+
+    // A waiting downgrade survives updates while Stripe still has the schedule.
+    await database.exec(
+      "UPDATE subscriptions SET scheduled_plan = 'starter', scheduled_interval = 'year' WHERE user_id = ?",
+      [userId],
+    );
+    await billing.applySubscription({ ...subscription("active"), schedule: "sub_sched_1" });
+    assert.equal((await billing.subscriptionFor(userId))?.scheduled?.plan, "starter");
+    await billing.applySubscription(subscription("active"));
+    assert.equal((await billing.subscriptionFor(userId))?.scheduled, null);
 
     await billing.applySubscription(subscription("past_due"));
     assert.equal(

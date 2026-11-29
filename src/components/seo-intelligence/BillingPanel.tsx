@@ -1,7 +1,11 @@
-import { useRouter } from "@tanstack/react-router";
 import { Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { confirmChange, previewChange, type BillingState } from "../../lib/billing";
+import {
+  cancelScheduled,
+  confirmChange,
+  previewChange,
+  type BillingState,
+} from "../../lib/billing";
 import type { PlanChangePreview } from "../../lib/server/billing.server";
 import { PLAN_FEATURES, PLANS, type PlanId } from "../../lib/plans";
 
@@ -13,7 +17,10 @@ const NOTICES: Record<string, string> = {
     "Payment received. Your plan updates within a minute. If it still shows the old plan, refresh this page.",
   cancelled: "Checkout was cancelled. Nothing was charged.",
   changed:
-    "Your plan has been changed. Any difference for the rest of this billing period was charged or credited to your card.",
+    "Your plan has been upgraded. The difference for the rest of this billing period was charged to your card.",
+  scheduled:
+    "Your downgrade is scheduled. You keep your current plan until the renewal date, then the new plan starts.",
+  kept: "Your scheduled downgrade was cancelled. You stay on your current plan.",
   error:
     "That did not go through. If you were changing plans, your card may have been declined and nothing was changed. Please try again.",
   unavailable: "Upgrades are not open yet. Please check back soon.",
@@ -46,6 +53,19 @@ export function BillingPanel({
   const hasSubscription = Boolean(sub && ["active", "trialing", "past_due"].includes(sub.status));
   const current = PLANS[plan];
   const [change, setChange] = useState<{ plan: PaidId; interval: "month" | "year" } | null>(null);
+  const [keeping, setKeeping] = useState(false);
+  const [keepError, setKeepError] = useState(false);
+  async function keepPlan() {
+    setKeeping(true);
+    setKeepError(false);
+    const result = await cancelScheduled().catch(() => ({ ok: false }));
+    if (result.ok) {
+      window.location.replace("/app?billing=kept#billing");
+    } else {
+      setKeeping(false);
+      setKeepError(true);
+    }
+  }
 
   return (
     <section id="billing" className="mt-10 space-y-6">
@@ -83,7 +103,30 @@ export function BillingPanel({
                     ? ` · ends ${date(sub.currentPeriodEnd)}`
                     : ` · renews ${date(sub.currentPeriodEnd)}`)}
               </p>
-            ) : (
+            ) : null}
+            {sub && hasSubscription && sub.scheduled ? (
+              <div className="mt-4 flex flex-wrap items-center gap-4 border-l-2 border-brand-orange bg-background px-4 py-3">
+                <p className="text-base">
+                  Moves to {PLANS[sub.scheduled.plan].name}
+                  {sub.scheduled.interval === "year" ? " yearly" : ""}
+                  {sub.scheduled.at ? ` on ${date(sub.scheduled.at)}` : " at renewal"}.
+                </p>
+                <button
+                  type="button"
+                  onClick={keepPlan}
+                  disabled={keeping}
+                  className="text-sm font-semibold text-brand-orange hover:text-brand-ember disabled:opacity-50"
+                >
+                  {keeping ? "Cancelling" : `Keep ${current.name}`}
+                </button>
+                {keepError && (
+                  <p role="alert" className="w-full text-sm text-brand-orange">
+                    That could not be cancelled. Please try again.
+                  </p>
+                )}
+              </div>
+            ) : null}
+            {sub && hasSubscription ? null : (
               <p className="mt-3 text-lg leading-8 text-muted-foreground">
                 Upgrade when you are ready to fix the gaps, not just see them.
               </p>
@@ -154,7 +197,13 @@ export function BillingPanel({
                     </li>
                   ))}
                 </ul>
-                {isCurrent ? (
+                {sub?.scheduled &&
+                sub.scheduled.plan === id &&
+                sub.scheduled.interval === interval ? (
+                  <p className="mt-8 border border-foreground/20 px-5 py-3 text-center text-sm font-semibold text-muted-foreground">
+                    Starts {sub.scheduled.at ? date(sub.scheduled.at) : "at renewal"}
+                  </p>
+                ) : isCurrent ? (
                   <p className="mt-8 border border-foreground/20 px-5 py-3 text-center text-sm font-semibold text-muted-foreground">
                     Your current plan
                   </p>
@@ -222,7 +271,6 @@ function ChangePlanDialog({
   interval: "month" | "year";
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [preview, setPreview] = useState<PlanChangePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -267,9 +315,9 @@ function ChangePlanDialog({
       setError(result.error);
       return;
     }
-    window.history.replaceState(null, "", "/app?billing=changed#billing");
-    await router.invalidate();
-    window.location.reload();
+    window.location.replace(
+      `/app?billing=${preview.when === "renewal" ? "scheduled" : "changed"}#billing`,
+    );
   }
 
   const period = interval === "month" ? "month" : "year";
@@ -297,7 +345,28 @@ function ChangePlanDialog({
           </p>
         )}
 
-        {preview && (
+        {preview && preview.when === "renewal" && (
+          <dl className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10 text-base">
+            <div className="flex items-start justify-between gap-6 py-4">
+              <dt className="text-muted-foreground">Today</dt>
+              <dd className="font-display text-2xl font-medium">No charge</dd>
+            </div>
+            <div className="flex justify-between gap-6 py-4">
+              <dt className="text-muted-foreground">You keep {PLANS[from].name} until</dt>
+              <dd className="font-semibold">
+                {preview.nextDate ? date(preview.nextDate) : "renewal"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-6 py-4">
+              <dt className="text-muted-foreground">Then {target.name}</dt>
+              <dd className="whitespace-nowrap font-semibold">
+                {money(preview.nextAmountCents)} a {period}
+              </dd>
+            </div>
+          </dl>
+        )}
+
+        {preview && preview.when === "now" && (
           <dl className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10 text-base">
             <div className="flex items-start justify-between gap-6 py-4">
               <dt className="text-muted-foreground">
@@ -346,9 +415,11 @@ function ChangePlanDialog({
             className="inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}
-            {preview && preview.dueNowCents > 0
-              ? `Confirm and pay ${money(preview.dueNowCents)}`
-              : `Confirm ${verb.toLowerCase()}`}
+            {preview?.when === "renewal"
+              ? `Schedule ${verb.toLowerCase()}`
+              : preview && preview.dueNowCents > 0
+                ? `Confirm and pay ${money(preview.dueNowCents)}`
+                : `Confirm ${verb.toLowerCase()}`}
           </button>
           <button
             type="button"
