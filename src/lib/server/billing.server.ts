@@ -24,6 +24,23 @@ export function stripeMode(): "test" | "live" | null {
   return null;
 }
 
+/**
+ * While Stripe runs on test keys, only these accounts may check out, so a
+ * stranger cannot unlock a paid plan with a test card. Set BILLING_TEST_EMAILS
+ * (comma separated) to change the list. Live keys open billing to everyone.
+ */
+const OWNER_EMAILS = ["maphangandumiso@gmail.com", "hello@forgexd.co.za"];
+
+export function canPurchase(email: string): boolean {
+  if (stripeMode() !== "test") return stripeConfigured();
+  const configured = (process.env["BILLING_TEST_EMAILS"] ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  const allowed = configured.length ? configured : OWNER_EMAILS;
+  return allowed.includes(email.trim().toLowerCase());
+}
+
 export function isPaidPlan(value: unknown): value is PaidPlan {
   return typeof value === "string" && (PAID_PLANS as string[]).includes(value);
 }

@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { InvoiceInfo, PlanChangePreview, SubscriptionInfo } from "./server/billing.server";
 
 export type BillingState = {
+  /** Billing is set up and this account may buy (test mode allows only the owner). */
   available: boolean;
   testMode: boolean;
   subscription: SubscriptionInfo | null;
@@ -14,11 +15,11 @@ export const getBillingState = createServerFn({ method: "GET" }).handler(
     const { readCookie, SESSION_COOKIE, userForSession } = await import("./server/accounts.server");
     const user = await userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
     if (!user) return null;
-    const { stripeConfigured, stripeMode, subscriptionFor } =
-      await import("./server/billing.server");
+    const { canPurchase, stripeMode, subscriptionFor } = await import("./server/billing.server");
+    const available = canPurchase(user.email);
     return {
-      available: stripeConfigured(),
-      testMode: stripeMode() === "test",
+      available,
+      testMode: available && stripeMode() === "test",
       subscription: await subscriptionFor(user.id),
     };
   },
@@ -50,6 +51,7 @@ export const previewChange = createServerFn({ method: "POST" })
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
     const billing = await import("./server/billing.server");
     if (!billing.isPaidPlan(data.plan)) return { ok: false, error: "Choose a plan." };
+    if (!billing.canPurchase(user.email)) return { ok: false, error: "Upgrades open soon." };
     try {
       return {
         ok: true,
@@ -74,6 +76,7 @@ export const confirmChange = createServerFn({ method: "POST" })
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
     const billing = await import("./server/billing.server");
     if (!billing.isPaidPlan(data.plan)) return { ok: false, error: "Choose a plan." };
+    if (!billing.canPurchase(user.email)) return { ok: false, error: "Upgrades open soon." };
     try {
       await billing.changePlan(user.id, data.plan, data.interval, data.prorationDate);
       return { ok: true };

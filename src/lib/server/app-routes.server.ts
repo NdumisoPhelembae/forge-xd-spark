@@ -13,6 +13,7 @@ import {
 } from "./accounts.server";
 import {
   BillingError,
+  canPurchase,
   createCheckout,
   createPortal,
   handleWebhook,
@@ -92,7 +93,9 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     if (origin && new URL(origin).host !== url.host) return json({ ok: false }, 403);
     const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
     if (!user) return redirect("/app?error=signin_required");
-    if (!stripeConfigured()) return redirect("/app?billing=unavailable#billing");
+    if (!stripeConfigured() || !canPurchase(user.email)) {
+      return redirect("/app?billing=unavailable#billing");
+    }
     try {
       if (path === "/app/billing/portal") {
         return redirect303(await createPortal(user.id, APP_URL));

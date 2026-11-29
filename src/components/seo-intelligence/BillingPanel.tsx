@@ -275,6 +275,11 @@ export function BillingPanel({
           </div>
         </div>
 
+        {!billing.available && (
+          <p className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
+            Upgrades open soon. Your plan and everything in it keep working in the meantime.
+          </p>
+        )}
         <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 lg:grid-cols-3">
           {PAID.map((id) => {
             const p = PLANS[id];

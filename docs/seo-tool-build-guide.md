@@ -383,3 +383,8 @@ Done after Phase 4: the invoice list with PDF downloads on the Plan and billing 
 from Stripe. Card updates and cancelling stay in the Stripe customer portal, so card
 details never touch our server. Still queued: PayPal, Google app verification, then live
 Stripe keys.
+
+Test mode lock: while Stripe runs on test keys (`sk_test_`), only the owner accounts can
+check out or change plans (Ndumiso's Gmail and hello@forgexd.co.za, or the comma separated
+`BILLING_TEST_EMAILS` if set). Everyone else sees "Upgrades open soon". Live keys open
+billing to everyone automatically. Publish the Google app only after this is in place.

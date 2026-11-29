@@ -777,3 +777,25 @@ describe("report history", { skip: !hasDb }, () => {
     assert.equal(await reportsModule.gapReportById(other, first), null);
   });
 });
+
+describe("test mode billing lock", () => {
+  it("lets only the owner buy on test keys, and everyone on live keys", () => {
+    const before = {
+      key: process.env["STRIPE_SECRET_KEY"],
+      list: process.env["BILLING_TEST_EMAILS"],
+    };
+    process.env["STRIPE_SECRET_KEY"] = "sk_test_x";
+    delete process.env["BILLING_TEST_EMAILS"];
+    assert.equal(billing.canPurchase("Maphangandumiso@gmail.com"), true);
+    assert.equal(billing.canPurchase("stranger@example.com"), false);
+    process.env["BILLING_TEST_EMAILS"] = "tester@example.com";
+    assert.equal(billing.canPurchase("tester@example.com"), true);
+    assert.equal(billing.canPurchase("maphangandumiso@gmail.com"), false);
+    process.env["STRIPE_SECRET_KEY"] = "sk_live_x";
+    assert.equal(billing.canPurchase("stranger@example.com"), true);
+    if (before.key === undefined) delete process.env["STRIPE_SECRET_KEY"];
+    else process.env["STRIPE_SECRET_KEY"] = before.key;
+    if (before.list === undefined) delete process.env["BILLING_TEST_EMAILS"];
+    else process.env["BILLING_TEST_EMAILS"] = before.list;
+  });
+});
