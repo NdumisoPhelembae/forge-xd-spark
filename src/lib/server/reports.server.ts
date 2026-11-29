@@ -2,6 +2,7 @@
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import {
+  DEFAULT_MIN_IMPRESSIONS,
   MAX_ROWS,
   brandFromUrl,
   cleanRow,
@@ -52,6 +53,10 @@ export function cleanSettings(input: unknown, siteUrl: string): GapSettings {
     brandTerms: terms.slice(0, 20),
     cpc: Math.min(1000, Math.max(0, Math.round(cpc * 100) / 100)),
     months: Math.min(16, Math.max(0.25, months)),
+    minImpressions:
+      typeof s["minImpressions"] === "number" && Number.isFinite(s["minImpressions"])
+        ? Math.max(0, Math.min(100_000, Math.round(s["minImpressions"])))
+        : DEFAULT_MIN_IMPRESSIONS,
     ...(typeof s["totalQueries"] === "number" && Number.isFinite(s["totalQueries"])
       ? { totalQueries: Math.max(0, Math.min(1_000_000, Math.round(s["totalQueries"]))) }
       : {}),

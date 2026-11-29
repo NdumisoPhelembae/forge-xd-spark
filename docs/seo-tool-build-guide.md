@@ -67,6 +67,10 @@ These are the values the tool uses. Each one names its source and where it appli
   higher at the same position and would hide the real gaps.
 - Missed clicks are also shown as their monthly Google Ads cost: missed clicks × CPC.
   The user enters the CPC; higher tiers can pull it from DataForSEO.
+- Minimum impressions (Ndumiso's rule, 29 November 2026, added on top of SOP-001): only
+  underperforming keywords with at least 100 impressions in the window are listed and
+  counted in "Keywords to fix". Smaller ones stay in the missed clicks and ad value totals,
+  and the report says how many were left out. The user can change the minimum per report.
 - How the tool applies this (built in Phase 2): the CSV or the Search Console zip is read
   in the browser and only the query rows are sent to the server, which rescores them.
   Missed clicks over the export window are divided by the months it covers (read from

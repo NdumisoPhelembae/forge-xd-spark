@@ -210,7 +210,11 @@ export async function refreshLiveReport(
   const previous = await latestGapReport(userId);
   const base =
     previous && previous.site.id === site.id
-      ? { brandTerms: previous.settings.brandTerms.join(", "), cpc: previous.settings.cpc }
+      ? {
+          brandTerms: previous.settings.brandTerms.join(", "),
+          cpc: previous.settings.cpc,
+          minImpressions: previous.settings.minImpressions,
+        }
       : {};
   // Only positions 1 to 5 are scored, so only those are stored; the total is kept for the summary.
   const inScope = data.filter((row) => row.position > 0 && row.position <= MAX_POSITION);

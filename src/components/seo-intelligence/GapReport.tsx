@@ -3,7 +3,12 @@ import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Loader2 } 
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { saveGapSettings } from "../../lib/gap-report";
 import type { StoredGapReport } from "../../lib/server/reports.server";
-import { MIN_KEYWORDS, type GapAnalysis, type ScoredRow } from "../../lib/visibility-gap";
+import {
+  DEFAULT_MIN_IMPRESSIONS,
+  MIN_KEYWORDS,
+  type GapAnalysis,
+  type ScoredRow,
+} from "../../lib/visibility-gap";
 import { PERIODS, usd } from "../../lib/gap-format";
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
@@ -183,6 +188,7 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
         brandTerms: String(form.get("brandTerms") ?? ""),
         cpc: Number(form.get("cpc") || 0),
         months: Number(form.get("months") || 3),
+        minImpressions: Number(form.get("minImpressions") ?? DEFAULT_MIN_IMPRESSIONS),
       },
     });
     setBusy(false);
@@ -191,7 +197,10 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
+    <form
+      onSubmit={submit}
+      className="grid gap-5 md:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end"
+    >
       <div>
         <label htmlFor={`${id}-brand`} className="text-sm font-semibold">
           Brand names
@@ -246,6 +255,21 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
           </select>
         )}
       </div>
+      <div>
+        <label htmlFor={`${id}-min`} className="text-sm font-semibold">
+          Minimum impressions
+        </label>
+        <input
+          id={`${id}-min`}
+          name="minImpressions"
+          type="number"
+          min="0"
+          step="10"
+          inputMode="numeric"
+          defaultValue={report.settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS}
+          className={field}
+        />
+      </div>
       <button
         type="submit"
         disabled={busy}
@@ -254,7 +278,7 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
         {busy && <Loader2 size={15} className="animate-spin" />} Update report
       </button>
       {error && (
-        <p role="alert" className="text-base text-brand-orange md:col-span-4">
+        <p role="alert" className="text-base text-brand-orange md:col-span-2 lg:col-span-5">
           {error}
         </p>
       )}
@@ -323,6 +347,17 @@ export function GapReport({
         {cpc <= 0 && (
           <li className="text-muted-foreground">
             Add your cost per click above to see what the missed clicks would cost in Google Ads.
+          </li>
+        )}
+        {analysis.nonBranded.belowMinimum > 0 && (
+          <li className="text-muted-foreground">
+            {num(analysis.nonBranded.belowMinimum)} smaller keyword
+            {analysis.nonBranded.belowMinimum === 1 ? "" : "s"} with fewer than{" "}
+            {num(report.settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS)} impressions{" "}
+            {analysis.nonBranded.belowMinimum === 1 ? "is" : "are"} not listed, so the list shows
+            what is worth rewriting for. Their{" "}
+            {num(Math.round(analysis.nonBranded.belowMinimumMissedClicks / months))} missed clicks a
+            month still count in the totals above. Lower the minimum impressions to see them.
           </li>
         )}
       </ul>

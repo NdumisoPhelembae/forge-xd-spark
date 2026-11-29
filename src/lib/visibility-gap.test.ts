@@ -61,6 +61,28 @@ describe("analyse", () => {
     assert.equal(result.outOfScope, 1);
     assert.equal(result.placeholders, 1);
   });
+  it("lists keywords from the minimum impressions up, keeping the rest in the totals", () => {
+    const listed = analyse(rows, {
+      brandTerms: ["forgexd"],
+      cpc: 2,
+      months: 3,
+      minImpressions: 1000,
+    });
+    assert.deepEqual(
+      listed.nonBranded.underperforming.map((r) => r.query),
+      ["seo audit tool", "seo agency south africa"],
+    );
+    const strict = analyse(rows, {
+      brandTerms: ["forgexd"],
+      cpc: 2,
+      months: 3,
+      minImpressions: 1001,
+    });
+    assert.equal(strict.nonBranded.underperforming.length, 0);
+    assert.equal(strict.nonBranded.belowMinimum, 2);
+    assert.equal(strict.nonBranded.missedClicks, 185);
+    assert.equal(strict.missedClicksPerMonth, 62);
+  });
   it("counts queries that were not stored in the total", () => {
     const trimmed = analyse(rows.slice(0, 4), {
       brandTerms: [],

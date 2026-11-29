@@ -19,8 +19,13 @@ export type ScoredRow = QueryRow & {
 
 export type GapGroup = {
   scored: ScoredRow[];
+  /** Underperforming keywords with enough impressions to act on, biggest gap first. */
   underperforming: ScoredRow[];
+  /** Missed clicks across every underperforming keyword, small ones included. */
   missedClicks: number;
+  /** Underperforming keywords left out of the list for having too few impressions. */
+  belowMinimum: number;
+  belowMinimumMissedClicks: number;
 };
 
 export type GapSettings = {
@@ -31,7 +36,12 @@ export type GapSettings = {
   cpc: number;
   /** How many months the export covers. */
   months: number;
+  /** Keywords with fewer impressions than this stay in the totals but leave the fix list. */
+  minImpressions?: number;
 };
+
+/** Ndumiso's rule on top of SOP-001: list keywords with at least 100 impressions. */
+export const DEFAULT_MIN_IMPRESSIONS = 100;
 
 export type GapAnalysis = {
   totalQueries: number;
@@ -115,14 +125,18 @@ function scoreRow(row: QueryRow): ScoredRow | null {
   };
 }
 
-function group(rows: ScoredRow[]): GapGroup {
-  const underperforming = rows
+function group(rows: ScoredRow[], minImpressions: number): GapGroup {
+  const all = rows
     .filter((row) => row.status === "underperforming")
     .sort((a, b) => b.missedClicks - a.missedClicks || b.impressions - a.impressions);
+  const underperforming = all.filter((row) => row.impressions >= minImpressions);
+  const small = all.filter((row) => row.impressions < minImpressions);
   return {
     scored: rows,
     underperforming,
-    missedClicks: underperforming.reduce((sum, row) => sum + row.missedClicks, 0),
+    missedClicks: all.reduce((sum, row) => sum + row.missedClicks, 0),
+    belowMinimum: small.length,
+    belowMinimumMissedClicks: small.reduce((sum, row) => sum + row.missedClicks, 0),
   };
 }
 
@@ -136,7 +150,8 @@ export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
   }
   const brandedRows = scored.filter((row) => isBranded(row.query, settings.brandTerms));
   const nonBrandedRows = scored.filter((row) => !isBranded(row.query, settings.brandTerms));
-  const nonBranded = group(nonBrandedRows);
+  const min = settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS;
+  const nonBranded = group(nonBrandedRows, min);
   const months = settings.months > 0 ? settings.months : 1;
   const missedClicksPerMonth = Math.round(nonBranded.missedClicks / months);
   const cpc = Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
@@ -146,7 +161,7 @@ export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
     outOfScope: Math.max(outOfScope, (settings.totalQueries ?? 0) - scored.length),
     placeholders: scored.filter((row) => row.placeholder).length,
     nonBranded,
-    branded: group(brandedRows),
+    branded: group(brandedRows, min),
     missedClicksPerMonth,
     adValuePerMonth: Math.round(missedClicksPerMonth * cpc * 100) / 100,
     fewKeywords: nonBrandedRows.length < MIN_KEYWORDS,
