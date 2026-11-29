@@ -153,6 +153,16 @@ The tool checks the minimum. The production target belongs to the Content Produc
 - Research each market separately (South Africa, UK, US).
 - Cornerstone pages are built first.
 - Cannibalisation check from real data: a query where two or more pages of the same site rank.
+- How the tool applies this (built in Phase 4, Cannibalisation tab, Starter and above with
+  Search Console connected): query and page pairs for the last 90 settled days, up to 100,000
+  rows. A search counts when it has at least the report's minimum impressions (default 100),
+  is not a brand search, and two or more pages each take at least 10% of its impressions
+  (#section links count as the same page). The main page is the one with the most clicks,
+  then the better position. Strong split when the other pages take 30% or more. The advice
+  links the others to the main page with the search as anchor text, refocuses them, or
+  merges with a 301; it never suggests removing a page without one. Runs on first visit,
+  weekly with the live refresh, and on demand once a day; only the latest result is kept.
+  Code: `src/lib/cannibalisation.ts`, `src/lib/server/cannibal.server.ts`.
 
 ### 2.8 Competitor gap types (Competitor Keyword Matrix and course notes)
 

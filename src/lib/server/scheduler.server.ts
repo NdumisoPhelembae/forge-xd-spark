@@ -15,6 +15,11 @@ export async function runJobs(): Promise<void> {
     for (const user of await gsc.dueForRefresh(20)) {
       try {
         await gsc.refreshLiveReport(user.id, user.plan);
+        const { planFor } = await import("../plans");
+        if (planFor(user.plan).limits.cannibalisation) {
+          const { runCannibalisation } = await import("./cannibal.server");
+          await runCannibalisation(user.id, user.plan);
+        }
       } catch (error) {
         // A user who removed access is handled inside; others try again next hour.
         console.error(`Weekly Search Console refresh failed for user ${user.id}:`, error);

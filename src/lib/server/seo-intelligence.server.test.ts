@@ -21,6 +21,7 @@ const geoModule = await import("./geo.server");
 const billing = await import("./billing.server");
 const searchConsole = await import("./search-console.server");
 const ctrModule = await import("./ctr.server");
+const cannibalModule = await import("./cannibal.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -670,5 +671,64 @@ describe("CTR Optimization log", { skip: !hasDb }, () => {
     assert.equal(test?.after?.clicks, 120);
     const measured = bodies.at(-1) as { startDate: string; endDate: string };
     assert.ok(measured.startDate < measured.endDate);
+  });
+});
+
+describe("cannibalisation finder", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("pages through Search Console, stores the latest result and respects the plan", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "K" });
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: "x",
+      expiresIn: 3600,
+    });
+    await database.exec(
+      "INSERT INTO sites (user_id, url, gsc_property) VALUES (?, 'gt.invalid', 'sc-domain:gt.invalid')",
+      [userId],
+    );
+    const starts: number[] = [];
+    const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { startRow: number; dimensions: string[] };
+      assert.deepEqual(body.dimensions, ["query", "page"]);
+      starts.push(body.startRow);
+      return new Response(
+        JSON.stringify({
+          rows: [
+            {
+              keys: ["lot size", "https://gt.invalid/a/"],
+              clicks: 50,
+              impressions: 900,
+              position: 3,
+            },
+            {
+              keys: ["lot size", "https://gt.invalid/b/"],
+              clicks: 5,
+              impressions: 500,
+              position: 7,
+            },
+          ],
+        }),
+      );
+    }) as typeof fetch;
+
+    await assert.rejects(cannibalModule.runCannibalisation(userId, "free", fetcher), /Starter/);
+    await cannibalModule.runCannibalisation(userId, "starter", fetcher);
+    await cannibalModule.runCannibalisation(userId, "starter", fetcher);
+    assert.deepEqual(starts, [0, 0]);
+    const latest = await cannibalModule.latestCannibalisation(userId);
+    assert.equal(latest?.siteUrl, "gt.invalid");
+    assert.equal(latest?.groups.length, 1);
+    assert.equal(latest?.groups[0]?.pages[0]?.main, true);
+    const count = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM reports WHERE user_id = ? AND kind = 'cannibalisation'",
+      [userId],
+    );
+    assert.equal(Number(count?.n), 1);
   });
 });

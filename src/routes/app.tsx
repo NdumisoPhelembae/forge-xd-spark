@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { CannibalPanel } from "../components/seo-intelligence/CannibalPanel";
 import { CtrPanel } from "../components/seo-intelligence/CtrPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
 import { LiveSearchConsole } from "../components/seo-intelligence/LiveSearchConsole";
@@ -13,6 +14,7 @@ import { getAppSession, type AppSession } from "../lib/app-session";
 import { usd } from "../lib/gap-format";
 import { getGapReport } from "../lib/gap-report";
 import { getBillingState, type BillingState } from "../lib/billing";
+import { getCannibalState, type CannibalState } from "../lib/cannibal";
 import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
@@ -39,16 +41,25 @@ export const Route = createFileRoute("/app")({
   loader: async () => {
     const session = await getAppSession();
     if (session.status !== "signed-in") {
-      return { session, report: null, geo: null, billing: null, gsc: null, ctr: null };
+      return {
+        session,
+        report: null,
+        geo: null,
+        billing: null,
+        gsc: null,
+        ctr: null,
+        cannibal: null,
+      };
     }
-    const [report, geo, billing, gsc, ctr] = await Promise.all([
+    const [report, geo, billing, gsc, ctr, cannibal] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
       getGscState(),
       getCtrState(),
+      getCannibalState(),
     ]);
-    return { session, report, geo, billing, gsc, ctr };
+    return { session, report, geo, billing, gsc, ctr, cannibal };
   },
   component: AppPage,
 });
@@ -64,13 +75,14 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr } = Route.useLoaderData() as {
+  const { session, report, geo, billing, gsc, ctr, cannibal } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
     geo: GeoState | null;
     billing: BillingState | null;
     gsc: GscState | null;
     ctr: CtrState | null;
+    cannibal: CannibalState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -83,6 +95,7 @@ function AppPage() {
         billingNotice={billingNotice}
         gsc={gsc}
         ctr={ctr}
+        cannibal={cannibal}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -222,12 +235,13 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "ctr" | "billing";
+type Tab = "gap" | "geo" | "ctr" | "cannibal" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "ctr", label: "CTR Optimization" },
+  { id: "cannibal", label: "Cannibalisation" },
   { id: "geo", label: "GEO page check" },
 ];
 
@@ -239,6 +253,7 @@ function Dashboard({
   billingNotice,
   gsc,
   ctr,
+  cannibal,
   appError,
   connectedNotice,
 }: {
@@ -249,6 +264,7 @@ function Dashboard({
   billingNotice: string | undefined;
   gsc: GscState | null;
   ctr: CtrState | null;
+  cannibal: CannibalState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -256,7 +272,9 @@ function Dashboard({
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
-    return hash === "geo" || hash === "ctr" || hash === "billing" ? hash : "gap";
+    return hash === "geo" || hash === "ctr" || hash === "cannibal" || hash === "billing"
+      ? hash
+      : "gap";
   });
   function openTab(next: Tab) {
     setTab(next);
@@ -317,7 +335,7 @@ function Dashboard({
         <div
           role="tablist"
           aria-label="Tools"
-          className="mt-10 flex gap-8 border-b border-foreground/15"
+          className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15"
         >
           {TABS.map((t) => (
             <button
@@ -355,6 +373,14 @@ function Dashboard({
               impressions: row.impressions,
               missedPerMonth: Math.round(row.missedClicks / (report?.settings.months || 1)),
             }))}
+            onUpgrade={() => openTab("billing")}
+            onConnect={() => openTab("gap")}
+          />
+        )}
+
+        {tab === "cannibal" && cannibal && (
+          <CannibalPanel
+            state={cannibal}
             onUpgrade={() => openTab("billing")}
             onConnect={() => openTab("gap")}
           />
