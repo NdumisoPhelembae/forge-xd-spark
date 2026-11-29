@@ -24,6 +24,8 @@ export type GapGroup = {
 };
 
 export type GapSettings = {
+  /** How many queries the source returned, when only the ones in scope were stored. */
+  totalQueries?: number;
   brandTerms: string[];
   /** Cost per click in US dollars, entered by the user. */
   cpc: number;
@@ -47,7 +49,7 @@ export type GapAnalysis = {
 
 export const MAX_POSITION = 5;
 export const MIN_KEYWORDS = 20;
-export const MAX_ROWS = 5000;
+export const MAX_ROWS = 25000;
 
 /** Expected CTR by average position, or null when the query is out of scope. */
 export function expectedCtr(position: number): number | null {
@@ -139,9 +141,9 @@ export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
   const missedClicksPerMonth = Math.round(nonBranded.missedClicks / months);
   const cpc = Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
   return {
-    totalQueries: rows.length,
+    totalQueries: Math.max(rows.length, settings.totalQueries ?? 0),
     inScope: scored.length,
-    outOfScope,
+    outOfScope: Math.max(outOfScope, (settings.totalQueries ?? 0) - scored.length),
     placeholders: scored.filter((row) => row.placeholder).length,
     nonBranded,
     branded: group(brandedRows),

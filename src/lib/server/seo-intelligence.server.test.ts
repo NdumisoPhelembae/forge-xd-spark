@@ -508,6 +508,7 @@ describe("live Search Console", { skip: !hasDb }, () => {
           rows: [
             { keys: ["seo audit"], clicks: 20, impressions: 1000, ctr: 0.02, position: 2.4 },
             { keys: ["example org"], clicks: 300, impressions: 900, ctr: 0.33, position: 1.1 },
+            { keys: ["far away"], clicks: 0, impressions: 50, ctr: 0, position: 18 },
           ],
         });
       }
@@ -528,6 +529,9 @@ describe("live Search Console", { skip: !hasDb }, () => {
     assert.equal(report?.site.url, "example.org");
     assert.equal(report?.rows.length, 2);
     assert.equal(report?.settings.months, 3);
+    assert.equal(report?.settings.totalQueries, 3);
+    await reportsModule.updateGapSettings(userId, { brandTerms: "Example", cpc: 2, months: 3 });
+    assert.equal((await reportsModule.latestGapReport(userId))?.settings.totalQueries, 3);
     assert.ok(await searchConsole.lastLiveRefresh(userId));
     assert.equal(
       (await searchConsole.dueForRefresh(500)).some((d) => d.id === userId),

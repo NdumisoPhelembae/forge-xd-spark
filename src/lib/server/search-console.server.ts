@@ -13,7 +13,7 @@ import {
   siteForUpload,
 } from "./reports.server";
 import { planFor, type PlanId } from "../plans";
-import type { QueryRow } from "../visibility-gap";
+import { MAX_POSITION, type QueryRow } from "../visibility-gap";
 
 const API = "https://www.googleapis.com/webmasters/v3";
 /** Days of data per pull: SOP-001 asks for at least the last 90 days. */
@@ -22,7 +22,8 @@ export const WINDOW_DAYS = 90;
 export const LAG_DAYS = 2;
 export const REFRESH_DAYS = 7;
 export const MANUAL_REFRESH_HOURS = 24;
-const ROW_LIMIT = 5000;
+/** The most Search Console returns in one request. */
+const ROW_LIMIT = 25000;
 
 export class GscError extends Error {
   constructor(
@@ -207,11 +208,27 @@ export async function refreshLiveReport(
   }
   // Keep the user's brand names and cost per click from their last report.
   const previous = await latestGapReport(userId);
-  const settings =
+  const base =
     previous && previous.site.id === site.id
-      ? { ...previous.settings, brandTerms: previous.settings.brandTerms.join(", "), months: 3 }
-      : { months: 3 };
-  return saveGapReport(userId, plan, { siteUrl: site.url, settings, rows: data }, "search_console");
+      ? { brandTerms: previous.settings.brandTerms.join(", "), cpc: previous.settings.cpc }
+      : {};
+  // Only positions 1 to 5 are scored, so only those are stored; the total is kept for the summary.
+  const inScope = data.filter((row) => row.position > 0 && row.position <= MAX_POSITION);
+  if (!inScope.length) {
+    throw new GscError(
+      "None of this property's searches rank in positions 1 to 5 yet, so there is no click gap to measure.",
+    );
+  }
+  return saveGapReport(
+    userId,
+    plan,
+    {
+      siteUrl: site.url,
+      settings: { ...base, months: 3, totalQueries: data.length },
+      rows: inScope,
+    },
+    "search_console",
+  );
 }
 
 /** Links a property to the user's site, then pulls its first report. */

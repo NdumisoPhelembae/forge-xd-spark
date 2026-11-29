@@ -52,6 +52,9 @@ export function cleanSettings(input: unknown, siteUrl: string): GapSettings {
     brandTerms: terms.slice(0, 20),
     cpc: Math.min(1000, Math.max(0, Math.round(cpc * 100) / 100)),
     months: Math.min(16, Math.max(0.25, months)),
+    ...(typeof s["totalQueries"] === "number" && Number.isFinite(s["totalQueries"])
+      ? { totalQueries: Math.max(0, Math.min(1_000_000, Math.round(s["totalQueries"]))) }
+      : {}),
   };
 }
 
@@ -128,6 +131,10 @@ export async function updateGapSettings(userId: number, settingsInput: unknown):
   const latest = await latestGapReport(userId);
   if (!latest) throw new ReportError("Upload an export first.");
   const settings = cleanSettings(settingsInput, latest.site.url);
+  // The query total comes from the source, never from the form.
+  if (latest.settings.totalQueries !== undefined) {
+    settings.totalQueries = latest.settings.totalQueries;
+  } else delete settings.totalQueries;
   await exec("UPDATE reports SET settings = ? WHERE id = ? AND user_id = ?", [
     JSON.stringify(settings),
     latest.id,

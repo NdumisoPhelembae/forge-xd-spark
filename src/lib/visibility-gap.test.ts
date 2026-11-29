@@ -61,6 +61,16 @@ describe("analyse", () => {
     assert.equal(result.outOfScope, 1);
     assert.equal(result.placeholders, 1);
   });
+  it("counts queries that were not stored in the total", () => {
+    const trimmed = analyse(rows.slice(0, 4), {
+      brandTerms: [],
+      cpc: 0,
+      months: 3,
+      totalQueries: 900,
+    });
+    assert.equal(trimmed.totalQueries, 900);
+    assert.equal(trimmed.outOfScope, 896);
+  });
   it("turns missed clicks into monthly numbers and ad value", () => {
     assert.equal(result.missedClicksPerMonth, 62); // 185 / 3
     assert.equal(result.adValuePerMonth, 124);
