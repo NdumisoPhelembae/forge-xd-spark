@@ -197,6 +197,62 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "010_gap_tracker",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS listening_log (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        logged_on DATE NOT NULL,
+        platform VARCHAR(60) NOT NULL DEFAULT '',
+        source VARCHAR(2048) NOT NULL DEFAULT '',
+        topic VARCHAR(300) NOT NULL,
+        type VARCHAR(20) NOT NULL,
+        angle VARCHAR(500) NOT NULL DEFAULT '',
+        volume TINYINT UNSIGNED NULL,
+        pain TINYINT UNSIGNED NULL,
+        coverage TINYINT UNSIGNED NULL,
+        covered_by TEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY listening_site (site_id, logged_on),
+        CONSTRAINT listening_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT listening_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS calendar_items (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        log_id BIGINT UNSIGNED NULL,
+        headline VARCHAR(300) NOT NULL,
+        content_type VARCHAR(20) NOT NULL,
+        source VARCHAR(40) NOT NULL,
+        gap_type VARCHAR(20) NULL,
+        gap_score TINYINT UNSIGNED NULL,
+        focus_keyword VARCHAR(200) NOT NULL DEFAULT '',
+        feeds_into VARCHAR(200) NOT NULL DEFAULT '',
+        format VARCHAR(40) NOT NULL,
+        priority VARCHAR(20) NOT NULL,
+        sprint VARCHAR(40) NOT NULL DEFAULT '',
+        publish_on DATE NULL,
+        status VARCHAR(20) NOT NULL,
+        angle VARCHAR(500) NOT NULL DEFAULT '',
+        url VARCHAR(2048) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY calendar_site (site_id, publish_on),
+        CONSTRAINT calendar_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT calendar_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE,
+        CONSTRAINT calendar_log_fk FOREIGN KEY (log_id) REFERENCES listening_log (id) ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS site_inventory (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        pages MEDIUMTEXT NOT NULL,
+        note VARCHAR(300) NOT NULL DEFAULT '',
+        fetched_at DATETIME NOT NULL,
+        CONSTRAINT inventory_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

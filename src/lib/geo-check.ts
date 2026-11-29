@@ -67,7 +67,7 @@ function clean(text: string | null | undefined): string {
   return (text ?? "").replace(/\s+/g, " ").trim();
 }
 
-function terms(text: string): Set<string> {
+export function terms(text: string): Set<string> {
   return new Set(
     text
       .toLowerCase()

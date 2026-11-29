@@ -189,6 +189,19 @@ Priority:
 - Before logging a gap, check it against the site's existing content.
 - The public guide's 8-point scoring and the internal strategy's weighted scoring stay in
   their own documents. The tool does not use them.
+- How the tool applies this (built in Phase 5, "Gaps and calendar" tab, Pro and above, per
+  site): a Listening Log with the SOP's types (Brand, Competitor, Audience question, Gap), date,
+  platform, source link and angle, with the Monday, Wednesday, Friday cadence shown. Gaps are
+  scored 1 to 5 on search volume potential, audience pain and competitor coverage (5 = barely
+  covered); the Gap Shortlist shows totals of 10 and above, highest first. Every new Gap or
+  Audience question is checked against the site's pages (read from /sitemap.xml,
+  /sitemap_index.xml or /wp-sitemap.xml, up to 5,000 pages, cached 7 days, reread at most hourly)
+  and the searches it already ranks for; matches are flagged, not blocked. "Add to calendar"
+  carries the gap's score and angle across. The Content Calendar uses the ForgeXD SEO Content
+  Calendar's columns (content type adds Consideration; formats add How-to, Case study and Point
+  of view from the GEO Playbook), flags a focus keyword used twice, exports to CSV, and the
+  monthly review shows the last 28 settled days of Search Console clicks, impressions and
+  position for each published item. Code: `src/lib/gaps.ts`, `src/lib/server/gaps.server.ts`.
 
 ### 2.10 Clusters (Topical Authority Playbook and Authority SEO Framework)
 
@@ -270,7 +283,7 @@ Priority:
 | Live Search Console (built in Phase 4) | Starter and above. Connect at `/app/auth/google?connect=search-console` (refused below Starter, and flagged if the user unticks the Search Console box). The user picks one property per site (domain properties listed first). Each pull is web search, query dimension, the last 90 settled days (ending 2 days ago), top 5,000 queries, saved as a Visibility Gap report with source `search_console` and the user's previous brand names and CPC. Refresh: automatic every 7 days by an hourly in-process job (`scheduler.server.ts`, started on the first request), plus a manual Update now once every 24 hours. Tokens refresh automatically; if Google says access was removed, the connection is deleted and the user is asked to reconnect. Disconnect revokes the token at Google. The same job deletes reports past each plan's history (12 months Starter and Pro, 16 Agency) and old device fingerprints. Needs the Google Search Console API enabled in the Google Cloud project |
 | History and exports (built in Phase 4) | Paid plans pick any kept Visibility Gap report from a "Report from" list (past reports are read only) and see missed clicks a month report by report. Exports: Visibility Gap fix list, CTR Optimization log and cannibalisation results as CSV (Excel ready, formula safe), and the Visibility Gap report as a branded PDF through the browser's Save as PDF, with the full list and the three headline numbers. Free sees an upgrade note instead |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
-| AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated |
+| AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated. Idea parked for after the build (Ndumiso, 30 November 2026): AI in Citation Readiness, decided later |
 | Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
 | Tier names and prices | Free $0. Starter $19 a month or $190 a year. Pro $49 a month or $490 a year. Agency $179 a month or $1,790 a year. Enterprise custom. Annual billing gives 2 months free. Features per tier are in section 3.1 |
 | Visibility Gap Calculator | Needs an account (it handles the user's own Search Console data). No usage limit on any plan, because it costs nothing to run. CSV upload is available on every plan, paid ones included, alongside the live Search Console connection |
@@ -401,7 +414,7 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 5 order (multi site support and Citation Readiness done): multi site support, full Citation Readiness with the Level 3
+Phase 5 order (multi site support, Citation Readiness and the gap tracker done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.
 

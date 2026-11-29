@@ -286,7 +286,7 @@ async function checkImage(src: string): Promise<OgImageCheck> {
 
 export async function fetchPublicPage(
   raw: string,
-  { checkOgImage = true }: { checkOgImage?: boolean } = {},
+  { checkOgImage = true, xml = false }: { checkOgImage?: boolean; xml?: boolean } = {},
 ): Promise<FetchPageResult> {
   try {
     let url = validateTarget(raw);
@@ -306,10 +306,17 @@ export async function fetchPublicPage(
       if (res.status < 200 || res.status >= 300) {
         throw new FetchError(`The page answered with an HTTP ${res.status} error.`);
       }
-      if (!/(text\/html|application\/xhtml\+xml)/i.test(res.contentType)) {
-        throw new FetchError("That address is not an HTML web page.");
+      if (
+        xml
+          ? !/xml/i.test(res.contentType)
+          : !/(text\/html|application\/xhtml\+xml)/i.test(res.contentType)
+      ) {
+        throw new FetchError(
+          xml ? "That address is not an XML sitemap." : "That address is not an HTML web page.",
+        );
       }
       const html = decode(res.body ?? Buffer.alloc(0), res.contentType);
+      if (xml) return { ok: true, html, url: url.href, redirects, ogImage: undefined };
       const ogImageUrl = findOgImage(html, url.href);
       const ogImage = ogImageUrl && checkOgImage ? await checkImage(ogImageUrl) : undefined;
       return { ok: true, html, url: url.href, redirects, ogImage };

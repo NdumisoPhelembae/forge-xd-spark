@@ -85,6 +85,14 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
       const site = owned[0];
       await exec("DELETE FROM reports WHERE site_id = ?", [site.id]);
       await exec("DELETE FROM ctr_tests WHERE site_id = ?", [site.id]);
+      for (const table of [
+        "citation_assessments",
+        "calendar_items",
+        "listening_log",
+        "site_inventory",
+      ]) {
+        await exec(`DELETE FROM ${table} WHERE site_id = ?`, [site.id]);
+      }
       await exec("UPDATE sites SET url = ?, brand_terms = NULL, gsc_property = NULL WHERE id = ?", [
         url,
         site.id,

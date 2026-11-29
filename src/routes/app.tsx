@@ -20,6 +20,8 @@ import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
 import { getCitationState, type CitationState } from "../lib/citation-api";
+import { getGapsState, type GapsState } from "../lib/gaps-api";
+import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
 import { CitationPanel } from "../components/seo-intelligence/CitationPanel";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
@@ -55,9 +57,10 @@ export const Route = createFileRoute("/app")({
         cannibal: null,
         sites: null as SitesState | null,
         citation: null as CitationState | null,
+        gaps: null as GapsState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal, sites, citation] = await Promise.all([
+    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
@@ -66,8 +69,9 @@ export const Route = createFileRoute("/app")({
       getCannibalState(),
       getSitesState(),
       getCitationState(),
+      getGapsState(),
     ]);
-    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation };
+    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps };
   },
   component: AppPage,
 });
@@ -83,7 +87,7 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation } =
+  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps } =
     Route.useLoaderData() as {
       session: AppSession;
       report: StoredGapReport | null;
@@ -94,6 +98,7 @@ function AppPage() {
       cannibal: CannibalState | null;
       sites: SitesState | null;
       citation: CitationState | null;
+      gaps: GapsState | null;
     };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -109,6 +114,7 @@ function AppPage() {
         cannibal={cannibal}
         sites={sites}
         citation={citation}
+        gaps={gaps}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -248,7 +254,7 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "citation" | "ctr" | "cannibal" | "billing";
+type Tab = "gap" | "geo" | "citation" | "gaps" | "ctr" | "cannibal" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -257,6 +263,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "cannibal", label: "Cannibalisation" },
   { id: "geo", label: "GEO page check" },
   { id: "citation", label: "Citation Readiness" },
+  { id: "gaps", label: "Gaps and calendar" },
 ];
 
 function Dashboard({
@@ -270,6 +277,7 @@ function Dashboard({
   cannibal,
   sites,
   citation,
+  gaps,
   appError,
   connectedNotice,
 }: {
@@ -283,6 +291,7 @@ function Dashboard({
   cannibal: CannibalState | null;
   sites: SitesState | null;
   citation: CitationState | null;
+  gaps: GapsState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -376,6 +385,13 @@ function Dashboard({
             </button>
           ))}
         </div>
+        {tab === "gaps" && gaps && (
+          <GapsPanel
+            key={gaps.siteUrl ?? "none"}
+            state={gaps}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
         {tab === "citation" && citation && (
           <CitationPanel
             key={citation.siteUrl ?? "none"}

@@ -970,3 +970,94 @@ describe("Citation Readiness", { skip: !hasDb }, () => {
     assert.equal((await citation.latestCitation(userId, siteA))?.answers.proof, "weak");
   });
 });
+
+describe("gap tracker and content calendar", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("reads sitemap indexes and skips image sitemaps", async () => {
+    const gaps = await import("./gaps.server");
+    const served: Record<string, string> = {
+      "https://a.com/sitemap.xml": `<sitemapindex><sitemap><loc>https://a.com/post-sitemap.xml</loc></sitemap><sitemap><loc>https://a.com/image-sitemap.xml</loc></sitemap></sitemapindex>`,
+      "https://a.com/post-sitemap.xml": `<urlset><url><loc>https://a.com/forex-tax-south-africa/</loc></url></urlset>`,
+    };
+    const asked: string[] = [];
+    const fake = (async (url: string) => {
+      asked.push(url);
+      return served[url]
+        ? { ok: true, html: served[url], url, redirects: [], ogImage: undefined }
+        : { ok: false, error: "404" };
+    }) as unknown as typeof import("../page-fetch.server").fetchPublicPage;
+    const read = await gaps.readSitemaps("a.com", fake);
+    assert.deepEqual(read.pages, ["https://a.com/forex-tax-south-africa/"]);
+    assert.ok(!asked.some((u) => u.includes("image")));
+    assert.ok(!asked.includes("https://a.com/wp-sitemap.xml"), "stops at the first sitemap found");
+  });
+
+  it("logs, checks coverage, shortlists into the calendar and keeps sites apart", async () => {
+    const gaps = await import("./gaps.server");
+    const sites = await import("./sites.server");
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "G" });
+    const pro = { id: userId, plan: "pro" as const };
+    await assert.rejects(gaps.listLog({ id: userId, plan: "starter" }), /Pro and above/);
+    const siteA = await sites.addSite(userId, "pro", "a.com");
+    await database.exec(
+      "INSERT INTO site_inventory (site_id, pages, note, fetched_at) VALUES (?, ?, 'x', UTC_TIMESTAMP())",
+      [siteA, JSON.stringify(["https://a.com/forex-trading-tax-south-africa/"])],
+    );
+    const covered = await gaps.addLog(pro, {
+      topic: "Forex trading tax in South Africa",
+      type: "Gap",
+      volume: 5,
+      pain: 4,
+      coverage: 3,
+    });
+    assert.deepEqual(covered.coveredBy, ["https://a.com/forex-trading-tax-south-africa/"]);
+    const fresh = await gaps.addLog(pro, {
+      topic: "How much money to start trading",
+      type: "Gap",
+      angle: "Beginners, honest minimum",
+      volume: 4,
+      pain: 4,
+      coverage: 4,
+    });
+    assert.deepEqual(fresh.coveredBy, []);
+    await gaps.addLog(pro, {
+      topic: "Competitor launched a course",
+      type: "Competitor",
+      volume: 5,
+    });
+    const log = await gaps.listLog(pro);
+    assert.equal(log.length, 3);
+    assert.equal(log.find((e) => e.type === "Competitor")?.volume, null);
+
+    await gaps.addCalendar(pro, { headline: "How much do you need", logId: fresh.id, gapScore: 3 });
+    const [item] = await gaps.listCalendar(pro);
+    assert.equal(item?.gapScore, 12, "the gap's own score is used");
+    assert.equal(item?.angle, "Beginners, honest minimum");
+    assert.equal((await gaps.listLog(pro)).find((e) => e.id === fresh.id)?.calendarId, item?.id);
+    await gaps.updateCalendar(pro, item!.id, { ...item, status: "Published", url: "a.com/start" });
+    assert.equal((await gaps.listCalendar(pro))[0]?.url, "https://a.com/start");
+
+    const other = {
+      id: await accounts.upsertGoogleUser({
+        sub: unique(),
+        email: `${unique()}@example.com`,
+        name: "X",
+      }),
+      plan: "pro" as const,
+    };
+    await sites.addSite(other.id, "pro", "z.com");
+    await assert.rejects(gaps.updateCalendar(other, item!.id, item), /not found/);
+    await gaps.deleteLog(other, fresh.id);
+    assert.equal((await gaps.listLog(pro)).length, 3, "another user cannot delete");
+
+    await sites.addSite(userId, "pro", "b.com");
+    assert.equal((await gaps.listLog(pro)).length, 0, "each site has its own log");
+    await sites.setActiveSite(userId, siteA);
+    await gaps.deleteLog(pro, fresh.id);
+    assert.equal((await gaps.listCalendar(pro))[0]?.gapScore, 12, "the calendar item stays");
+  });
+});
