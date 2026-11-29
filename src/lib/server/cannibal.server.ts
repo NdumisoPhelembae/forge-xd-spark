@@ -2,6 +2,7 @@
 // Search Console connected). Pulls query and page pairs for the last 90
 // days and keeps the latest result. Server only.
 import { exec, first } from "./db.server";
+import { activeSiteId } from "./sites.server";
 import {
   CANNIBAL_DEFAULTS,
   findCannibalisation,
@@ -69,15 +70,16 @@ export async function runCannibalisation(
   userId: number,
   plan: PlanId,
   fetcher: typeof fetch = fetch,
+  siteId?: number | null,
 ): Promise<void> {
   if (!planFor(plan).limits.cannibalisation) {
     throw new CannibalError("The cannibalisation finder is on Starter and above.");
   }
-  const site = await liveSite(userId);
+  const site = await liveSite(userId, siteId);
   if (!site?.gsc_property) {
     throw new GscError("Connect Search Console and choose your property first.", "not_connected");
   }
-  const report = await latestGapReport(userId);
+  const report = await latestGapReport(userId, Number(site.id));
   const brandTerms =
     report && report.site.id === Number(site.id)
       ? report.settings.brandTerms
@@ -100,14 +102,19 @@ export async function runCannibalisation(
     ],
   );
   // Only the latest result is kept: it is rebuilt from Search Console each time.
-  await exec("DELETE FROM reports WHERE user_id = ? AND kind = ? AND id <> ?", [
-    userId,
+  await exec("DELETE FROM reports WHERE site_id = ? AND kind = ? AND id <> ?", [
+    site.id,
     CANNIBAL_KIND,
     Number(result.insertId),
   ]);
 }
 
-export async function latestCannibalisation(userId: number): Promise<CannibalResult | null> {
+export async function latestCannibalisation(
+  userId: number,
+  siteId?: number | null,
+): Promise<CannibalResult | null> {
+  const site = siteId ?? (await activeSiteId(userId));
+  if (!site) return null;
   const row = await first<{
     settings: unknown;
     data: string;
@@ -115,8 +122,8 @@ export async function latestCannibalisation(userId: number): Promise<CannibalRes
     url: string;
   }>(
     `SELECT r.settings, r.data, r.created_at, s.url FROM reports r JOIN sites s ON s.id = r.site_id
-      WHERE r.user_id = ? AND r.kind = ? ORDER BY r.id DESC LIMIT 1`,
-    [userId, CANNIBAL_KIND],
+      WHERE r.user_id = ? AND r.kind = ? AND r.site_id = ? ORDER BY r.id DESC LIMIT 1`,
+    [userId, CANNIBAL_KIND, site],
   );
   if (!row) return null;
   const settings = (typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings) as {

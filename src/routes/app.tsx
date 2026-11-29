@@ -18,6 +18,8 @@ import { getCannibalState, type CannibalState } from "../lib/cannibal";
 import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
+import { getSitesState, type SitesState } from "../lib/sites";
+import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
 import type { GeoUsage, StoredGeoCheck } from "../lib/server/geo.server";
@@ -49,17 +51,19 @@ export const Route = createFileRoute("/app")({
         gsc: null,
         ctr: null,
         cannibal: null,
+        sites: null as SitesState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal] = await Promise.all([
+    const [report, geo, billing, gsc, ctr, cannibal, sites] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
       getGscState(),
       getCtrState(),
       getCannibalState(),
+      getSitesState(),
     ]);
-    return { session, report, geo, billing, gsc, ctr, cannibal };
+    return { session, report, geo, billing, gsc, ctr, cannibal, sites };
   },
   component: AppPage,
 });
@@ -75,7 +79,7 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr, cannibal } = Route.useLoaderData() as {
+  const { session, report, geo, billing, gsc, ctr, cannibal, sites } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
     geo: GeoState | null;
@@ -83,6 +87,7 @@ function AppPage() {
     gsc: GscState | null;
     ctr: CtrState | null;
     cannibal: CannibalState | null;
+    sites: SitesState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -96,6 +101,7 @@ function AppPage() {
         gsc={gsc}
         ctr={ctr}
         cannibal={cannibal}
+        sites={sites}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -254,6 +260,7 @@ function Dashboard({
   gsc,
   ctr,
   cannibal,
+  sites,
   appError,
   connectedNotice,
 }: {
@@ -265,10 +272,12 @@ function Dashboard({
   gsc: GscState | null;
   ctr: CtrState | null;
   cannibal: CannibalState | null;
+  sites: SitesState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
   const plan = planFor(user.plan);
+  const activeSiteUrl = sites?.sites.find((s) => s.id === sites.activeId)?.url ?? null;
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
@@ -334,6 +343,7 @@ function Dashboard({
           </h1>
           <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
         </div>
+        {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
         <div
           role="tablist"
           aria-label="Tools"
@@ -479,7 +489,9 @@ function Dashboard({
                             brandTerms: report.settings.brandTerms.join(", "),
                             cpc: report.settings.cpc,
                           }
-                        : {})}
+                        : activeSiteUrl
+                          ? { siteUrl: activeSiteUrl }
+                          : {})}
                       {...(report || gsc?.available ? { onCancel: () => setUploading(false) } : {})}
                     />
                     {!gsc?.available && (

@@ -3,6 +3,7 @@
 // Only the Search Analytics query data needed for the report is read, as the
 // privacy policy's Google user data section describes. Server only.
 import { decrypt, encrypt } from "./crypto.server";
+import { activeSiteId } from "./sites.server";
 import { exec, first, rows } from "./db.server";
 import { refreshAccessToken, revokeToken } from "./google-auth.server";
 import {
@@ -181,10 +182,13 @@ export async function fetchQueryRows(
 
 type SiteRow = { id: number; url: string; gsc_property: string | null };
 
-export async function liveSite(userId: number): Promise<SiteRow | null> {
+/** The active site (or the given one) when it is linked to a Search Console property. */
+export async function liveSite(userId: number, siteId?: number | null): Promise<SiteRow | null> {
+  const id = siteId ?? (await activeSiteId(userId));
+  if (!id) return null;
   return first<SiteRow>(
-    "SELECT id, url, gsc_property FROM sites WHERE user_id = ? AND gsc_property IS NOT NULL ORDER BY id LIMIT 1",
-    [userId],
+    "SELECT id, url, gsc_property FROM sites WHERE id = ? AND user_id = ? AND gsc_property IS NOT NULL",
+    [id, userId],
   );
 }
 
@@ -193,11 +197,12 @@ export async function refreshLiveReport(
   userId: number,
   plan: PlanId,
   fetcher: typeof fetch = fetch,
+  siteId?: number | null,
 ): Promise<number> {
   if (!planFor(plan).limits.liveSearchConsole) {
     throw new GscError("Live Search Console data is on Starter and above.");
   }
-  const site = await liveSite(userId);
+  const site = await liveSite(userId, siteId);
   if (!site?.gsc_property)
     throw new GscError("Choose a Search Console property first.", "no_property");
   const data = await fetchQueryRows(userId, site.gsc_property, fetcher);
@@ -207,7 +212,7 @@ export async function refreshLiveReport(
     );
   }
   // Keep the user's brand names and cost per click from their last report.
-  const previous = await latestGapReport(userId);
+  const previous = await latestGapReport(userId, Number(site.id));
   const base =
     previous && previous.site.id === site.id
       ? {
@@ -255,12 +260,9 @@ export async function chooseProperty(
     );
   }
   const site = await siteForUpload(userId, plan, url);
-  await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ? AND id <> ?", [
-    userId,
-    site.id,
-  ]);
   await exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [property, site.id]);
-  await refreshLiveReport(userId, plan, fetcher);
+  await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [site.id, userId]);
+  await refreshLiveReport(userId, plan, fetcher, Number(site.id));
 }
 
 export async function disconnect(userId: number): Promise<void> {
@@ -279,29 +281,41 @@ export async function disconnect(userId: number): Promise<void> {
   await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ?", [userId]);
 }
 
-export async function lastLiveRefresh(userId: number): Promise<Date | null> {
+export async function lastLiveRefresh(
+  userId: number,
+  siteId?: number | null,
+): Promise<Date | null> {
+  const id = siteId ?? (await activeSiteId(userId));
+  if (!id) return null;
   const row = await first<{ at: Date | string | null }>(
-    "SELECT MAX(created_at) AS at FROM reports WHERE user_id = ? AND source = 'search_console'",
-    [userId],
+    "SELECT MAX(created_at) AS at FROM reports WHERE user_id = ? AND site_id = ? AND kind = 'visibility_gap' AND source = 'search_console'",
+    [userId, id],
   );
   return row?.at ? new Date(row.at) : null;
 }
 
-/** Users whose live report is due for the weekly refresh. */
-export async function dueForRefresh(limit = 20): Promise<Array<{ id: number; plan: PlanId }>> {
-  const due = await rows<{ id: number; plan: string }>(
-    `SELECT u.id, u.plan FROM users u
+/** Sites whose live report is due for the weekly refresh, oldest first. */
+export async function dueForRefresh(
+  limit = 20,
+): Promise<Array<{ id: number; plan: PlanId; siteId: number }>> {
+  const due = await rows<{ id: number; plan: string; site_id: number }>(
+    `SELECT u.id, u.plan, s.id AS site_id FROM sites s
+       JOIN users u ON u.id = s.user_id
        JOIN google_connections g ON g.user_id = u.id
-       JOIN sites s ON s.user_id = u.id AND s.gsc_property IS NOT NULL
-       LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM reports
-                   WHERE source = 'search_console' GROUP BY user_id) r ON r.user_id = u.id
-      WHERE u.plan IN ('starter', 'pro', 'agency', 'enterprise')
+       LEFT JOIN (SELECT site_id, MAX(created_at) AS last FROM reports
+                   WHERE kind = 'visibility_gap' AND source = 'search_console' GROUP BY site_id) r
+         ON r.site_id = s.id
+      WHERE s.gsc_property IS NOT NULL
+        AND u.plan IN ('starter', 'pro', 'agency', 'enterprise')
         AND (r.last IS NULL OR r.last < UTC_TIMESTAMP() - INTERVAL ? DAY)
-      GROUP BY u.id, u.plan
-      ORDER BY MIN(r.last) LIMIT ?`,
+      ORDER BY r.last LIMIT ?`,
     [REFRESH_DAYS, limit],
   );
-  return due.map((d) => ({ id: Number(d.id), plan: planFor(d.plan).id }));
+  return due.map((d) => ({
+    id: Number(d.id),
+    plan: planFor(d.plan).id,
+    siteId: Number(d.site_id),
+  }));
 }
 
 /** Deletes reports older than each plan keeps (Free keeps only its latest). */

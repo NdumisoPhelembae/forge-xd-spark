@@ -3,6 +3,7 @@
 // the 28 days before. Starter and above, with Search Console connected.
 // Server only.
 import { exec, first, rows } from "./db.server";
+import { activeSiteId } from "./sites.server";
 import { fetchPublicPage } from "../page-fetch.server";
 import { allPass, checkRewrite, serpLayoutWarning, TEST_DAYS } from "../ctr-rules";
 import { planFor, type PlanId } from "../plans";
@@ -263,6 +264,7 @@ export async function startTest(
 type TestRow = {
   id: number;
   user_id: number;
+  site_id: number;
   keyword: string;
   page_url: string;
   old_title: string;
@@ -290,7 +292,9 @@ const isoDate = (value: Date | string) =>
 
 /** Measures one finished test: the 28 days after the change against the baseline. */
 export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch): Promise<void> {
-  const { property } = await propertyFor(Number(test.user_id));
+  const site = await liveSite(Number(test.user_id), Number(test.site_id));
+  if (!site?.gsc_property) throw new CtrError("That site is no longer linked to Search Console.");
+  const property = site.gsc_property;
   const startedOn = isoDate(test.started_on);
   const after = await totals(
     Number(test.user_id),
@@ -381,9 +385,11 @@ function metrics(
 
 export async function listTests(userId: number): Promise<CtrTest[]> {
   await measureDue(userId, 5).catch(() => 0);
+  const site = await activeSiteId(userId);
+  if (!site) return [];
   const list = await rows<TestRow>(
-    "SELECT * FROM ctr_tests WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 500",
-    [userId],
+    "SELECT * FROM ctr_tests WHERE user_id = ? AND site_id = ? ORDER BY created_at DESC, id DESC LIMIT 500",
+    [userId, site],
   );
   return list.map((t) => ({
     id: Number(t.id),

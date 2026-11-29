@@ -1,0 +1,92 @@
+// Sites for SEO Intelligence. Free and Starter have one site, Pro three and
+// Agency fifteen. Every tool works on the user's active site. Server only.
+import { exec, first, rows } from "./db.server";
+import { planFor, type PlanId } from "../plans";
+
+export class SiteError extends Error {}
+
+export type SiteSummary = {
+  id: number;
+  url: string;
+  gscProperty: string | null;
+  createdAt: string;
+};
+
+type SiteRow = { id: number; url: string; gsc_property: string | null; created_at: Date | string };
+
+export async function listSites(userId: number): Promise<SiteSummary[]> {
+  const list = await rows<SiteRow>(
+    "SELECT id, url, gsc_property, created_at FROM sites WHERE user_id = ? ORDER BY id",
+    [userId],
+  );
+  return list.map((s) => ({
+    id: Number(s.id),
+    url: s.url,
+    gscProperty: s.gsc_property,
+    createdAt: new Date(s.created_at).toISOString(),
+  }));
+}
+
+/** The site the user is working on: the one they chose, or their first site. */
+export async function activeSiteId(userId: number): Promise<number | null> {
+  const row = await first<{ id: number }>(
+    `SELECT s.id FROM users u JOIN sites s ON s.id = u.active_site_id AND s.user_id = u.id
+      WHERE u.id = ?`,
+    [userId],
+  );
+  if (row) return Number(row.id);
+  const firstSite = await first<{ id: number }>(
+    "SELECT id FROM sites WHERE user_id = ? ORDER BY id LIMIT 1",
+    [userId],
+  );
+  return firstSite ? Number(firstSite.id) : null;
+}
+
+export async function setActiveSite(userId: number, siteId: number): Promise<void> {
+  const owned = await first("SELECT id FROM sites WHERE id = ? AND user_id = ?", [siteId, userId]);
+  if (!owned) throw new SiteError("That site is not in your account.");
+  await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [siteId, userId]);
+}
+
+/** Adds a site by address (for exports) and makes it active. */
+export async function addSite(userId: number, plan: PlanId, rawUrl: string): Promise<number> {
+  const { normaliseSiteUrl, ReportError } = await import("./reports.server");
+  let url: string;
+  try {
+    url = normaliseSiteUrl(rawUrl);
+  } catch (error) {
+    throw new SiteError(error instanceof ReportError ? error.message : "Enter a website address.");
+  }
+  const existing = await first<{ id: number }>(
+    "SELECT id FROM sites WHERE user_id = ? AND url = ?",
+    [userId, url],
+  );
+  if (existing) {
+    await setActiveSite(userId, Number(existing.id));
+    return Number(existing.id);
+  }
+  const limit = planFor(plan).limits.sites;
+  const count = Number(
+    (await first<{ n: number }>("SELECT COUNT(*) AS n FROM sites WHERE user_id = ?", [userId]))
+      ?.n ?? 0,
+  );
+  if (count >= limit) {
+    throw new SiteError(
+      `Your plan includes ${limit} site${limit === 1 ? "" : "s"}. Remove one or upgrade to add another.`,
+    );
+  }
+  const result = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
+  const id = Number(result.insertId);
+  await setActiveSite(userId, id);
+  return id;
+}
+
+/** Deletes a site with its reports, tests and results. Cannot be undone. */
+export async function removeSite(userId: number, siteId: number): Promise<void> {
+  const result = await exec("DELETE FROM sites WHERE id = ? AND user_id = ?", [siteId, userId]);
+  if (result.affectedRows === 0) throw new SiteError("That site is not in your account.");
+  await exec("UPDATE users SET active_site_id = NULL WHERE id = ? AND active_site_id = ?", [
+    userId,
+    siteId,
+  ]);
+}

@@ -177,6 +177,10 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE users ADD COLUMN stripe_customer_livemode TINYINT(1) NULL",
     ],
   },
+  {
+    id: "008_active_site",
+    statements: ["ALTER TABLE users ADD COLUMN active_site_id BIGINT UNSIGNED NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

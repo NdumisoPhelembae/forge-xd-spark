@@ -300,6 +300,53 @@ describe("Visibility Gap reports", { skip: !hasDb }, () => {
       /3 sites/,
     );
   });
+
+  it("keeps each site's reports apart and follows the active site", async () => {
+    const r = r0;
+    const sites = await import("./sites.server");
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "M" });
+    await r.saveGapReport(userId, "pro", { siteUrl: "one.com", settings: {}, rows: [row("a")] });
+    await r.saveGapReport(userId, "pro", { siteUrl: "two.com", settings: {}, rows: [row("b")] });
+    assert.equal((await r.latestGapReport(userId))?.site.url, "two.com", "upload makes it active");
+
+    const list = await sites.listSites(userId);
+    assert.deepEqual(
+      list.map((s) => s.url),
+      ["one.com", "two.com"],
+    );
+    await sites.setActiveSite(userId, list[0]!.id);
+    const one = await r.latestGapReport(userId);
+    assert.equal(one?.site.url, "one.com");
+    assert.equal(one?.rows[0]?.query, "a");
+    assert.equal((await r.gapHistory(userId)).length, 1);
+
+    const added = await sites.addSite(userId, "pro", "https://Three.com/");
+    assert.equal(await sites.activeSiteId(userId), added);
+    assert.equal(await r.latestGapReport(userId), null, "a new site starts empty");
+    await assert.rejects(sites.addSite(userId, "pro", "four.com"), /3 sites/);
+    assert.equal(
+      await sites.addSite(userId, "pro", "two.com"),
+      list[1]!.id,
+      "existing site reused",
+    );
+
+    const other = await accounts.upsertGoogleUser({
+      sub: unique(),
+      email: `${unique()}@example.com`,
+      name: "O",
+    });
+    await assert.rejects(sites.setActiveSite(other, list[0]!.id), sites.SiteError);
+    await assert.rejects(sites.removeSite(other, list[0]!.id), sites.SiteError);
+
+    await sites.removeSite(userId, list[1]!.id);
+    const left = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM reports WHERE site_id = ?",
+      [list[1]!.id],
+    );
+    assert.equal(Number(left?.n), 0, "its reports go with it");
+    assert.equal(await sites.activeSiteId(userId), list[0]!.id, "falls back to the first site");
+  });
 });
 
 describe("GEO page checks", { skip: !hasDb }, () => {

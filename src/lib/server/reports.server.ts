@@ -1,5 +1,6 @@
 // Sites and Visibility Gap reports for SEO Intelligence. Server only.
 import { exec, first, rows } from "./db.server";
+import { activeSiteId } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
 import {
   analyse,
@@ -83,6 +84,7 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
       // old site's reports go with it.
       const site = owned[0];
       await exec("DELETE FROM reports WHERE site_id = ?", [site.id]);
+      await exec("DELETE FROM ctr_tests WHERE site_id = ?", [site.id]);
       await exec("UPDATE sites SET url = ?, brand_terms = NULL, gsc_property = NULL WHERE id = ?", [
         url,
         site.id,
@@ -122,6 +124,7 @@ export async function saveGapReport(
     [userId, site.id, GAP_KIND, source, JSON.stringify(settings), JSON.stringify(clean)],
   );
   const id = Number(result.insertId);
+  await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [site.id, userId]);
   if (planFor(plan).limits.historyMonths === "latest") {
     await exec("DELETE FROM reports WHERE user_id = ? AND kind = ? AND id <> ?", [
       userId,
@@ -200,12 +203,18 @@ function toReport(row: ReportRow): StoredGapReport {
 const REPORT_COLUMNS = `r.id, r.source, r.settings, r.data, r.created_at, s.id AS site_id, s.url, s.brand_terms
        FROM reports r JOIN sites s ON s.id = r.site_id`;
 
-export async function latestGapReport(userId: number): Promise<StoredGapReport | null> {
+/** The newest Visibility Gap report for a site, the active site by default. */
+export async function latestGapReport(
+  userId: number,
+  siteId?: number | null,
+): Promise<StoredGapReport | null> {
+  const site = siteId ?? (await activeSiteId(userId));
+  if (!site) return null;
   const row = await first<ReportRow>(
     `SELECT ${REPORT_COLUMNS}
-      WHERE r.user_id = ? AND r.kind = ?
+      WHERE r.user_id = ? AND r.kind = ? AND r.site_id = ?
       ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
-    [userId, GAP_KIND],
+    [userId, GAP_KIND, site],
   );
   return row ? toReport(row) : null;
 }

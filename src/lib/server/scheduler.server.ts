@@ -14,11 +14,11 @@ export async function runJobs(): Promise<void> {
     const gsc = await import("./search-console.server");
     for (const user of await gsc.dueForRefresh(20)) {
       try {
-        await gsc.refreshLiveReport(user.id, user.plan);
+        await gsc.refreshLiveReport(user.id, user.plan, fetch, user.siteId);
         const { planFor } = await import("../plans");
         if (planFor(user.plan).limits.cannibalisation) {
           const { runCannibalisation } = await import("./cannibal.server");
-          await runCannibalisation(user.id, user.plan);
+          await runCannibalisation(user.id, user.plan, fetch, user.siteId);
         }
       } catch (error) {
         // A user who removed access is handled inside; others try again next hour.
