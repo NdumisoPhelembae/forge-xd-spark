@@ -1,0 +1,110 @@
+// Server functions for the live Search Console connection in /app.
+import { createServerFn } from "@tanstack/react-start";
+import type { Property } from "./server/search-console.server";
+
+export type GscState = {
+  available: boolean;
+  connected: boolean;
+  property: string | null;
+  lastRefresh: string | null;
+  nextRefresh: string | null;
+  canRefreshNow: boolean;
+};
+
+export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
+
+async function signedInUser() {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const { readCookie, SESSION_COOKIE, userForSession } = await import("./server/accounts.server");
+  return userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
+}
+
+async function guard(task: () => Promise<void>): Promise<GscResult> {
+  const { GscError } = await import("./server/search-console.server");
+  try {
+    await task();
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof GscError) {
+      return { ok: false, error: error.message, reconnect: error.code === "reconnect" };
+    }
+    console.error("Search Console action failed:", error);
+    return { ok: false, error: "Something went wrong with Search Console. Please try again." };
+  }
+}
+
+export const getGscState = createServerFn({ method: "GET" }).handler(
+  async (): Promise<GscState | null> => {
+    const user = await signedInUser();
+    if (!user) return null;
+    const { planFor } = await import("./plans");
+    const gsc = await import("./server/search-console.server");
+    const available = planFor(user.plan).limits.liveSearchConsole;
+    const connected = await gsc.isConnected(user.id);
+    const site = connected ? await gsc.liveSite(user.id) : null;
+    const last = site ? await gsc.lastLiveRefresh(user.id) : null;
+    const day = 24 * 60 * 60 * 1000;
+    return {
+      available,
+      connected,
+      property: site?.gsc_property ?? null,
+      lastRefresh: last?.toISOString() ?? null,
+      nextRefresh: last ? new Date(last.getTime() + gsc.REFRESH_DAYS * day).toISOString() : null,
+      canRefreshNow:
+        !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
+    };
+  },
+);
+
+export const listGscProperties = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: true; properties: Property[] } | { ok: false; error: string }> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const gsc = await import("./server/search-console.server");
+    try {
+      return { ok: true, properties: await gsc.listProperties(user.id) };
+    } catch (error) {
+      if (error instanceof gsc.GscError) return { ok: false, error: error.message };
+      console.error("Listing Search Console properties failed:", error);
+      return { ok: false, error: "Your Search Console properties could not be loaded." };
+    }
+  },
+);
+
+export const chooseGscProperty = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({
+    property: String((data as { property?: unknown } | null)?.property ?? "").slice(0, 300),
+  }))
+  .handler(async ({ data }): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const gsc = await import("./server/search-console.server");
+    return guard(() => gsc.chooseProperty(user.id, user.plan, data.property));
+  });
+
+export const refreshGscNow = createServerFn({ method: "POST" }).handler(
+  async (): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const gsc = await import("./server/search-console.server");
+    const last = await gsc.lastLiveRefresh(user.id);
+    if (last && Date.now() - last.getTime() < gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000) {
+      return {
+        ok: false,
+        error: "Your data was refreshed in the last 24 hours. Search Console updates once a day.",
+      };
+    }
+    return guard(async () => {
+      await gsc.refreshLiveReport(user.id, user.plan);
+    });
+  },
+);
+
+export const disconnectGsc = createServerFn({ method: "POST" }).handler(
+  async (): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const gsc = await import("./server/search-console.server");
+    return guard(() => gsc.disconnect(user.id));
+  },
+);

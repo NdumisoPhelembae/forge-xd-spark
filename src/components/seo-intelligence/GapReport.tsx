@@ -223,18 +223,28 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
         <label htmlFor={`${id}-months`} className="text-sm font-semibold">
           Date range
         </label>
-        <select
-          id={`${id}-months`}
-          name="months"
-          defaultValue={report.settings.months}
-          className={field}
-        >
-          {PERIODS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+        {report.source === "search_console" ? (
+          <>
+            {/* Live reports always cover the last 90 days. */}
+            <input type="hidden" name="months" value={3} />
+            <p id={`${id}-months`} className={`${field} text-muted-foreground`}>
+              Last 90 days
+            </p>
+          </>
+        ) : (
+          <select
+            id={`${id}-months`}
+            name="months"
+            defaultValue={report.settings.months}
+            className={field}
+          >
+            {PERIODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <button
         type="submit"
@@ -273,7 +283,10 @@ export function GapReport({
           : "Your top five rankings are earning the clicks they should"}
       </h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
-        {report.site.url} · {periodLabel(months)} · uploaded{" "}
+        {report.site.url} ·{" "}
+        {report.source === "search_console"
+          ? "last 90 days from Search Console · updated"
+          : `${periodLabel(months)} · uploaded`}{" "}
         {new Date(report.createdAt).toLocaleDateString("en-GB", {
           day: "numeric",
           month: "long",

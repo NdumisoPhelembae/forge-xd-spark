@@ -19,6 +19,7 @@ const plans = await import("../plans");
 const reportsModule = await import("./reports.server");
 const geoModule = await import("./geo.server");
 const billing = await import("./billing.server");
+const searchConsole = await import("./search-console.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -455,5 +456,104 @@ describe("subscriptions", { skip: !hasDb }, () => {
       "free",
     );
     assert.equal((await billing.subscriptionFor(userId))?.status, "canceled");
+  });
+});
+
+describe("live Search Console", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("uses a 90 day window that ends 2 days ago", () => {
+    assert.deepEqual(searchConsole.reportWindow(new Date("2026-11-29T10:00:00Z")), {
+      startDate: "2026-08-30",
+      endDate: "2026-11-27",
+    });
+  });
+
+  it("refreshes tokens, lists properties, pulls rows and saves a live report", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "L" });
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "old-token",
+      refreshToken: "refresh-1",
+      scope: "openid https://www.googleapis.com/auth/webmasters.readonly",
+      expiresIn: 0,
+    });
+    const calls: string[] = [];
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        assert.match(String(init?.body), /grant_type=refresh_token/);
+        return json({ access_token: "new-token", expires_in: 3600 });
+      }
+      assert.equal((init?.headers as Record<string, string>)["authorization"], "Bearer new-token");
+      if (url.endsWith("/sites")) {
+        return json({
+          siteEntry: [
+            { siteUrl: "https://www.example.org/", permissionLevel: "siteOwner" },
+            { siteUrl: "sc-domain:example.org", permissionLevel: "siteFullUser" },
+            { siteUrl: "https://other.org/", permissionLevel: "siteUnverifiedUser" },
+          ],
+        });
+      }
+      if (url.includes("/searchAnalytics/query")) {
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual(body.dimensions, ["query"]);
+        return json({
+          rows: [
+            { keys: ["seo audit"], clicks: 20, impressions: 1000, ctr: 0.02, position: 2.4 },
+            { keys: ["example org"], clicks: 300, impressions: 900, ctr: 0.33, position: 1.1 },
+          ],
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    }) as typeof fetch;
+
+    const properties = await searchConsole.listProperties(userId, fetcher);
+    assert.deepEqual(
+      properties.map((p) => p.siteUrl),
+      ["sc-domain:example.org", "https://www.example.org/"],
+    );
+    // The token was refreshed once and reused.
+    assert.equal(calls.filter((c) => c.includes("/token")).length, 1);
+
+    await searchConsole.chooseProperty(userId, "starter", "sc-domain:example.org", fetcher);
+    const report = await reportsModule.latestGapReport(userId);
+    assert.equal(report?.source, "search_console");
+    assert.equal(report?.site.url, "example.org");
+    assert.equal(report?.rows.length, 2);
+    assert.equal(report?.settings.months, 3);
+    assert.ok(await searchConsole.lastLiveRefresh(userId));
+    assert.equal(
+      (await searchConsole.dueForRefresh(500)).some((d) => d.id === userId),
+      false,
+    );
+
+    await assert.rejects(
+      searchConsole.chooseProperty(userId, "starter", "https://other.org/", fetcher),
+      searchConsole.GscError,
+    );
+    await assert.rejects(searchConsole.refreshLiveReport(userId, "free", fetcher), /Starter/);
+  });
+
+  it("drops the connection when Google says access was removed", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "R" });
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "old",
+      refreshToken: "dead",
+      scope: "x",
+      expiresIn: 0,
+    });
+    const fetcher = (async () => json({ error: "invalid_grant" }, 400)) as typeof fetch;
+    await assert.rejects(searchConsole.accessTokenFor(userId, fetcher), (error: unknown) => {
+      return error instanceof searchConsole.GscError && error.code === "reconnect";
+    });
+    assert.equal(await searchConsole.isConnected(userId), false);
   });
 });

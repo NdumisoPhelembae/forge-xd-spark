@@ -1,0 +1,293 @@
+// Live Search Console data for SEO Intelligence (Starter and above):
+// tokens, properties, the Visibility Gap pull and the weekly refresh.
+// Only the Search Analytics query data needed for the report is read, as the
+// privacy policy's Google user data section describes. Server only.
+import { decrypt, encrypt } from "./crypto.server";
+import { exec, first, rows } from "./db.server";
+import { refreshAccessToken, revokeToken } from "./google-auth.server";
+import {
+  latestGapReport,
+  normaliseSiteUrl,
+  ReportError,
+  saveGapReport,
+  siteForUpload,
+} from "./reports.server";
+import { planFor, type PlanId } from "../plans";
+import type { QueryRow } from "../visibility-gap";
+
+const API = "https://www.googleapis.com/webmasters/v3";
+/** Days of data per pull: SOP-001 asks for at least the last 90 days. */
+export const WINDOW_DAYS = 90;
+/** Search Console data settles after about 2 days. */
+export const LAG_DAYS = 2;
+export const REFRESH_DAYS = 7;
+export const MANUAL_REFRESH_HOURS = 24;
+const ROW_LIMIT = 5000;
+
+export class GscError extends Error {
+  constructor(
+    message: string,
+    readonly code: "not_connected" | "reconnect" | "no_property" | "failed" = "failed",
+  ) {
+    super(message);
+  }
+}
+
+type ConnectionRow = {
+  access_token_enc: string;
+  refresh_token_enc: string | null;
+  expires_at: Date | string;
+};
+
+export async function isConnected(userId: number): Promise<boolean> {
+  return Boolean(await first("SELECT 1 AS ok FROM google_connections WHERE user_id = ?", [userId]));
+}
+
+/** A valid access token, refreshed when it is about to expire. */
+export async function accessTokenFor(
+  userId: number,
+  fetcher: typeof fetch = fetch,
+): Promise<string> {
+  const row = await first<ConnectionRow>(
+    "SELECT access_token_enc, refresh_token_enc, expires_at FROM google_connections WHERE user_id = ?",
+    [userId],
+  );
+  if (!row) throw new GscError("Connect Search Console first.", "not_connected");
+  if (new Date(row.expires_at).getTime() > Date.now() + 60_000)
+    return decrypt(row.access_token_enc);
+  if (!row.refresh_token_enc) {
+    throw new GscError("Please reconnect Search Console.", "reconnect");
+  }
+  const fresh = await refreshAccessToken(decrypt(row.refresh_token_enc), fetcher);
+  if (fresh === "revoked") {
+    await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
+    throw new GscError(
+      "Search Console access was removed in your Google account. Please reconnect it.",
+      "reconnect",
+    );
+  }
+  await exec(
+    `UPDATE google_connections SET access_token_enc = ?, expires_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
+      WHERE user_id = ?`,
+    [encrypt(fresh.access_token), Math.max(60, fresh.expires_in - 60), userId],
+  );
+  return fresh.access_token;
+}
+
+async function gsc(
+  userId: number,
+  path: string,
+  body?: unknown,
+  fetcher: typeof fetch = fetch,
+): Promise<Record<string, unknown>> {
+  const token = await accessTokenFor(userId, fetcher);
+  const response = await fetcher(`${API}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status === 401) {
+    throw new GscError("Please reconnect Search Console.", "reconnect");
+  }
+  if (response.status === 403) {
+    throw new GscError(
+      "Your Google account does not have access to that Search Console property.",
+      "no_property",
+    );
+  }
+  if (!response.ok) {
+    console.error(
+      "Search Console API error:",
+      response.status,
+      await response.text().catch(() => ""),
+    );
+    throw new GscError("Search Console could not be reached. Please try again later.");
+  }
+  return (await response.json()) as Record<string, unknown>;
+}
+
+export type Property = { siteUrl: string; label: string; permission: string };
+
+/** Properties the user can read, domain properties first. */
+export async function listProperties(
+  userId: number,
+  fetcher: typeof fetch = fetch,
+): Promise<Property[]> {
+  const result = await gsc(userId, "/sites", undefined, fetcher);
+  const entries = (result["siteEntry"] ?? []) as Array<{
+    siteUrl?: string;
+    permissionLevel?: string;
+  }>;
+  return entries
+    .filter((e) => typeof e.siteUrl === "string" && e.permissionLevel !== "siteUnverifiedUser")
+    .map((e) => ({
+      siteUrl: String(e.siteUrl),
+      label: String(e.siteUrl).startsWith("sc-domain:")
+        ? `${String(e.siteUrl).slice(10)} (domain)`
+        : String(e.siteUrl),
+      permission: String(e.permissionLevel ?? ""),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.siteUrl.startsWith("sc-domain:")) - Number(a.siteUrl.startsWith("sc-domain:")) ||
+        a.label.localeCompare(b.label),
+    );
+}
+
+function day(offset: number, now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() - offset);
+  return d.toISOString().slice(0, 10);
+}
+
+export function reportWindow(now = new Date()): { startDate: string; endDate: string } {
+  return { startDate: day(LAG_DAYS + WINDOW_DAYS - 1, now), endDate: day(LAG_DAYS, now) };
+}
+
+/** Query rows for the Visibility Gap: web search, the last 90 settled days. */
+export async function fetchQueryRows(
+  userId: number,
+  property: string,
+  fetcher: typeof fetch = fetch,
+): Promise<QueryRow[]> {
+  const result = await gsc(
+    userId,
+    `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+    { ...reportWindow(), dimensions: ["query"], type: "web", rowLimit: ROW_LIMIT },
+    fetcher,
+  );
+  const list = (result["rows"] ?? []) as Array<{
+    keys?: string[];
+    clicks?: number;
+    impressions?: number;
+    ctr?: number;
+    position?: number;
+  }>;
+  return list
+    .filter((r) => r.keys?.[0])
+    .map((r) => ({
+      query: String(r.keys![0]).slice(0, 300),
+      clicks: Math.round(r.clicks ?? 0),
+      impressions: Math.round(r.impressions ?? 0),
+      ctr: Number(r.ctr ?? 0),
+      position: Number(r.position ?? 0),
+    }));
+}
+
+type SiteRow = { id: number; url: string; gsc_property: string | null };
+
+export async function liveSite(userId: number): Promise<SiteRow | null> {
+  return first<SiteRow>(
+    "SELECT id, url, gsc_property FROM sites WHERE user_id = ? AND gsc_property IS NOT NULL ORDER BY id LIMIT 1",
+    [userId],
+  );
+}
+
+/** Pulls the latest data and saves it as a new Visibility Gap report. */
+export async function refreshLiveReport(
+  userId: number,
+  plan: PlanId,
+  fetcher: typeof fetch = fetch,
+): Promise<number> {
+  if (!planFor(plan).limits.liveSearchConsole) {
+    throw new GscError("Live Search Console data is on Starter and above.");
+  }
+  const site = await liveSite(userId);
+  if (!site?.gsc_property)
+    throw new GscError("Choose a Search Console property first.", "no_property");
+  const data = await fetchQueryRows(userId, site.gsc_property, fetcher);
+  if (!data.length) {
+    throw new GscError(
+      "Search Console has no search queries for this property in the last 90 days yet.",
+    );
+  }
+  // Keep the user's brand names and cost per click from their last report.
+  const previous = await latestGapReport(userId);
+  const settings =
+    previous && previous.site.id === site.id
+      ? { ...previous.settings, brandTerms: previous.settings.brandTerms.join(", "), months: 3 }
+      : { months: 3 };
+  return saveGapReport(userId, plan, { siteUrl: site.url, settings, rows: data }, "search_console");
+}
+
+/** Links a property to the user's site, then pulls its first report. */
+export async function chooseProperty(
+  userId: number,
+  plan: PlanId,
+  property: string,
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  const properties = await listProperties(userId, fetcher);
+  if (!properties.some((p) => p.siteUrl === property)) {
+    throw new GscError("That property is not in your Search Console account.", "no_property");
+  }
+  let url: string;
+  try {
+    url = normaliseSiteUrl(property);
+  } catch (error) {
+    throw new GscError(
+      error instanceof ReportError ? error.message : "That property cannot be used.",
+    );
+  }
+  const site = await siteForUpload(userId, plan, url);
+  await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ? AND id <> ?", [
+    userId,
+    site.id,
+  ]);
+  await exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [property, site.id]);
+  await refreshLiveReport(userId, plan, fetcher);
+}
+
+export async function disconnect(userId: number): Promise<void> {
+  const row = await first<ConnectionRow>(
+    "SELECT access_token_enc, refresh_token_enc, expires_at FROM google_connections WHERE user_id = ?",
+    [userId],
+  );
+  if (row) {
+    try {
+      await revokeToken(decrypt(row.refresh_token_enc ?? row.access_token_enc));
+    } catch {
+      /* the token is removed below either way */
+    }
+  }
+  await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
+  await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ?", [userId]);
+}
+
+export async function lastLiveRefresh(userId: number): Promise<Date | null> {
+  const row = await first<{ at: Date | string | null }>(
+    "SELECT MAX(created_at) AS at FROM reports WHERE user_id = ? AND source = 'search_console'",
+    [userId],
+  );
+  return row?.at ? new Date(row.at) : null;
+}
+
+/** Users whose live report is due for the weekly refresh. */
+export async function dueForRefresh(limit = 20): Promise<Array<{ id: number; plan: PlanId }>> {
+  const due = await rows<{ id: number; plan: string }>(
+    `SELECT u.id, u.plan FROM users u
+       JOIN google_connections g ON g.user_id = u.id
+       JOIN sites s ON s.user_id = u.id AND s.gsc_property IS NOT NULL
+       LEFT JOIN (SELECT user_id, MAX(created_at) AS last FROM reports
+                   WHERE source = 'search_console' GROUP BY user_id) r ON r.user_id = u.id
+      WHERE u.plan IN ('starter', 'pro', 'agency', 'enterprise')
+        AND (r.last IS NULL OR r.last < UTC_TIMESTAMP() - INTERVAL ? DAY)
+      GROUP BY u.id, u.plan
+      ORDER BY MIN(r.last) LIMIT ?`,
+    [REFRESH_DAYS, limit],
+  );
+  return due.map((d) => ({ id: Number(d.id), plan: planFor(d.plan).id }));
+}
+
+/** Deletes reports older than each plan keeps (Free keeps only its latest). */
+export async function pruneHistory(): Promise<void> {
+  await exec(
+    `DELETE r FROM reports r JOIN users u ON u.id = r.user_id
+      WHERE (u.plan IN ('starter', 'pro') AND r.created_at < UTC_TIMESTAMP() - INTERVAL 12 MONTH)
+         OR (u.plan IN ('agency', 'enterprise') AND r.created_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH)`,
+  );
+}

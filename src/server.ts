@@ -4,6 +4,8 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { sitemapResponse } from "./lib/sitemap";
 
+let schedulerStarted = false;
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -89,6 +91,14 @@ export default {
         return sitemapResponse(request.method);
       }
       return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+    }
+
+    // SEO Intelligence background jobs (weekly Search Console refresh). Started once.
+    if (!schedulerStarted) {
+      schedulerStarted = true;
+      void import("./lib/server/scheduler.server")
+        .then((jobs) => jobs.ensureScheduler())
+        .catch((error) => console.error("Scheduler failed to start:", error));
     }
 
     // SEO Intelligence: Google sign in, sign out, billing and the health check.

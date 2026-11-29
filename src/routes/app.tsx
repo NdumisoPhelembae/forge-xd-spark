@@ -6,12 +6,14 @@ import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
+import { LiveSearchConsole } from "../components/seo-intelligence/LiveSearchConsole";
 import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
 import { getAppSession, type AppSession } from "../lib/app-session";
 import { usd } from "../lib/gap-format";
 import { getGapReport } from "../lib/gap-report";
 import { getBillingState, type BillingState } from "../lib/billing";
 import { getGeoState } from "../lib/geo";
+import { getGscState, type GscState } from "../lib/gsc";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
 import type { GeoUsage, StoredGeoCheck } from "../lib/server/geo.server";
@@ -35,14 +37,15 @@ export const Route = createFileRoute("/app")({
   loader: async () => {
     const session = await getAppSession();
     if (session.status !== "signed-in") {
-      return { session, report: null, geo: null, billing: null };
+      return { session, report: null, geo: null, billing: null, gsc: null };
     }
-    const [report, geo, billing] = await Promise.all([
+    const [report, geo, billing, gsc] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
+      getGscState(),
     ]);
-    return { session, report, geo, billing };
+    return { session, report, geo, billing, gsc };
   },
   component: AppPage,
 });
@@ -53,16 +56,19 @@ const ERRORS: Record<string, string> = {
   state: "That sign in link expired. Please try again.",
   cancelled: "Sign in was cancelled.",
   google: "Google could not complete the sign in. Please try again.",
+  scope_missing:
+    "Search Console was not connected, because its box was not ticked on Google's screen. Click Connect Search Console again and tick it.",
 };
 
 function AppPage() {
-  const { session, report, geo, billing } = Route.useLoaderData() as {
+  const { session, report, geo, billing, gsc } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
     geo: GeoState | null;
     billing: BillingState | null;
+    gsc: GscState | null;
   };
-  const { error, billing: billingNotice } = Route.useSearch();
+  const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
     return (
       <Dashboard
@@ -71,6 +77,13 @@ function AppPage() {
         geo={geo}
         billing={billing}
         billingNotice={billingNotice}
+        gsc={gsc}
+        appError={error && ERRORS[error] ? ERRORS[error] : null}
+        connectedNotice={
+          connected === "search-console"
+            ? "Search Console is connected. Choose your property to pull the last 90 days."
+            : null
+        }
       />
     );
   return <SignIn unavailable={session.status === "unavailable"} error={error} />;
@@ -218,12 +231,18 @@ function Dashboard({
   geo,
   billing,
   billingNotice,
+  gsc,
+  appError,
+  connectedNotice,
 }: {
   user: AppUser;
   report: StoredGapReport | null;
   geo: GeoState | null;
   billing: BillingState | null;
   billingNotice: string | undefined;
+  gsc: GscState | null;
+  appError: string | null;
+  connectedNotice: string | null;
 }) {
   const plan = planFor(user.plan);
   const [tab, setTab] = useState<Tab>(() => {
@@ -239,7 +258,8 @@ function Dashboard({
   // does not repeat it.
   useEffect(() => {
     if (billingNotice) window.history.replaceState(null, "", "/app#billing");
-  }, [billingNotice]);
+    else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
+  }, [billingNotice, appError, connectedNotice]);
   const [uploading, setUploading] = useState(false);
   const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
   const kpiValues = analysis
@@ -352,7 +372,22 @@ function Dashboard({
                 <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
                   <Globe size={15} /> Your sites
                 </p>
-                {report && !uploading ? (
+                {appError && (
+                  <p
+                    role="alert"
+                    className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
+                  >
+                    {appError}
+                  </p>
+                )}
+                {gsc?.available && !uploading ? (
+                  <LiveSearchConsole
+                    state={gsc}
+                    siteUrl={report?.site.url ?? null}
+                    notice={connectedNotice}
+                    onUpload={() => setUploading(true)}
+                  />
+                ) : report && !uploading ? (
                   <>
                     <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
                       {report.site.url}
@@ -389,10 +424,23 @@ function Dashboard({
                             siteUrl: report.site.url,
                             brandTerms: report.settings.brandTerms.join(", "),
                             cpc: report.settings.cpc,
-                            onCancel: () => setUploading(false),
                           }
                         : {})}
+                      {...(report || gsc?.available ? { onCancel: () => setUploading(false) } : {})}
                     />
+                    {!gsc?.available && (
+                      <p className="mt-6 border-t border-foreground/10 pt-5 text-sm leading-6 text-muted-foreground">
+                        Want this without exports? Starter connects straight to Search Console and
+                        updates every week.{" "}
+                        <button
+                          type="button"
+                          onClick={() => openTab("billing")}
+                          className="font-semibold text-brand-orange hover:text-brand-ember"
+                        >
+                          See Starter
+                        </button>
+                      </p>
+                    )}
                   </>
                 )}
               </section>

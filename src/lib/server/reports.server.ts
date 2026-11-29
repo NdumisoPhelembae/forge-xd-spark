@@ -57,7 +57,7 @@ export function cleanSettings(input: unknown, siteUrl: string): GapSettings {
 
 type SiteRow = { id: number; url: string; brand_terms: string | null };
 
-async function siteForUpload(userId: number, plan: PlanId, url: string): Promise<SiteInfo> {
+export async function siteForUpload(userId: number, plan: PlanId, url: string): Promise<SiteInfo> {
   const existing = await first<SiteRow>(
     "SELECT id, url, brand_terms FROM sites WHERE user_id = ? AND url = ?",
     [userId, url],
@@ -93,6 +93,7 @@ export async function saveGapReport(
   userId: number,
   plan: PlanId,
   input: { siteUrl: unknown; settings: unknown; rows: unknown },
+  source: "csv" | "search_console" = "csv",
 ): Promise<number> {
   const url = normaliseSiteUrl(typeof input.siteUrl === "string" ? input.siteUrl : "");
   if (!Array.isArray(input.rows)) throw new ReportError("No rows were uploaded.");
@@ -108,8 +109,8 @@ export async function saveGapReport(
     site.id,
   ]);
   const result = await exec(
-    "INSERT INTO reports (user_id, site_id, kind, source, settings, data) VALUES (?, ?, ?, 'csv', ?, ?)",
-    [userId, site.id, GAP_KIND, JSON.stringify(settings), JSON.stringify(clean)],
+    "INSERT INTO reports (user_id, site_id, kind, source, settings, data) VALUES (?, ?, ?, ?, ?, ?)",
+    [userId, site.id, GAP_KIND, source, JSON.stringify(settings), JSON.stringify(clean)],
   );
   const id = Number(result.insertId);
   if (planFor(plan).limits.historyMonths === "latest") {

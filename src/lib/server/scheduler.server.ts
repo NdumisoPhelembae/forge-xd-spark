@@ -1,0 +1,39 @@
+// Background jobs for SEO Intelligence, run inside the app process: the
+// weekly Search Console refresh and history clean up. One timer per process,
+// started on the first request. Server only.
+import { isDatabaseConfigured } from "./db.server";
+
+const HOUR = 60 * 60 * 1000;
+let started = false;
+let running = false;
+
+export async function runJobs(): Promise<void> {
+  if (running || !isDatabaseConfigured()) return;
+  running = true;
+  try {
+    const gsc = await import("./search-console.server");
+    for (const user of await gsc.dueForRefresh(20)) {
+      try {
+        await gsc.refreshLiveReport(user.id, user.plan);
+      } catch (error) {
+        // A user who removed access is handled inside; others try again next hour.
+        console.error(`Weekly Search Console refresh failed for user ${user.id}:`, error);
+      }
+    }
+    await gsc.pruneHistory();
+    const { deleteOldFingerprints } = await import("./usage.server");
+    await deleteOldFingerprints();
+  } catch (error) {
+    console.error("Scheduled jobs failed:", error);
+  } finally {
+    running = false;
+  }
+}
+
+export function ensureScheduler(): void {
+  if (started) return;
+  started = true;
+  // First run a few minutes after start, then hourly.
+  setTimeout(() => void runJobs(), 5 * 60 * 1000).unref?.();
+  setInterval(() => void runJobs(), HOUR).unref?.();
+}

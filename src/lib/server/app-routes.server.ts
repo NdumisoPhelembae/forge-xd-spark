@@ -22,6 +22,7 @@ import {
 } from "./billing.server";
 import { hasEncryptionKey } from "./crypto.server";
 import { databaseStatus, isDatabaseConfigured } from "./db.server";
+import { planFor } from "../plans";
 import {
   APP_URL,
   authorizationUrl,
@@ -114,6 +115,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
       if (!user) return fail("signin_required");
       if (!hasEncryptionKey()) return fail("unavailable");
+      if (!planFor(user.plan).limits.liveSearchConsole) return redirect("/app#billing");
     }
     const { url: target, state } = authorizationUrl(mode);
     return redirect(target, [stateCookie(state)]);
@@ -141,6 +143,10 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       }
       const existing = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
       if (mode === "connect" && existing && (await userForSession(existing))?.id === userId) {
+        // Google lets people untick Search Console on the consent screen.
+        if (!tokens.scope.split(" ").includes(SEARCH_CONSOLE_SCOPE)) {
+          return redirect("/app?error=scope_missing", [clearStateCookie()]);
+        }
         return redirect("/app?connected=search-console", [clearStateCookie()]);
       }
       const token = await createSession(userId, request.headers.get("user-agent"));

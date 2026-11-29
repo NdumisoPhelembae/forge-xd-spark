@@ -103,3 +103,36 @@ export async function fetchProfile(
     throw new Error("This Google email address is not verified.");
   return profile;
 }
+
+/** Gets a fresh access token from a stored refresh token. */
+export async function refreshAccessToken(
+  refreshToken: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ access_token: string; expires_in: number; scope?: string } | "revoked"> {
+  const response = await fetcher("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env["GOOGLE_CLIENT_ID"]?.trim() ?? "",
+      client_secret: process.env["GOOGLE_CLIENT_SECRET"]?.trim() ?? "",
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+  if (response.status === 400 || response.status === 401) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    // The user removed access in their Google account, or the token expired.
+    if (body.error === "invalid_grant" || response.status === 401) return "revoked";
+  }
+  if (!response.ok) throw new Error(`Google token refresh failed (${response.status}).`);
+  return (await response.json()) as { access_token: string; expires_in: number; scope?: string };
+}
+
+/** Tells Google to drop our access, when a user disconnects Search Console. */
+export async function revokeToken(token: string, fetcher: typeof fetch = fetch): Promise<void> {
+  await fetcher("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token }),
+  }).catch(() => undefined);
+}
