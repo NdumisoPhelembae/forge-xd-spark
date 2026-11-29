@@ -381,8 +381,25 @@ Starter, Phase 5 Pro, Phase 6 Agency. Enterprise handled manually.
 
 Done after Phase 4: the invoice list with PDF downloads on the Plan and billing page, read
 from Stripe. Card updates and cancelling stay in the Stripe customer portal, so card
-details never touch our server. Still queued: PayPal, Google app verification, then live
-Stripe keys.
+details never touch our server. Google app verification and live Stripe keys are done.
+PayPal is queued for later, through Stripe's own PayPal option.
+
+Phase 5 order: multi site support, full Citation Readiness with the Level 3
+questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
+Competitor Keyword Matrix.
+
+Multi site support (done):
+- Every tool works on the user's active site (users.active_site_id, migration 008). If
+  that is missing or not theirs, the first site by id is used.
+- A site switcher sits above the tool tabs. Pro and Agency can add a site by address, up
+  to the plan limit, and remove one after a confirm step. Removing deletes that site's
+  reports, history, CTR tests and cannibalisation results, and cannot be undone.
+- One site plans show the site with a "Need more sites?" link; uploading for a new address
+  still switches their one site and clears its old data.
+- Uploading a report or choosing a Search Console property makes that site active. On
+  multi site plans each site keeps its own Search Console property.
+- Reports, history, the live refresh, cannibalisation (latest result per site) and CTR
+  tests are all per site. The weekly refresh loops over sites, not users.
 
 Test mode lock: while Stripe runs on test keys (`sk_test_`), only the owner accounts can
 check out or change plans (Ndumiso's Gmail and hello@forgexd.co.za, or the comma separated
