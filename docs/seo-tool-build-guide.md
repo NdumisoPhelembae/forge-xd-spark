@@ -379,6 +379,7 @@ MySQL database, DataForSEO account, Stripe and PayPal keys), Phase 1 foundation 
 sites, plans and meters, app shell), Phase 2 Free tier launch, Phase 3 payments, Phase 4
 Starter, Phase 5 Pro, Phase 6 Agency. Enterprise handled manually.
 
-Queued after Phase 4 (agreed with Ndumiso): show the invoice list with PDF downloads on the
-Plan and billing page, read from Stripe. Card updates and cancelling stay in the Stripe
-customer portal, so card details never touch our server. PayPal is also added later.
+Done after Phase 4: the invoice list with PDF downloads on the Plan and billing page, read
+from Stripe. Card updates and cancelling stay in the Stripe customer portal, so card
+details never touch our server. Still queued: PayPal, Google app verification, then live
+Stripe keys.

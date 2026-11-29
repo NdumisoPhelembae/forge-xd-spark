@@ -1,6 +1,6 @@
 // Server function for the Plan and billing tab in /app.
 import { createServerFn } from "@tanstack/react-start";
-import type { PlanChangePreview, SubscriptionInfo } from "./server/billing.server";
+import type { InvoiceInfo, PlanChangePreview, SubscriptionInfo } from "./server/billing.server";
 
 export type BillingState = {
   available: boolean;
@@ -98,6 +98,20 @@ export const cancelScheduled = createServerFn({ method: "POST" }).handler(
     } catch (error) {
       console.error("Cancelling a scheduled change failed:", error);
       return { ok: false, error: "That could not be cancelled. Please try again." };
+    }
+  },
+);
+
+export const getInvoices = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: true; invoices: InvoiceInfo[] } | { ok: false }> => {
+    const user = await billingUser();
+    if (!user) return { ok: false };
+    const { listInvoices } = await import("./server/billing.server");
+    try {
+      return { ok: true, invoices: await listInvoices(user.id) };
+    } catch (error) {
+      console.error("Listing invoices failed:", error);
+      return { ok: false };
     }
   },
 );

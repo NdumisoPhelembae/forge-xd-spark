@@ -599,3 +599,51 @@ export async function handleWebhook(payload: string, signature: string | null): 
     return 500;
   }
 }
+
+export type InvoiceInfo = {
+  id: string;
+  number: string | null;
+  date: string;
+  amountCents: number;
+  currency: string;
+  status: string;
+  description: string;
+  pdfUrl: string | null;
+  viewUrl: string | null;
+};
+
+/** The customer's invoices from Stripe, newest first. Links point to Stripe's own pages. */
+export async function listInvoices(userId: number, limit = 24): Promise<InvoiceInfo[]> {
+  const row = await first<{ stripe_customer_id: string | null }>(
+    "SELECT stripe_customer_id FROM users WHERE id = ?",
+    [userId],
+  );
+  if (!row?.stripe_customer_id || !stripeConfigured()) return [];
+  const result = await stripe("GET", "/invoices", {
+    customer: row.stripe_customer_id,
+    limit: Math.min(100, Math.max(1, limit)),
+  });
+  const list = (result["data"] ?? []) as StripeObject[];
+  return list
+    .filter((inv) => inv["status"] !== "draft")
+    .map((inv) => {
+      const lines = ((inv["lines"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
+      const planChange = lines.some((l) => isProration(l));
+      const names = lines
+        .filter((l) => !isProration(l) && typeof l["description"] === "string")
+        .map((l) => String(l["description"]));
+      return {
+        id: String(inv["id"]),
+        number: typeof inv["number"] === "string" ? inv["number"] : null,
+        date: new Date(Number(inv["created"] ?? 0) * 1000).toISOString(),
+        amountCents: Number(inv["total"] ?? 0),
+        currency: String(inv["currency"] ?? "usd").toUpperCase(),
+        status: String(inv["status"] ?? ""),
+        description: planChange
+          ? "Plan change"
+          : (names[0]?.replace(/^\d+\s×\s/, "").replace(/\s*\(at [^)]*\)$/, "") ?? "Subscription"),
+        pdfUrl: typeof inv["invoice_pdf"] === "string" ? inv["invoice_pdf"] : null,
+        viewUrl: typeof inv["hosted_invoice_url"] === "string" ? inv["hosted_invoice_url"] : null,
+      };
+    });
+}

@@ -1,12 +1,13 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check, FileText, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   cancelScheduled,
   confirmChange,
+  getInvoices,
   previewChange,
   type BillingState,
 } from "../../lib/billing";
-import type { PlanChangePreview } from "../../lib/server/billing.server";
+import type { InvoiceInfo, PlanChangePreview } from "../../lib/server/billing.server";
 import { PLAN_FEATURES, PLANS, type PlanId } from "../../lib/plans";
 
 type PaidId = "starter" | "pro" | "agency";
@@ -38,6 +39,106 @@ const STATUS: Record<string, string> = {
 
 const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+const INVOICE_STATUS: Record<string, string> = {
+  paid: "Paid",
+  open: "Due",
+  void: "Cancelled",
+  uncollectible: "Unpaid",
+};
+
+function Invoices() {
+  const [invoices, setInvoices] = useState<InvoiceInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    getInvoices()
+      .then((result) => (result.ok ? setInvoices(result.invoices) : setFailed(true)))
+      .catch(() => setFailed(true));
+  }, []);
+
+  const amount = (inv: InvoiceInfo) =>
+    (Math.abs(inv.amountCents) / 100).toLocaleString("en-US", {
+      style: "currency",
+      currency: inv.currency,
+    }) + (inv.amountCents < 0 ? " credit" : "");
+
+  return (
+    <div className="border border-foreground/15 bg-card p-6 md:p-10">
+      <h2 className="font-display text-2xl font-medium">Invoices</h2>
+      {!invoices && !failed && (
+        <p className="mt-6 flex items-center gap-3 text-base text-muted-foreground">
+          <Loader2 size={18} className="animate-spin" /> Loading your invoices
+        </p>
+      )}
+      {failed && (
+        <p className="mt-6 text-base text-muted-foreground">
+          Your invoices could not be loaded right now. They are always available under Manage
+          billing and invoices.
+        </p>
+      )}
+      {invoices && invoices.length === 0 && (
+        <p className="mt-6 text-base text-muted-foreground">No invoices yet.</p>
+      )}
+      {invoices && invoices.length > 0 && (
+        <div className="mt-6 overflow-x-auto border border-foreground/15">
+          <table className="w-full min-w-[620px] text-left text-base">
+            <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Description</th>
+                <th className="px-4 py-3 text-right">Amount</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">
+                  <span className="sr-only">Download</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((inv) => (
+                <tr key={inv.id} className="border-t border-foreground/10">
+                  <td className="whitespace-nowrap px-4 py-3">{date(inv.date)}</td>
+                  <td className="px-4 py-3">
+                    {inv.description}
+                    {inv.number && (
+                      <span className="block text-sm text-muted-foreground">{inv.number}</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                    {amount(inv)}
+                  </td>
+                  <td className="px-4 py-3">{INVOICE_STATUS[inv.status] ?? inv.status}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    {inv.pdfUrl ? (
+                      <a
+                        href={inv.pdfUrl}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-brand-orange hover:text-brand-ember"
+                      >
+                        <FileText size={15} /> PDF
+                      </a>
+                    ) : inv.viewUrl ? (
+                      <a
+                        href={inv.viewUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-semibold text-brand-orange hover:text-brand-ember"
+                      >
+                        View
+                      </a>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-4 text-sm text-muted-foreground">
+        To update your card or cancel, use Manage billing and invoices above.
+      </p>
+    </div>
+  );
+}
 
 export function BillingPanel({
   plan,
@@ -245,6 +346,7 @@ export function BillingPanel({
           .
         </p>
       </div>
+      {sub && <Invoices />}
       {change && (
         <ChangePlanDialog
           from={plan}
