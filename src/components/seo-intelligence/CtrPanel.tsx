@@ -1,6 +1,7 @@
-import { AlertTriangle, Check, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Download, Loader2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { deleteCtrTest, prepareCtrRewrite, startCtrTest, type CtrState } from "../../lib/ctr";
+import { downloadCsv } from "../../lib/csv";
 import {
   allPass,
   checkRewrite,
@@ -500,10 +501,61 @@ export function CtrPanel({
         <div className="border border-foreground/15 bg-card p-6 md:p-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="font-display text-2xl font-medium">Your log</h2>
-            <p className="text-base text-muted-foreground">
-              {counts.testing} testing · {counts.onTrack} on track · {counts.rewrite} to rewrite
-              again
-            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="text-base text-muted-foreground">
+                {counts.testing} testing · {counts.onTrack} on track · {counts.rewrite} to rewrite
+                again
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `ctr-optimization-log-${new Date().toISOString().slice(0, 10)}.csv`,
+                    [
+                      "Keyword",
+                      "Page",
+                      "Attempt",
+                      "Started",
+                      "Results after",
+                      "Status",
+                      "Old title",
+                      "New title",
+                      "Old meta description",
+                      "New meta description",
+                      "CTR before",
+                      "CTR after",
+                      "Position before",
+                      "Position after",
+                      "Clicks before",
+                      "Clicks after",
+                      "Results page warning",
+                    ],
+                    state.tests.map((t) => [
+                      t.keyword,
+                      t.pageUrl,
+                      t.attempt,
+                      t.startedOn,
+                      t.measureOn,
+                      STATUS[t.status].label,
+                      t.oldTitle,
+                      t.newTitle,
+                      t.oldMeta,
+                      t.newMeta,
+                      t.before ? pct(t.before.ctr) : "",
+                      t.after ? pct(t.after.ctr) : "",
+                      t.before ? t.before.position.toFixed(1) : "",
+                      t.after ? t.after.position.toFixed(1) : "",
+                      t.before?.clicks ?? "",
+                      t.after?.clicks ?? "",
+                      t.serpWarning ? "Yes" : "",
+                    ]),
+                  )
+                }
+                className="inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+              >
+                <Download size={16} /> Download CSV
+              </button>
+            </div>
           </div>
           <ul className="mt-6 space-y-4">
             {state.tests.map((test) => (

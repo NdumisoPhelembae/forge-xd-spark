@@ -1,6 +1,6 @@
 // Server functions for the Visibility Gap report in /app.
 import { createServerFn } from "@tanstack/react-start";
-import type { StoredGapReport } from "./server/reports.server";
+import type { HistoryPoint, StoredGapReport } from "./server/reports.server";
 
 export type GapResult = { ok: true } | { ok: false; error: string };
 
@@ -52,4 +52,22 @@ export const saveGapSettings = createServerFn({ method: "POST" })
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
     const { updateGapSettings } = await import("./server/reports.server");
     return run(() => updateGapSettings(user.id, data));
+  });
+
+export const getGapHistory = createServerFn({ method: "GET" }).handler(
+  async (): Promise<HistoryPoint[]> => {
+    const user = await currentUser();
+    if (!user) return [];
+    const { gapHistory } = await import("./server/reports.server");
+    return gapHistory(user.id);
+  },
+);
+
+export const getGapReportById = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({ id: Number((data as { id?: unknown } | null)?.id) }))
+  .handler(async ({ data }): Promise<StoredGapReport | null> => {
+    const user = await currentUser();
+    if (!user || !Number.isInteger(data.id)) return null;
+    const { gapReportById } = await import("./server/reports.server");
+    return gapReportById(user.id, data.id);
   });

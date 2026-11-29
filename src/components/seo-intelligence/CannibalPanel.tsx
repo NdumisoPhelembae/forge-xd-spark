@@ -1,6 +1,7 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { Download, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runCannibal, type CannibalState } from "../../lib/cannibal";
+import { downloadCsv, fileSafe } from "../../lib/csv";
 import type { CannibalGroup } from "../../lib/cannibalisation";
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -200,6 +201,41 @@ export function CannibalPanel({
               {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
               {busy ? "Checking every search and page" : latest ? "Check again" : "Run the check"}
             </button>
+            {latest && groups.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `cannibalisation-${fileSafe(latest.siteUrl)}-${latest.createdAt.slice(0, 10)}.csv`,
+                    [
+                      "Search",
+                      "Split",
+                      "Page",
+                      "Main page",
+                      "Share of impressions",
+                      "Impressions",
+                      "Clicks",
+                      "Position",
+                    ],
+                    groups.flatMap((g) =>
+                      g.pages.map((p) => [
+                        g.query,
+                        g.severity === "high" ? "Strong split" : "Some overlap",
+                        p.page,
+                        p.main ? "Yes" : "",
+                        `${Math.round(p.share * 100)}%`,
+                        p.impressions,
+                        p.clicks,
+                        p.position.toFixed(1),
+                      ]),
+                    ),
+                  )
+                }
+                className="inline-flex items-center gap-2 border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+              >
+                <Download size={16} /> Download CSV
+              </button>
+            )}
           </div>
         )}
 

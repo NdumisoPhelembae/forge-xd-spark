@@ -2,6 +2,7 @@
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import {
+  analyse,
   DEFAULT_MIN_IMPRESSIONS,
   MAX_ROWS,
   brandFromUrl,
@@ -173,15 +174,7 @@ function parseJson<T>(value: unknown, fallback: T): T {
   }
 }
 
-export async function latestGapReport(userId: number): Promise<StoredGapReport | null> {
-  const row = await first<ReportRow>(
-    `SELECT r.id, r.source, r.settings, r.data, r.created_at, s.id AS site_id, s.url, s.brand_terms
-       FROM reports r JOIN sites s ON s.id = r.site_id
-      WHERE r.user_id = ? AND r.kind = ?
-      ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
-    [userId, GAP_KIND],
-  );
-  if (!row) return null;
+function toReport(row: ReportRow): StoredGapReport {
   const site = { id: Number(row.site_id), url: row.url, brandTerms: row.brand_terms ?? "" };
   return {
     id: Number(row.id),
@@ -202,4 +195,59 @@ export async function latestGapReport(userId: number): Promise<StoredGapReport |
       .filter((r): r is QueryRow => r !== null),
     createdAt: new Date(row.created_at).toISOString(),
   };
+}
+
+const REPORT_COLUMNS = `r.id, r.source, r.settings, r.data, r.created_at, s.id AS site_id, s.url, s.brand_terms
+       FROM reports r JOIN sites s ON s.id = r.site_id`;
+
+export async function latestGapReport(userId: number): Promise<StoredGapReport | null> {
+  const row = await first<ReportRow>(
+    `SELECT ${REPORT_COLUMNS}
+      WHERE r.user_id = ? AND r.kind = ?
+      ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
+    [userId, GAP_KIND],
+  );
+  return row ? toReport(row) : null;
+}
+
+/** One past report, only if it belongs to the user. */
+export async function gapReportById(userId: number, id: number): Promise<StoredGapReport | null> {
+  const row = await first<ReportRow>(
+    `SELECT ${REPORT_COLUMNS} WHERE r.user_id = ? AND r.kind = ? AND r.id = ?`,
+    [userId, GAP_KIND, id],
+  );
+  return row ? toReport(row) : null;
+}
+
+export type HistoryPoint = {
+  id: number;
+  createdAt: string;
+  source: "csv" | "search_console";
+  missedClicksPerMonth: number;
+  adValuePerMonth: number;
+  keywordsToFix: number;
+};
+
+/** Every kept report for the user's current site, newest first, with its headline numbers. */
+export async function gapHistory(userId: number, limit = 80): Promise<HistoryPoint[]> {
+  const latest = await latestGapReport(userId);
+  if (!latest) return [];
+  const list = await rows<ReportRow>(
+    `SELECT ${REPORT_COLUMNS}
+      WHERE r.user_id = ? AND r.kind = ? AND r.site_id = ?
+      ORDER BY r.created_at DESC, r.id DESC LIMIT ?`,
+    [userId, GAP_KIND, latest.site.id, limit],
+  );
+  return list.map((row) => {
+    const report = toReport(row);
+    const a = analyse(report.rows, report.settings);
+    return {
+      id: report.id,
+      createdAt: report.createdAt,
+      source: report.source,
+      missedClicksPerMonth: a.missedClicksPerMonth,
+      adValuePerMonth: a.adValuePerMonth,
+      keywordsToFix: a.nonBranded.underperforming.length,
+    };
+  });
 }

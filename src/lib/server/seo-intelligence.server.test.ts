@@ -732,3 +732,48 @@ describe("cannibalisation finder", { skip: !hasDb }, () => {
     assert.equal(Number(count?.n), 1);
   });
 });
+
+describe("report history", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("lists past reports with their numbers and only opens your own", async () => {
+    const make = async () => {
+      const sub = unique();
+      return accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "H" });
+    };
+    const userId = await make();
+    const other = await make();
+    const row = (impressions: number) => ({
+      query: "seo audit tool",
+      clicks: 10,
+      impressions,
+      ctr: 0.01,
+      position: 2.2,
+    });
+    const first = await reportsModule.saveGapReport(userId, "starter", {
+      siteUrl: "history.org",
+      settings: { months: 3 },
+      rows: [row(3000)],
+    });
+    await database.exec(
+      "UPDATE reports SET created_at = created_at - INTERVAL 7 DAY WHERE id = ?",
+      [first],
+    );
+    const second = await reportsModule.saveGapReport(userId, "starter", {
+      siteUrl: "history.org",
+      settings: { months: 3 },
+      rows: [row(1500)],
+    });
+    const history = await reportsModule.gapHistory(userId);
+    assert.deepEqual(
+      history.map((h) => h.id),
+      [second, first],
+    );
+    assert.equal(history[1]!.missedClicksPerMonth, 140); // (0.15 - 0.01) × 3000 / 3
+    assert.equal(history[0]!.missedClicksPerMonth, 70);
+    assert.equal((await reportsModule.gapReportById(userId, first))?.id, first);
+    assert.equal(await reportsModule.gapReportById(other, first), null);
+  });
+});

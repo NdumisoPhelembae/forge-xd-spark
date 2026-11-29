@@ -298,8 +298,8 @@ function Dashboard({
     : ["0", "0", "0"];
   const firstName = user.name?.split(" ")[0] ?? "there";
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground">
+    <main className="min-h-screen bg-background text-foreground print:bg-white">
+      <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground print:hidden">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
           <Link to="/app" className="flex items-center gap-4">
             <img src={logoAsset} alt="ForgeXD" width={120} height={50} className="h-8 w-auto" />
@@ -326,16 +326,18 @@ function Dashboard({
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14">
-        <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
-        <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
-          Welcome, {firstName}
-        </h1>
-        <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14 print:max-w-none print:p-0">
+        <div className="print:hidden">
+          <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
+          <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
+            Welcome, {firstName}
+          </h1>
+          <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
+        </div>
         <div
           role="tablist"
           aria-label="Tools"
-          className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15"
+          className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15 print:hidden"
         >
           {TABS.map((t) => (
             <button
@@ -402,7 +404,7 @@ function Dashboard({
           <>
             <section
               aria-label="Key numbers"
-              className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3"
+              className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3 print:hidden"
             >
               {KPIS.map(({ label, icon: Icon, hint }, index) => (
                 <div key={label} className="bg-card p-7">
@@ -419,7 +421,7 @@ function Dashboard({
               ))}
             </section>
 
-            <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+            <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] print:hidden">
               <section className="border border-foreground/15 bg-card p-8 md:p-10">
                 <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
                   <Globe size={15} /> Your sites
@@ -538,6 +540,9 @@ function Dashboard({
               <GapReport
                 report={report}
                 analysis={analysis}
+                canExport={plan.limits.exports}
+                keepsHistory={plan.limits.historyMonths !== "latest"}
+                onUpgrade={() => openTab("billing")}
                 {...(ctr?.available && ctr.connected
                   ? {
                       onRewrite: (keyword: string) => {
