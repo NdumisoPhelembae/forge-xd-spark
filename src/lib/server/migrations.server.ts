@@ -169,6 +169,14 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "007_stripe_mode",
+    statements: [
+      // NULL means the row was made with test keys, before live mode existed.
+      "ALTER TABLE subscriptions ADD COLUMN livemode TINYINT(1) NULL",
+      "ALTER TABLE users ADD COLUMN stripe_customer_livemode TINYINT(1) NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

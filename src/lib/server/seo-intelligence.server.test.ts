@@ -799,3 +799,53 @@ describe("test mode billing lock", () => {
     else process.env["BILLING_TEST_EMAILS"] = before.list;
   });
 });
+
+describe("switching Stripe to live keys", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("drops test subscriptions and test customers, and keeps live ones", async () => {
+    const make = async () => {
+      const sub = unique();
+      return accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "M" });
+    };
+    const tester = await make();
+    const payer = await make();
+    const lookup = billing.lookupKey("agency", "month");
+    const subscription = (userId: number, livemode: boolean) => ({
+      id: `sub_${userId}`,
+      customer: `cus_${userId}`,
+      status: "active",
+      livemode,
+      metadata: { user_id: String(userId) },
+      items: { data: [{ price: { lookup_key: lookup } }] },
+    });
+    await database.exec("UPDATE users SET stripe_customer_id = 'cus_test' WHERE id = ?", [tester]);
+    await database.exec(
+      "UPDATE users SET stripe_customer_id = 'cus_live', stripe_customer_livemode = 1 WHERE id = ?",
+      [payer],
+    );
+    await billing.applySubscription(subscription(tester, false));
+    await billing.applySubscription(subscription(payer, true));
+
+    const key = process.env["STRIPE_SECRET_KEY"];
+    process.env["STRIPE_SECRET_KEY"] = "sk_test_x";
+    await billing.clearTestBilling();
+    assert.ok(await billing.subscriptionFor(tester), "nothing changes on test keys");
+
+    process.env["STRIPE_SECRET_KEY"] = "sk_live_x";
+    await billing.clearTestBilling();
+    const plan = async (id: number) =>
+      (await database.first<{ plan: string; c: string | null }>(
+        "SELECT plan, stripe_customer_id AS c FROM users WHERE id = ?",
+        [id],
+      ))!;
+    assert.deepEqual(await plan(tester), { plan: "free", c: null });
+    assert.equal(await billing.subscriptionFor(tester), null);
+    assert.deepEqual(await plan(payer), { plan: "agency", c: "cus_live" });
+    assert.equal((await billing.subscriptionFor(payer))?.plan, "agency");
+    if (key === undefined) delete process.env["STRIPE_SECRET_KEY"];
+    else process.env["STRIPE_SECRET_KEY"] = key;
+  });
+});

@@ -171,8 +171,8 @@ async function customerFor(userId: number): Promise<string> {
   );
   const id = String(customer["id"]);
   await exec(
-    "UPDATE users SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL",
-    [id, userId],
+    "UPDATE users SET stripe_customer_id = ?, stripe_customer_livemode = ? WHERE id = ? AND stripe_customer_id IS NULL",
+    [id, customer["livemode"] ? 1 : 0, userId],
   );
   return id;
 }
@@ -520,12 +520,12 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
 
   await exec(
     `INSERT INTO subscriptions
-       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end)
-     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?)
+       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end, livemode)
+     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE provider = VALUES(provider), subscription_id = VALUES(subscription_id),
        customer_id = VALUES(customer_id), plan = VALUES(plan), billing_interval = VALUES(billing_interval),
        status = VALUES(status), current_period_end = VALUES(current_period_end),
-       cancel_at_period_end = VALUES(cancel_at_period_end)`,
+       cancel_at_period_end = VALUES(cancel_at_period_end), livemode = VALUES(livemode)`,
     [
       userId,
       String(sub["id"]),
@@ -535,6 +535,7 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
       status,
       end,
       sub["cancel_at_period_end"] ? 1 : 0,
+      sub["livemode"] ? 1 : 0,
     ],
   ); // A scheduled downgrade is finished once Stripe has no schedule left, or the
   // subscription is already on the scheduled plan.
@@ -663,4 +664,23 @@ export async function listInvoices(userId: number, limit = 24): Promise<InvoiceI
         viewUrl: typeof inv["hosted_invoice_url"] === "string" ? inv["hosted_invoice_url"] : null,
       };
     });
+}
+
+/**
+ * After switching to live keys, test mode billing must not linger: test
+ * subscriptions are removed, the plans they gave drop to Free, and test
+ * customer ids are cleared so a live customer is created on the next
+ * checkout. Only ever runs on live keys, and never touches live rows.
+ */
+export async function clearTestBilling(): Promise<void> {
+  if (stripeMode() !== "live") return;
+  await exec(
+    `UPDATE users u JOIN subscriptions s ON s.user_id = u.id
+        SET u.plan = 'free'
+      WHERE COALESCE(s.livemode, 0) = 0 AND u.plan IN ('starter', 'pro', 'agency')`,
+  );
+  await exec("DELETE FROM subscriptions WHERE COALESCE(livemode, 0) = 0");
+  await exec(
+    "UPDATE users SET stripe_customer_id = NULL, stripe_customer_livemode = NULL WHERE stripe_customer_id IS NOT NULL AND COALESCE(stripe_customer_livemode, 0) = 0",
+  );
 }

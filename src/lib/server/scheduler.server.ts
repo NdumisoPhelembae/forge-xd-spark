@@ -40,6 +40,12 @@ export async function runJobs(): Promise<void> {
 export function ensureScheduler(): void {
   if (started) return;
   started = true;
+  // Straight away on start: clear test billing if the keys are now live.
+  if (isDatabaseConfigured()) {
+    void import("./billing.server")
+      .then((billing) => billing.clearTestBilling())
+      .catch((error) => console.error("Clearing test billing failed:", error));
+  }
   // First run a few minutes after start, then hourly.
   setTimeout(() => void runJobs(), 5 * 60 * 1000).unref?.();
   setInterval(() => void runJobs(), HOUR).unref?.();

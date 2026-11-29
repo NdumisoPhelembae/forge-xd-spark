@@ -388,3 +388,9 @@ Test mode lock: while Stripe runs on test keys (`sk_test_`), only the owner acco
 check out or change plans (Ndumiso's Gmail and hello@forgexd.co.za, or the comma separated
 `BILLING_TEST_EMAILS` if set). Everyone else sees "Upgrades open soon". Live keys open
 billing to everyone automatically. Publish the Google app only after this is in place.
+
+Going live: only `STRIPE_SECRET_KEY` (sk_live) and a new live `STRIPE_WEBHOOK_SECRET`
+change; the publishable key is not used because Stripe Checkout collects the card. On the
+first start with live keys, test subscriptions are deleted, the plans they gave drop to Free,
+and test customer ids are cleared (rows record `livemode`; old rows without it count as
+test). Live rows are never touched. Prices are recreated in live mode by lookup key.
