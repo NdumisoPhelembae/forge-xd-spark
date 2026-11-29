@@ -1,8 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { BarChart3, Check, DollarSign, Globe, ListChecks, LogOut, Upload } from "lucide-react";
+import { BarChart3, Check, ChevronLeft, DollarSign, Globe, ListChecks, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
+import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
 import { UploadPanel } from "../components/seo-intelligence/UploadPanel";
@@ -205,10 +206,10 @@ const KPIS = [
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
 type Tab = "gap" | "geo" | "billing";
 
+// Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "geo", label: "GEO page check" },
-  { id: "billing", label: "Plan and billing" },
 ];
 
 function Dashboard({
@@ -260,27 +261,20 @@ function Dashboard({
             </span>
           </Link>
           <div className="flex items-center gap-4">
-            <span className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange">
+            <button
+              type="button"
+              onClick={() => openTab("billing")}
+              className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
+            >
               {plan.name}
-            </span>
-            {user.avatarUrl && (
-              <img
-                src={user.avatarUrl}
-                alt=""
-                width={32}
-                height={32}
-                referrerPolicy="no-referrer"
-                className="h-8 w-8 rounded-full"
-              />
-            )}
-            <form method="post" action="/app/auth/signout">
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 text-sm text-primary-foreground/70 hover:text-primary-foreground"
-              >
-                <LogOut size={16} /> <span className="hidden sm:inline">Sign out</span>
-              </button>
-            </form>
+            </button>
+            <AccountMenu
+              name={user.name}
+              email={user.email}
+              avatarUrl={user.avatarUrl}
+              planName={plan.name}
+              onBilling={() => openTab("billing")}
+            />
           </div>
         </div>
       </header>
@@ -312,13 +306,22 @@ function Dashboard({
               {t.label}
             </button>
           ))}
-        </div>{" "}
+        </div>
         {tab === "geo" && geo && (
           <GeoCheckPanel
             latest={geo.latest}
             usage={geo.usage}
             onUpgrade={() => openTab("billing")}
           />
+        )}
+        {tab === "billing" && (
+          <button
+            type="button"
+            onClick={() => openTab("gap")}
+            className="mt-8 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft size={16} /> Back to your tools
+          </button>
         )}
         {tab === "billing" && billing && (
           <BillingPanel plan={user.plan} billing={billing} notice={billingNotice} />
