@@ -76,7 +76,7 @@ function terms(text: string): Set<string> {
   );
 }
 
-function overlap(a: string, b: string): number {
+export function overlap(a: string, b: string): number {
   const ta = terms(a);
   const tb = terms(b);
   if (!ta.size || !tb.size) return 0;
@@ -126,7 +126,7 @@ function blockList(root: Element) {
     });
 }
 
-function meta(doc: Document, key: string): string {
+export function meta(doc: Document, key: string): string {
   const el =
     doc.querySelector(`meta[property="${key}"]`) ?? doc.querySelector(`meta[name="${key}"]`);
   return clean(el?.getAttribute("content"));

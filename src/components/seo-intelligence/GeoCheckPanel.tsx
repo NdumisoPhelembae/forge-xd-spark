@@ -17,7 +17,7 @@ const RATING_STYLE: Record<Rating, string> = {
   strong: "border-brand-olive bg-brand-olive text-primary-foreground",
 };
 
-function RatingTag({ rating }: { rating: Rating }) {
+export function RatingTag({ rating }: { rating: Rating }) {
   return (
     <span
       className={`inline-block shrink-0 border px-2.5 py-1 text-xs font-bold uppercase ${RATING_STYLE[rating]}`}
@@ -106,8 +106,8 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
 
       <p className="mt-8 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7">
         Level 3, Earned Presence, covers what others say about the brand off the site. A page cannot
-        show it, so it is not part of this score. The full Citation Readiness score on the Pro plan
-        adds a guided Level 3 assessment.
+        show it, so it is not part of this score. The Citation Readiness tab on Pro and Agency
+        scores all nine components, including a guided Level 3 assessment.
       </p>
     </div>
   );

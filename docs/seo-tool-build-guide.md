@@ -214,6 +214,23 @@ Priority:
   first third, question or answer headings (40% or more), closing section naming the brand
   (GEO Playbook, Step 4). The server fetches and meters; the browser analyses. A page that
   cannot be loaded does not use a check. Code: `src/lib/geo-check.ts`.
+- How the Citation Readiness Assessment applies this (built in Phase 5, Citation Readiness
+  tab, Pro and above, per site): step 1 reads the homepage and 1 to 5 articles from the same
+  site (10 runs per site a day); step 2 asks seven questions. Questionnaire options use the
+  framework's own Weak, Developing and Strong wording. Scored from the pages: Specific
+  Verifiable Claims (average across all pages read), Citation Structure (Strong only when
+  every article, at least 2, uses the full structure), and Description Consistency (the
+  homepage meta, social sharing and schema descriptions plus the descriptions the user pastes
+  from other platforms, each compared with the core description: 50% shared words is
+  consistent, under 30% is different; Strong needs at least one outside description). From
+  answers: Brand Parsability (shown the homepage heading, opening and descriptions first),
+  Pillar Definition (Strong needs 3 to 4 pillars each with new content in 3 months), Proprietary
+  Proof, Platform Authority (LinkedIn, YouTube, Reddit, industry directories and publications;
+  Strong at 3 active), External Corroboration, Community Validation. Score out of 100 like the
+  page check. The diagnosis follows section 6 "Reading the Assessment", and "Do these next"
+  lists up to 3 gaps in sequencing order: Level 1 first, then Level 2, then Level 3, Weak
+  before Developing. The server rescores from the cleaned scan and answers. Earlier scores are
+  listed to show progress. Code: `src/lib/citation.ts`, `src/lib/server/citation.server.ts`.
 
 ### 2.12 Site audit (SEO Audit SOP)
 
@@ -384,7 +401,7 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 5 order: multi site support, full Citation Readiness with the Level 3
+Phase 5 order (multi site support and Citation Readiness done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.
 

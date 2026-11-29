@@ -325,4 +325,10 @@ export async function pruneHistory(): Promise<void> {
       WHERE (u.plan IN ('starter', 'pro') AND r.created_at < UTC_TIMESTAMP() - INTERVAL 12 MONTH)
          OR (u.plan IN ('agency', 'enterprise') AND r.created_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH)`,
   );
+  await exec(
+    `DELETE c FROM citation_assessments c JOIN users u ON u.id = c.user_id
+      WHERE (c.result IS NULL AND c.created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY)
+         OR (u.plan IN ('free', 'starter', 'pro') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 12 MONTH)
+         OR (u.plan IN ('agency', 'enterprise') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH)`,
+  );
 }

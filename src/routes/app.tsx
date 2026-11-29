@@ -19,6 +19,8 @@ import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
+import { getCitationState, type CitationState } from "../lib/citation-api";
+import { CitationPanel } from "../components/seo-intelligence/CitationPanel";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -52,9 +54,10 @@ export const Route = createFileRoute("/app")({
         ctr: null,
         cannibal: null,
         sites: null as SitesState | null,
+        citation: null as CitationState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal, sites] = await Promise.all([
+    const [report, geo, billing, gsc, ctr, cannibal, sites, citation] = await Promise.all([
       getGapReport(),
       getGeoState(),
       getBillingState(),
@@ -62,8 +65,9 @@ export const Route = createFileRoute("/app")({
       getCtrState(),
       getCannibalState(),
       getSitesState(),
+      getCitationState(),
     ]);
-    return { session, report, geo, billing, gsc, ctr, cannibal, sites };
+    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation };
   },
   component: AppPage,
 });
@@ -79,16 +83,18 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr, cannibal, sites } = Route.useLoaderData() as {
-    session: AppSession;
-    report: StoredGapReport | null;
-    geo: GeoState | null;
-    billing: BillingState | null;
-    gsc: GscState | null;
-    ctr: CtrState | null;
-    cannibal: CannibalState | null;
-    sites: SitesState | null;
-  };
+  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation } =
+    Route.useLoaderData() as {
+      session: AppSession;
+      report: StoredGapReport | null;
+      geo: GeoState | null;
+      billing: BillingState | null;
+      gsc: GscState | null;
+      ctr: CtrState | null;
+      cannibal: CannibalState | null;
+      sites: SitesState | null;
+      citation: CitationState | null;
+    };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
     return (
@@ -102,6 +108,7 @@ function AppPage() {
         ctr={ctr}
         cannibal={cannibal}
         sites={sites}
+        citation={citation}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -241,7 +248,7 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "ctr" | "cannibal" | "billing";
+type Tab = "gap" | "geo" | "citation" | "ctr" | "cannibal" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -249,6 +256,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "ctr", label: "CTR Optimization" },
   { id: "cannibal", label: "Cannibalisation" },
   { id: "geo", label: "GEO page check" },
+  { id: "citation", label: "Citation Readiness" },
 ];
 
 function Dashboard({
@@ -261,6 +269,7 @@ function Dashboard({
   ctr,
   cannibal,
   sites,
+  citation,
   appError,
   connectedNotice,
 }: {
@@ -273,6 +282,7 @@ function Dashboard({
   ctr: CtrState | null;
   cannibal: CannibalState | null;
   sites: SitesState | null;
+  citation: CitationState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -366,6 +376,13 @@ function Dashboard({
             </button>
           ))}
         </div>
+        {tab === "citation" && citation && (
+          <CitationPanel
+            key={citation.siteUrl ?? "none"}
+            state={citation}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
         {tab === "geo" && geo && (
           <GeoCheckPanel
             latest={geo.latest}

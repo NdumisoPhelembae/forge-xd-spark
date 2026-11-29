@@ -896,3 +896,77 @@ describe("switching Stripe to live keys", { skip: !hasDb }, () => {
     else process.env["STRIPE_SECRET_KEY"] = key;
   });
 });
+
+describe("Citation Readiness", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("only reads pages from the site, and scores and stores per site", async () => {
+    const citation = await import("./citation.server");
+    const sites = await import("./sites.server");
+    const { emptyAnswers } = await import("../citation");
+    assert.deepEqual(
+      citation.pagesToRead("forgexd.co.za", [
+        "www.forgexd.co.za/blog/a#top",
+        "https://forgexd.co.za/blog/a",
+      ]),
+      [
+        { url: "https://forgexd.co.za/", kind: "home" },
+        { url: "https://www.forgexd.co.za/blog/a", kind: "article" },
+        { url: "https://forgexd.co.za/blog/a", kind: "article" },
+      ],
+    );
+    assert.throws(() => citation.pagesToRead("forgexd.co.za", ["evil.com/x"]), /not part of/);
+    assert.throws(() => citation.pagesToRead("forgexd.co.za", []), /at least one article/);
+    assert.throws(() => citation.pagesToRead("forgexd.co.za", ["forgexd.co.za/"]), /homepage/);
+
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
+    await assert.rejects(
+      citation.startCitation({ id: userId, plan: "starter" }, ["a.com/x"]),
+      /Pro and above/,
+    );
+    const siteA = await sites.addSite(userId, "pro", "a.com");
+    const pending = await database.exec(
+      "INSERT INTO citation_assessments (user_id, site_id) VALUES (?, ?)",
+      [userId, siteA],
+    );
+    const scan = (kind: "home" | "article") => ({
+      url: `https://a.com/${kind}`,
+      kind,
+      title: kind,
+      claims: "strong",
+      structure: ["strong", "strong", "strong", "strong"],
+    });
+    const saved = await citation.saveCitation(
+      { id: userId, plan: "pro" },
+      Number(pending.insertId),
+      {
+        pages: [scan("home"), scan("article")],
+        home: {
+          h1: "A",
+          opening: "",
+          descriptions: [{ source: "Homepage meta description", text: "Plumbing in Nelspruit" }],
+        },
+        answers: { ...emptyAnswers(), parsability: "strong", proof: "weak", score: 100 },
+      },
+    );
+    assert.ok(
+      saved.result.score > 0 && saved.result.score < 100,
+      "score is worked out on the server",
+    );
+    await assert.rejects(
+      citation.saveCitation({ id: userId, plan: "pro" }, Number(pending.insertId), {
+        pages: [scan("home")],
+        home: {},
+        answers: {},
+      }),
+      /already saved/,
+    );
+    assert.equal((await citation.latestCitation(userId))?.id, Number(pending.insertId));
+    await sites.addSite(userId, "pro", "b.com");
+    assert.equal(await citation.latestCitation(userId), null, "each site has its own assessment");
+    assert.equal((await citation.latestCitation(userId, siteA))?.answers.proof, "weak");
+  });
+});

@@ -181,6 +181,22 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "008_active_site",
     statements: ["ALTER TABLE users ADD COLUMN active_site_id BIGINT UNSIGNED NULL"],
   },
+  {
+    id: "009_citation_assessments",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS citation_assessments (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        answers MEDIUMTEXT NULL,
+        result MEDIUMTEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY citation_site (site_id, created_at),
+        CONSTRAINT citation_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT citation_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
