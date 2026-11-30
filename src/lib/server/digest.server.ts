@@ -98,6 +98,20 @@ export async function buildDigest(
         }.`,
       );
     }
+    // Page changes noticed this week (Search Console cannot see these).
+    const changes = await rows<{ field: string; url: string; n: number }>(
+      `SELECT field, url, COUNT(*) AS n FROM page_changes WHERE site_id = ? AND detected_on >= ?
+        GROUP BY field, url ORDER BY FIELD(field, 'status', 'noindex', 'redirect', 'canonical', 'links_in', 'title', 'h1', 'meta', 'words', 'links_out') LIMIT 50`,
+      [site.id, weekAgo.toISOString().slice(0, 10)],
+    );
+    if (changes.length) {
+      const { FIELD_LABEL } = await import("../page-changes");
+      const pages = new Set(changes.map((c) => c.url)).size;
+      const lead = changes[0]!;
+      lines.push(
+        `Page changes: ${changes.length} change${changes.length === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}, for example ${FIELD_LABEL[lead.field as keyof typeof FIELD_LABEL].toLowerCase()} on ${lead.url}. Clicks before and after show in the Changes tab after 14 days.`,
+      );
+    }
     // Competitor moves: tracked keywords where you lost 3+ places or dropped out this week.
     const moves = await rows<{ keyword: string; you: number | null; was: number | null }>(
       `SELECT k.keyword, s1.you, s0.you AS was FROM matrix_keywords k

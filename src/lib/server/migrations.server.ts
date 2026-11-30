@@ -544,6 +544,41 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         ADD COLUMN control_ratio DOUBLE NULL`,
     ],
   },
+  {
+    id: "026_page_changes",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS page_watch (
+        site_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(700) NOT NULL,
+        snapshot TEXT NOT NULL,
+        checked_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, url),
+        CONSTRAINT page_watch_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS page_changes (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(700) NOT NULL,
+        field VARCHAR(20) NOT NULL,
+        old_value VARCHAR(1000) NOT NULL,
+        new_value VARCHAR(1000) NOT NULL,
+        detected_on DATE NOT NULL,
+        source VARCHAR(10) NOT NULL,
+        in_ctr_log TINYINT(1) NOT NULL DEFAULT 0,
+        before_clicks INT UNSIGNED NULL,
+        before_impressions INT UNSIGNED NULL,
+        before_position DOUBLE NULL,
+        after_clicks INT UNSIGNED NULL,
+        after_impressions INT UNSIGNED NULL,
+        after_position DOUBLE NULL,
+        measured_at DATETIME NULL,
+        KEY page_changes_site (site_id, detected_on),
+        KEY page_changes_due (measured_at, detected_on),
+        CONSTRAINT page_changes_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      "ALTER TABLE sites ADD COLUMN watch_checked_at DATETIME NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

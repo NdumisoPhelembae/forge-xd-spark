@@ -32,6 +32,8 @@ export type PlanLimits = {
   gapPdf: boolean;
   /** Google Ads cost per click for the top Visibility Gap keywords, from search volume data. */
   autoCpc: boolean;
+  /** Pages per site checked weekly for changes (title, meta, H1, status, links, content). */
+  watchPages: number;
 };
 
 export type Plan = {
@@ -82,6 +84,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: 1,
       gapPdf: true,
       autoCpc: false,
+      watchPages: 0,
     },
   },
   starter: {
@@ -111,6 +114,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: 4,
       gapPdf: true,
       autoCpc: true,
+      watchPages: 10,
     },
   },
   pro: {
@@ -143,6 +147,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      watchPages: 25,
     },
   },
   agency: {
@@ -177,6 +182,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      watchPages: 25,
     },
   },
   enterprise: {
@@ -211,6 +217,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      watchPages: 50,
     },
   },
 };
@@ -274,6 +281,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Google Ads cost per click on your top 10 keywords to fix",
     "CTR Optimization log with 28 day check",
     "Cannibalisation finder",
+    "Weekly change tracking on your top 10 pages",
     "20 GEO page checks and 4 Citation Readiness scores a month",
     "Site audit: 2 crawls a month of up to 100 pages",
     "12 months history, PDF and CSV export",
@@ -284,6 +292,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Site audit: 500 pages per crawl, 4 crawls a month",
     "Cluster audit and unlimited Citation Readiness",
     "Content gap tracker and calendar",
+    "Change tracking on your top 25 pages per site",
     "Competitor Keyword Matrix: 50 keywords",
   ],
   agency: [

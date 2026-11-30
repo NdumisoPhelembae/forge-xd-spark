@@ -20,6 +20,9 @@ import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
 import { getCitationState, type CitationState } from "../lib/citation-api";
+import { getChangesState } from "../lib/changes-api";
+import type { ChangesState } from "../lib/server/page-watch.server";
+import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
@@ -77,6 +80,7 @@ export const Route = createFileRoute("/app")({
         matrix: null as MatrixState | null,
         team: null as TeamState | null,
         branding: null as BrandingState | null,
+        changes: null as ChangesState | null,
       };
     }
     const [
@@ -94,6 +98,7 @@ export const Route = createFileRoute("/app")({
       matrix,
       team,
       branding,
+      changes,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -109,6 +114,7 @@ export const Route = createFileRoute("/app")({
       getMatrixState({ data: { months: 3 } }),
       getTeamState(),
       getBrandingState(),
+      getChangesState(),
     ]);
     return {
       session,
@@ -126,6 +132,7 @@ export const Route = createFileRoute("/app")({
       matrix,
       team,
       branding,
+      changes,
     };
   },
   component: AppPage,
@@ -160,6 +167,7 @@ function AppPage() {
     matrix,
     team,
     branding,
+    changes,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -176,6 +184,7 @@ function AppPage() {
     matrix: MatrixState | null;
     team: TeamState | null;
     branding: BrandingState | null;
+    changes: ChangesState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -197,6 +206,7 @@ function AppPage() {
         matrix={matrix}
         team={team}
         branding={branding}
+        changes={changes}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -339,6 +349,7 @@ type Tab =
   | "team"
   | "branding"
   | "ctr"
+  | "changes"
   | "cannibal"
   | "billing";
 
@@ -346,6 +357,7 @@ type Tab =
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "ctr", label: "CTR Optimization" },
+  { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
   { id: "geo", label: "GEO page check" },
   { id: "citation", label: "Citation Readiness" },
@@ -372,6 +384,7 @@ function Dashboard({
   matrix,
   team,
   branding,
+  changes,
   appError,
   connectedNotice,
 }: {
@@ -391,6 +404,7 @@ function Dashboard({
   matrix: MatrixState | null;
   team: TeamState | null;
   branding: BrandingState | null;
+  changes: ChangesState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -502,6 +516,9 @@ function Dashboard({
               state={matrix}
               onUpgrade={() => openTab("billing")}
             />
+          )}
+          {tab === "changes" && changes && (
+            <ChangesPanel state={changes} onUpgrade={() => openTab("billing")} />
           )}
           {tab === "clusters" && clusters && (
             <ClustersPanel

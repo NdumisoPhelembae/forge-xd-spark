@@ -533,6 +533,17 @@ line, which is another reason to push annual billing.
   that week); tracked keywords where you lost 3+ places or dropped out. Accounts with nothing to
   report get nothing. Same opt out as the other notification emails. Code:
   `src/lib/server/digest.server.ts`.
+- **Page change tracking** (built 30 November 2026, Changes tab, Starter 10 pages, Pro and Agency
+  25 per site, Enterprise 50; Ndumiso: only what Search Console does not do). Weekly, the hourly
+  job checks each site's top pages by clicks (last 28 settled days) with single requests and
+  records changes to status code, redirect, title, meta description, H1, canonical, noindex,
+  content length (100+ words and 20%+) and internal links out (3+ or down to none). The first
+  check is a baseline. Each site audit crawl also compares the internal links pointing to every
+  page against the previous crawl (3+ and 30%+, or down to none). Title and meta changes on a
+  page with a CTR test in the last 10 days are marked as the user's own rewrite. 14 days after a
+  change, plus the 2 day data lag, the page's clicks, impressions and position for the 14 days
+  before and after are filled in. The weekly digest lists the week's changes. Code:
+  `src/lib/page-changes.ts`, `src/lib/server/page-watch.server.ts`.
 - **Daily email limit.** The current mailbox sends 250 emails a day. User emails stop at
   `MAIL_DAILY_LIMIT` (default 200) a day and digests at three quarters of it, carrying on the next
   hour or day, so alerts always have room. Move to a dedicated sending service before this

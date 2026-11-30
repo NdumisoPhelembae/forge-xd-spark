@@ -353,11 +353,21 @@ async function saveInventory(
       ),
     ],
   }));
+  // Internal links pointing to each page, against the previous crawl.
+  const previous = await first<{ data: string }>("SELECT data FROM site_pages WHERE site_id = ?", [
+    siteId,
+  ]);
   await exec(
     `INSERT INTO site_pages (site_id, data, crawled_at) VALUES (?, ?, UTC_TIMESTAMP())
       ON DUPLICATE KEY UPDATE data = VALUES(data), crawled_at = VALUES(crawled_at)`,
     [siteId, JSON.stringify(data)],
   );
+  if (previous) {
+    const { recordInboundChanges } = await import("./page-watch.server");
+    await recordInboundChanges(siteId, JSON.parse(previous.data), data).catch((error) =>
+      console.error("Recording internal link changes failed:", error),
+    );
+  }
 }
 
 // ---------- page speed (Chrome UX Report first, PageSpeed Insights second) ----------

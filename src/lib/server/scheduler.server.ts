@@ -59,6 +59,13 @@ export async function runJobs(): Promise<void> {
     await deleteOldFingerprints();
     const { pruneQuotaDays } = await import("./api-quota.server");
     await pruneQuotaDays();
+    // Weekly page change checks, and clicks before and after earlier changes.
+    const watch = await import("./page-watch.server");
+    await watch
+      .watchDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("page_watch", "Page change checks failed", error),
+      );
     // Weekly digest emails (Monday from 06:00 in South Africa).
     const digest = await import("./digest.server");
     await digest
