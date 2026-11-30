@@ -203,7 +203,7 @@ export function CannibalPanel({
               </button>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Checked again automatically every week with your Search Console update.
+                Checked again automatically every week. You can check by hand again tomorrow.
               </p>
             )}
             {latest && groups.length > 0 && (

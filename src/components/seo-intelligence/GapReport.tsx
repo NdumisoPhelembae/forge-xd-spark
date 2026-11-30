@@ -468,8 +468,8 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
             : ""}
           .{" "}
           {state.waiting > 0
-            ? `Prices for ${state.waiting} are on their way and usually arrive within a day. `
-            : "Prices are rechecked every 3 months. "}
+            ? `Prices for ${state.waiting} are on their way from Google Ads data and usually arrive within a few hours. `
+            : "Cost per click is rechecked every 3 months. "}
           {listed > analysis.cpcFromAds
             ? report.settings.cpc > 0
               ? "The rest use your average cost per click. "

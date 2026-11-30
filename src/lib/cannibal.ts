@@ -15,8 +15,8 @@ async function signedInUser() {
   return userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
 }
 
-// The check reruns with the weekly Search Console update; by hand only when it is older.
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+// The check reruns with the weekly Search Console update, and by hand once a day.
+const DAY = 24 * 60 * 60 * 1000;
 
 export const getCannibalState = createServerFn({ method: "GET" }).handler(
   async (): Promise<CannibalState | null> => {
@@ -33,7 +33,7 @@ export const getCannibalState = createServerFn({ method: "GET" }).handler(
       available,
       connected,
       latest,
-      canRefresh: !latest || Date.now() - new Date(latest.createdAt).getTime() > WEEK,
+      canRefresh: !latest || Date.now() - new Date(latest.createdAt).getTime() > DAY,
     };
   },
 );
@@ -45,11 +45,11 @@ export const runCannibal = createServerFn({ method: "POST" }).handler(
     const mod = await import("./server/cannibal.server");
     const gsc = await import("./server/search-console.server");
     const latest = await mod.latestCannibalisation(user.id);
-    if (latest && Date.now() - new Date(latest.createdAt).getTime() < WEEK) {
+    if (latest && Date.now() - new Date(latest.createdAt).getTime() < DAY) {
       return {
         ok: false,
         error:
-          "This was checked in the last week. It runs again automatically with your weekly Search Console update.",
+          "This was checked in the last 24 hours. Search Console's data changes once a day, so you can check again tomorrow.",
       };
     }
     try {

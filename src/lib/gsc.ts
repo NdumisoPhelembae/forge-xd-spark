@@ -64,8 +64,11 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
           : last
             ? new Date(last.getTime() + gsc.REFRESH_DAYS * day).toISOString()
             : null,
-      // Weekly plans update automatically; a manual pull is only for a site with no data yet.
-      canRefreshNow: pullsLeft !== null ? pullsLeft > 0 : !last,
+      // Paid plans update automatically every week, and by hand once a day.
+      canRefreshNow:
+        pullsLeft !== null
+          ? pullsLeft > 0
+          : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
     };
   },
@@ -108,11 +111,15 @@ export const refreshGscNow = createServerFn({ method: "POST" }).handler(
     const gsc = await import("./server/search-console.server");
     const last = await gsc.lastLiveRefresh(user.id);
     const { planFor } = await import("./plans");
-    if (last && planFor(user.plan).limits.livePullsPerMonth === null) {
-      const next = new Date(last.getTime() + gsc.REFRESH_DAYS * 24 * 60 * 60 * 1000);
+    if (
+      last &&
+      planFor(user.plan).limits.livePullsPerMonth === null &&
+      Date.now() - last.getTime() < gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000
+    ) {
       return {
         ok: false,
-        error: `Your data updates automatically every week. The next update is due ${next.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`,
+        error:
+          "Your data was updated in the last 24 hours. Search Console's data changes once a day, so you can update again tomorrow.",
       };
     }
     return guard(async () => {

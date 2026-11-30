@@ -59,7 +59,13 @@ export async function setCpcLocation(
   const code = Number(location);
   if (!COUNTRIES.some((c) => c.code === code)) throw new CpcError("Choose a country.");
   await exec("UPDATE sites SET cpc_location = ? WHERE id = ?", [code, siteId]);
-  if (report && report.site.id === siteId) await queueKeywords(siteId, code, report);
+  if (report && report.site.id === siteId) {
+    await queueKeywords(siteId, code, report);
+    // Ask for the prices straight away rather than at the next hourly run.
+    const dfs = await import("./dataforseo.server");
+    if (dfs.dfsConfigured())
+      void dfs.requestVolumes().catch((error) => console.error("Price request failed:", error));
+  }
 }
 
 /** The report's non brand keywords with the most missed clicks that Google Ads can price. */

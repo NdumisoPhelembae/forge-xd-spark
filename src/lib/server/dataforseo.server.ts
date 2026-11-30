@@ -363,7 +363,7 @@ export async function collectReady(
 
 // ---------- search volume: one grouped task a day per country ----------
 
-/** Keywords in use (matrix and Visibility Gap prices) with no volume or volume older than 30 days, posted as one task per country a day. */
+/** Keywords in use (matrix and Visibility Gap prices) with no volume or stale volume, posted as one task per country at most every 3 hours. */
 export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
   const needed = await rows<{ keyword: string; location: number }>(
     // Competitor matrix keywords, plus Visibility Gap keywords queued for a cost per click.
@@ -379,7 +379,8 @@ export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
   );
   if (!needed.length) return 0;
   const posted = await rows<{ tag: string }>(
-    "SELECT tag FROM dfs_tasks WHERE kind = 'volume' AND posted_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
+    // At most one task per country every 3 hours, so new keywords wait hours, not a day.
+    "SELECT tag FROM dfs_tasks WHERE kind = 'volume' AND posted_at > UTC_TIMESTAMP() - INTERVAL 3 HOUR",
   );
   const postedToday = new Set(posted.map((p) => Number(p.tag)));
   const byLocation = new Map<number, string[]>();

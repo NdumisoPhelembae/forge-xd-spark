@@ -216,27 +216,30 @@ export function LiveSearchConsole({
                 ? "Your plan includes 1 live update a month, and this month's is still available."
                 : `Your plan includes 1 live update a month. The next one is available ${date(state.nextRefresh!)}.`
               : state.nextRefresh
-                ? `Updates automatically every week. Next update ${date(state.nextRefresh)}.`
-                : "Updates automatically every week."}
+                ? `Updates automatically every week, or update by hand once a day. Next automatic update ${date(state.nextRefresh)}.`
+                : "Updates automatically every week, or update by hand once a day."}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            {/* Weekly plans only see this before their first pull (or after one failed). */}
-            {(state.pullsLeft !== null || state.canRefreshNow) && (
-              <button
-                type="button"
-                onClick={refresh}
-                disabled={busy !== null || !state.canRefreshNow}
-                title={state.canRefreshNow ? undefined : "Available again on the 1st"}
-                className={secondary}
-              >
-                {busy === "refresh" ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <RefreshCw size={16} />
-                )}
-                {busy === "refresh" ? "Updating" : "Update now"}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={busy !== null || !state.canRefreshNow}
+              title={
+                state.canRefreshNow
+                  ? undefined
+                  : state.pullsLeft !== null
+                    ? "Available again on the 1st"
+                    : "Available again tomorrow"
+              }
+              className={secondary}
+            >
+              {busy === "refresh" ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <RefreshCw size={16} />
+              )}
+              {busy === "refresh" ? "Updating" : "Update now"}
+            </button>
             <button type="button" onClick={onUpload} className={secondary}>
               <Upload size={16} /> Upload an export
             </button>
