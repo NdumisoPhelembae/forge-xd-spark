@@ -533,6 +533,17 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE users ADD COLUMN email_notifications TINYINT(1) NOT NULL DEFAULT 1",
     ],
   },
+  {
+    id: "025_ctr_verdict",
+    statements: [
+      `ALTER TABLE ctr_tests
+        ADD COLUMN confidence VARCHAR(12) NULL,
+        ADD COLUMN lift DOUBLE NULL,
+        ADD COLUMN impressions_change DOUBLE NULL,
+        ADD COLUMN control_keywords INT UNSIGNED NULL,
+        ADD COLUMN control_ratio DOUBLE NULL`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

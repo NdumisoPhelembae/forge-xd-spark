@@ -6,6 +6,16 @@ import { runMigrations } from "./migrations.server";
 
 let pool: Pool | null = null;
 let ready: Promise<Pool> | null = null;
+/** Work started in the background (such as a welcome email); closing waits for it. */
+const pending = new Set<Promise<unknown>>();
+
+/** Runs work in the background without blocking the caller; errors are logged. */
+export function background(work: () => Promise<unknown>): void {
+  const task = work()
+    .catch((error: unknown) => console.error("Background work failed:", error))
+    .finally(() => pending.delete(task));
+  pending.add(task);
+}
 
 export function isDatabaseConfigured(): boolean {
   return ["DB_HOST", "DB_NAME", "DB_USER"].every((key) => Boolean(process.env[key]?.trim()));
@@ -58,6 +68,7 @@ export async function exec(sql: string, params: unknown[] = []): Promise<ResultS
 
 /** For tests: close the pool so the process can exit. */
 export async function closeDatabase(): Promise<void> {
+  await Promise.allSettled([...pending]);
   const current = pool;
   pool = null;
   ready = null;

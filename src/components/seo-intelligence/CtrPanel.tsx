@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, ChevronDown, Download, Loader2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Download, Eye, Loader2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { deleteCtrTest, prepareCtrRewrite, startCtrTest, type CtrState } from "../../lib/ctr";
 import { downloadCsv } from "../../lib/csv";
@@ -11,6 +11,7 @@ import {
   TITLE_MAX,
   TITLE_MIN,
 } from "../../lib/ctr-rules";
+import { CONFIDENCE_LABEL } from "../../lib/ctr-verdict";
 import type { CtrTest, RewriteStart } from "../../lib/server/ctr.server";
 
 export type Candidate = {
@@ -43,6 +44,7 @@ const STATUS: Record<CtrTest["status"], { label: string; style: string }> = {
     style: "border-brand-olive bg-brand-olive text-primary-foreground",
   },
   rewrite: { label: "Needs a second rewrite", style: "border-brand-orange text-brand-orange" },
+  visibility_up: { label: "Visibility up, keep it", style: "border-brand-olive text-brand-olive" },
   replaced: {
     label: "Replaced by a new rewrite",
     style: "border-foreground/20 text-muted-foreground",
@@ -289,7 +291,31 @@ function TestCard({
                 ? `CTR ${pct(test.before.ctr)} → ${pct(test.after.ctr)} · position ${test.before.position.toFixed(1)} → ${test.after.position.toFixed(1)} · clicks ${test.before.clicks} → ${test.after.clicks} (28 days each)`
                 : `Measured after ${date(test.measureOn)}.`}
           </p>
-          {test.serpWarning && (
+          {test.status !== "testing" && test.confidence && (
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {test.controlKeywords && test.lift !== null
+                ? `Compared with ${test.controlKeywords} similar keywords on your site over the same weeks: click rate ${test.lift >= 0 ? "+" : ""}${Math.round(test.lift * 100)}%. `
+                : "Not enough similar keywords on your site to compare against, so this uses the expected click rate for the position. "}
+              Impressions{" "}
+              {test.impressionsChange !== null
+                ? `${test.impressionsChange >= 0 ? "+" : ""}${Math.round(test.impressionsChange * 100)}%`
+                : "unchanged"}
+              . Confidence:{" "}
+              <span className="font-semibold text-foreground">
+                {CONFIDENCE_LABEL[test.confidence]}
+              </span>
+              .
+            </p>
+          )}
+          {test.status === "visibility_up" && (
+            <p className="mt-3 flex items-start gap-2 text-sm leading-6">
+              <Eye size={16} className="mt-1 shrink-0 text-brand-olive" />
+              Impressions grew a lot while the click rate held. Google may be answering more of this
+              search itself, for example in AI Overviews, so the page is seen more but clicked less.
+              Keep this title: a rewrite will not win those clicks back.
+            </p>
+          )}
+          {test.serpWarning && test.status !== "visibility_up" && (
             <p className="mt-3 flex items-start gap-2 text-sm leading-6">
               <AlertTriangle size={16} className="mt-1 shrink-0 text-brand-orange" />
               CTR fell while the position held. The results page itself may have changed (ads, a
@@ -396,6 +422,7 @@ export function CtrPanel({
   const counts = {
     testing: state.tests.filter((t) => t.status === "testing").length,
     onTrack: state.tests.filter((t) => t.status === "on_track").length,
+    visibility: state.tests.filter((t) => t.status === "visibility_up").length,
     rewrite: state.tests.filter((t) => t.status === "rewrite").length,
   };
 
@@ -503,8 +530,9 @@ export function CtrPanel({
             <h2 className="font-display text-2xl font-medium">Your log</h2>
             <div className="flex flex-wrap items-center gap-4">
               <p className="text-base text-muted-foreground">
-                {counts.testing} testing · {counts.onTrack} on track · {counts.rewrite} to rewrite
-                again
+                {counts.testing} testing · {counts.onTrack} on track
+                {counts.visibility ? ` · ${counts.visibility} visibility up` : ""} ·{" "}
+                {counts.rewrite} to rewrite again
               </p>
               <button
                 type="button"

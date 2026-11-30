@@ -8,6 +8,14 @@ import { fetchPublicPage } from "../page-fetch.server";
 import { allPass, checkRewrite, serpLayoutWarning, TEST_DAYS } from "../ctr-rules";
 import { planFor, type PlanId } from "../plans";
 import { expectedCtr } from "../visibility-gap";
+import {
+  CONFIDENCE_LABEL,
+  controlGroup,
+  verdict,
+  type Confidence,
+  type Control,
+  type QueryRow,
+} from "../ctr-verdict";
 import { day, gsc, GscError, LAG_DAYS, liveSite, reportWindow } from "./search-console.server";
 
 export class CtrError extends Error {}
@@ -304,66 +312,149 @@ type TestRow = {
   status: string;
   serp_warning: number;
   measured_at: Date | string | null;
+  confidence?: string | null;
+  lift?: number | null;
+  impressions_change?: number | null;
+  control_keywords?: number | null;
 };
 
 const isoDate = (value: Date | string) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 
-/** Measures one finished test: the 28 days after the change against the baseline. */
+/** Every query's totals over a date range, for the comparison group. */
+async function queryRows(
+  userId: number,
+  property: string,
+  startDate: string,
+  endDate: string,
+  fetcher: typeof fetch,
+): Promise<QueryRow[]> {
+  const result = await gsc(
+    userId,
+    `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+    { startDate, endDate, type: "web", dimensions: ["query"], rowLimit: 5000 },
+    fetcher,
+  );
+  return ((result["rows"] ?? []) as Array<{ keys?: string[] } & Partial<Metrics>>).map((r) => ({
+    query: String(r.keys?.[0] ?? ""),
+    clicks: Number(r.clicks ?? 0),
+    impressions: Number(r.impressions ?? 0),
+    position: Number(r.position ?? 0),
+  }));
+}
+
+/**
+ * Measures one finished test: the 28 days after the change against the 28
+ * days before, judged against the expected click rate for the new position
+ * and against the site's untouched keywords at a similar position.
+ */
 export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch): Promise<void> {
   const site = await liveSite(Number(test.user_id), Number(test.site_id));
   if (!site?.gsc_property) throw new CtrError("That site is no longer linked to Search Console.");
   const property = site.gsc_property;
   const startedOn = isoDate(test.started_on);
+  const afterFrom = addDays(startedOn, 1);
+  const afterTo = isoDate(test.measure_on);
   const after = await totals(
     Number(test.user_id),
     property,
     test.keyword,
     test.page_url,
-    addDays(startedOn, 1),
-    isoDate(test.measure_on),
+    afterFrom,
+    afterTo,
     fetcher,
   );
+  const before = {
+    clicks: Number(test.baseline_clicks ?? 0),
+    impressions: Number(test.baseline_impressions ?? 0),
+    position: Number(test.baseline_position ?? 0),
+  };
+  // Comparison group over the same two windows as the test (the baseline was
+  // the 28 settled days ending LAG_DAYS before the change).
+  let control: Control | null = null;
+  try {
+    const tested = await rows<{ keyword: string }>(
+      "SELECT DISTINCT keyword FROM ctr_tests WHERE site_id = ? AND status IN ('testing', 'rewrite', 'on_track', 'visibility_up')",
+      [test.site_id],
+    );
+    const [rowsBefore, rowsAfter] = await Promise.all([
+      queryRows(
+        Number(test.user_id),
+        property,
+        addDays(startedOn, -(LAG_DAYS + TEST_DAYS - 1)),
+        addDays(startedOn, -LAG_DAYS),
+        fetcher,
+      ),
+      queryRows(Number(test.user_id), property, afterFrom, afterTo, fetcher),
+    ]);
+    control = controlGroup(rowsBefore, rowsAfter, before.position, [
+      test.keyword,
+      ...tested.map((t) => t.keyword),
+    ]);
+  } catch (error) {
+    // The verdict still stands on the benchmark alone; the comparison is a bonus.
+    console.error(`Comparison group for CTR test ${test.id} failed:`, error);
+  }
   const benchmark = expectedCtr(after.position);
-  const onTrack =
-    after.impressions > 0 &&
-    (benchmark !== null ? after.ctr >= benchmark : after.ctr > Number(test.baseline_ctr ?? 0));
+  const result = verdict({ before, after, benchmark, control });
   const warning = serpLayoutWarning(
     { ctr: Number(test.baseline_ctr ?? 0), position: Number(test.baseline_position ?? 0) },
     after,
   );
   const updated = await exec(
     `UPDATE ctr_tests SET after_clicks = ?, after_impressions = ?, after_ctr = ?, after_position = ?,
-       status = ?, serp_warning = ?, measured_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'testing'`,
+       status = ?, serp_warning = ?, confidence = ?, lift = ?, impressions_change = ?,
+       control_keywords = ?, control_ratio = ?, measured_at = UTC_TIMESTAMP()
+     WHERE id = ? AND status = 'testing'`,
     [
       after.clicks,
       after.impressions,
       after.ctr,
       after.position,
-      onTrack ? "on_track" : "rewrite",
+      result.status,
       warning ? 1 : 0,
+      result.confidence,
+      result.lift,
+      result.impressionsChange,
+      control?.keywords ?? null,
+      control?.ctrRatio ?? null,
       test.id,
     ],
   );
   if (updated.affectedRows === 1) {
     const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+    const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%`;
     const { emailUser, appUrl } = await import("./mail.server");
+    const comparison =
+      control && result.lift !== null
+        ? `Compared with ${control.keywords} similar keywords on your site over the same weeks, the click rate is ${signed(result.lift)} (confidence: ${CONFIDENCE_LABEL[result.confidence]}).`
+        : `There were not enough similar keywords on your site to compare against, so this verdict uses the expected click rate for the position (confidence: ${CONFIDENCE_LABEL[result.confidence]}).`;
+    const headline =
+      result.status === "on_track"
+        ? "on track"
+        : result.status === "visibility_up"
+          ? "visibility up, keep it"
+          : "rewrite again";
     await emailUser(Number(test.user_id), "ctr_result", String(test.id), () => ({
-      subject: onTrack
-        ? `Your rewrite for "${test.keyword}" worked`
-        : `Your rewrite for "${test.keyword}" needs a second try`,
-      heading: onTrack
-        ? "The 28 day result is in: on track"
-        : "The 28 day result is in: rewrite again",
+      subject:
+        result.status === "on_track"
+          ? `Your rewrite for "${test.keyword}" worked`
+          : result.status === "visibility_up"
+            ? `"${test.keyword}" is being seen a lot more`
+            : `Your rewrite for "${test.keyword}" needs a second try`,
+      heading: `The 28 day result is in: ${headline}`,
       paragraphs: [
         `Keyword: ${test.keyword}`,
         `Page: ${test.page_url}`,
-        `Click through rate went from ${pct(Number(test.baseline_ctr ?? 0))} to ${pct(after.ctr)} at position ${after.position.toFixed(1)}${benchmark !== null ? `, against ${pct(benchmark)} expected for that position` : ""}.`,
-        onTrack
-          ? "The keyword now earns the clicks its position should. It moves to On Track."
-          : warning
-            ? "Click through rate is still below what the position should earn, but the results page layout looks like it changed (ads, AI answers or other features), which a rewrite cannot fix. Check the results page before rewriting."
-            : "Click through rate is still below what the position should earn. Try a second rewrite with a different angle.",
+        `Click through rate went from ${pct(Number(test.baseline_ctr ?? 0))} to ${pct(after.ctr)} at position ${after.position.toFixed(1)}${benchmark !== null ? `, against ${pct(benchmark)} expected for that position` : ""}. Impressions ${signed(result.impressionsChange)}.`,
+        comparison,
+        result.status === "on_track"
+          ? "The keyword now earns the clicks it should. It moves to On Track."
+          : result.status === "visibility_up"
+            ? "Impressions grew a lot while the click rate held. Google may be answering more of this search itself, for example in AI Overviews, so the page is seen more but clicked less. Keep this title: a rewrite will not win those clicks back."
+            : warning
+              ? "The click rate is still below what the position should earn, and the results page looks like it changed (ads, AI answers or other features), which a rewrite cannot fix. Check the results page before rewriting."
+              : "The click rate is still below what the position should earn. Try a second rewrite with a different angle.",
       ],
       button: { label: "See the CTR log", url: appUrl("/app#ctr") },
     }));
@@ -409,8 +500,13 @@ export type CtrTest = {
   attempt: number;
   startedOn: string;
   measureOn: string;
-  status: "testing" | "on_track" | "rewrite" | "replaced";
+  status: "testing" | "on_track" | "rewrite" | "visibility_up" | "replaced";
   serpWarning: boolean;
+  /** Set on tests measured after 30 November 2026. */
+  confidence: Confidence | null;
+  lift: number | null;
+  impressionsChange: number | null;
+  controlKeywords: number | null;
   before: Metrics | null;
   after: Metrics | null;
 };
@@ -445,10 +541,20 @@ export async function listTests(userId: number): Promise<CtrTest[]> {
     attempt: Number(t.attempt),
     startedOn: isoDate(t.started_on),
     measureOn: isoDate(t.measure_on),
-    status: (["testing", "on_track", "rewrite", "replaced"].includes(t.status)
+    status: (["testing", "on_track", "rewrite", "visibility_up", "replaced"].includes(t.status)
       ? t.status
       : "testing") as CtrTest["status"],
     serpWarning: Boolean(t.serp_warning),
+    confidence: (t.confidence as Confidence | null) ?? null,
+    lift: t.lift === null || t.lift === undefined ? null : Number(t.lift),
+    impressionsChange:
+      t.impressions_change === null || t.impressions_change === undefined
+        ? null
+        : Number(t.impressions_change),
+    controlKeywords:
+      t.control_keywords === null || t.control_keywords === undefined
+        ? null
+        : Number(t.control_keywords),
     before: metrics(t.baseline_clicks, t.baseline_impressions, t.baseline_ctr, t.baseline_position),
     after: metrics(t.after_clicks, t.after_impressions, t.after_ctr, t.after_position),
   }));

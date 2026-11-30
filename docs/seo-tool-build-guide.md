@@ -121,7 +121,21 @@ These are the values the tool uses. Each one names its source and where it appli
   and both rewritten. Baseline: the 28 settled days before the change for that query on that
   page. After 28 days plus the 2 day data lag, the hourly job (or opening the log) measures
   the 28 days after: On Track when CTR reaches the benchmark for the new position, otherwise
-  Needs a second rewrite, which a new attempt replaces. The SERP layout warning shows when CTR
+  Needs a second rewrite, which a new attempt replaces. Verdict made robust (30 November 2026,
+  `src/lib/ctr-verdict.ts`): (1) a comparison group, the site's untouched keywords within 1.5
+  positions of the tested keyword's baseline position, present in both windows with 20+
+  impressions each (needs 5+ keywords and 500+ impressions), whose click rate change over the
+  same two windows is taken out of the result ("lift" = after CTR over before CTR times the
+  group's ratio); (2) a confidence label from a two proportion test: Clear (z 2.58+), Likely
+  (1.65+), No clear change (enough data to see a 20% change, none seen), Too little data yet
+  (under 100 impressions a side); (3) Visibility up, keep it (Ndumiso: impressions rising a lot
+  with a flat click rate can mean AI answers are taking the clicks, and the change still added
+  value): impressions up 30%+ and 20+ points more than the comparison group, position held, and
+  the click rate not clearly worse. Order: clearly worse than similar keywords (lift -15% or
+  worse, Clear) is a rewrite even if the benchmark is met; then On Track when the benchmark is met
+  or the keyword beat similar keywords by 10%+ with Clear or Likely confidence; then Visibility
+  up; otherwise rewrite. The log and the result email show the comparison, impressions change and
+  confidence. The SERP layout warning shows when CTR
   fell and position moved less than 0.5. Code: `src/lib/ctr-rules.ts`,
   `src/lib/server/ctr.server.ts`.
 

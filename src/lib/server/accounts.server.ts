@@ -1,7 +1,7 @@
 // Users, sessions and Google connections for SEO Intelligence. Server only.
 import { requestContext, type Role } from "./request-context.server";
 import { encrypt, randomToken, sha256 } from "./crypto.server";
-import { exec, first, rows } from "./db.server";
+import { background, exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 
 export const SESSION_COOKIE = "fx_session";
@@ -76,17 +76,19 @@ export async function upsertGoogleUser(profile: {
   // affectedRows is 1 for a new row and 2 for an update: only new accounts get the welcome email.
   if (saved.affectedRows === 1) {
     const userId = Number(row.id);
-    void import("./mail.server").then(({ emailUser, appUrl }) =>
-      emailUser(userId, "welcome", "", () => ({
-        subject: "Welcome to ForgeXD SEO Intelligence",
-        heading: `Welcome${profile.name ? `, ${profile.name.split(" ")[0]}` : ""}`,
-        paragraphs: [
-          "SEO Intelligence turns your Search Console data into a short list of what to fix first, and tells you whether each fix worked.",
-          "Start by connecting Search Console. Your first Visibility Gap report shows the keywords in your top five that earn fewer clicks than they should, biggest gap first.",
-          "Questions? Reply to this email and it comes straight to us.",
-        ],
-        button: { label: "Open SEO Intelligence", url: appUrl("/app") },
-      })),
+    background(() =>
+      import("./mail.server").then(({ emailUser, appUrl }) =>
+        emailUser(userId, "welcome", "", () => ({
+          subject: "Welcome to ForgeXD SEO Intelligence",
+          heading: `Welcome${profile.name ? `, ${profile.name.split(" ")[0]}` : ""}`,
+          paragraphs: [
+            "SEO Intelligence turns your Search Console data into a short list of what to fix first, and tells you whether each fix worked.",
+            "Start by connecting Search Console. Your first Visibility Gap report shows the keywords in your top five that earn fewer clicks than they should, biggest gap first.",
+            "Questions? Reply to this email and it comes straight to us.",
+          ],
+          button: { label: "Open SEO Intelligence", url: appUrl("/app") },
+        })),
+      ),
     );
   }
   return Number(row.id);
