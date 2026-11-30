@@ -1,5 +1,5 @@
 // Integration tests for automatic cost per click in the Visibility Gap
-// (Agency): choosing a country queues the keywords to fix, the daily volume
+// (paid plans): choosing a country queues the top keywords to fix, the daily volume
 // request picks them up, and stored prices come back with the report.
 // Skipped without a database.
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ describe("automatic cost per click", { skip: !hasDb }, () => {
     await database.closeDatabase();
   });
 
-  it("queues the keywords to fix and serves stored prices on Agency only", async () => {
+  it("queues the top keywords to fix and serves stored prices on paid plans only", async () => {
     const sub = `cpc${unique()}`;
     const userId = await accounts.upsertGoogleUser({
       sub,
@@ -52,8 +52,8 @@ describe("automatic cost per click", { skip: !hasDb }, () => {
     });
     const report = (await reports.latestGapReport(userId))!;
 
-    // Not on Starter.
-    await assert.rejects(cpc.setCpcLocation("starter", report.site.id, 2710, report), cpc.CpcError);
+    // Not on Free.
+    await assert.rejects(cpc.setCpcLocation("free", report.site.id, 2710, report), cpc.CpcError);
     await assert.rejects(cpc.setCpcLocation("agency", report.site.id, 1, report), cpc.CpcError);
 
     await cpc.setCpcLocation("agency", report.site.id, 2710, report);
@@ -77,10 +77,33 @@ describe("automatic cost per click", { skip: !hasDb }, () => {
     state = await cpc.cpcState(report, "agency");
     assert.equal(state.waiting, 0);
     assert.deepEqual(await cpc.cpcMap(report, "agency"), { [`${word} audit tool`]: 3.2 });
-    assert.equal(await cpc.cpcMap(report, "pro"), undefined);
+    assert.equal(await cpc.cpcMap(report, "free"), undefined);
 
     // History prices each report the same way.
     const history = await reports.gapHistory(userId, "agency");
     assert.equal(history[0]!.adValuePerMonth, 416); // 130 missed clicks × $3.20
+  });
+});
+
+describe("top 10 only", () => {
+  it("prices the 10 keywords with the most missed clicks", () => {
+    const rows = Array.from({ length: 15 }, (_, i) => ({
+      query: `keyword ${i}`,
+      clicks: 0,
+      impressions: 200 + i * 100,
+      ctr: 0,
+      position: 2,
+    }));
+    const top = cpc.topKeywords({
+      id: 1,
+      site: { id: 1, url: "example.com" },
+      source: "csv",
+      settings: { brandTerms: [], cpc: 0, months: 1 },
+      rows,
+      createdAt: new Date().toISOString(),
+    } as never);
+    assert.equal(top.length, 10);
+    assert.equal(top[0], "keyword 14");
+    assert.ok(!top.includes("keyword 4"));
   });
 });

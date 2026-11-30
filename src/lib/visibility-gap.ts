@@ -144,7 +144,7 @@ function group(rows: ScoredRow[], minImpressions: number): GapGroup {
   };
 }
 
-/** Google Ads cost per click by lower case keyword, in USD (Agency, from search volume data). */
+/** Google Ads cost per click by lower case keyword, in USD (paid plans, from search volume data). */
 export type CpcMap = Record<string, number>;
 
 /** A keyword's own cost per click when known, otherwise the typed average. */

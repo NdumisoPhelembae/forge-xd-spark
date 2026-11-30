@@ -30,7 +30,7 @@ export type PlanLimits = {
   citationPerMonth: number | null;
   /** Visibility Gap report as a PDF (Free has this; CSV comes with exports). */
   gapPdf: boolean;
-  /** Google Ads cost per click for each Visibility Gap keyword, from search volume data. */
+  /** Google Ads cost per click for the top Visibility Gap keywords, from search volume data. */
   autoCpc: boolean;
 };
 
@@ -110,7 +110,7 @@ export const PLANS: Record<PlanId, Plan> = {
       ctrPerMonth: null,
       citationPerMonth: 4,
       gapPdf: true,
-      autoCpc: false,
+      autoCpc: true,
     },
   },
   pro: {
@@ -142,7 +142,7 @@ export const PLANS: Record<PlanId, Plan> = {
       ctrPerMonth: null,
       citationPerMonth: null,
       gapPdf: true,
-      autoCpc: false,
+      autoCpc: true,
     },
   },
   agency: {
@@ -244,6 +244,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   starter: [
     "1 site",
     "Live Search Console connection, refreshed automatically every week",
+    "Google Ads cost per click on your top 10 keywords to fix",
     "CTR Optimization log with 28 day check",
     "Cannibalisation finder",
     "20 GEO page checks and 4 Citation Readiness scores a month",
@@ -261,7 +262,6 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   agency: [
     "10 sites",
     "Everything in Pro, on every site",
-    "Google Ads cost per click for every keyword in the Visibility Gap",
     "1,000 competitor keywords, 3 competitors per site",
     "White label PDF reports",
     "3 team seats (you and 2 team members)",

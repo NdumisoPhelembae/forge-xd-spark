@@ -67,15 +67,17 @@ These are the values the tool uses. Each one names its source and where it appli
   higher at the same position and would hide the real gaps.
 - Missed clicks are also shown as their monthly Google Ads cost: missed clicks × CPC.
   The user enters the CPC; higher tiers can pull it from DataForSEO.
-- Automatic cost per click (built 30 November 2026, Agency and Enterprise, `autoCpc`): the
+- Automatic cost per click (built 30 November 2026, every paid plan, `autoCpc`; Ndumiso: only
+  the top 10 keywords by missed clicks, because the full list can be huge): the
   report asks once per site for the country its customers search from (the Competitors tab's
   country is used when none is chosen; `sites.cpc_location`). The hourly job queues the
-  site's underperforming non brand keywords from its latest report, up to 300 by missed
-  clicks (`cpc_keywords`), leaving out searches Google Ads refuses (over 80 characters, over
+  site's 10 listed non brand keywords with the most missed clicks from its latest report
+  (`cpc_keywords`), leaving out searches Google Ads refuses (over 80 characters, over
   10 words, symbols). They join the grouped daily search volume task per country, whose
   results already carry Google Ads cost per click, so prices are shared across accounts and
   refreshed every 30 days at about $0.06 per country a day. Each keyword is priced with its
-  own cost per click; keywords Google Ads has no figure for use the typed average. The table
+  own cost per click; the rest of the list, and keywords Google Ads has no figure for, use the
+  typed average. The table
   adds a CPC column ("avg" marks the average), the CSV adds "Google Ads CPC", and the report
   says how many keywords are priced and how many are still on their way (usually within a
   day). Code: `src/lib/server/gap-cpc.server.ts`, `cpcFor` in `src/lib/visibility-gap.ts`.
@@ -429,7 +431,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Job | See the gap | Fix the gap | Build authority | Run it for clients | Custom |
 | Sites | 1 | 1 | Up to 3 | 10 | Custom |
 | Visibility Gap (SOP-001) | Live from Search Console, 1 update a month, + CSV; latest report only; PDF, no CSV | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
-| Branded split, missed clicks as ad spend | Yes (own CPC) | Yes | Yes | Yes, DataForSEO CPC | Yes |
+| Branded split, missed clicks as ad spend | Yes (own CPC) | Yes, Google Ads CPC on the top 10 keywords | Same | Same | Same |
 | CTR Optimization log, 28-day check (SOP-003) | 2 rewrites a month | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
 | GEO page checks | 1 per month, plus 1 Citation Readiness score | 20 per month, plus 4 Citation Readiness scores | Full Citation Readiness score with Level 3 questionnaire, unlimited | Full | Full |

@@ -1,5 +1,6 @@
-// Automatic cost per click for the Visibility Gap (Agency). Each site picks the
-// country its customers search from; the keywords that need fixing are queued
+// Automatic cost per click for the Visibility Gap (paid plans). Each site picks
+// the country its customers search from; its 10 keywords with the most missed
+// clicks are queued
 // for the grouped daily search volume task, whose results already carry Google
 // Ads cost per click. Results are shared across accounts and kept 30 days, so a
 // keyword and country is paid for at most once a month. Server only.
@@ -9,8 +10,8 @@ import { planFor, type PlanId } from "../plans";
 import { analyse, type CpcMap } from "../visibility-gap";
 import type { StoredGapReport } from "./reports.server";
 
-/** Keywords queued per site, most missed clicks first. */
-export const MAX_CPC_KEYWORDS = 300;
+/** Keywords priced per site: the ones with the most missed clicks (Ndumiso, 30 November 2026). */
+export const MAX_CPC_KEYWORDS = 10;
 
 export class CpcError extends Error {}
 
@@ -54,11 +55,20 @@ export async function setCpcLocation(
   report: StoredGapReport | null,
 ): Promise<void> {
   if (!planFor(plan).limits.autoCpc)
-    throw new CpcError("Automatic cost per click comes with the Agency plan.");
+    throw new CpcError("Automatic cost per click comes with every paid plan.");
   const code = Number(location);
   if (!COUNTRIES.some((c) => c.code === code)) throw new CpcError("Choose a country.");
   await exec("UPDATE sites SET cpc_location = ? WHERE id = ?", [code, siteId]);
   if (report && report.site.id === siteId) await queueKeywords(siteId, code, report);
+}
+
+/** The report's non brand keywords with the most missed clicks that Google Ads can price. */
+export function topKeywords(report: StoredGapReport): string[] {
+  const a = analyse(report.rows, report.settings);
+  return a.nonBranded.underperforming
+    .filter((r) => priceable(r.query))
+    .slice(0, MAX_CPC_KEYWORDS)
+    .map((r) => r.query.trim().toLowerCase().slice(0, 120));
 }
 
 /** Replaces a site's queued keywords with the ones its report needs priced. */
@@ -67,12 +77,7 @@ export async function queueKeywords(
   location: number,
   report: StoredGapReport,
 ): Promise<number> {
-  const a = analyse(report.rows, report.settings);
-  const wanted = a.nonBranded.scored
-    .filter((r) => r.status === "underperforming" && priceable(r.query))
-    .sort((x, y) => y.missedClicks - x.missedClicks)
-    .slice(0, MAX_CPC_KEYWORDS)
-    .map((r) => r.query.trim().toLowerCase().slice(0, 120));
+  const wanted = topKeywords(report);
   await exec("DELETE FROM cpc_keywords WHERE site_id = ?", [siteId]);
   for (const keyword of new Set(wanted))
     await exec("INSERT IGNORE INTO cpc_keywords (site_id, keyword, location) VALUES (?, ?, ?)", [
@@ -83,12 +88,12 @@ export async function queueKeywords(
   return wanted.length;
 }
 
-/** Hourly, before the volume request: keeps every Agency site's queue in step with its latest report. */
+/** Hourly, before the volume request: keeps every paid site's queue in step with its latest report. */
 export async function queueAll(): Promise<void> {
   const { latestGapReport } = await import("./reports.server");
   const list = await rows<{ site_id: number; user_id: number; plan: string }>(
     `SELECT s.id AS site_id, u.id AS user_id, u.plan FROM sites s JOIN users u ON u.id = s.user_id
-      WHERE u.plan IN ('agency', 'enterprise')`,
+      WHERE u.plan IN ('starter', 'pro', 'agency', 'enterprise')`,
   );
   for (const s of list) {
     if (!planFor(s.plan).limits.autoCpc) continue;
@@ -98,10 +103,10 @@ export async function queueAll(): Promise<void> {
     const report = await latestGapReport(Number(s.user_id), siteId);
     if (report) await queueKeywords(siteId, location, report);
   }
-  // Sites that left Agency stop asking for prices.
+  // Sites that moved to Free stop asking for prices.
   await exec(
     `DELETE c FROM cpc_keywords c JOIN sites s ON s.id = c.site_id JOIN users u ON u.id = s.user_id
-      WHERE u.plan NOT IN ('agency', 'enterprise')`,
+      WHERE u.plan NOT IN ('starter', 'pro', 'agency', 'enterprise')`,
   );
 }
 
@@ -110,7 +115,8 @@ export async function cpcMap(report: StoredGapReport, plan: PlanId): Promise<Cpc
   if (!planFor(plan).limits.autoCpc) return undefined;
   const location = await cpcLocation(report.site.id);
   if (location === null) return undefined;
-  const keywords = [...new Set(report.rows.map((r) => r.query.trim().toLowerCase()))];
+  // Only the top keywords by missed clicks are priced, even when other prices are stored.
+  const keywords = topKeywords(report);
   const map: CpcMap = {};
   for (let i = 0; i < keywords.length; i += 500) {
     const chunk = keywords.slice(i, i + 500);

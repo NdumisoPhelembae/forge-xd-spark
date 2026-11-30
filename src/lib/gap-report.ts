@@ -25,7 +25,7 @@ async function run(task: () => Promise<void>): Promise<GapResult> {
   }
 }
 
-/** Adds Google Ads cost per click (Agency) to a report before it is served. */
+/** Adds Google Ads cost per click (paid plans) to a report before it is served. */
 async function withCpc(
   report: StoredGapReport | null,
   plan: PlanId,

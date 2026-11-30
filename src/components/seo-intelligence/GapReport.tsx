@@ -104,7 +104,7 @@ function GapTable({
   rows: ScoredRow[];
   /** Cost per click for a keyword, or nothing when no price is known. */
   price?: ((query: string) => number) | undefined;
-  /** Google Ads prices (Agency): adds a CPC column. */
+  /** Google Ads prices (paid plans): adds a CPC column. */
   adsCpc?: CpcMap | undefined;
   months: number;
   onRewrite?: ((keyword: string) => void) | undefined;
@@ -379,7 +379,7 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
 const countryName = (code: number | null) =>
   COUNTRIES.find((c) => c.code === code)?.name ?? "your country";
 
-/** Agency: which country prices come from, and how many keywords have one. */
+/** Paid plans: which country prices come from, and how many keywords have one. */
 function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: GapAnalysis }) {
   const router = useRouter();
   const state = report.cpc!;
@@ -406,8 +406,8 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
       {editing ? (
         <>
           <p>
-            Each keyword can be priced with its own Google Ads cost per click. Choose the country
-            your customers search from.
+            Your top 10 keywords by missed clicks can be priced with their own Google Ads cost per
+            click. Choose the country your customers search from.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <select
@@ -448,15 +448,20 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
         </>
       ) : (
         <p>
-          {analysis.cpcFromAds} of {listed} keyword{listed === 1 ? "" : "s"} priced with their
-          Google Ads cost per click in {countryName(state.location)}.{" "}
-          {state.waiting > 0
-            ? `Prices for ${state.waiting} more are on their way and usually arrive within a day. `
+          Your top {Math.min(10, listed)} keyword{Math.min(10, listed) === 1 ? "" : "s"} by missed
+          clicks {Math.min(10, listed) === 1 ? "is" : "are"} priced with Google Ads cost per click
+          in {countryName(state.location)}
+          {analysis.cpcFromAds < Math.min(10, listed) && state.waiting === 0
+            ? ` (${analysis.cpcFromAds} had a Google Ads figure)`
             : ""}
-          {analysis.cpcFromAds < listed
+          .{" "}
+          {state.waiting > 0
+            ? `Prices for ${state.waiting} are on their way and usually arrive within a day. `
+            : ""}
+          {listed > analysis.cpcFromAds
             ? report.settings.cpc > 0
               ? "The rest use your average cost per click. "
-              : "Add an average cost per click above for keywords Google Ads has no figure for. "
+              : "Add an average cost per click above to price the rest. "
             : ""}
           <button
             type="button"

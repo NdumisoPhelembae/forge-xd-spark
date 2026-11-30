@@ -26,9 +26,9 @@ export type StoredGapReport = {
   settings: GapSettings;
   rows: QueryRow[];
   createdAt: string;
-  /** Google Ads cost per click by lower case keyword (Agency), added when the report is served. */
+  /** Google Ads cost per click by lower case keyword (paid plans, top 10 keywords), added when the report is served. */
   cpcs?: CpcMap;
-  /** Automatic cost per click status for the report's site (Agency). */
+  /** Automatic cost per click status for the report's site (paid plans). */
   cpc?: CpcState;
 };
 
