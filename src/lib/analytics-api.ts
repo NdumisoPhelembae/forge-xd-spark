@@ -30,7 +30,12 @@ async function run<T extends object>(
   try {
     return { ok: true, ...(await task(user, mod, siteId)) };
   } catch (error) {
-    if (error instanceof mod.AnalyticsError) return { ok: false, error: error.message };
+    if (error instanceof mod.AnalyticsError) {
+      // Missing Analytics access: drop it so the tab offers Connect again.
+      if (error.code === "reconnect")
+        await mod.forgetAnalyticsScope(user.id).catch(() => undefined);
+      return { ok: false, error: error.message };
+    }
     if (error instanceof Error && error.name === "ReadOnlyError")
       return { ok: false, error: error.message };
     console.error("Analytics failed:", error);

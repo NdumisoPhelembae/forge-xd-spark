@@ -34,6 +34,29 @@ describe("Google Analytics tab", () => {
     else process.env["GA4_PUBLIC"] = before;
   });
 
+  it("says what to fix from Google's error", () => {
+    const disabled = ga4.googleError(
+      403,
+      JSON.stringify({
+        error: {
+          status: "PERMISSION_DENIED",
+          message:
+            "Google Analytics Admin API has not been used in project 1 before or it is disabled.",
+          details: [{ reason: "SERVICE_DISABLED" }],
+        },
+      }),
+      "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+    );
+    assert.match(disabled.message, /Admin API is not enabled/);
+    const scope = ga4.googleError(
+      403,
+      JSON.stringify({ error: { details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }] } }),
+      "https://analyticsdata.googleapis.com/v1beta/properties/1:runReport",
+    );
+    assert.equal(scope.code, "reconnect");
+    assert.equal(ga4.googleError(403, "{}", "x").code, "no_property");
+  });
+
   it("uses yesterday as the last whole day, and the 28 days before as the comparison", () => {
     const w = ga4.windows(new Date("2026-11-30T10:00:00Z"));
     assert.deepEqual(w, {

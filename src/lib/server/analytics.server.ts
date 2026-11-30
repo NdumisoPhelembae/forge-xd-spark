@@ -79,20 +79,74 @@ async function call(
   });
   if (response.status === 401)
     throw new AnalyticsError("Please connect Google Analytics again.", "reconnect");
-  if (response.status === 403)
-    throw new AnalyticsError(
-      "Your Google account does not have access to that Analytics property, or Analytics was not ticked on Google's screen.",
-      "no_property",
-    );
   if (!response.ok) {
-    console.error(
-      "Google Analytics API error:",
-      response.status,
-      await response.text().catch(() => ""),
-    );
-    throw new AnalyticsError("Google Analytics could not be reached. Please try again later.");
+    const text = await response.text().catch(() => "");
+    console.error("Google Analytics API error:", response.status, text);
+    throw googleError(response.status, text, url);
   }
   return (await response.json()) as Record<string, unknown>;
+}
+
+/** Turns Google's error body into a message that says what to fix. */
+export function googleError(status: number, body: string, url: string): AnalyticsError {
+  let reason = "";
+  let message = "";
+  try {
+    const e = (
+      JSON.parse(body) as {
+        error?: { message?: string; status?: string; details?: Array<{ reason?: string }> };
+      }
+    ).error;
+    reason = e?.details?.find((d) => d.reason)?.reason ?? e?.status ?? "";
+    message = e?.message ?? "";
+  } catch {
+    // Not JSON: fall through to the status.
+  }
+  const api = url.includes("analyticsadmin")
+    ? "Google Analytics Admin API"
+    : "Google Analytics Data API";
+  if (reason === "SERVICE_DISABLED" || /has not been used|is disabled/i.test(message)) {
+    void import("./mail.server").then(({ alert }) =>
+      alert("ga4_api_disabled", `${api} is not enabled`, message || reason),
+    );
+    return new AnalyticsError(
+      `Google says the ${api} is not enabled for this app yet. It is being fixed; please try again later.`,
+    );
+  }
+  if (
+    reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT" ||
+    /insufficient authentication scopes/i.test(message)
+  )
+    return new AnalyticsError(
+      "Google did not give access to Analytics. Click Connect Google Analytics again and tick the Analytics box.",
+      "reconnect",
+    );
+  if (status === 403)
+    return new AnalyticsError(
+      "Your Google account does not have access to that Analytics property. Ask its owner to add this Google account as a Viewer.",
+      "no_property",
+    );
+  if (status === 429)
+    return new AnalyticsError(
+      "Google Analytics is busy for this property. Please try again in an hour.",
+    );
+  return new AnalyticsError("Google Analytics could not be reached. Please try again later.");
+}
+
+/** Records that the connection no longer carries Analytics, so the tab asks to connect again. */
+export async function forgetAnalyticsScope(userId: number): Promise<void> {
+  const row = await first<{ scope: string }>(
+    "SELECT scope FROM google_connections WHERE user_id = ?",
+    [userId],
+  );
+  if (!row) return;
+  const scope = row.scope
+    .split(" ")
+    .filter((x) => x && x !== ANALYTICS_SCOPE)
+    .join(" ");
+  if (scope.includes("webmasters.readonly"))
+    await exec("UPDATE google_connections SET scope = ? WHERE user_id = ?", [scope, userId]);
+  else await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
 }
 
 export type Ga4Property = { property: string; name: string; account: string };
