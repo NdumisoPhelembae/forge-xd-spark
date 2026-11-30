@@ -333,6 +333,74 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "015_competitor_matrix",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS dfs_serp (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        keyword VARCHAR(120) NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        device VARCHAR(10) NOT NULL,
+        items MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        KEY dfs_serp_lookup (keyword, location, device, fetched_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS dfs_volume (
+        keyword VARCHAR(120) NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        volume INT UNSIGNED NULL,
+        cpc DOUBLE NULL,
+        fetched_at DATETIME NOT NULL,
+        PRIMARY KEY (keyword, location)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS dfs_tasks (
+        task_id VARCHAR(64) NOT NULL PRIMARY KEY,
+        kind VARCHAR(10) NOT NULL,
+        tag VARCHAR(400) NOT NULL,
+        user_id BIGINT UNSIGNED NULL,
+        posted_at DATETIME NOT NULL,
+        KEY dfs_tasks_kind (kind, posted_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS dfs_spend (
+        day DATE NOT NULL,
+        user_id BIGINT UNSIGNED NOT NULL,
+        cost DOUBLE NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, user_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS matrix_settings (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        location INT UNSIGNED NOT NULL,
+        device VARCHAR(10) NOT NULL,
+        competitors TEXT NOT NULL,
+        discovered TEXT NULL,
+        discovered_at DATETIME NULL,
+        CONSTRAINT matrix_settings_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS matrix_keywords (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        user_id BIGINT UNSIGNED NOT NULL,
+        keyword VARCHAR(120) NOT NULL,
+        intent VARCHAR(20) NOT NULL,
+        last_manual DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY matrix_keyword_site (site_id, keyword),
+        CONSTRAINT matrix_keywords_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE,
+        CONSTRAINT matrix_keywords_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS matrix_snapshots (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        keyword_id BIGINT UNSIGNED NOT NULL,
+        captured_on DATE NOT NULL,
+        you SMALLINT UNSIGNED NULL,
+        your_url VARCHAR(2048) NULL,
+        competitors TEXT NOT NULL,
+        gap VARCHAR(12) NOT NULL,
+        UNIQUE KEY matrix_snapshot_day (keyword_id, captured_on),
+        CONSTRAINT matrix_snapshots_keyword_fk FOREIGN KEY (keyword_id) REFERENCES matrix_keywords (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

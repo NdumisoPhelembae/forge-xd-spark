@@ -1,0 +1,381 @@
+// DataForSEO client for SEO Intelligence. Standard queue only (task_post,
+// tasks_ready, task_get), never live mode for SERPs. Every result is stored so
+// a keyword and country is paid for once and shared for 7 days, and the stored
+// SERPs build up history. Spending is capped per account each month and for
+// the whole service each day. Server only.
+import { exec, first, rows } from "./db.server";
+import type { Device, SerpItem } from "../matrix";
+
+const API = "https://api.dataforseo.com/v3";
+export const SERP_FRESH_DAYS = 7;
+export const VOLUME_FRESH_DAYS = 30;
+export const SERP_DEPTH = 20;
+/** Estimated cost of one top 20 SERP task (two pages of 10 at $0.0006). */
+export const SERP_TASK_COST = 0.0012;
+export const VOLUME_TASK_COST = 0.06;
+export const LABS_TASK_COST = 0.02;
+
+export class DfsError extends Error {}
+
+export function dfsConfigured(): boolean {
+  return Boolean(
+    process.env["DATAFORSEO_LOGIN"]?.trim() && process.env["DATAFORSEO_PASSWORD"]?.trim(),
+  );
+}
+
+/** Service wide daily cap in US dollars, on top of the limit set in the DataForSEO dashboard. */
+export function dailyLimit(): number {
+  const v = Number(process.env["DATAFORSEO_DAILY_LIMIT_USD"]);
+  return Number.isFinite(v) && v > 0 ? v : 3;
+}
+
+type DfsTask = {
+  id: string;
+  status_code: number;
+  status_message: string;
+  cost?: number;
+  data?: { tag?: string };
+  result?: unknown[] | null;
+};
+
+export async function dfs(
+  path: string,
+  body?: unknown,
+  f: typeof fetch = fetch,
+): Promise<{ cost: number; tasks: DfsTask[] }> {
+  if (!dfsConfigured()) throw new DfsError("Competitor data is not set up yet.");
+  const auth = Buffer.from(
+    `${process.env["DATAFORSEO_LOGIN"]!.trim()}:${process.env["DATAFORSEO_PASSWORD"]!.trim()}`,
+  ).toString("base64");
+  const res = await f(`${API}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    status_code?: number;
+    status_message?: string;
+    cost?: number;
+    tasks?: DfsTask[];
+  } | null;
+  if (!res.ok || !data || data.status_code !== 20000) {
+    throw new DfsError(`DataForSEO: ${data?.status_message ?? `HTTP ${res.status}`}`);
+  }
+  return { cost: Number(data.cost ?? 0), tasks: data.tasks ?? [] };
+}
+
+// ---------- spending ----------
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function record(userId: number, cost: number): Promise<void> {
+  if (!(cost > 0)) return;
+  for (const id of [userId, 0]) {
+    await exec(
+      `INSERT INTO dfs_spend (day, user_id, cost) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE cost = cost + VALUES(cost)`,
+      [today(), id, cost],
+    );
+  }
+}
+
+export async function spentToday(): Promise<number> {
+  const row = await first<{ c: number }>(
+    "SELECT cost AS c FROM dfs_spend WHERE day = ? AND user_id = 0",
+    [today()],
+  );
+  return Number(row?.c ?? 0);
+}
+
+export async function spentThisMonth(userId: number): Promise<number> {
+  const row = await first<{ c: number | null }>(
+    "SELECT SUM(cost) AS c FROM dfs_spend WHERE user_id = ? AND day >= DATE_FORMAT(UTC_DATE(), '%Y-%m-01')",
+    [userId],
+  );
+  return Number(row?.c ?? 0);
+}
+
+/** Throws when spending `estimate` would pass the account's month or the service's day. */
+export async function checkBudget(
+  userId: number,
+  monthly: number,
+  estimate: number,
+): Promise<void> {
+  if ((await spentToday()) + estimate > dailyLimit()) {
+    throw new DfsError("Competitor data has reached today's limit. Refreshes continue tomorrow.");
+  }
+  if ((await spentThisMonth(userId)) + estimate > monthly) {
+    throw new DfsError(
+      "This account has used its competitor data budget for the month. Refreshes continue on the 1st.",
+    );
+  }
+}
+
+// ---------- SERPs ----------
+
+export function serpTag(keyword: string, location: number, device: Device): string {
+  return `${location}|${device}|${keyword}`;
+}
+
+export async function freshSerp(
+  keyword: string,
+  location: number,
+  device: Device,
+  days = SERP_FRESH_DAYS,
+): Promise<{ items: SerpItem[]; fetchedAt: string } | null> {
+  const row = await first<{ items: string; fetched_at: Date | string }>(
+    `SELECT items, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
+       AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY ORDER BY id DESC LIMIT 1`,
+    [keyword, location, device, days],
+  );
+  return row
+    ? {
+        items: JSON.parse(row.items) as SerpItem[],
+        fetchedAt: new Date(row.fetched_at).toISOString(),
+      }
+    : null;
+}
+
+async function pendingTags(kind: string): Promise<Set<string>> {
+  const list = await rows<{ tag: string }>(
+    "SELECT tag FROM dfs_tasks WHERE kind = ? AND posted_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
+    [kind],
+  );
+  return new Set(list.map((r) => r.tag));
+}
+
+/**
+ * Queues SERP tasks for keywords with no fresh stored result and none already
+ * waiting. Returns how many were queued.
+ */
+export async function requestSerps(
+  userId: number,
+  monthlyBudget: number,
+  keywords: string[],
+  location: number,
+  device: Device,
+  f: typeof fetch = fetch,
+  force = false,
+): Promise<number> {
+  const waiting = await pendingTags("serp");
+  const need: string[] = [];
+  for (const k of [...new Set(keywords)]) {
+    const tag = serpTag(k, location, device);
+    if (waiting.has(tag)) continue;
+    if (!force && (await freshSerp(k, location, device))) continue;
+    need.push(k);
+  }
+  if (!need.length) return 0;
+  await checkBudget(userId, monthlyBudget, need.length * SERP_TASK_COST);
+  let queued = 0;
+  for (let i = 0; i < need.length; i += 100) {
+    const batch = need.slice(i, i + 100);
+    const { cost, tasks } = await dfs(
+      "/serp/google/organic/task_post",
+      batch.map((keyword) => ({
+        keyword,
+        location_code: location,
+        language_code: "en",
+        device,
+        depth: SERP_DEPTH,
+        tag: serpTag(keyword, location, device),
+      })),
+      f,
+    );
+    await record(userId, cost);
+    for (const t of tasks) {
+      if (t.status_code !== 20100 || !t.data?.tag) continue;
+      await exec(
+        "INSERT IGNORE INTO dfs_tasks (task_id, kind, tag, user_id, posted_at) VALUES (?, 'serp', ?, ?, UTC_TIMESTAMP())",
+        [t.id, t.data.tag, userId],
+      );
+      queued += 1;
+    }
+  }
+  return queued;
+}
+
+type OrganicItem = {
+  type?: string;
+  rank_group?: number;
+  domain?: string;
+  url?: string;
+  title?: string;
+};
+
+export function serpItems(result: unknown): SerpItem[] {
+  const items = ((result as { items?: OrganicItem[] } | null)?.items ?? []) as OrganicItem[];
+  return items
+    .filter((i) => i.type === "organic" && typeof i.rank_group === "number" && i.domain)
+    .map((i) => ({
+      rank: i.rank_group!,
+      domain: String(i.domain).slice(0, 200),
+      url: String(i.url ?? "").slice(0, 600),
+      title: String(i.title ?? "").slice(0, 200),
+    }))
+    .slice(0, SERP_DEPTH * 2);
+}
+
+/** Collects finished tasks. Returns the SERP tags and volume locations that were stored. */
+export async function collectReady(
+  f: typeof fetch = fetch,
+): Promise<{ serps: string[]; volumes: number[] }> {
+  const out = { serps: [] as string[], volumes: [] as number[] };
+  const mine = await rows<{ task_id: string; kind: string; tag: string }>(
+    "SELECT task_id, kind, tag FROM dfs_tasks",
+  );
+  if (!mine.length) return out;
+  const byId = new Map(mine.map((t) => [t.task_id, t]));
+  const kinds = new Set(mine.map((t) => t.kind));
+
+  if (kinds.has("serp")) {
+    const ready = await dfs("/serp/google/organic/tasks_ready", undefined, f);
+    for (const r of (ready.tasks[0]?.result ?? []) as Array<{ id: string }>) {
+      const task = byId.get(r.id);
+      if (!task) continue;
+      const got = await dfs(`/serp/google/organic/task_get/regular/${r.id}`, undefined, f);
+      const t = got.tasks[0];
+      if (t && t.status_code === 20000) {
+        const [loc, device, ...rest] = task.tag.split("|");
+        await exec(
+          "INSERT INTO dfs_serp (keyword, location, device, items, fetched_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())",
+          [rest.join("|"), Number(loc), device, JSON.stringify(serpItems(t.result?.[0]))],
+        );
+        out.serps.push(task.tag);
+      }
+      await exec("DELETE FROM dfs_tasks WHERE task_id = ?", [r.id]);
+    }
+  }
+
+  if (kinds.has("volume")) {
+    const ready = await dfs("/keywords_data/google_ads/search_volume/tasks_ready", undefined, f);
+    for (const r of (ready.tasks[0]?.result ?? []) as Array<{ id: string }>) {
+      const task = byId.get(r.id);
+      if (!task) continue;
+      const got = await dfs(
+        `/keywords_data/google_ads/search_volume/task_get/${r.id}`,
+        undefined,
+        f,
+      );
+      const t = got.tasks[0];
+      const location = Number(task.tag);
+      if (t && t.status_code === 20000) {
+        for (const v of (t.result ?? []) as Array<{
+          keyword?: string;
+          search_volume?: number | null;
+          cpc?: number | null;
+        }>) {
+          if (!v.keyword) continue;
+          await exec(
+            `INSERT INTO dfs_volume (keyword, location, volume, cpc, fetched_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())
+              ON DUPLICATE KEY UPDATE volume = VALUES(volume), cpc = VALUES(cpc), fetched_at = VALUES(fetched_at)`,
+            [
+              v.keyword.toLowerCase().slice(0, 120),
+              location,
+              v.search_volume ?? null,
+              v.cpc ?? null,
+            ],
+          );
+        }
+        out.volumes.push(location);
+      }
+      await exec("DELETE FROM dfs_tasks WHERE task_id = ?", [r.id]);
+    }
+  }
+  // Tasks drop off DataForSEO's ready list after three days; forget ours too.
+  await exec("DELETE FROM dfs_tasks WHERE posted_at < UTC_TIMESTAMP() - INTERVAL 3 DAY");
+  return out;
+}
+
+// ---------- search volume: one grouped task a day per country ----------
+
+/** Keywords in use with no volume or volume older than 30 days, posted as one task per country a day. */
+export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
+  const needed = await rows<{ keyword: string; location: number }>(
+    `SELECT DISTINCT k.keyword, s.location FROM matrix_keywords k
+       JOIN matrix_settings s ON s.site_id = k.site_id
+       LEFT JOIN dfs_volume v ON v.keyword = k.keyword AND v.location = s.location
+      WHERE v.keyword IS NULL OR v.fetched_at < UTC_TIMESTAMP() - INTERVAL ? DAY`,
+    [VOLUME_FRESH_DAYS],
+  );
+  if (!needed.length) return 0;
+  const posted = await rows<{ tag: string }>(
+    "SELECT tag FROM dfs_tasks WHERE kind = 'volume' AND posted_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
+  );
+  const postedToday = new Set(posted.map((p) => Number(p.tag)));
+  const byLocation = new Map<number, string[]>();
+  for (const n of needed) {
+    const loc = Number(n.location);
+    if (postedToday.has(loc)) continue;
+    byLocation.set(loc, [...(byLocation.get(loc) ?? []), n.keyword]);
+  }
+  let tasks = 0;
+  for (const [location, list] of byLocation) {
+    for (let i = 0; i < list.length; i += 1000) {
+      if ((await spentToday()) + VOLUME_TASK_COST > dailyLimit()) return tasks;
+      const { cost, tasks: created } = await dfs(
+        "/keywords_data/google_ads/search_volume/task_post",
+        [
+          {
+            keywords: list.slice(i, i + 1000),
+            location_code: location,
+            language_code: "en",
+            tag: String(location),
+          },
+        ],
+        f,
+      );
+      await exec(
+        `INSERT INTO dfs_spend (day, user_id, cost) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE cost = cost + VALUES(cost)`,
+        [today(), cost],
+      );
+      for (const t of created) {
+        if (t.status_code !== 20100) continue;
+        await exec(
+          "INSERT IGNORE INTO dfs_tasks (task_id, kind, tag, user_id, posted_at) VALUES (?, 'volume', ?, NULL, UTC_TIMESTAMP())",
+          [t.id, String(location)],
+        );
+        tasks += 1;
+      }
+    }
+  }
+  return tasks;
+}
+
+// ---------- competitor discovery (Labs, live, once per site a month) ----------
+
+const GENERIC =
+  /(^|\.)(wikipedia\.org|youtube\.com|reddit\.com|facebook\.com|quora\.com|linkedin\.com|instagram\.com|x\.com|twitter\.com|tiktok\.com|pinterest\.com|amazon\.[a-z.]+|medium\.com|google\.[a-z.]+)$/;
+
+export async function discoverCompetitors(
+  userId: number,
+  monthlyBudget: number,
+  target: string,
+  location: number,
+  f: typeof fetch = fetch,
+): Promise<Array<{ domain: string; shared: number; avgPosition: number | null }>> {
+  await checkBudget(userId, monthlyBudget, LABS_TASK_COST);
+  const { cost, tasks } = await dfs(
+    "/dataforseo_labs/google/competitors_domain/live",
+    [{ target, location_code: location, language_code: "en", limit: 20 }],
+    f,
+  );
+  await record(userId, cost);
+  const items = ((tasks[0]?.result?.[0] as { items?: Array<Record<string, unknown>> } | undefined)
+    ?.items ?? []) as Array<{
+    domain?: string;
+    avg_position?: number;
+    intersections?: number;
+  }>;
+  return items
+    .filter((i) => i.domain && !GENERIC.test(i.domain) && !i.domain.endsWith(target))
+    .slice(0, 10)
+    .map((i) => ({
+      domain: String(i.domain),
+      shared: Number(i.intersections ?? 0),
+      avgPosition: typeof i.avg_position === "number" ? Math.round(i.avg_position * 10) / 10 : null,
+    }));
+}

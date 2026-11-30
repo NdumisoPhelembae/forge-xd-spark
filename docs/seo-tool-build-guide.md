@@ -179,6 +179,40 @@ Priority:
 - Mid: volume 1,000 to 5,000, or informational intent with a clear angle.
 - Low: volume under 1,000, or no clear way to stand out.
 
+How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per site):
+- Setup per site: one country (South Africa, UK, US and others), mobile or desktop, and up to
+  3 competitors. "Suggest competitors" uses DataForSEO Labs (live, about $0.02) at most once
+  per site every 30 days; generic sites (Wikipedia, YouTube, Reddit, social networks, Amazon)
+  are left out. The site's own domain is never a competitor.
+- Keywords: Pro 50, Agency 150 per site (1,000 per account). Intent is guessed (brand words
+  Navigational; buying words such as best, price, course, broker, vs Transactional; otherwise
+  Informational) and can be changed. Intents follow the Competitor Keyword Matrix: Transactional,
+  Informational, Navigational.
+- SERPs: standard queue, top 20, en. Every result is stored (dfs_serp) and reused by any
+  account for 7 days, so a keyword and country is paid for once a week at most. Finished tasks
+  are collected every 5 minutes. Positions count subdomains. Agency can refresh a keyword by hand
+  once a week, not within 24 hours of the last check.
+- Gap type rules as in the table above, made exact: Defend when you are in 1 to 3 and no
+  competitor is above you (a competitor above you is Contest); Dominated when a competitor is in
+  1 to 3 and you are absent or below 5; Untapped when nobody tracked is in the top 10; Contest
+  otherwise. Priority: High above 5,000 searches, Transactional and a competitor in the picture
+  (any type but Untapped); Mid from 1,000; Low under 1,000 or no volume yet.
+- Search volume and CPC: one grouped task per country a day for keywords with no volume or
+  volume older than 30 days (volume is monthly data).
+- History (Ndumiso, 30 November 2026: "saved versions allow comparison"): each weekly check is a
+  snapshot (position, ranking page, competitor positions, gap). Snapshots and stored SERPs are
+  kept 36 months; the app shows the plan's history window (Pro 12, Agency 16 months). Compare
+  with 1 to 36 months ago, plus a position chart per keyword.
+- Spending: recorded from DataForSEO's own cost figures. Internal monthly budget per account,
+  Pro $5 and Agency $25, after which refreshes pause until the 1st; the app shows the share
+  used, never dollar amounts. A service wide daily cap, `DATAFORSEO_DAILY_LIMIT_USD` in
+  Environment (default $3), sits on top of the limit in the DataForSEO dashboard.
+- Export: CSV with the matrix columns (Keyword, Your Brand, Competitor A to C, Search Volume,
+  CPC, Intent, Gap Type, Priority, Recommended Strategy, Expected Outcome, Checked).
+- Not built yet: keyword ideas from competitors' rankings (Labs ranked keywords, 500 rows per
+  competitor a month). Code: `src/lib/matrix.ts`, `src/lib/server/matrix.server.ts`,
+  `src/lib/server/dataforseo.server.ts`.
+
 ### 2.9 Content gaps from social listening
 
 - Discovery (course framework): Collect from 3+ platforms, Code into 3 to 5 themes,
@@ -474,7 +508,7 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 5 order (multi site support, Citation Readiness, the gap tracker, the site audit and the cluster audit done): multi site support, full Citation Readiness with the Level 3
+Phase 5 order (multi site support, Citation Readiness, the gap tracker, the site audit, the cluster audit and the Competitor Keyword Matrix done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.
 

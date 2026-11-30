@@ -25,6 +25,10 @@ export async function runJobs(): Promise<void> {
         console.error(`Weekly Search Console refresh failed for user ${user.id}:`, error);
       }
     }
+    const matrix = await import("./matrix.server");
+    await matrix
+      .weeklyJob()
+      .catch((error) => console.error("Competitor matrix job failed:", error));
     const ctr = await import("./ctr.server");
     await ctr.measureDue(null, 25);
     await gsc.pruneHistory();
@@ -53,6 +57,8 @@ export function ensureScheduler(): void {
       .then(async (audit) => {
         await audit.recoverCrawls();
         await audit.runQueue();
+        const matrix = await import("./matrix.server");
+        await matrix.collectJob();
       })
       .catch((error) => console.error("Site crawl queue failed:", error));
   };

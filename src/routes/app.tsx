@@ -23,6 +23,9 @@ import { getCitationState, type CitationState } from "../lib/citation-api";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
+import { getMatrixState } from "../lib/matrix-api";
+import type { MatrixState } from "../lib/server/matrix.server";
+import { MatrixPanel } from "../components/seo-intelligence/MatrixPanel";
 import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
 import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
@@ -65,22 +68,36 @@ export const Route = createFileRoute("/app")({
         gaps: null as GapsState | null,
         audit: null as AuditState | null,
         clusters: null as ClustersState | null,
+        matrix: null as MatrixState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit, clusters] =
-      await Promise.all([
-        getGapReport(),
-        getGeoState(),
-        getBillingState(),
-        getGscState(),
-        getCtrState(),
-        getCannibalState(),
-        getSitesState(),
-        getCitationState(),
-        getGapsState(),
-        getAuditState(),
-        getClustersState(),
-      ]);
+    const [
+      report,
+      geo,
+      billing,
+      gsc,
+      ctr,
+      cannibal,
+      sites,
+      citation,
+      gaps,
+      audit,
+      clusters,
+      matrix,
+    ] = await Promise.all([
+      getGapReport(),
+      getGeoState(),
+      getBillingState(),
+      getGscState(),
+      getCtrState(),
+      getCannibalState(),
+      getSitesState(),
+      getCitationState(),
+      getGapsState(),
+      getAuditState(),
+      getClustersState(),
+      getMatrixState({ data: { months: 3 } }),
+    ]);
     return {
       session,
       report,
@@ -94,6 +111,7 @@ export const Route = createFileRoute("/app")({
       gaps,
       audit,
       clusters,
+      matrix,
     };
   },
   component: AppPage,
@@ -123,6 +141,7 @@ function AppPage() {
     gaps,
     audit,
     clusters,
+    matrix,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -136,6 +155,7 @@ function AppPage() {
     gaps: GapsState | null;
     audit: AuditState | null;
     clusters: ClustersState | null;
+    matrix: MatrixState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -154,6 +174,7 @@ function AppPage() {
         gaps={gaps}
         audit={audit}
         clusters={clusters}
+        matrix={matrix}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -294,7 +315,16 @@ const KPIS = [
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
 type Tab =
-  "gap" | "geo" | "citation" | "gaps" | "audit" | "clusters" | "ctr" | "cannibal" | "billing";
+  | "gap"
+  | "geo"
+  | "citation"
+  | "gaps"
+  | "audit"
+  | "clusters"
+  | "matrix"
+  | "ctr"
+  | "cannibal"
+  | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -306,6 +336,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gaps", label: "Gaps and calendar" },
   { id: "audit", label: "Site audit" },
   { id: "clusters", label: "Clusters" },
+  { id: "matrix", label: "Competitors" },
 ];
 
 function Dashboard({
@@ -322,6 +353,7 @@ function Dashboard({
   gaps,
   audit,
   clusters,
+  matrix,
   appError,
   connectedNotice,
 }: {
@@ -338,6 +370,7 @@ function Dashboard({
   gaps: GapsState | null;
   audit: AuditState | null;
   clusters: ClustersState | null;
+  matrix: MatrixState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -431,6 +464,13 @@ function Dashboard({
             </button>
           ))}
         </div>
+        {tab === "matrix" && matrix && (
+          <MatrixPanel
+            key={matrix.siteUrl ?? "none"}
+            state={matrix}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
         {tab === "clusters" && clusters && (
           <ClustersPanel
             key={clusters.siteUrl ?? "none"}

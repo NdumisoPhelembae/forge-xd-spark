@@ -1311,3 +1311,137 @@ describe("cluster architecture audit", { skip: !hasDb }, () => {
     assert.ok(again.ready && again.suggestions.clusters[0]?.existing === "Plumbing");
   });
 });
+
+describe("competitor keyword matrix", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("queues SERPs once, shares them, saves snapshots and keeps history", async () => {
+    const matrix = await import("./matrix.server");
+    const dfsMod = await import("./dataforseo.server");
+    const sites = await import("./sites.server");
+    process.env["DATAFORSEO_LOGIN"] = "test";
+    process.env["DATAFORSEO_PASSWORD"] = "test";
+    const kw = `forex broker ${unique()}`;
+    const posted: string[] = [];
+    let taskNo = 0;
+    const ready: string[] = [];
+    const tags = new Map<string, string>();
+    const reply = (tasks: unknown[], cost = 0) =>
+      new Response(JSON.stringify({ status_code: 20000, cost, tasks }), { status: 200 });
+    const fakeFetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/serp/google/organic/task_post")) {
+        const body = JSON.parse(String(init?.body)) as Array<{ tag: string }>;
+        return reply(
+          body.map((b) => {
+            const id = `t${++taskNo}`;
+            posted.push(b.tag);
+            tags.set(id, b.tag);
+            ready.push(id);
+            return { id, status_code: 20100, status_message: "ok", data: { tag: b.tag } };
+          }),
+          body.length * 0.0012,
+        );
+      }
+      if (url.endsWith("/serp/google/organic/tasks_ready")) {
+        const list = ready.splice(0).map((id) => ({ id, tag: tags.get(id) }));
+        return reply([{ id: "r", status_code: 20000, status_message: "ok", result: list }]);
+      }
+      if (url.includes("/serp/google/organic/task_get/regular/")) {
+        return reply([
+          {
+            id: "g",
+            status_code: 20000,
+            status_message: "ok",
+            result: [
+              {
+                items: [
+                  {
+                    type: "organic",
+                    rank_group: 1,
+                    domain: "www.rival.test",
+                    url: "https://www.rival.test/a",
+                    title: "A",
+                  },
+                  { type: "paid", rank_group: 1, domain: "ads.test" },
+                  {
+                    type: "organic",
+                    rank_group: 7,
+                    domain: "m.test",
+                    url: "https://m.test/b",
+                    title: "B",
+                  },
+                ],
+              },
+            ],
+          },
+        ]);
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fakeFetch;
+    try {
+      const userId = await accounts.upsertGoogleUser({
+        sub: unique(),
+        email: `m${unique()}@example.com`,
+        name: "M",
+      });
+      const pro = { id: userId, plan: "pro" as const };
+      await assert.rejects(
+        matrix.addKeywords({ id: userId, plan: "starter" }, [kw]),
+        /Pro and above/,
+      );
+      await sites.addSite(userId, "pro", "m.test");
+      await assert.rejects(matrix.addKeywords(pro, [kw]), /country/);
+      await matrix.saveSettings(pro, {
+        location: 2710,
+        device: "mobile",
+        competitors: ["https://www.Rival.test/", "m.test"],
+      });
+      const first = await matrix.addKeywords(pro, [kw, ` ${kw.toUpperCase()} `]);
+      assert.deepEqual(first, { added: 1, queued: 1 });
+      assert.equal((await matrix.matrixState(pro)).waiting, 1);
+
+      await matrix.collectJob();
+      const state = await matrix.matrixState(pro);
+      const row = state.rows[0]!;
+      assert.equal(row.you, 7);
+      assert.deepEqual(row.competitors, [1], "your own site is never a competitor");
+      assert.equal(row.gap, "Dominated");
+      assert.equal(state.waiting, 0);
+
+      // A second account tracking the same search in the same country uses the stored result.
+      const otherId = await accounts.upsertGoogleUser({
+        sub: unique(),
+        email: `n${unique()}@example.com`,
+        name: "N",
+      });
+      const other = { id: otherId, plan: "pro" as const };
+      await sites.addSite(otherId, "pro", "rival.test");
+      await matrix.saveSettings(other, { location: 2710, device: "mobile", competitors: [] });
+      assert.deepEqual(await matrix.addKeywords(other, [kw]), { added: 1, queued: 0 });
+      assert.equal((await matrix.matrixState(other)).rows[0]?.gap, "Defend");
+      assert.equal(posted.length, 1, "paid for once");
+
+      // History: an older snapshot is used for the comparison.
+      await database.exec(
+        `INSERT INTO matrix_snapshots (keyword_id, captured_on, you, your_url, competitors, gap)
+         VALUES (?, UTC_DATE() - INTERVAL 4 MONTH, 15, NULL, '[]', 'Contest')`,
+        [row.keywordId],
+      );
+      const compared = await matrix.matrixState(pro, 3);
+      assert.equal(compared.rows[0]?.before?.you, 15);
+      assert.equal((await matrix.keywordHistory(pro, row.keywordId)).length, 2);
+
+      await assert.rejects(matrix.refreshKeyword(pro, row.keywordId), /Agency/);
+      await assert.rejects(matrix.keywordHistory(other, row.keywordId), /not found/);
+      assert.ok((await dfsMod.spentThisMonth(userId)) > 0);
+      await assert.rejects(dfsMod.checkBudget(userId, 0.0001, 0.0012), /budget/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
