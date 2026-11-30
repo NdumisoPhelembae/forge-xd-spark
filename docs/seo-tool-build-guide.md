@@ -585,9 +585,8 @@ Landing page optimised 30 November 2026: focus keyphrase "Search Console SEO too
 characters; a keyphrase line under the brand block, whose wording stays exactly as written; H2
 "How the Search Console SEO tool turns data into a fix list"; a FAQ answering "What is a Search
 Console SEO tool?"). Added: an example report beside the hero, marked "Example data"; trust points
-(free plan with no card, read only access, cancel any time); a problem section; a founder line
-(13,000+ monthly organic visitors on his own platform, from Ndumiso's profile); a who it is for
-section; a button on every plan card; FAQPage schema; a closing Start free band. The page was linked
+(free plan with no card, read only access, cancel any time); a problem section; a who it is for
+section (a founder line was tried and removed at Ndumiso's request); a button on every plan card; FAQPage schema; a closing Start free band. The page was linked
 from nowhere but the sitemap, so "SEO Intelligence" joined the main menu on every page (the full
 menu now shows from 1280px wide, the menu button below that, so seven items fit). No outbound links.
 

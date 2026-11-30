@@ -483,13 +483,6 @@ function SeoIntelligencePage() {
               own websites through search. You get the reasoning behind each recommendation, not
               just a score.
             </p>
-            <div className="mt-8 border-l-2 border-brand-orange pl-5">
-              <p className="text-base leading-7">
-                Built by Ndumiso Khoza, founder of ForgeXD. When paid ads closed to his own trading
-                education platform, he grew it through search alone to more than 13,000 organic
-                visitors a month. These tools run the process from that work.
-              </p>
-            </div>
           </div>
           <div className="grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2">
             {METHODS.map((method) => (
