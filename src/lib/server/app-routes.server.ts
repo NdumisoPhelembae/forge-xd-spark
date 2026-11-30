@@ -33,6 +33,7 @@ import {
   googleConfigured,
   modeFromState,
   SEARCH_CONSOLE_SCOPE,
+  ANALYTICS_SCOPE,
   stateCookie,
   STATE_COOKIE,
 } from "./google-auth.server";
@@ -177,13 +178,20 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
 
   if (path === "/app/auth/google" && request.method === "GET") {
     if (!googleConfigured() || !isDatabaseConfigured()) return fail("unavailable");
-    const mode = url.searchParams.get("connect") === "search-console" ? "connect" : "login";
-    if (mode === "connect") {
+    const want = url.searchParams.get("connect");
+    const mode =
+      want === "search-console" ? "connect" : want === "analytics" ? "analytics" : "login";
+    if (mode !== "login") {
       const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
       if (!user) return fail("signin_required");
       if (user.role !== "owner") return fail("owner_only");
       if (!hasEncryptionKey()) return fail("unavailable");
-      if (!planFor(user.plan).limits.liveSearchConsole) return redirect("/app#billing");
+      if (mode === "connect" && !planFor(user.plan).limits.liveSearchConsole)
+        return redirect("/app#billing");
+      if (mode === "analytics") {
+        const { analyticsOpen } = await import("./analytics.server");
+        if (!analyticsOpen(user.email, user.plan)) return redirect("/app#billing");
+      }
     }
     const { url: target, state } = authorizationUrl(mode);
     return redirect(target, [stateCookie(state)]);
@@ -201,7 +209,8 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       const tokens = await exchangeCode(code);
       const profile = await fetchProfile(tokens.access_token);
       const userId = await upsertGoogleUser(profile);
-      if (tokens.scope.split(" ").includes(SEARCH_CONSOLE_SCOPE)) {
+      const granted = tokens.scope.split(" ");
+      if (granted.includes(SEARCH_CONSOLE_SCOPE) || granted.includes(ANALYTICS_SCOPE)) {
         await saveGoogleConnection(userId, {
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token ?? null,
@@ -210,6 +219,15 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
         });
       }
       const existing = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+      if (
+        mode === "analytics" &&
+        existing &&
+        (await userForSession(existing))?.personId === userId
+      ) {
+        if (!granted.includes(ANALYTICS_SCOPE))
+          return redirect("/app?error=analytics_missing#analytics", [clearStateCookie()]);
+        return redirect("/app?connected=analytics#analytics", [clearStateCookie()]);
+      }
       if (mode === "connect" && existing && (await userForSession(existing))?.personId === userId) {
         // Google lets people untick Search Console on the consent screen.
         if (!tokens.scope.split(" ").includes(SEARCH_CONSOLE_SCOPE)) {

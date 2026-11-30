@@ -23,6 +23,9 @@ import { getCitationState, type CitationState } from "../lib/citation-api";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
 import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
+import { getAnalyticsState } from "../lib/analytics-api";
+import type { AnalyticsState } from "../lib/server/analytics.server";
+import { AnalyticsPanel } from "../components/seo-intelligence/AnalyticsPanel";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
@@ -81,6 +84,7 @@ export const Route = createFileRoute("/app")({
         team: null as TeamState | null,
         branding: null as BrandingState | null,
         changes: null as ChangesState | null,
+        analytics: null as AnalyticsState | null,
       };
     }
     const [
@@ -99,6 +103,7 @@ export const Route = createFileRoute("/app")({
       team,
       branding,
       changes,
+      analytics,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -115,6 +120,7 @@ export const Route = createFileRoute("/app")({
       getTeamState(),
       getBrandingState(),
       getChangesState(),
+      getAnalyticsState(),
     ]);
     return {
       session,
@@ -133,6 +139,7 @@ export const Route = createFileRoute("/app")({
       team,
       branding,
       changes,
+      analytics,
     };
   },
   component: AppPage,
@@ -146,6 +153,8 @@ const ERRORS: Record<string, string> = {
   state: "That sign in link expired. Please try again.",
   cancelled: "Sign in was cancelled.",
   google: "Google could not complete the sign in. Please try again.",
+  analytics_missing:
+    "Google Analytics was not connected, because its box was not ticked on Google's screen. Click Connect Google Analytics again and tick it.",
   scope_missing:
     "Search Console was not connected, because its box was not ticked on Google's screen. Click Connect Search Console again and tick it.",
 };
@@ -168,6 +177,7 @@ function AppPage() {
     team,
     branding,
     changes,
+    analytics,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -185,6 +195,7 @@ function AppPage() {
     team: TeamState | null;
     branding: BrandingState | null;
     changes: ChangesState | null;
+    analytics: AnalyticsState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -207,6 +218,12 @@ function AppPage() {
         team={team}
         branding={branding}
         changes={changes}
+        analytics={analytics}
+        analyticsNotice={
+          connected === "analytics"
+            ? "Google Analytics is connected. Choose the property for this site."
+            : null
+        }
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -350,6 +367,7 @@ type Tab =
   | "branding"
   | "ctr"
   | "changes"
+  | "analytics"
   | "cannibal"
   | "billing";
 
@@ -385,6 +403,8 @@ function Dashboard({
   team,
   branding,
   changes,
+  analytics,
+  analyticsNotice,
   appError,
   connectedNotice,
 }: {
@@ -405,6 +425,8 @@ function Dashboard({
   team: TeamState | null;
   branding: BrandingState | null;
   changes: ChangesState | null;
+  analytics: AnalyticsState | null;
+  analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -413,7 +435,11 @@ function Dashboard({
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
-    return hash === "geo" || hash === "ctr" || hash === "cannibal" || hash === "billing"
+    return hash === "geo" ||
+      hash === "ctr" ||
+      hash === "cannibal" ||
+      hash === "billing" ||
+      (hash === "analytics" && analytics?.open)
       ? hash
       : "gap";
   });
@@ -493,7 +519,14 @@ function Dashboard({
             aria-label="Tools"
             className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15 print:hidden"
           >
-            {TABS.map((t) => (
+            {(analytics?.open
+              ? [
+                  ...TABS.slice(0, 3),
+                  { id: "analytics" as Tab, label: "Analytics" },
+                  ...TABS.slice(3),
+                ]
+              : TABS
+            ).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -516,6 +549,9 @@ function Dashboard({
               state={matrix}
               onUpgrade={() => openTab("billing")}
             />
+          )}
+          {tab === "analytics" && analytics?.open && (
+            <AnalyticsPanel state={analytics} notice={analyticsNotice} />
           )}
           {tab === "changes" && changes && (
             <ChangesPanel state={changes} onUpgrade={() => openTab("billing")} />

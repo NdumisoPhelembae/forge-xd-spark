@@ -66,6 +66,17 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("page_watch", "Page change checks failed", error),
       );
+    // Weekly Google Analytics reads for sites with a property chosen.
+    const ga4 = await import("./analytics.server");
+    await ga4
+      .refreshDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "ga4_refresh",
+          "Google Analytics refresh failed",
+          error,
+        ),
+      );
     // Weekly digest emails (Monday from 06:00 in South Africa).
     const digest = await import("./digest.server");
     await digest

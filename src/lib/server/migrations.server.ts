@@ -596,6 +596,24 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
          DROP INDEX matrix_snapshot_day`,
     ],
   },
+  {
+    id: "028_ga4",
+    statements: [
+      "ALTER TABLE sites ADD COLUMN ga4_property VARCHAR(40) NULL",
+      "ALTER TABLE sites ADD COLUMN ga4_name VARCHAR(300) NULL",
+      "ALTER TABLE sites ADD COLUMN ga4_checked_at DATETIME NULL",
+      `CREATE TABLE IF NOT EXISTS ga4_reports (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        property VARCHAR(40) NOT NULL,
+        end_on DATE NOT NULL,
+        data JSON NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        KEY ga4_reports_site (site_id, fetched_at),
+        CONSTRAINT ga4_reports_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -43,7 +43,13 @@ type ConnectionRow = {
 };
 
 export async function isConnected(userId: number): Promise<boolean> {
-  return Boolean(await first("SELECT 1 AS ok FROM google_connections WHERE user_id = ?", [userId]));
+  // The same connection may hold only Google Analytics.
+  return Boolean(
+    await first(
+      "SELECT 1 AS ok FROM google_connections WHERE user_id = ? AND scope LIKE '%webmasters.readonly%'",
+      [userId],
+    ),
+  );
 }
 
 /** A valid access token, refreshed when it is about to expire. */
@@ -312,6 +318,9 @@ export async function disconnect(userId: number): Promise<void> {
   }
   await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
   await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ?", [userId]);
+  // Google revokes every permission on the token, so Analytics stops too.
+  const { disconnectAnalytics } = await import("./analytics.server");
+  await disconnectAnalytics(userId, { revoke: false });
 }
 
 export async function lastLiveRefresh(

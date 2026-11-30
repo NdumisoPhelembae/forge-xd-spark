@@ -12,7 +12,16 @@ export const STATE_COOKIE = "fx_oauth_state";
 export const LOGIN_SCOPES = ["openid", "email", "profile"];
 export const SEARCH_CONSOLE_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 
-export type AuthMode = "login" | "connect";
+export const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
+
+/** login: profile only. connect: Search Console. analytics: Google Analytics, on its own screen. */
+export type AuthMode = "login" | "connect" | "analytics";
+
+const SCOPES: Record<AuthMode, string[]> = {
+  login: LOGIN_SCOPES,
+  connect: [...LOGIN_SCOPES, SEARCH_CONSOLE_SCOPE],
+  analytics: [...LOGIN_SCOPES, ANALYTICS_SCOPE],
+};
 
 export function googleConfigured(): boolean {
   return Boolean(
@@ -27,11 +36,11 @@ export function authorizationUrl(mode: AuthMode): { url: string; state: string }
     client_id: process.env["GOOGLE_CLIENT_ID"]?.trim() ?? "",
     redirect_uri: `${APP_URL}${CALLBACK_PATH}`,
     response_type: "code",
-    scope: (mode === "connect" ? [...LOGIN_SCOPES, SEARCH_CONSOLE_SCOPE] : LOGIN_SCOPES).join(" "),
+    scope: SCOPES[mode].join(" "),
     state,
     include_granted_scopes: "true",
   });
-  if (mode === "connect") {
+  if (mode !== "login") {
     // A refresh token lets weekly refreshes run without the user present.
     params.set("access_type", "offline");
     params.set("prompt", "consent");
@@ -51,7 +60,7 @@ export function clearStateCookie(): string {
 
 export function modeFromState(state: string | null): AuthMode | null {
   const mode = state?.split(".")[0];
-  return mode === "login" || mode === "connect" ? mode : null;
+  return mode === "login" || mode === "connect" || mode === "analytics" ? mode : null;
 }
 
 export type GoogleTokens = {

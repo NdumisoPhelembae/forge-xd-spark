@@ -87,6 +87,10 @@ const SECTIONS: LegalSection[] = [
             you choose to connect. Section 4 explains exactly how we handle it.
           </li>
           <li>
+            <strong className="text-foreground">Google Analytics data</strong> for the Analytics
+            property you choose to connect, if you connect one. Section 4 covers this too.
+          </li>
+          <li>
             <strong className="text-foreground">Files you upload</strong>, such as Search Console
             exports, and the reports we create from them.
           </li>
@@ -137,22 +141,29 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          ForgeXD SEO Intelligence lets you connect Google Search Console. When you do, you sign in
-          with Google and choose which access to grant. We request read only access to Search
-          Console (the <code className="text-foreground">webmasters.readonly</code> permission)
-          together with your basic Google profile (name, email address and profile picture) to
+          ForgeXD SEO Intelligence lets you connect Google Search Console and, separately and only
+          if you choose to, Google Analytics. Each is asked for on its own Google screen, where you
+          choose which access to grant. We request read only access to Search Console (the{" "}
+          <code className="text-foreground">webmasters.readonly</code> permission), read only access
+          to Google Analytics (the <code className="text-foreground">analytics.readonly</code>{" "}
+          permission), and your basic Google profile (name, email address and profile picture) to
           identify your account.
         </p>
         <p>
           <strong className="text-foreground">What we access:</strong> the list of Search Console
           properties you have access to, and search performance data for the properties you connect,
-          such as queries, pages, clicks, impressions, click through rate and average position.
+          such as queries, pages, clicks, impressions, click through rate and average position. If
+          you connect Google Analytics: the list of Analytics accounts and properties you have
+          access to, and, for the one property you choose, visit counts, engaged visits and key
+          events (conversions) by landing page and by traffic source. We do not read data about
+          individual visitors.
         </p>
         <p>
           <strong className="text-foreground">How we use it:</strong> only to provide the features
           you see in ForgeXD SEO Intelligence, such as the Visibility Gap report, the CTR
-          Optimization log and the cannibalisation finder. We never change anything in your Search
-          Console account.
+          Optimization log, the cannibalisation finder and the Analytics tab, which shows visits
+          from AI assistants and organic search per page next to your Search Console data. We never
+          change anything in your Search Console or Google Analytics account.
         </p>
         <p>
           <strong className="text-foreground">What we never do:</strong> we do not sell Google user
@@ -163,12 +174,12 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           <strong className="text-foreground">How we store and protect it:</strong> on our servers,
-          encrypted in transit, with access tokens stored encrypted. We keep Search Console data for
-          up to 16 months, the same period Google keeps it, or less on plans with shorter history.
+          encrypted in transit, with access tokens stored encrypted. We keep Search Console and
+          Google Analytics data for up to 16 months, or less on plans with shorter history.
         </p>
         <p>
-          <strong className="text-foreground">How to remove access:</strong> disconnect Google in
-          your account settings, or remove ForgeXD SEO Intelligence from your{" "}
+          <strong className="text-foreground">How to remove access:</strong> disconnect Search
+          Console or Google Analytics in the app, or remove ForgeXD SEO Intelligence from your{" "}
           {ext("https://myaccount.google.com/permissions", "Google account permissions")}. When you
           disconnect or delete your account, we delete the stored Google data within 30 days.
         </p>
@@ -208,8 +219,8 @@ const SECTIONS: LegalSection[] = [
             your personal details.
           </li>
           <li>
-            <strong className="text-foreground">Google</strong>, when you connect Search Console,
-            and for page speed data about public pages.
+            <strong className="text-foreground">Google</strong>, when you connect Search Console or
+            Google Analytics, and for page speed data about public pages.
           </li>
           <li>
             <strong className="text-foreground">Analytics and email providers</strong> that help us
@@ -245,8 +256,8 @@ const SECTIONS: LegalSection[] = [
           it.
         </li>
         <li>
-          Reports and Search Console data: up to 16 months, or your plan&rsquo;s history limit if
-          shorter.
+          Reports, Search Console data and Google Analytics data: up to 16 months, or your
+          plan&rsquo;s history limit if shorter.
         </li>
         <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
         <li>Billing records: as long as tax law requires, usually five years.</li>
@@ -382,7 +393,7 @@ function PrivacyPolicy() {
           choices you have.
         </p>
       }
-      updated="28 November 2026"
+      updated="30 November 2026"
       sections={SECTIONS}
     />
   );

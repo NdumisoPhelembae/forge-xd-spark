@@ -38,7 +38,7 @@ export function stripeMode(): "test" | "live" | null {
  * stranger cannot unlock a paid plan with a test card. Set BILLING_TEST_EMAILS
  * (comma separated) to change the list. Live keys open billing to everyone.
  */
-const OWNER_EMAILS = ["maphangandumiso@gmail.com", "hello@forgexd.co.za"];
+export const OWNER_EMAILS = ["maphangandumiso@gmail.com", "hello@forgexd.co.za"];
 
 export function canPurchase(email: string): boolean {
   if (stripeMode() !== "test") return stripeConfigured();

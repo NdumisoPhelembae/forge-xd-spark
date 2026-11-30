@@ -1,0 +1,490 @@
+// The Analytics tab: visits from AI assistants and organic search, page by
+// page, from the user's Google Analytics 4 property, next to the page changes
+// the tool has tracked.
+import { useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
+import { conversionRate } from "../../lib/ai-referrals";
+import type { AnalyticsState } from "../../lib/server/analytics.server";
+import {
+  chooseAnalyticsProperty,
+  disconnectAnalytics,
+  listAnalyticsProperties,
+  updateAnalytics,
+} from "../../lib/analytics-api";
+
+const INPUT =
+  "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
+const PRIMARY =
+  "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
+const SECONDARY =
+  "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-foreground disabled:opacity-60";
+
+const fmt = (n: number) => n.toLocaleString("en-GB");
+const pct = (r: number | null) => (r === null ? "n/a" : `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`);
+const date = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+function Change({ now, before }: { now: number; before: number }) {
+  if (!before) return now ? <span className="text-brand-olive">new</span> : null;
+  const d = Math.round(((now - before) / before) * 100);
+  if (!d) return <span className="text-muted-foreground">no change</span>;
+  return (
+    <span className={d > 0 ? "text-brand-olive" : "text-brand-orange"}>
+      {d > 0 ? "+" : ""}
+      {d}%
+    </span>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub: React.ReactNode }) {
+  return (
+    <div className="bg-card p-5">
+      <p className="text-xs font-bold uppercase text-muted-foreground">{label}</p>
+      <p className="mt-2 font-display text-3xl font-medium tabular-nums">{value}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+export function AnalyticsPanel({
+  state,
+  notice,
+}: {
+  state: AnalyticsState;
+  notice: string | null;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [properties, setProperties] = useState<Array<{
+    property: string;
+    name: string;
+    account: string;
+  }> | null>(null);
+  const [choice, setChoice] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  const act = async (key: string, task: () => Promise<{ ok: boolean; error?: string }>) => {
+    setBusy(key);
+    setError(null);
+    try {
+      const r = await task();
+      if (!r.ok) setError(r.error ?? "Something went wrong.");
+      else await router.invalidate();
+      return r.ok;
+    } catch {
+      setError("Something went wrong. Please try again.");
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const loadProperties = async () => {
+    setBusy("list");
+    setError(null);
+    const r = await listAnalyticsProperties().catch(() => null);
+    setBusy(null);
+    if (!r) return setError("Something went wrong. Please try again.");
+    if (!r.ok) return setError(r.error);
+    setProperties(r.properties);
+    setChoice(r.properties.find((p) => p.property === state.property?.id)?.property ?? "");
+  };
+
+  const r = state.report;
+  const pageUrl = (page: string) =>
+    state.siteUrl && page.startsWith("/") ? `${state.siteUrl.replace(/\/+$/, "")}${page}` : null;
+  const organicRate = r ? conversionRate(r.organic.sessions, r.organic.keyEvents) : null;
+  const organicPages = r ? (showAll ? r.organic.pages : r.organic.pages.slice(0, 25)) : [];
+
+  const picker = (
+    <div className="mt-6 max-w-2xl">
+      {properties === null ? (
+        <button
+          type="button"
+          onClick={loadProperties}
+          disabled={busy === "list"}
+          className={PRIMARY}
+        >
+          {busy === "list" && <Loader2 size={16} className="animate-spin" />}
+          {state.property ? "Change property" : "Choose your Analytics property"}
+        </button>
+      ) : properties.length === 0 ? (
+        <p className="border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
+          This Google account has no Google Analytics 4 properties. Sign in to Analytics with the
+          account that owns your site's property, or ask its owner to give this account Viewer
+          access.
+        </p>
+      ) : (
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (
+              choice &&
+              (await act("choose", () => chooseAnalyticsProperty({ data: { property: choice } })))
+            )
+              setProperties(null);
+          }}
+        >
+          <label className="block min-w-[280px] flex-1">
+            <span className="text-sm font-semibold">Analytics property for {state.siteUrl}</span>
+            <select
+              value={choice}
+              onChange={(e) => setChoice(e.target.value)}
+              className={`mt-2 ${INPUT}`}
+            >
+              <option value="">Choose a property</option>
+              {properties.map((p) => (
+                <option key={p.property} value={p.property}>
+                  {p.name}
+                  {p.account ? ` (${p.account})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={!choice || busy === "choose"} className={PRIMARY}>
+            {busy === "choose" && <Loader2 size={16} className="animate-spin" />} Save and read
+          </button>
+          {state.property && (
+            <button type="button" onClick={() => setProperties(null)} className={SECONDARY}>
+              Cancel
+            </button>
+          )}
+        </form>
+      )}
+    </div>
+  );
+
+  return (
+    <section className="border border-foreground/15 bg-card p-6 md:p-10">
+      <p className="text-xs font-bold uppercase text-brand-orange">Analytics</p>
+      <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
+        Visits from AI assistants and organic search, page by page
+      </h2>
+      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
+        Read only from your Google Analytics 4 property: visits from ChatGPT, Perplexity, Claude,
+        Gemini and other assistants, and organic search visits, engaged visits and key events for
+        each landing page, over the last 28 days against the 28 before. Pages you changed recently
+        are marked, so you can see what happened after.
+      </p>
+
+      {notice && (
+        <p role="status" className="mt-6 flex items-start gap-2 text-base leading-7">
+          <CheckCircle2 size={18} className="mt-1 shrink-0 text-brand-olive" /> {notice}
+        </p>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="mt-6 border-l-2 border-brand-orange bg-background px-5 py-4 text-base"
+        >
+          {error}
+        </p>
+      )}
+
+      {!state.siteUrl ? (
+        <p className="mt-8 text-lg">Add a site above to connect Analytics.</p>
+      ) : !state.connected ? (
+        state.canConnect ? (
+          <div className="mt-8 border border-foreground/15 bg-background p-6">
+            <p className="font-display text-xl">Connect Google Analytics</p>
+            <p className="mt-2 max-w-2xl text-base text-muted-foreground">
+              Google will ask you to allow read only access to your Analytics data. We never change
+              anything in Analytics, and you can disconnect at any time.
+            </p>
+            <a href="/app/auth/google?connect=analytics" className={`mt-5 ${PRIMARY}`}>
+              <BarChart3 size={16} /> Connect Google Analytics
+            </a>
+          </div>
+        ) : (
+          <p className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
+            The account owner connects Google Analytics. Ask them to connect it from this tab.
+          </p>
+        )
+      ) : !state.property ? (
+        state.canConnect ? (
+          picker
+        ) : (
+          <p className="mt-8 text-base">
+            The account owner has not chosen a property for this site yet.
+          </p>
+        )
+      ) : (
+        <>
+          <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+            <span>
+              {state.property.name}
+              {r && ` · ${date(r.start)} to ${date(r.end)}`}
+              {state.fetchedAt && ` · updated ${date(state.fetchedAt)}, again every week`}
+            </span>
+            <button
+              type="button"
+              disabled={!state.canUpdate || busy === "update"}
+              onClick={() => act("update", () => updateAnalytics())}
+              className="inline-flex items-center gap-1 font-semibold text-brand-orange disabled:text-muted-foreground"
+              title={state.canUpdate ? undefined : "You can update once a day"}
+            >
+              {busy === "update" ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <RefreshCw size={14} />
+              )}
+              Update now
+            </button>
+            {state.canConnect && properties === null && (
+              <button
+                type="button"
+                onClick={loadProperties}
+                className="font-semibold text-brand-orange"
+              >
+                Change property
+              </button>
+            )}
+            {state.canConnect && (
+              <button
+                type="button"
+                disabled={busy === "disconnect"}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Stop reading Google Analytics and delete what was read for every site?",
+                    )
+                  )
+                    void act("disconnect", () => disconnectAnalytics());
+                }}
+                className="font-semibold text-muted-foreground hover:text-foreground"
+              >
+                Disconnect
+              </button>
+            )}
+          </p>
+          {properties !== null && picker}
+
+          {!r ? (
+            <p className="mt-8 flex items-center gap-2 text-base">
+              <Loader2 size={16} className="animate-spin" /> Reading your Analytics data. Refresh
+              this page in a minute.
+            </p>
+          ) : (
+            <>
+              <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
+                <Stat
+                  label="AI assistant visits"
+                  value={fmt(r.ai.sessions)}
+                  sub={
+                    <>
+                      <Change now={r.ai.sessions} before={r.ai.prevSessions} /> against{" "}
+                      {fmt(r.ai.prevSessions)} the 28 days before
+                    </>
+                  }
+                />
+                <Stat
+                  label="Organic search visits"
+                  value={fmt(r.organic.sessions)}
+                  sub={
+                    <>
+                      <Change now={r.organic.sessions} before={r.organic.prevSessions} /> against{" "}
+                      {fmt(r.organic.prevSessions)} the 28 days before
+                    </>
+                  }
+                />
+                <Stat
+                  label="Organic key events"
+                  value={fmt(r.organic.keyEvents)}
+                  sub={
+                    r.propertyKeyEvents === 0
+                      ? "No key events are set up in Analytics yet"
+                      : `${pct(organicRate)} of organic visits`
+                  }
+                />
+              </div>
+              {r.propertyKeyEvents === 0 && (
+                <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+                  Mark your enquiry, sign up or purchase events as key events in Google Analytics
+                  (Admin, Events) to see which pages bring leads.
+                </p>
+              )}
+
+              <h3 className="mt-10 flex items-center gap-2 font-display text-xl font-medium">
+                <Bot size={20} className="text-brand-orange" /> Pages AI assistants send visitors to
+              </h3>
+              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+                A floor, not the full picture: visits from an assistant's app or a copied link often
+                arrive with no referrer and count as Direct, and clicks from Google's AI Overviews
+                count as Google organic.
+              </p>
+              {r.ai.byAssistant.length > 0 && (
+                <p className="mt-4 flex flex-wrap gap-2">
+                  {r.ai.byAssistant.map((a) => (
+                    <span
+                      key={a.assistant}
+                      className="border border-foreground/15 px-3 py-1.5 text-sm"
+                    >
+                      <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
+                      <span className="text-xs">
+                        <Change now={a.sessions} before={a.prevSessions} />
+                      </span>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {r.ai.pages.length === 0 ? (
+                <div className="mt-6 border border-dashed border-foreground/20 px-6 py-8 text-center">
+                  <p className="font-display text-lg">
+                    No visits from AI assistants in these 56 days
+                  </p>
+                  <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
+                    The Citation Readiness tab shows what makes a page easier for assistants to
+                    cite.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 overflow-x-auto border border-foreground/15">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3">Page</th>
+                        <th className="px-4 py-3 text-right">Visits</th>
+                        <th className="px-4 py-3 text-right">Key events</th>
+                        <th className="px-4 py-3">From</th>
+                        <th className="px-4 py-3">Changed by you</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.ai.pages.slice(0, 50).map((p) => {
+                        const c = state.changes[p.page];
+                        const url = pageUrl(p.page);
+                        return (
+                          <tr key={p.page} className="border-t border-foreground/10 align-top">
+                            <td className="max-w-[280px] break-all px-4 py-3">
+                              {url ? (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="hover:text-brand-orange hover:underline"
+                                >
+                                  {p.page}
+                                </a>
+                              ) : (
+                                p.page
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                              {fmt(p.sessions)}{" "}
+                              <span className="text-xs">
+                                <Change now={p.sessions} before={p.prevSessions} />
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right tabular-nums">
+                              {fmt(p.keyEvents)}
+                            </td>
+                            <td className="px-4 py-3">{p.assistants.join(", ")}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {c
+                                ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
+                                : "None"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <h3 className="mt-10 font-display text-xl font-medium">
+                Organic search landing pages
+              </h3>
+              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+                Which pages turn search visits into leads. A page with plenty of visits and no key
+                events needs a clearer next step, not more traffic.
+              </p>
+              {r.organic.pages.length === 0 ? (
+                <p className="mt-6 text-base text-muted-foreground">
+                  No organic search visits in these 56 days.
+                </p>
+              ) : (
+                <div className="mt-6 overflow-x-auto border border-foreground/15">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3">Page</th>
+                        <th className="px-4 py-3 text-right">Visits</th>
+                        <th className="px-4 py-3 text-right">Engaged</th>
+                        <th className="px-4 py-3 text-right">Key events</th>
+                        <th className="px-4 py-3 text-right">Conversion</th>
+                        <th className="px-4 py-3">Changed by you</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {organicPages.map((p) => {
+                        const c = state.changes[p.page];
+                        const url = pageUrl(p.page);
+                        return (
+                          <tr key={p.page} className="border-t border-foreground/10 align-top">
+                            <td className="max-w-[280px] break-all px-4 py-3">
+                              {url ? (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="hover:text-brand-orange hover:underline"
+                                >
+                                  {p.page}
+                                </a>
+                              ) : (
+                                p.page
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                              {fmt(p.sessions)}{" "}
+                              <span className="text-xs">
+                                <Change now={p.sessions} before={p.prevSessions} />
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right tabular-nums">
+                              {pct(p.sessions ? p.engaged / p.sessions : null)}
+                            </td>
+                            <td className="px-4 py-3 text-right tabular-nums">
+                              {fmt(p.keyEvents)}
+                            </td>
+                            <td className="px-4 py-3 text-right tabular-nums">
+                              {pct(conversionRate(p.sessions, p.keyEvents))}
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {c
+                                ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
+                                : "None"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {r.organic.pages.length > 25 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll(!showAll)}
+                  className="mt-3 text-sm font-semibold text-brand-orange"
+                >
+                  {showAll ? "Show the top 25" : `Show all ${r.organic.pages.length} pages`}
+                </button>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

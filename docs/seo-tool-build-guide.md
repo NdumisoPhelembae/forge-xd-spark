@@ -433,7 +433,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Database | MySQL on xCloud when accounts arrive. Until then the embed credit check uses a JSON file at `EMBED_DATA_DIR` (/home/forgexd/embed-data) |
 | Adding packages | Use `bun add <package> --lockfile-only`, then check the lockfile diff touches only that package before pushing. A full install is blocked from the build environment, but lockfile-only works (tested with mysql2: 21 lines added, nothing else changed) |
 | Payments | A dedicated ForgeXD Stripe account inside the Phelembe Holdings organisation (separate from GhostTraders), priced in USD. PayPal added later, also as a separate ForgeXD account. ForgeXD sells globally, so no ZAR pricing. Prices are shown excluding VAT; Stripe Tax is off until the tax registrations are confirmed with the accountant. Built: Stripe Checkout for new subscriptions, in-app plan changes confirmed in a ForgeXD dialog with the exact amount: upgrades happen now and charge the difference (nothing changes if the card fails); downgrades, including yearly to monthly, wait for the renewal date with no credit (Ndumiso's decision: "that is how business works"), using a Stripe subscription schedule that the customer can cancel with Keep [plan], the Stripe customer portal for cards, invoices and cancelling, and a signed webhook at /api/billing/stripe/webhook that sets the plan. Prices are created automatically from plans.ts by lookup key, so nothing is set up by hand in Stripe. past_due keeps the paid plan while Stripe retries |
-| Google sign in | Request only `webmasters.readonly` plus basic sign in scopes. Never add Drive, Gmail or other restricted scopes (they need a paid yearly security assessment). Get the app verified by Google before launch: an unverified app is capped at 100 users for the lifetime of the project |
+| Google sign in | Request only `webmasters.readonly` and `analytics.readonly` (added 30 November 2026, each on its own Google screen) plus basic sign in scopes. Never add Drive, Gmail or other restricted scopes (they need a paid yearly security assessment). Get the app verified by Google before launch: an unverified app is capped at 100 users for the lifetime of the project |
 | Page speed (Core Web Vitals) | The real user data Google ranks on (field data) is a rolling 28 day average, so checking more often than every 28 days is wasted. Page speed is not tied to the crawl: one scheduled check per site every 28 days on 10 sampled pages (homepage plus top pages by clicks), mobile, results cached. Use the Chrome UX Report API for field data first; fall back to PageSpeed Insights (lab data) for pages without enough traffic for field data. PageSpeed Insights is free but capped at 25,000 queries a day per project: the tool stops itself at 23,000 a day and carries the rest to the next day, and never creates extra projects for quota. Neither API supplies Search Console data; that comes only from the Search Console API |
 | Data sources | Search Console API and PageSpeed Insights API (free). DataForSEO pay as you go only on tiers whose price covers it |
 | Live Search Console (built in Phase 4) | Starter and above. Connect at `/app/auth/google?connect=search-console` (refused below Starter, and flagged if the user unticks the Search Console box). The user picks one property per site (domain properties listed first). Each pull is web search, query dimension, the last 90 settled days (ending 2 days ago), top 5,000 queries, saved as a Visibility Gap report with source `search_console` and the user's previous brand names and CPC. Refresh: automatic every 7 days by an hourly in-process job (`scheduler.server.ts`, started on the first request), 20 sites an hour, oldest first, so each site keeps the weekday it was connected and any backlog simply waits for the next hour. Paid plans can also Update now by hand once every 24 hours, because Search Console's data changes daily (Ndumiso, 30 November 2026: don't be strict, the Search Console API allows 30,000,000 queries a day per project; a short lived weekly only rule was reverted the same day). The cannibalisation check follows the same rule. Free keeps its one live update a month. Tokens refresh automatically; if Google says access was removed, the connection is deleted and the user is asked to reconnect. Disconnect revokes the token at Google. The same job deletes reports past each plan's history (12 months Starter and Pro, 16 Agency) and old device fingerprints. Needs the Google Search Console API enabled in the Google Cloud project |
@@ -556,6 +556,50 @@ line, which is another reason to push annual billing.
   `MAIL_DAILY_LIMIT` (default 200) a day and digests at three quarters of it, carrying on the next
   hour or day, so alerts always have room. Move to a dedicated sending service before this
   becomes a limit.
+
+### 3.3 Google Analytics (built 30 November 2026)
+
+Why (agreed with Ndumiso the same day, after an honest look): AI assistant visits on their own add
+little, because GA4 shows them with a custom channel group, part of that traffic arrives as Direct,
+and clicks from Google's AI Overviews and AI Mode count as Google organic. The value is in the
+joins: visits per page next to the changes the tool tracked, and organic key events per landing
+page, which later turn missed clicks into missed leads and let CTR tests check visitor quality.
+Ndumiso chose to start Google verification now, before clients arrive.
+
+- Scope: `analytics.readonly`, asked for at `/app/auth/google?connect=analytics` on its own Google
+  screen (owner only) and added to the same Google connection as Search Console
+  (`include_granted_scopes`). Google Cloud: Google Analytics Data API and Google Analytics Admin
+  API enabled; the old Google Analytics API is not used. The scope justification is saved in
+  Data Access; the demo video and submission follow.
+- Hidden until approved: Google asks that unverified scopes not reach a live app's users, so the
+  Analytics tab and the connect route show only for the owner accounts (`OWNER_EMAILS` in
+  `billing.server.ts`). `GA4_PUBLIC=1` in Environment opens it to every paid plan, with no deploy.
+- Search Console connected now means the connection's scope includes `webmasters.readonly`
+  (`isConnected`), because a connection can hold Analytics alone. Disconnecting Search Console
+  revokes the token, so Analytics stops too. Disconnecting Analytics revokes the token when it
+  holds only Analytics; when Search Console shares it, Analytics stops being read (Google cannot
+  take back one permission alone; the Google account permissions page removes it fully). Either
+  way the properties and every stored Analytics report are deleted.
+- Property: one GA4 property per site, picked from the Admin API account summaries
+  (`sites.ga4_property`, `ga4_name`); the choice is checked against the user's own list.
+- Reads (Data API `runReport`, last 28 whole days against the 28 before, ending yesterday):
+  (1) session source and landing page, filtered to AI assistant sources (ChatGPT, Perplexity,
+  Claude, Gemini, Copilot, Meta AI, DeepSeek, Grok, Mistral, You.com; `src/lib/ai-referrals.ts`);
+  (2) organic search landing pages (`sessionDefaultChannelGroup` Organic Search): sessions,
+  engaged sessions, key events; (3) property totals, to tell "no key events set up" apart from
+  "none from search". Landing pages are grouped without query strings. Stored per pull in
+  `ga4_reports`, kept 16 months.
+- Refresh: weekly by the hourly job (20 sites an hour), Update now once a day. Lost access is
+  shown in the tab, not alerted; other failures email the alert address.
+- Tab (after Changes): three headline numbers, assistants with their change, pages AI assistants
+  send visitors to, organic landing pages with engagement, key events and conversion rate, and a
+  "Changed by you" column from the Changes tab (latest change in 90 days). The tab states that AI
+  figures are a floor.
+- Privacy policy updated the same day (Google user data section, collected data, sharing,
+  retention). Code: `src/lib/server/analytics.server.ts`, `src/lib/analytics-api.ts`,
+  `src/components/seo-intelligence/AnalyticsPanel.tsx`.
+- Next, once approved: missed leads in the Visibility Gap (missed clicks times the landing page's
+  organic conversion rate) and engagement before and after in the CTR verdict.
 
 ## 4. Method to feature map
 

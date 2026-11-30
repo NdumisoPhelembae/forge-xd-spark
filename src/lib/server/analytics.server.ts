@@ -1,0 +1,469 @@
+// Google Analytics 4 for SEO Intelligence (the Analytics tab). Server only.
+//
+// The user connects Analytics on its own Google screen (analytics.readonly,
+// added to the same Google connection as Search Console), picks one GA4
+// property per site, and the tool reads, for the last 28 days and the 28
+// before: visits from AI assistants by landing page, and organic search
+// visits, engaged visits and key events by landing page. Nothing is written
+// to Analytics and nothing about individual visitors is read.
+//
+// Until Google approves the scope, only the owner accounts see the tab, as
+// Google asks for unverified scopes. GA4_PUBLIC=1 opens it to paid plans.
+import { exec, first, rows } from "./db.server";
+import { accessTokenFor, day, GscError } from "./search-console.server";
+import { OWNER_EMAILS } from "./billing.server";
+import {
+  AI_SOURCE_REGEX,
+  cleanPage,
+  summariseAi,
+  type AiSummary,
+  type Ga4Row,
+} from "../ai-referrals";
+import type { PlanId } from "../plans";
+
+export { ANALYTICS_SCOPE } from "./google-auth.server";
+import { ANALYTICS_SCOPE } from "./google-auth.server";
+const ADMIN_API = "https://analyticsadmin.googleapis.com/v1beta";
+const DATA_API = "https://analyticsdata.googleapis.com/v1beta";
+/** Days per window: the last 28 days against the 28 before. */
+export const WINDOW_DAYS = 28;
+export const REFRESH_DAYS = 7;
+export const MANUAL_REFRESH_HOURS = 24;
+
+export class AnalyticsError extends Error {
+  constructor(
+    message: string,
+    readonly code: "not_connected" | "reconnect" | "no_property" | "failed" = "failed",
+  ) {
+    super(message);
+  }
+}
+
+/** Whether this person sees the Analytics tab. */
+export function analyticsOpen(email: string, plan: PlanId): boolean {
+  if (OWNER_EMAILS.includes(email.trim().toLowerCase())) return true;
+  return process.env["GA4_PUBLIC"]?.trim() === "1" && plan !== "free";
+}
+
+/** Whether the account's Google connection includes Analytics. */
+export async function analyticsConnected(userId: number): Promise<boolean> {
+  const row = await first<{ scope: string }>(
+    "SELECT scope FROM google_connections WHERE user_id = ?",
+    [userId],
+  );
+  return Boolean(row?.scope.split(" ").includes(ANALYTICS_SCOPE));
+}
+
+async function call(
+  userId: number,
+  url: string,
+  body: unknown | undefined,
+  f: typeof fetch,
+): Promise<Record<string, unknown>> {
+  let token: string;
+  try {
+    token = await accessTokenFor(userId, f);
+  } catch (error) {
+    if (error instanceof GscError)
+      throw new AnalyticsError("Please connect Google Analytics again.", "reconnect");
+    throw error;
+  }
+  const response = await f(url, {
+    method: body ? "POST" : "GET",
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status === 401)
+    throw new AnalyticsError("Please connect Google Analytics again.", "reconnect");
+  if (response.status === 403)
+    throw new AnalyticsError(
+      "Your Google account does not have access to that Analytics property, or Analytics was not ticked on Google's screen.",
+      "no_property",
+    );
+  if (!response.ok) {
+    console.error(
+      "Google Analytics API error:",
+      response.status,
+      await response.text().catch(() => ""),
+    );
+    throw new AnalyticsError("Google Analytics could not be reached. Please try again later.");
+  }
+  return (await response.json()) as Record<string, unknown>;
+}
+
+export type Ga4Property = { property: string; name: string; account: string };
+
+/** GA4 properties the user can read, grouped by account name. */
+export async function listGa4Properties(
+  userId: number,
+  f: typeof fetch = fetch,
+): Promise<Ga4Property[]> {
+  const out: Ga4Property[] = [];
+  let pageToken = "";
+  for (let i = 0; i < 10; i++) {
+    const data = await call(
+      userId,
+      `${ADMIN_API}/accountSummaries?pageSize=200${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`,
+      undefined,
+      f,
+    );
+    const accounts = (data["accountSummaries"] ?? []) as Array<{
+      displayName?: string;
+      propertySummaries?: Array<{ property?: string; displayName?: string }>;
+    }>;
+    for (const a of accounts)
+      for (const p of a.propertySummaries ?? [])
+        if (p.property && /^properties\/\d+$/.test(p.property))
+          out.push({
+            property: p.property,
+            name: p.displayName ?? p.property,
+            account: a.displayName ?? "",
+          });
+    pageToken = String(data["nextPageToken"] ?? "");
+    if (!pageToken) break;
+  }
+  return out.sort((a, b) => a.account.localeCompare(b.account) || a.name.localeCompare(b.name));
+}
+
+type Site = { id: number; user_id: number; ga4_property: string | null };
+
+async function siteOf(userId: number, siteId: number): Promise<Site> {
+  const site = await first<Site>(
+    "SELECT id, user_id, ga4_property FROM sites WHERE id = ? AND user_id = ?",
+    [siteId, userId],
+  );
+  if (!site) throw new AnalyticsError("Add a site first.");
+  return site;
+}
+
+/** Saves the property for a site after checking the user can read it, then pulls the first report. */
+export async function chooseGa4Property(
+  userId: number,
+  siteId: number,
+  property: string,
+  f: typeof fetch = fetch,
+): Promise<void> {
+  await siteOf(userId, siteId);
+  const found = (await listGa4Properties(userId, f)).find((p) => p.property === property);
+  if (!found)
+    throw new AnalyticsError("That property is not on your Google account.", "no_property");
+  await exec(
+    "UPDATE sites SET ga4_property = ?, ga4_name = ?, ga4_checked_at = NULL WHERE id = ?",
+    [
+      found.property,
+      `${found.name}${found.account ? ` (${found.account})` : ""}`.slice(0, 300),
+      siteId,
+    ],
+  );
+  await exec("DELETE FROM ga4_reports WHERE site_id = ? AND property <> ?", [siteId, property]);
+  await pullReport(userId, siteId, f);
+}
+
+/**
+ * Stops reading Analytics for every site of the account and deletes what was read.
+ * Google cannot take back one permission alone: when the connection holds only
+ * Analytics it is revoked; when Search Console shares it, Analytics simply stops
+ * being read, and the Google account permissions page removes it fully.
+ */
+export async function disconnectAnalytics(
+  userId: number,
+  opts: { revoke?: boolean } = {},
+): Promise<void> {
+  if (opts.revoke !== false) {
+    const row = await first<{
+      scope: string;
+      access_token_enc: string;
+      refresh_token_enc: string | null;
+    }>(
+      "SELECT scope, access_token_enc, refresh_token_enc FROM google_connections WHERE user_id = ?",
+      [userId],
+    );
+    if (row && !row.scope.includes("webmasters.readonly")) {
+      const { decrypt } = await import("./crypto.server");
+      const { revokeToken } = await import("./google-auth.server");
+      await revokeToken(decrypt(row.refresh_token_enc ?? row.access_token_enc)).catch(
+        () => undefined,
+      );
+      await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
+    }
+  }
+  await exec(`DELETE r FROM ga4_reports r JOIN sites s ON s.id = r.site_id WHERE s.user_id = ?`, [
+    userId,
+  ]);
+  await exec(
+    "UPDATE sites SET ga4_property = NULL, ga4_name = NULL, ga4_checked_at = NULL WHERE user_id = ?",
+    [userId],
+  );
+}
+
+type ReportRow = {
+  dimensionValues?: Array<{ value?: string }>;
+  metricValues?: Array<{ value?: string }>;
+};
+
+const num = (v: string | undefined) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+export type OrganicPage = {
+  page: string;
+  sessions: number;
+  prevSessions: number;
+  engaged: number;
+  keyEvents: number;
+};
+
+export type Ga4Report = {
+  start: string;
+  end: string;
+  ai: AiSummary;
+  organic: { sessions: number; prevSessions: number; keyEvents: number; pages: OrganicPage[] };
+  /** Key events across the whole property, to tell "none set up" apart from "none from search". */
+  propertyKeyEvents: number;
+  propertySessions: number;
+};
+
+export function windows(now = new Date()) {
+  // Yesterday is the latest whole day.
+  const end = day(1, now);
+  const start = day(WINDOW_DAYS, now);
+  const prevEnd = day(WINDOW_DAYS + 1, now);
+  const prevStart = day(WINDOW_DAYS * 2, now);
+  return { start, end, prevStart, prevEnd };
+}
+
+const METRICS = [{ name: "sessions" }, { name: "engagedSessions" }, { name: "keyEvents" }];
+
+/** Reads the three reports for a property. */
+export async function readReport(
+  userId: number,
+  property: string,
+  f: typeof fetch = fetch,
+  now = new Date(),
+): Promise<Ga4Report> {
+  const w = windows(now);
+  const dateRanges = [
+    { startDate: w.start, endDate: w.end, name: "now" },
+    { startDate: w.prevStart, endDate: w.prevEnd, name: "before" },
+  ];
+  const run = (body: unknown) => call(userId, `${DATA_API}/${property}:runReport`, body, f);
+  const rangeOf = (r: ReportRow, dims: number) =>
+    r.dimensionValues?.[dims]?.value === "before" ? 1 : 0;
+
+  const ai = await run({
+    dateRanges,
+    dimensions: [{ name: "sessionSource" }, { name: "landingPage" }],
+    metrics: METRICS,
+    dimensionFilter: {
+      filter: {
+        fieldName: "sessionSource",
+        stringFilter: { matchType: "PARTIAL_REGEXP", value: AI_SOURCE_REGEX, caseSensitive: false },
+      },
+    },
+    limit: 5000,
+  });
+  const aiRows: Ga4Row[] = ((ai["rows"] ?? []) as ReportRow[]).map((r) => ({
+    source: r.dimensionValues?.[0]?.value ?? "",
+    page: r.dimensionValues?.[1]?.value ?? "",
+    range: rangeOf(r, 2) as 0 | 1,
+    sessions: num(r.metricValues?.[0]?.value),
+    engaged: num(r.metricValues?.[1]?.value),
+    keyEvents: num(r.metricValues?.[2]?.value),
+  }));
+
+  const organic = await run({
+    dateRanges,
+    dimensions: [{ name: "landingPage" }],
+    metrics: METRICS,
+    dimensionFilter: {
+      filter: {
+        fieldName: "sessionDefaultChannelGroup",
+        stringFilter: { matchType: "EXACT", value: "Organic Search" },
+      },
+    },
+    orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+    limit: 1000,
+  });
+  const pages = new Map<string, OrganicPage>();
+  let sessions = 0;
+  let prevSessions = 0;
+  let keyEvents = 0;
+  for (const r of (organic["rows"] ?? []) as ReportRow[]) {
+    const page = cleanPage(r.dimensionValues?.[0]?.value ?? "");
+    const p = pages.get(page) ?? { page, sessions: 0, prevSessions: 0, engaged: 0, keyEvents: 0 };
+    pages.set(page, p);
+    const s = num(r.metricValues?.[0]?.value);
+    if (rangeOf(r, 1) === 1) {
+      p.prevSessions += s;
+      prevSessions += s;
+      continue;
+    }
+    p.sessions += s;
+    p.engaged += num(r.metricValues?.[1]?.value);
+    p.keyEvents += num(r.metricValues?.[2]?.value);
+    sessions += s;
+    keyEvents += num(r.metricValues?.[2]?.value);
+  }
+
+  const total = await run({
+    dateRanges: [dateRanges[0]],
+    metrics: [{ name: "sessions" }, { name: "keyEvents" }],
+  });
+  const totalRow = ((total["rows"] ?? []) as ReportRow[])[0];
+
+  return {
+    start: w.start,
+    end: w.end,
+    ai: summariseAi(aiRows),
+    organic: {
+      sessions,
+      prevSessions,
+      keyEvents,
+      pages: [...pages.values()]
+        .filter((p) => p.sessions || p.prevSessions)
+        .sort((a, b) => b.sessions - a.sessions)
+        .slice(0, 200),
+    },
+    propertySessions: num(totalRow?.metricValues?.[0]?.value),
+    propertyKeyEvents: num(totalRow?.metricValues?.[1]?.value),
+  };
+}
+
+/** Pulls and stores a fresh report for a site. */
+export async function pullReport(
+  userId: number,
+  siteId: number,
+  f: typeof fetch = fetch,
+  now = new Date(),
+): Promise<void> {
+  const site = await siteOf(userId, siteId);
+  if (!site.ga4_property)
+    throw new AnalyticsError("Choose an Analytics property first.", "no_property");
+  try {
+    const report = await readReport(userId, site.ga4_property, f, now);
+    await exec(
+      "INSERT INTO ga4_reports (site_id, property, end_on, data, fetched_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())",
+      [siteId, site.ga4_property, report.end, JSON.stringify(report)],
+    );
+  } finally {
+    // Failed pulls also wait for the next turn, so a broken property is not retried every hour.
+    await exec("UPDATE sites SET ga4_checked_at = UTC_TIMESTAMP() WHERE id = ?", [siteId]);
+  }
+}
+
+/** Updates by hand, once a day. */
+export async function updateNow(
+  userId: number,
+  siteId: number,
+  f: typeof fetch = fetch,
+): Promise<void> {
+  const last = await first<{ fetched_at: Date | string }>(
+    "SELECT fetched_at FROM ga4_reports WHERE site_id = ? ORDER BY id DESC LIMIT 1",
+    [siteId],
+  );
+  if (last && Date.now() - new Date(last.fetched_at).getTime() < MANUAL_REFRESH_HOURS * 3_600_000)
+    throw new AnalyticsError("Analytics was updated in the last 24 hours. Try again tomorrow.");
+  await pullReport(userId, siteId, f);
+}
+
+/** Weekly refresh, a few sites an hour, oldest first. */
+export async function refreshDue(batch = 20, f: typeof fetch = fetch): Promise<void> {
+  const due = await rows<{ id: number; user_id: number }>(
+    `SELECT s.id, s.user_id FROM sites s JOIN google_connections g ON g.user_id = s.user_id
+      WHERE s.ga4_property IS NOT NULL
+        AND (s.ga4_checked_at IS NULL OR s.ga4_checked_at < UTC_TIMESTAMP() - INTERVAL ? DAY)
+      ORDER BY s.ga4_checked_at IS NOT NULL, s.ga4_checked_at LIMIT ?`,
+    [REFRESH_DAYS, batch],
+  );
+  for (const site of due) {
+    try {
+      await pullReport(site.user_id, site.id, f);
+    } catch (error) {
+      // Lost access is the user's to fix; the tab says so. Anything else is ours.
+      if (error instanceof AnalyticsError && error.code !== "failed") continue;
+      const { alert } = await import("./mail.server");
+      await alert("ga4_refresh", "Google Analytics refresh failed", error);
+    }
+  }
+  await exec("DELETE FROM ga4_reports WHERE fetched_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH");
+}
+
+export type AnalyticsChange = { field: string; on: string };
+
+export type AnalyticsState = {
+  open: boolean;
+  canConnect: boolean;
+  connected: boolean;
+  siteUrl: string | null;
+  property: { id: string; name: string } | null;
+  report: Ga4Report | null;
+  fetchedAt: string | null;
+  canUpdate: boolean;
+  /** Recent page changes by path, from the Changes tab, to line up with AI visits. */
+  changes: Record<string, AnalyticsChange>;
+};
+
+export async function analyticsState(
+  user: { id: number; email: string; plan: PlanId; role: string },
+  siteId: number | null,
+): Promise<AnalyticsState> {
+  const base: AnalyticsState = {
+    open: analyticsOpen(user.email, user.plan),
+    canConnect: user.role === "owner",
+    connected: false,
+    siteUrl: null,
+    property: null,
+    report: null,
+    fetchedAt: null,
+    canUpdate: false,
+    changes: {},
+  };
+  if (!base.open) return base;
+  base.connected = await analyticsConnected(user.id);
+  if (!siteId) return base;
+  const site = await first<{ url: string; ga4_property: string | null; ga4_name: string | null }>(
+    "SELECT url, ga4_property, ga4_name FROM sites WHERE id = ? AND user_id = ?",
+    [siteId, user.id],
+  );
+  if (!site) return base;
+  base.siteUrl = site.url;
+  if (!site.ga4_property) return base;
+  base.property = { id: site.ga4_property, name: site.ga4_name ?? site.ga4_property };
+  const latest = await first<{ data: string | Ga4Report; fetched_at: Date | string }>(
+    "SELECT data, fetched_at FROM ga4_reports WHERE site_id = ? AND property = ? ORDER BY id DESC LIMIT 1",
+    [siteId, site.ga4_property],
+  );
+  if (latest) {
+    base.report =
+      typeof latest.data === "string" ? (JSON.parse(latest.data) as Ga4Report) : latest.data;
+    base.fetchedAt = new Date(latest.fetched_at).toISOString();
+  }
+  base.canUpdate =
+    !latest ||
+    Date.now() - new Date(latest.fetched_at).getTime() >= MANUAL_REFRESH_HOURS * 3_600_000;
+  const changed = await rows<{ url: string; field: string; detected_on: Date | string }>(
+    `SELECT url, field, detected_on FROM page_changes
+      WHERE site_id = ? AND detected_on >= UTC_DATE() - INTERVAL 90 DAY ORDER BY detected_on DESC`,
+    [siteId],
+  );
+  for (const c of changed) {
+    let path: string;
+    try {
+      path = cleanPage(new URL(c.url).pathname);
+    } catch {
+      continue;
+    }
+    // Latest change per page wins (rows are newest first).
+    if (!base.changes[path])
+      base.changes[path] = {
+        field: c.field,
+        on: new Date(c.detected_on).toISOString().slice(0, 10),
+      };
+  }
+  return base;
+}
