@@ -188,7 +188,10 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   Navigational; buying words such as best, price, course, broker, vs Transactional; otherwise
   Informational) and can be changed. Intents follow the Competitor Keyword Matrix: Transactional,
   Informational, Navigational.
-- SERPs: standard queue, top 20, en. Every result is stored (dfs_serp) and reused by any
+- SERPs: standard queue, 40 results asked for so the top 20 organic positions are covered
+  (videos, People Also Ask and other features count towards the depth; 20 gave about 12 organic),
+  en. Each snapshot records how many organic positions the check covered, and the table says
+  "Not in top N" with that number. Results from the older 20 result request are not reused. Every result is stored (dfs_serp) and reused by any
   account for 7 days, so a keyword and country is paid for once a week at most. Finished tasks
   are collected every 5 minutes. Positions count subdomains. Agency can refresh a keyword by hand
   once a week, not within 24 hours of the last check.

@@ -413,6 +413,10 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "017_snapshot_depth",
+    statements: ["ALTER TABLE matrix_snapshots ADD COLUMN checked SMALLINT UNSIGNED NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

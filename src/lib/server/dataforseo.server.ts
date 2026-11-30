@@ -9,9 +9,16 @@ import type { Device, SerpItem } from "../matrix";
 const API = "https://api.dataforseo.com/v3";
 export const SERP_FRESH_DAYS = 7;
 export const VOLUME_FRESH_DAYS = 30;
+/** Organic positions tracked. */
 export const SERP_DEPTH = 20;
-/** Estimated cost of one top 20 SERP task (two pages of 10 at $0.0006). */
-export const SERP_TASK_COST = 0.0012;
+/**
+ * Results asked for. Videos, People Also Ask and other features count towards
+ * the depth, so 20 results often hold only about 12 organic ones; 40 reaches 20.
+ */
+export const SERP_REQUEST_DEPTH = 40;
+
+/** Estimated cost of one SERP task (four pages of 10 at $0.0006). */
+export const SERP_TASK_COST = 0.0024;
 export const VOLUME_TASK_COST = 0.06;
 export const LABS_TASK_COST = 0.02;
 
@@ -128,7 +135,8 @@ export async function freshSerp(
 ): Promise<{ items: SerpItem[]; fetchedAt: string; info: SerpInfo | null } | null> {
   const row = await first<{ items: string; info: string | null; fetched_at: Date | string }>(
     `SELECT items, info, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
-       AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY ORDER BY id DESC LIMIT 1`,
+       AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY AND info LIKE '%"depth":%' 
+     ORDER BY id DESC LIMIT 1`,
     [keyword, location, device, days],
   );
   if (!row) return null;
@@ -199,7 +207,7 @@ export async function requestSerps(
         location_code: location,
         language_code: "en",
         device,
-        depth: SERP_DEPTH,
+        depth: SERP_REQUEST_DEPTH,
         tag: serpTag(keyword, location, device),
       })),
       f,
@@ -235,7 +243,7 @@ export function serpItems(result: unknown): SerpItem[] {
       url: String(i.url ?? "").slice(0, 600),
       title: String(i.title ?? "").slice(0, 200),
     }))
-    .slice(0, SERP_DEPTH * 2);
+    .filter((i) => i.rank <= SERP_DEPTH);
 }
 
 /** Collects finished tasks. Returns the SERP tags and volume locations that were stored. */
@@ -266,7 +274,9 @@ export async function collectReady(
           items?: Array<{ type?: string }> | null;
         };
         const items = serpItems(result);
+        // "depth" marks results from the 40 result request; older shallow ones are not reused.
         const info = {
+          depth: SERP_REQUEST_DEPTH,
           organic: items.length,
           itemsCount: result.items_count ?? null,
           types: (result.item_types ?? []).slice(0, 12),

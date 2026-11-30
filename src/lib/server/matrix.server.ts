@@ -237,7 +237,8 @@ export async function snapshotSite(siteId: number, replaceToday = false): Promis
   const host = hostKey(site.url);
   const keywords = await rows<{ id: number; keyword: string; last: Date | string | null }>(
     `SELECT k.id, k.keyword, MAX(s.captured_on) AS last FROM matrix_keywords k
-       LEFT JOIN matrix_snapshots s ON s.keyword_id = k.id WHERE k.site_id = ? GROUP BY k.id, k.keyword`,
+       LEFT JOIN matrix_snapshots s ON s.keyword_id = k.id AND s.checked IS NOT NULL
+      WHERE k.site_id = ? GROUP BY k.id, k.keyword`,
     [siteId],
   );
   let saved = 0;
@@ -256,9 +257,17 @@ export async function snapshotSite(siteId: number, replaceToday = false): Promis
     );
     const day = serp.fetchedAt.slice(0, 10);
     await exec(
-      `INSERT INTO matrix_snapshots (keyword_id, captured_on, you, your_url, competitors, gap) VALUES (?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE you = VALUES(you), your_url = VALUES(your_url), competitors = VALUES(competitors), gap = VALUES(gap)`,
-      [k.id, day, you, yourUrl, JSON.stringify(comps), gap],
+      `INSERT INTO matrix_snapshots (keyword_id, captured_on, you, your_url, competitors, gap, checked) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE you = VALUES(you), your_url = VALUES(your_url), competitors = VALUES(competitors), gap = VALUES(gap), checked = VALUES(checked)`,
+      [
+        k.id,
+        day,
+        you,
+        yourUrl,
+        JSON.stringify(comps),
+        gap,
+        Math.max(0, ...serp.items.map((i) => i.rank)),
+      ],
     );
     saved += 1;
   }
@@ -270,7 +279,9 @@ export async function refreshSite(user: User, siteId: number): Promise<number> {
   const settings = await settingsFor(siteId);
   if (!settings) return 0;
   const due = await rows<{ keyword: string }>(
-    `SELECT k.keyword FROM matrix_keywords k LEFT JOIN matrix_snapshots s ON s.keyword_id = k.id
+    // Due: no full depth snapshot (checked is set) in the last 6 days.
+    `SELECT k.keyword FROM matrix_keywords k LEFT JOIN matrix_snapshots s
+        ON s.keyword_id = k.id AND s.checked IS NOT NULL
       WHERE k.site_id = ? GROUP BY k.id, k.keyword
      HAVING MAX(s.captured_on) IS NULL OR MAX(s.captured_on) < UTC_DATE() - INTERVAL ? DAY`,
     [siteId, SNAPSHOT_DAYS],
@@ -345,6 +356,7 @@ export type MatrixState = {
 };
 
 type SnapshotRow = {
+  checked?: number | null;
   keyword_id: number;
   captured_on: Date | string;
   you: number | null;
@@ -389,7 +401,7 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
   );
   const snaps = keywords.length
     ? await rows<SnapshotRow>(
-        `SELECT keyword_id, captured_on, you, your_url, competitors, gap FROM matrix_snapshots
+        `SELECT keyword_id, captured_on, you, your_url, competitors, gap, checked FROM matrix_snapshots
           WHERE keyword_id IN (${keywords.map(() => "?").join(",")}) ORDER BY captured_on DESC`,
         keywords.map((k) => k.id),
       )
@@ -433,6 +445,7 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
         ? { on: day(earlier.captured_on), you: earlier.you, gap: earlier.gap as GapType }
         : null,
       yourUrl: latest?.your_url ?? null,
+      checkedTop: latest?.checked ?? null,
     };
   });
   const waiting = settings

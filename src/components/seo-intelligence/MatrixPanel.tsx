@@ -66,9 +66,11 @@ function Tag({ children, style }: { children: ReactNode; style: string }) {
   );
 }
 
-function Rank({ value }: { value: number | null }) {
+function Rank({ value, top }: { value: number | null; top: number | null }) {
   return value === null ? (
-    <span className="text-muted-foreground">Not in top 20</span>
+    <span className="text-muted-foreground" title="Organic positions in the latest check">
+      Not in top {top || 20}
+    </span>
   ) : (
     <span className="font-semibold">{value}</span>
   );
@@ -734,14 +736,16 @@ export function MatrixPanel({
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        {r.checkedOn && <Rank value={r.you} />}
+                        {r.checkedOn && <Rank value={r.you} top={r.checkedTop} />}
                         {r.checkedOn && (
                           <Move now={r.you} before={r.before ? r.before.you : undefined} />
                         )}
                       </td>
                       {comps.map((c, i) => (
                         <td key={c} className="whitespace-nowrap px-3 py-3">
-                          {r.checkedOn && <Rank value={r.competitors[i] ?? null} />}
+                          {r.checkedOn && (
+                            <Rank value={r.competitors[i] ?? null} top={r.checkedTop} />
+                          )}
                         </td>
                       ))}
                       <td className="px-3 py-3 text-right">{r.volume?.toLocaleString() ?? "…"}</td>

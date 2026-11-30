@@ -117,6 +117,8 @@ export type MatrixRow = {
   /** Your position at the comparison date, when there is one. */
   before: { on: string; you: number | null; gap: GapType } | null;
   yourUrl: string | null;
+  /** How many organic positions the latest check covered (up to 20). */
+  checkedTop: number | null;
 };
 
 /** Positive when you moved up (a smaller position number), null when it cannot be compared. */
