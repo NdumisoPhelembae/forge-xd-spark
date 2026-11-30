@@ -401,6 +401,18 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "016_matrix_ideas",
+    statements: [
+      "ALTER TABLE dfs_serp ADD COLUMN info VARCHAR(600) NULL",
+      `CREATE TABLE IF NOT EXISTS matrix_ideas (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        data MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        CONSTRAINT matrix_ideas_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

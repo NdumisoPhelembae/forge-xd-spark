@@ -117,3 +117,17 @@ export const getKeywordHistory = createServerFn({ method: "POST" })
       }>
     > => run(async (user, mod) => ({ history: await mod.keywordHistory(user, data.id) })),
   );
+
+export const getKeywordSerp = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: int(obj(d)["id"]) }))
+  .handler(async ({ data }) =>
+    run(async (user, mod) => ({ serp: await mod.keywordSerp(user, data.id) })),
+  );
+
+export const getIdeas = createServerFn({ method: "POST" }).handler(async () =>
+  run(async (user, mod) => ({ state: await mod.ideasState(user) })),
+);
+
+export const refreshIdeasFn = createServerFn({ method: "POST" }).handler(async () =>
+  run(async (user, mod) => ({ state: await mod.refreshIdeas(user) })),
+);

@@ -201,7 +201,8 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   volume older than 30 days (volume is monthly data).
 - History (Ndumiso, 30 November 2026: "saved versions allow comparison"): each weekly check is a
   snapshot (position, ranking page, competitor positions, gap). Snapshots and stored SERPs are
-  kept 36 months; the app shows the plan's history window (Pro 12, Agency 16 months). Compare
+  kept 36 months; the app shows 12 months on Pro and the full 36 months on Agency (Ndumiso,
+  30 November 2026). Compare
   with 1 to 36 months ago, plus a position chart per keyword.
 - Spending: recorded from DataForSEO's own cost figures. Internal monthly budget per account,
   Pro $5 and Agency $25, after which refreshes pause until the 1st; the app shows the share
@@ -209,8 +210,18 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   Environment (default $3), sits on top of the limit in the DataForSEO dashboard.
 - Export: CSV with the matrix columns (Keyword, Your Brand, Competitor A to C, Search Volume,
   CPC, Intent, Gap Type, Priority, Recommended Strategy, Expected Outcome, Checked).
-- Not built yet: keyword ideas from competitors' rankings (Labs ranked keywords, 500 rows per
-  competitor a month). Code: `src/lib/matrix.ts`, `src/lib/server/matrix.server.ts`,
+- Each stored SERP records what came back (organic count, item types, total results). An empty
+  result is logged and asked for again the next day instead of being reused for 7 days. The
+  history row shows the stored top 20 with you and each competitor marked.
+- Keyword ideas (built 30 November 2026): DataForSEO Labs ranked keywords, top 20 positions,
+  highest volume first: 500 searches per competitor plus 1,000 for the site itself, once per site
+  every 30 days (about $0.35 for 3 competitors). Kept: searches at least one competitor ranks for,
+  with the site's own position, Labs intent mapped to the matrix intents (commercial and
+  transactional as Transactional), sorted by how many competitors rank, then volume. Filters: not
+  in your top 20 (default), shared by 2 or more competitors, a word. "Track selected" adds them to
+  the matrix within the plan's keyword limit.
+- Global sites: Google results are always for a place, so there is no worldwide SERP. A site picks
+  its main market; tracking several countries per site is a possible addition. Code: `src/lib/matrix.ts`, `src/lib/server/matrix.server.ts`,
   `src/lib/server/dataforseo.server.ts`.
 
 ### 2.9 Content gaps from social listening

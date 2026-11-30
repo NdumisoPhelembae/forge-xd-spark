@@ -28,6 +28,13 @@ const SNAPSHOT_DAYS = 6;
 const MANUAL_DAYS = 7;
 const RETENTION_MONTHS = 36;
 
+/** How far back the matrix shows history: 36 months on Agency (Ndumiso, 30 November 2026). */
+export function matrixHistoryMonths(plan: PlanId): number {
+  if (plan === "agency" || plan === "enterprise") return 36;
+  const h = planFor(plan).limits.historyMonths;
+  return typeof h === "number" ? h : 0;
+}
+
 export function matrixAvailable(plan: PlanId): boolean {
   return planFor(plan).limits.competitorKeywords > 0;
 }
@@ -351,7 +358,7 @@ const day = (d: Date | string) =>
 
 export async function matrixState(user: User, compareMonths = 3): Promise<MatrixState> {
   const limits = planFor(user.plan).limits;
-  const historyMonths = typeof limits.historyMonths === "number" ? limits.historyMonths : 0;
+  const historyMonths = matrixHistoryMonths(user.plan);
   const options = [1, 3, 6, 12, 16, 24, 36].filter((m) => m <= historyMonths);
   const months = options.includes(compareMonths) ? compareMonths : (options[1] ?? options[0] ?? 0);
   const base: MatrixState = {
@@ -460,8 +467,7 @@ export async function keywordHistory(user: User, keywordId: number) {
     site.id,
   ]);
   if (!owned) throw new MatrixError("That keyword was not found.");
-  const limits = planFor(user.plan).limits;
-  const months = typeof limits.historyMonths === "number" ? limits.historyMonths : 0;
+  const months = matrixHistoryMonths(user.plan);
   const list = await rows<SnapshotRow>(
     `SELECT keyword_id, captured_on, you, your_url, competitors, gap FROM matrix_snapshots
       WHERE keyword_id = ? AND captured_on >= UTC_DATE() - INTERVAL ? MONTH ORDER BY captured_on`,
@@ -473,4 +479,136 @@ export async function keywordHistory(user: User, keywordId: number) {
     competitors: JSON.parse(s.competitors) as Array<{ domain: string; rank: number | null }>,
     gap: s.gap as GapType,
   }));
+}
+
+/** The latest stored top 20 for a tracked keyword, so the user can see exactly what was checked. */
+export async function keywordSerp(user: User, keywordId: number) {
+  const site = await siteFor(user);
+  const k = await first<{ keyword: string }>(
+    "SELECT keyword FROM matrix_keywords WHERE id = ? AND site_id = ?",
+    [keywordId, site.id],
+  );
+  if (!k) throw new MatrixError("That keyword was not found.");
+  const settings = await settingsFor(site.id);
+  if (!settings) throw new MatrixError("Choose the country first.");
+  const serp = await dfs.freshSerp(k.keyword, settings.location, settings.device, 3650);
+  return serp ? { fetchedAt: serp.fetchedAt, items: serp.items, info: serp.info } : null;
+}
+
+// ---------- keyword ideas from competitors' rankings ----------
+
+const IDEAS_DAYS = 30;
+const IDEAS_PER_COMPETITOR = 500;
+const OWN_KEYWORDS = 1000;
+const MAX_IDEAS = 1500;
+
+export type Idea = {
+  keyword: string;
+  volume: number | null;
+  cpc: number | null;
+  intent: Intent;
+  competitors: Array<{ domain: string; rank: number; url: string }>;
+  you: number | null;
+};
+
+export type IdeasState = {
+  fetchedAt: string | null;
+  nextAt: string | null;
+  ideas: Array<Idea & { tracked: boolean }>;
+};
+
+function toIntent(main: string | null): Intent {
+  if (main === "navigational") return "Navigational";
+  if (main === "transactional" || main === "commercial") return "Transactional";
+  return "Informational";
+}
+
+export async function ideasState(user: User): Promise<IdeasState> {
+  const site = await siteFor(user);
+  const row = await first<{ data: string; fetched_at: Date | string }>(
+    "SELECT data, fetched_at FROM matrix_ideas WHERE site_id = ?",
+    [site.id],
+  );
+  if (!row) return { fetchedAt: null, nextAt: null, ideas: [] };
+  const tracked = new Set(
+    (
+      await rows<{ keyword: string }>("SELECT keyword FROM matrix_keywords WHERE site_id = ?", [
+        site.id,
+      ])
+    ).map((r) => r.keyword),
+  );
+  const fetched = new Date(row.fetched_at);
+  return {
+    fetchedAt: fetched.toISOString(),
+    nextAt: new Date(fetched.getTime() + IDEAS_DAYS * 86_400_000).toISOString(),
+    ideas: (JSON.parse(row.data) as Idea[]).map((i) => ({ ...i, tracked: tracked.has(i.keyword) })),
+  };
+}
+
+/**
+ * Pulls what each competitor ranks for in the top 20 (500 searches each) and
+ * what the site ranks for, once per site every 30 days, and keeps the searches
+ * at least one competitor ranks for, with the site's own position if any.
+ */
+export async function refreshIdeas(user: User, f: typeof fetch = fetch): Promise<IdeasState> {
+  const site = await siteFor(user);
+  const settings = await settingsFor(site.id);
+  if (!settings?.competitors.length) throw new MatrixError("Add at least one competitor first.");
+  const recent = await first<{ fetched_at: Date | string }>(
+    "SELECT fetched_at FROM matrix_ideas WHERE site_id = ? AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY",
+    [site.id, IDEAS_DAYS],
+  );
+  if (recent) {
+    const next = new Date(new Date(recent.fetched_at).getTime() + IDEAS_DAYS * 86_400_000);
+    throw new MatrixError(
+      `Keyword ideas were pulled in the last 30 days. The next pull is possible from ${next.toISOString().slice(0, 10)}.`,
+    );
+  }
+  const budget = monthlyBudget(user.plan);
+  const own = await dfs.rankedKeywords(
+    user.id,
+    budget,
+    site.host,
+    settings.location,
+    OWN_KEYWORDS,
+    f,
+  );
+  const ownRank = new Map(own.map((k) => [k.keyword, k.rank]));
+  const byKeyword = new Map<string, Idea>();
+  for (const domain of settings.competitors) {
+    const list = await dfs.rankedKeywords(
+      user.id,
+      budget,
+      domain,
+      settings.location,
+      IDEAS_PER_COMPETITOR,
+      f,
+    );
+    for (const k of list) {
+      const idea =
+        byKeyword.get(k.keyword) ??
+        ({
+          keyword: k.keyword,
+          volume: k.volume,
+          cpc: k.cpc === null ? null : Math.round(k.cpc * 100) / 100,
+          intent: toIntent(k.intent),
+          competitors: [],
+          you: ownRank.get(k.keyword) ?? null,
+        } satisfies Idea);
+      if (!idea.competitors.some((c) => c.domain === domain))
+        idea.competitors.push({ domain, rank: k.rank, url: k.url });
+      byKeyword.set(k.keyword, idea);
+    }
+  }
+  const ideas = [...byKeyword.values()]
+    .sort(
+      (a, b) => b.competitors.length - a.competitors.length || (b.volume ?? 0) - (a.volume ?? 0),
+    )
+    .slice(0, MAX_IDEAS);
+  await exec(
+    `INSERT INTO matrix_ideas (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())
+      ON DUPLICATE KEY UPDATE data = VALUES(data), fetched_at = VALUES(fetched_at)`,
+    [site.id, JSON.stringify(ideas)],
+  );
+  return ideasState(user);
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getWordPressCategories } from "./blog";
+import { getWordPressCategories } from "./blog-categories";
 
 describe("getWordPressCategories", () => {
   it("keeps every category assigned to a WordPress post", () => {

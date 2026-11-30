@@ -1440,6 +1440,85 @@ describe("competitor keyword matrix", { skip: !hasDb }, () => {
       await assert.rejects(matrix.keywordHistory(other, row.keywordId), /not found/);
       assert.ok((await dfsMod.spentThisMonth(userId)) > 0);
       await assert.rejects(dfsMod.checkBudget(userId, 0.0001, 0.0012), /budget/);
+      const serp = await matrix.keywordSerp(pro, row.keywordId);
+      assert.equal(serp?.items.length, 2);
+      assert.equal(serp?.info?.organic, 2);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("pulls keyword ideas once a month and shows Agency 36 months", async () => {
+    const matrix = await import("./matrix.server");
+    const sites = await import("./sites.server");
+    process.env["DATAFORSEO_LOGIN"] = "test";
+    process.env["DATAFORSEO_PASSWORD"] = "test";
+    assert.equal(matrix.matrixHistoryMonths("agency"), 36);
+    assert.equal(matrix.matrixHistoryMonths("pro"), 12);
+    const ranked: Record<string, Array<[string, number, number, string]>> = {
+      "ideas.test": [["prop firm south africa", 4, 900, "commercial"]],
+      "rival-one.test": [
+        ["prop firm south africa", 2, 900, "commercial"],
+        ["what is a pip", 5, 4000, "informational"],
+      ],
+      "rival-two.test": [["what is a pip", 1, 4000, "informational"]],
+    };
+    let calls = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.endsWith("/dataforseo_labs/google/ranked_keywords/live"))
+        return new Response("{}", { status: 404 });
+      calls += 1;
+      const [body] = JSON.parse(String(init?.body)) as Array<{ target: string }>;
+      const items = (ranked[body!.target] ?? []).map(([keyword, rank, volume, intent]) => ({
+        keyword_data: {
+          keyword,
+          keyword_info: { search_volume: volume, cpc: 1.234 },
+          search_intent_info: { main_intent: intent },
+        },
+        ranked_serp_element: { serp_item: { rank_group: rank, url: `https://${body!.target}/x` } },
+      }));
+      return new Response(
+        JSON.stringify({
+          status_code: 20000,
+          cost: 0.02,
+          tasks: [{ id: "x", status_code: 20000, status_message: "ok", result: [{ items }] }],
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+    try {
+      const userId = await accounts.upsertGoogleUser({
+        sub: unique(),
+        email: `i${unique()}@example.com`,
+        name: "I",
+      });
+      const pro = { id: userId, plan: "pro" as const };
+      await sites.addSite(userId, "pro", "ideas.test");
+      await matrix.saveSettings(pro, {
+        location: 2710,
+        device: "mobile",
+        competitors: ["rival-one.test", "rival-two.test"],
+      });
+      const state = await matrix.refreshIdeas(pro);
+      assert.equal(calls, 3, "your site plus each competitor");
+      const pip = state.ideas.find((i) => i.keyword === "what is a pip")!;
+      assert.deepEqual(
+        pip.competitors.map((c) => [c.domain, c.rank]),
+        [
+          ["rival-one.test", 5],
+          ["rival-two.test", 1],
+        ],
+      );
+      assert.equal(pip.you, null);
+      assert.equal(state.ideas[0]?.keyword, "what is a pip", "shared by more competitors first");
+      const prop = state.ideas.find((i) => i.keyword === "prop firm south africa")!;
+      assert.equal(prop.you, 4);
+      assert.equal(prop.intent, "Transactional");
+      assert.equal(prop.cpc, 1.23);
+      await assert.rejects(matrix.refreshIdeas(pro), /last 30 days/);
+      assert.equal(calls, 3);
     } finally {
       globalThis.fetch = realFetch;
     }

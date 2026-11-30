@@ -97,6 +97,7 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
         "cluster_not_offers",
         "matrix_keywords",
         "matrix_settings",
+        "matrix_ideas",
       ]) {
         await exec(`DELETE FROM ${table} WHERE site_id = ?`, [site.id]);
       }

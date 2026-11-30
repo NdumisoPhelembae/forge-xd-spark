@@ -125,19 +125,33 @@ export async function freshSerp(
   location: number,
   device: Device,
   days = SERP_FRESH_DAYS,
-): Promise<{ items: SerpItem[]; fetchedAt: string } | null> {
-  const row = await first<{ items: string; fetched_at: Date | string }>(
-    `SELECT items, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
+): Promise<{ items: SerpItem[]; fetchedAt: string; info: SerpInfo | null } | null> {
+  const row = await first<{ items: string; info: string | null; fetched_at: Date | string }>(
+    `SELECT items, info, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
        AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY ORDER BY id DESC LIMIT 1`,
     [keyword, location, device, days],
   );
-  return row
-    ? {
-        items: JSON.parse(row.items) as SerpItem[],
-        fetchedAt: new Date(row.fetched_at).toISOString(),
-      }
-    : null;
+  if (!row) return null;
+  let info: SerpInfo | null = null;
+  try {
+    info = row.info ? (JSON.parse(row.info) as SerpInfo) : null;
+  } catch {
+    info = null;
+  }
+  return {
+    items: JSON.parse(row.items) as SerpItem[],
+    fetchedAt: new Date(row.fetched_at).toISOString(),
+    info,
+  };
 }
+
+export type SerpInfo = {
+  organic: number;
+  itemsCount: number | null;
+  types: string[];
+  seResults: number | null;
+  firstTypes: string[];
+};
 
 async function pendingTags(kind: string): Promise<Set<string>> {
   const list = await rows<{ tag: string }>(
@@ -165,7 +179,12 @@ export async function requestSerps(
   for (const k of [...new Set(keywords)]) {
     const tag = serpTag(k, location, device);
     if (waiting.has(tag)) continue;
-    if (!force && (await freshSerp(k, location, device))) continue;
+    if (!force) {
+      const fresh = await freshSerp(k, location, device);
+      // An empty result is asked for again the next day, in case it was a glitch.
+      if (fresh && (fresh.items.length || Date.now() - Date.parse(fresh.fetchedAt) < 86_400_000))
+        continue;
+    }
     need.push(k);
   }
   if (!need.length) return 0;
@@ -240,11 +259,40 @@ export async function collectReady(
       const t = got.tasks[0];
       if (t && t.status_code === 20000) {
         const [loc, device, ...rest] = task.tag.split("|");
+        const result = (t.result?.[0] ?? {}) as {
+          item_types?: string[];
+          items_count?: number;
+          se_results_count?: number;
+          items?: Array<{ type?: string }> | null;
+        };
+        const items = serpItems(result);
+        const info = {
+          organic: items.length,
+          itemsCount: result.items_count ?? null,
+          types: (result.item_types ?? []).slice(0, 12),
+          seResults: result.se_results_count ?? null,
+          firstTypes: (result.items ?? []).slice(0, 5).map((i) => i?.type ?? "?"),
+        };
+        if (!items.length)
+          console.warn(
+            `DataForSEO returned no organic results for "${task.tag}":`,
+            JSON.stringify(info),
+          );
         await exec(
-          "INSERT INTO dfs_serp (keyword, location, device, items, fetched_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())",
-          [rest.join("|"), Number(loc), device, JSON.stringify(serpItems(t.result?.[0]))],
+          "INSERT INTO dfs_serp (keyword, location, device, items, info, fetched_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+          [
+            rest.join("|"),
+            Number(loc),
+            device,
+            JSON.stringify(items),
+            JSON.stringify(info).slice(0, 600),
+          ],
         );
         out.serps.push(task.tag);
+      } else if (t) {
+        console.warn(
+          `DataForSEO task ${r.id} for "${task.tag}" returned ${t.status_code}: ${t.status_message}`,
+        );
       }
       await exec("DELETE FROM dfs_tasks WHERE task_id = ?", [r.id]);
     }
@@ -377,5 +425,65 @@ export async function discoverCompetitors(
       domain: String(i.domain),
       shared: Number(i.intersections ?? 0),
       avgPosition: typeof i.avg_position === "number" ? Math.round(i.avg_position * 10) / 10 : null,
+    }));
+}
+
+// ---------- keyword ideas: what a domain ranks for (Labs, live) ----------
+
+export type RankedKeyword = {
+  keyword: string;
+  volume: number | null;
+  cpc: number | null;
+  intent: string | null;
+  rank: number;
+  url: string;
+};
+
+/** The searches a domain ranks for in the top 20, highest volume first (Labs ranked keywords). */
+export async function rankedKeywords(
+  userId: number,
+  monthlyBudget: number,
+  target: string,
+  location: number,
+  limit: number,
+  f: typeof fetch = fetch,
+): Promise<RankedKeyword[]> {
+  await checkBudget(userId, monthlyBudget, 0.012 + limit * 0.00012);
+  const { cost, tasks } = await dfs(
+    "/dataforseo_labs/google/ranked_keywords/live",
+    [
+      {
+        target,
+        location_code: location,
+        language_code: "en",
+        limit,
+        order_by: ["keyword_data.keyword_info.search_volume,desc"],
+        filters: [["ranked_serp_element.serp_item.rank_group", "<=", 20]],
+      },
+    ],
+    f,
+  );
+  await record(userId, cost);
+  const items = ((tasks[0]?.result?.[0] as { items?: unknown[] } | undefined)?.items ??
+    []) as Array<{
+    keyword_data?: {
+      keyword?: string;
+      keyword_info?: { search_volume?: number | null; cpc?: number | null };
+      search_intent_info?: { main_intent?: string | null };
+    };
+    ranked_serp_element?: { serp_item?: { rank_group?: number; url?: string } };
+  }>;
+  return items
+    .filter(
+      (i) =>
+        i.keyword_data?.keyword && typeof i.ranked_serp_element?.serp_item?.rank_group === "number",
+    )
+    .map((i) => ({
+      keyword: String(i.keyword_data!.keyword).toLowerCase().slice(0, 120),
+      volume: i.keyword_data?.keyword_info?.search_volume ?? null,
+      cpc: i.keyword_data?.keyword_info?.cpc ?? null,
+      intent: i.keyword_data?.search_intent_info?.main_intent ?? null,
+      rank: i.ranked_serp_element!.serp_item!.rank_group!,
+      url: String(i.ranked_serp_element?.serp_item?.url ?? "").slice(0, 600),
     }));
 }

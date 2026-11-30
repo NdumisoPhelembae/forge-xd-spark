@@ -26,8 +26,10 @@ import {
   type MatrixRow,
   type Priority,
 } from "../../lib/matrix";
+import { MatrixIdeas } from "./MatrixIdeas";
 import {
   addMatrixKeywords,
+  getKeywordSerp,
   getKeywordHistory,
   getMatrixState,
   refreshMatrixKeyword,
@@ -171,6 +173,79 @@ function HistoryChart({ points, domains }: { points: Point[]; domains: string[] 
         ))}
         <span>Lower line is better; the bottom edge means not in the top 20.</span>
       </p>
+    </div>
+  );
+}
+
+type SerpView = {
+  fetchedAt: string;
+  items: Array<{ rank: number; domain: string; url: string; title: string }>;
+  info: { organic: number; types: string[]; seResults: number | null } | null;
+};
+
+function SerpList({
+  serp,
+  you,
+  domains,
+}: {
+  serp: SerpView | null;
+  you: string;
+  domains: string[];
+}) {
+  if (!serp)
+    return <p className="text-sm text-muted-foreground">No stored results for this search yet.</p>;
+  const host = (d: string) =>
+    d
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .split("/")[0]!;
+  const mine = host(you);
+  const theirs = domains.map(host);
+  const owner = (d: string) => {
+    const h = host(d);
+    if (h === mine || h.endsWith(`.${mine}`)) return "you";
+    const i = theirs.findIndex((t) => h === t || h.endsWith(`.${t}`));
+    return i >= 0 ? String.fromCharCode(65 + i) : null;
+  };
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase text-muted-foreground">
+        Top 20 checked{" "}
+        {new Date(serp.fetchedAt).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })}
+      </p>
+      {serp.items.length === 0 ? (
+        <p className="mt-2 text-sm text-brand-orange">
+          The search came back with no organic results
+          {serp.info?.types.length ? ` (it returned: ${serp.info.types.join(", ")})` : ""}. It is
+          checked again tomorrow.
+        </p>
+      ) : (
+        <ol className="mt-2 max-h-72 space-y-1 overflow-y-auto text-sm">
+          {serp.items.map((i) => {
+            const who = owner(i.domain);
+            return (
+              <li key={`${i.rank}-${i.url}`} className={`flex gap-2 ${who ? "font-semibold" : ""}`}>
+                <span className="w-6 shrink-0 text-right text-muted-foreground">{i.rank}</span>
+                <a
+                  href={i.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate hover:text-brand-orange"
+                  title={i.title}
+                >
+                  {i.domain}
+                </a>
+                {who && <span className="text-brand-orange">{who === "you" ? "You" : who}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </div>
   );
 }
@@ -354,6 +429,7 @@ export function MatrixPanel({
   const [gapFilter, setGapFilter] = useState<GapType | "All">("All");
   const [openHistory, setOpenHistory] = useState<number | null>(null);
   const [history, setHistory] = useState<Record<number, Point[]>>({});
+  const [serps, setSerps] = useState<Record<number, SerpView | null>>({});
 
   useEffect(() => setState(initial), [initial]);
 
@@ -550,6 +626,15 @@ export function MatrixPanel({
         </form>
       )}
 
+      {state.settings && state.rows.length === 0 && (
+        <MatrixIdeas
+          competitors={comps}
+          room={state.limits.keywords}
+          onTrack={async (list) =>
+            Boolean(await act("add", () => addMatrixKeywords({ data: { keywords: list } })))
+          }
+        />
+      )}
       {state.waiting > 0 && (
         <p
           className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"
@@ -696,10 +781,18 @@ export function MatrixPanel({
                               if (openHistory === r.keywordId) return setOpenHistory(null);
                               setOpenHistory(r.keywordId);
                               if (!history[r.keywordId]) {
-                                const h = await getKeywordHistory({
-                                  data: { id: r.keywordId },
-                                }).catch(() => null);
-                                if (h?.ok) setHistory({ ...history, [r.keywordId]: h.history });
+                                const [h, sp] = await Promise.all([
+                                  getKeywordHistory({ data: { id: r.keywordId } }).catch(
+                                    () => null,
+                                  ),
+                                  getKeywordSerp({ data: { id: r.keywordId } }).catch(() => null),
+                                ]);
+                                if (h?.ok) setHistory((x) => ({ ...x, [r.keywordId]: h.history }));
+                                if (sp?.ok)
+                                  setSerps((x) => ({
+                                    ...x,
+                                    [r.keywordId]: sp.serp as SerpView | null,
+                                  }));
                               }
                             }}
                           >
@@ -742,7 +835,14 @@ export function MatrixPanel({
                       <tr>
                         <td colSpan={8 + comps.length} className="bg-background px-3 py-4">
                           {history[r.keywordId] ? (
-                            <HistoryChart points={history[r.keywordId]!} domains={comps} />
+                            <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+                              <HistoryChart points={history[r.keywordId]!} domains={comps} />
+                              <SerpList
+                                serp={serps[r.keywordId] ?? null}
+                                you={state.siteUrl ?? ""}
+                                domains={comps}
+                              />
+                            </div>
                           ) : (
                             <Loader2 size={16} className="animate-spin" />
                           )}
@@ -754,6 +854,13 @@ export function MatrixPanel({
               </tbody>
             </table>
           </div>
+          <MatrixIdeas
+            competitors={comps}
+            room={Math.max(0, state.limits.keywords - state.rows.length)}
+            onTrack={async (list) =>
+              Boolean(await act("add", () => addMatrixKeywords({ data: { keywords: list } })))
+            }
+          />
           <p className="mt-3 text-xs text-muted-foreground">
             Competitor data allowance used this month:{" "}
             {Math.min(100, Math.round((state.spend.month / state.spend.budget) * 100))}%. Positions
