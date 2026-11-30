@@ -555,6 +555,7 @@ export function GapReport({
   analysis,
   onRewrite,
   canExport,
+  canPdf,
   keepsHistory,
   onUpgrade,
 }: {
@@ -562,6 +563,7 @@ export function GapReport({
   analysis: GapAnalysis;
   onRewrite?: (keyword: string) => void;
   canExport: boolean;
+  canPdf: boolean;
   keepsHistory: boolean;
   onUpgrade: () => void;
 }) {
@@ -651,18 +653,19 @@ export function GapReport({
             </select>
           </label>
         )}
-        {canExport ? (
-          <>
-            <button type="button" onClick={exportCsv} className={button}>
-              <Download size={16} /> Download CSV
-            </button>
-            <button type="button" onClick={() => window.print()} className={button}>
-              <Printer size={16} /> Save as PDF
-            </button>
-          </>
-        ) : (
+        {canExport && (
+          <button type="button" onClick={exportCsv} className={button}>
+            <Download size={16} /> Download CSV
+          </button>
+        )}
+        {canPdf && (
+          <button type="button" onClick={() => window.print()} className={button}>
+            <Printer size={16} /> Save as PDF
+          </button>
+        )}
+        {!canExport && (
           <p className="text-sm text-muted-foreground">
-            CSV and PDF exports, and 12 months of history, come with Starter.{" "}
+            CSV export and 12 months of history come with Starter.{" "}
             <button
               type="button"
               onClick={onUpgrade}

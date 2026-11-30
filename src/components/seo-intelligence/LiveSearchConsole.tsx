@@ -211,14 +211,26 @@ export function LiveSearchConsole({
           </p>
           <p className="mt-2 text-base leading-7 text-muted-foreground">
             {state.lastRefresh ? `Last updated ${date(state.lastRefresh)}. ` : ""}
-            {state.nextRefresh ? `Next weekly update ${date(state.nextRefresh)}.` : ""}
+            {state.pullsLeft !== null
+              ? state.pullsLeft > 0
+                ? "Your plan includes 1 live update a month, and this month's is still available."
+                : `Your plan includes 1 live update a month. The next one is available ${date(state.nextRefresh!)}.`
+              : state.nextRefresh
+                ? `Next weekly update ${date(state.nextRefresh)}.`
+                : ""}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={refresh}
               disabled={busy !== null || !state.canRefreshNow}
-              title={state.canRefreshNow ? undefined : "Available once a day"}
+              title={
+                state.canRefreshNow
+                  ? undefined
+                  : state.pullsLeft !== null
+                    ? "Available again on the 1st"
+                    : "Available once a day"
+              }
               className={secondary}
             >
               {busy === "refresh" ? (
@@ -232,7 +244,7 @@ export function LiveSearchConsole({
               <Upload size={16} /> Upload an export
             </button>
           </div>
-          {!state.canRefreshNow && (
+          {!state.canRefreshNow && state.pullsLeft === null && (
             <p className="mt-3 text-sm text-muted-foreground">
               Search Console updates once a day, so you can update again tomorrow.
             </p>

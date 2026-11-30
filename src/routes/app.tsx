@@ -718,6 +718,7 @@ function Dashboard({
                 report={report}
                 analysis={analysis}
                 canExport={plan.limits.exports}
+                canPdf={plan.limits.gapPdf}
                 keepsHistory={plan.limits.historyMonths !== "latest"}
                 onUpgrade={() => openTab("billing")}
                 {...(ctr?.available && ctr.connected

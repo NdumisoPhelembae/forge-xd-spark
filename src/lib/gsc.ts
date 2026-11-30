@@ -9,6 +9,8 @@ export type GscState = {
   lastRefresh: string | null;
   nextRefresh: string | null;
   canRefreshNow: boolean;
+  /** Free: live updates left this month; null on plans with weekly updates. */
+  pullsLeft: number | null;
 };
 
 export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
@@ -46,14 +48,27 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
     const site = connected ? await gsc.liveSite(user.id) : null;
     const last = site ? await gsc.lastLiveRefresh(user.id) : null;
     const day = 24 * 60 * 60 * 1000;
+    const pullsLeft = await gsc.livePullsLeft(user.id, user.plan);
+    const now = new Date();
+    const firstOfNext = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     return {
       available,
       connected,
       property: site?.gsc_property ?? null,
       lastRefresh: last?.toISOString() ?? null,
-      nextRefresh: last ? new Date(last.getTime() + gsc.REFRESH_DAYS * day).toISOString() : null,
+      nextRefresh:
+        pullsLeft !== null
+          ? pullsLeft > 0
+            ? null
+            : firstOfNext.toISOString()
+          : last
+            ? new Date(last.getTime() + gsc.REFRESH_DAYS * day).toISOString()
+            : null,
       canRefreshNow:
-        !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
+        pullsLeft !== null
+          ? pullsLeft > 0
+          : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
+      pullsLeft,
     };
   },
 );
@@ -101,7 +116,13 @@ export const refreshGscNow = createServerFn({ method: "POST" }).handler(
       };
     }
     return guard(async () => {
-      await gsc.refreshLiveReport(user.id, user.plan);
+      const giveBack = await gsc.takeLivePull(user.id, user.plan);
+      try {
+        await gsc.refreshLiveReport(user.id, user.plan);
+      } catch (error) {
+        await giveBack();
+        throw error;
+      }
     });
   },
 );

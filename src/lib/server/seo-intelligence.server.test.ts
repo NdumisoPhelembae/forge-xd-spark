@@ -38,7 +38,13 @@ describe("crypto", () => {
 
 describe("plans", () => {
   it("matches the build guide", () => {
-    assert.equal(plans.PLANS.free.limits.geoChecksPerMonth, 2);
+    assert.equal(plans.PLANS.free.limits.geoChecksPerMonth, 1);
+    assert.equal(plans.PLANS.free.limits.livePullsPerMonth, 1);
+    assert.equal(plans.PLANS.free.limits.ctrPerMonth, 2);
+    assert.equal(plans.PLANS.free.limits.citationPerMonth, 1);
+    assert.equal(plans.PLANS.free.limits.crawlPagesPerCrawl, 20);
+    assert.equal(plans.PLANS.starter.limits.crawlPagesPerCrawl, 100);
+    assert.equal(plans.PLANS.starter.limits.citationPerMonth, 4);
     assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
     assert.equal(plans.PLANS.pro.limits.competitorKeywords, 50);
     assert.equal(plans.PLANS.agency.limits.sites, 15);
@@ -364,15 +370,14 @@ describe("GEO page checks", { skip: !hasDb }, () => {
     assert.equal(bad.ok, false);
     assert.equal(bad.usage.used, 0);
 
-    await usage.consume(userId, "geo_check", 2);
-    await usage.consume(userId, "geo_check", 2);
+    await usage.consume(userId, "geo_check", 1);
     const blocked = await geoModule.startGeoCheck(user, "https://example.com/", fingerprint);
     assert.equal(blocked.ok, false);
     assert.equal(!blocked.ok && blocked.limitReached, true);
-    assert.deepEqual(blocked.usage, { used: 2, limit: 2 });
+    assert.deepEqual(blocked.usage, { used: 1, limit: 1 });
 
     await usage.refund(userId, "geo_check");
-    assert.equal(await usage.usageFor(userId, "geo_check"), 1);
+    assert.equal(await usage.usageFor(userId, "geo_check"), 0);
 
     const result = {
       url: "ignored",
@@ -591,7 +596,16 @@ describe("live Search Console", { skip: !hasDb }, () => {
       searchConsole.chooseProperty(userId, "starter", "https://other.org/", fetcher),
       searchConsole.GscError,
     );
-    await assert.rejects(searchConsole.refreshLiveReport(userId, "free", fetcher), /Starter/);
+    // Free: one live pull a month; a failed pull gives it back.
+    const giveBack = await searchConsole.takeLivePull(userId, "free");
+    assert.equal(await searchConsole.livePullsLeft(userId, "free"), 0);
+    await assert.rejects(
+      searchConsole.takeLivePull(userId, "free"),
+      /1 live Search Console update a month/,
+    );
+    await giveBack();
+    assert.equal(await searchConsole.livePullsLeft(userId, "free"), 1);
+    assert.equal(await searchConsole.livePullsLeft(userId, "starter"), null);
   });
 
   it("drops the connection when Google says access was removed", async () => {
@@ -667,10 +681,6 @@ describe("CTR Optimization log", { skip: !hasDb }, () => {
       });
     }) as typeof fetch;
 
-    await assert.rejects(
-      ctrModule.prepareRewrite(userId, "free", "lot size calculator", null, fetcher),
-      /Starter/,
-    );
     const start = await ctrModule.prepareRewrite(
       userId,
       "starter",
@@ -718,6 +728,20 @@ describe("CTR Optimization log", { skip: !hasDb }, () => {
     assert.equal(test?.after?.clicks, 120);
     const measured = bodies.at(-1) as { startDate: string; endDate: string };
     assert.ok(measured.startDate < measured.endDate);
+
+    // Free: 2 rewrites a month.
+    for (const page of ["one", "two"]) {
+      await ctrModule.startTest(
+        userId,
+        "free",
+        { ...input, pageUrl: `${start.pageUrl}${page}` },
+        fetcher,
+      );
+    }
+    await assert.rejects(
+      ctrModule.startTest(userId, "free", { ...input, pageUrl: `${start.pageUrl}three` }, fetcher),
+      /2 CTR Optimization rewrites a month/,
+    );
   });
 });
 
@@ -925,7 +949,7 @@ describe("Citation Readiness", { skip: !hasDb }, () => {
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
     await assert.rejects(
       citation.startCitation({ id: userId, plan: "starter" }, ["a.com/x"]),
-      /Pro and above/,
+      /Add a site first/,
     );
     const siteA = await sites.addSite(userId, "pro", "a.com");
     const pending = await database.exec(
@@ -1112,7 +1136,7 @@ describe("site audit", { skip: !hasDb }, () => {
     const sub = unique();
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "A" });
     const pro = { id: userId, plan: "pro" as const };
-    await assert.rejects(audit.startCrawl({ id: userId, plan: "starter" }, deps), /Pro and above/);
+    await assert.rejects(audit.startCrawl({ id: userId, plan: "free" }, deps), /Add a site first/);
     await sites.addSite(userId, "pro", "audit.test");
     await audit.startCrawl(pro, deps);
     await assert.rejects(audit.startCrawl(pro, deps), /already running/);

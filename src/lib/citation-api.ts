@@ -7,6 +7,8 @@ export type CitationState = {
   siteUrl: string | null;
   latest: StoredCitation | null;
   history: CitationPoint[];
+  /** Assessments left this month on plans with a monthly allowance. */
+  left: { limit: number; left: number } | null;
 };
 
 async function signedInUser() {
@@ -38,12 +40,20 @@ export const getCitationState = createServerFn({ method: "GET" }).handler(
       ? await first<{ url: string }>("SELECT url FROM sites WHERE id = ?", [siteId])
       : null;
     const available = mod.citationAvailable(user.plan);
-    if (!available) return { available, siteUrl: site?.url ?? null, latest: null, history: [] };
+    if (!available)
+      return { available, siteUrl: site?.url ?? null, latest: null, history: [], left: null };
+    const { planFor } = await import("./plans");
+    const { usageFor } = await import("./server/usage.server");
+    const limit = planFor(user.plan).limits.citationPerMonth;
+    const left =
+      limit === null
+        ? null
+        : { limit, left: Math.max(0, limit - (await usageFor(user.id, "citation"))) };
     const [latest, history] = await Promise.all([
       mod.latestCitation(user.id),
       mod.citationHistory(user.id),
     ]);
-    return { available, siteUrl: site?.url ?? null, latest, history };
+    return { available, siteUrl: site?.url ?? null, latest, history, left };
   },
 );
 

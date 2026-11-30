@@ -22,6 +22,14 @@ export type PlanLimits = {
   gapTracker: boolean;
   whiteLabel: boolean;
   exports: boolean;
+  /** Live Search Console pulls a month; null means weekly refreshes plus a daily manual one. */
+  livePullsPerMonth: number | null;
+  /** CTR Optimization rewrites a month; null means no monthly cap. */
+  ctrPerMonth: number | null;
+  /** Citation Readiness assessments a month; 0 means not included, null no monthly cap. */
+  citationPerMonth: number | null;
+  /** Visibility Gap report as a PDF (Free has this; CSV comes with exports). */
+  gapPdf: boolean;
 };
 
 export type Plan = {
@@ -52,17 +60,25 @@ export const PLANS: Record<PlanId, Plan> = {
     limits: {
       ...NONE,
       sites: 1,
-      geoChecksPerMonth: 2,
+      // Free (Ndumiso, 30 November 2026): live Search Console once a month, 2 CTR rewrites,
+      // 1 GEO check, 1 Citation Readiness and 1 site audit of 20 pages a month, PDF report.
+      geoChecksPerMonth: 1,
+      crawlPagesPerCrawl: 20,
+      crawlsPerMonth: 1,
       teamSeats: 1,
       historyMonths: "latest",
-      liveSearchConsole: false,
-      ctrOptimization: false,
+      liveSearchConsole: true,
+      ctrOptimization: true,
       cannibalisation: false,
-      siteAudit: false,
+      siteAudit: true,
       clusterAudit: false,
       gapTracker: false,
       whiteLabel: false,
       exports: false,
+      livePullsPerMonth: 1,
+      ctrPerMonth: 2,
+      citationPerMonth: 1,
+      gapPdf: true,
     },
   },
   starter: {
@@ -75,16 +91,22 @@ export const PLANS: Record<PlanId, Plan> = {
       ...NONE,
       sites: 1,
       geoChecksPerMonth: 20,
+      crawlPagesPerCrawl: 100,
+      crawlsPerMonth: 2,
       teamSeats: 1,
       historyMonths: 12,
       liveSearchConsole: true,
       ctrOptimization: true,
       cannibalisation: true,
-      siteAudit: false,
+      siteAudit: true,
       clusterAudit: false,
       gapTracker: false,
       whiteLabel: false,
       exports: true,
+      livePullsPerMonth: null,
+      ctrPerMonth: null,
+      citationPerMonth: 4,
+      gapPdf: true,
     },
   },
   pro: {
@@ -112,6 +134,10 @@ export const PLANS: Record<PlanId, Plan> = {
       gapTracker: true,
       whiteLabel: false,
       exports: true,
+      livePullsPerMonth: null,
+      ctrPerMonth: null,
+      citationPerMonth: null,
+      gapPdf: true,
     },
   },
   agency: {
@@ -140,6 +166,10 @@ export const PLANS: Record<PlanId, Plan> = {
       gapTracker: true,
       whiteLabel: true,
       exports: true,
+      livePullsPerMonth: null,
+      ctrPerMonth: null,
+      citationPerMonth: null,
+      gapPdf: true,
     },
   },
   enterprise: {
@@ -169,6 +199,10 @@ export const PLANS: Record<PlanId, Plan> = {
       gapTracker: true,
       whiteLabel: true,
       exports: true,
+      livePullsPerMonth: null,
+      ctrPerMonth: null,
+      citationPerMonth: null,
+      gapPdf: true,
     },
   },
 };
@@ -192,9 +226,11 @@ export function geoAllowance(plan: Plan): number {
 export const PLAN_FEATURES: Record<PlanId, string[]> = {
   free: [
     "1 site",
-    "Visibility Gap from a CSV upload, unlimited runs",
+    "Visibility Gap from Search Console (1 live update a month) or CSV, with PDF",
     "Branded split and missed clicks as ad spend",
-    "2 GEO page checks a month",
+    "2 CTR Optimization rewrites a month",
+    "1 GEO page check and 1 Citation Readiness score a month",
+    "Site audit: 1 crawl a month of up to 20 pages",
     "Latest report kept",
   ],
   starter: [
@@ -202,14 +238,15 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Live Search Console connection, refreshed weekly",
     "CTR Optimization log with 28 day check",
     "Cannibalisation finder",
-    "20 GEO page checks a month",
+    "20 GEO page checks and 4 Citation Readiness scores a month",
+    "Site audit: 2 crawls a month of up to 100 pages",
     "12 months history, PDF and CSV export",
   ],
   pro: [
     "Up to 3 sites",
     "Everything in Starter",
     "Site audit: 500 pages per crawl, 4 crawls a month",
-    "Cluster audit and full Citation Readiness score",
+    "Cluster audit and unlimited Citation Readiness",
     "Content gap tracker and calendar",
     "Competitor Keyword Matrix: 50 keywords",
   ],

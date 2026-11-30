@@ -409,18 +409,26 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Who it's for | Owner curious about their numbers | Owner fixing one site | Business growing one main site | Agencies and freelancers | Large sites, groups |
 | Job | See the gap | Fix the gap | Build authority | Run it for clients | Custom |
 | Sites | 1 | 1 | Up to 3 | 15 | Custom |
-| Visibility Gap (SOP-001) | CSV upload, no limit; keeps the latest report only, no export | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
+| Visibility Gap (SOP-001) | Live from Search Console, 1 update a month, + CSV; latest report only; PDF, no CSV | Live from Search Console (weekly) + CSV | Live + CSV | Live on every site + CSV | Live + CSV |
 | Branded split, missed clicks as ad spend | Yes (own CPC) | Yes | Yes | Yes, DataForSEO CPC | Yes |
-| CTR Optimization log, 28-day check (SOP-003) | No | Yes | Yes | Yes | Yes |
+| CTR Optimization log, 28-day check (SOP-003) | 2 rewrites a month | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
-| GEO page checks | 2 per month | 20 per month | Full Citation Readiness score with Level 3 questionnaire | Full | Full |
-| Site audit and SEO Audit Action Memo | No | No | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
+| GEO page checks | 1 per month, plus 1 Citation Readiness score | 20 per month, plus 4 Citation Readiness scores | Full Citation Readiness score with Level 3 questionnaire, unlimited | Full | Full |
+| Site audit and SEO Audit Action Memo | 20 pages, 1 crawl a month | 100 pages, 2 crawls a month | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
 | Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20 | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site | Custom |
 | White-label PDF reports | No | No | No | Yes | Yes |
 | Seats | 1 | 1 | 1 | 3 team seats (owner + 2); client seats paused | Custom |
-| History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months, PDF and CSV | 16 months (matches Search Console's own retention), PDF and CSV | Custom |
+| History and export | Latest report only, Visibility Gap PDF | 12 months, PDF and CSV | 12 months, PDF and CSV | 16 months (matches Search Console's own retention), PDF and CSV | Custom |
+
+Free and Starter changed by Ndumiso on 30 November 2026: Free connects Search Console with 1 live
+update a month (no weekly refresh; connecting or changing the property uses it, and a failed pull
+gives it back), 2 CTR rewrites a month, 1 GEO page check, 1 Citation Readiness assessment and 1 site
+audit crawl of up to 20 pages a month, and can save the Visibility Gap report as PDF. Starter steps
+up so it is never below Free: 4 Citation Readiness assessments and 2 crawls of up to 100 pages a
+month, on top of weekly live updates, unlimited CTR rewrites and 20 GEO checks. Monthly allowances
+are counted on the server per account (usage counters live_pull, ctr_test, citation, geo_check).
 
 Why Free keeps only the latest report: a Search Console query export does not say which
 site it came from, so uploads cannot be tied to one site. Free limits what users keep,

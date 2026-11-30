@@ -34,7 +34,7 @@ export type StoredCitation = {
 export type CitationPoint = { id: number; createdAt: string; score: number };
 
 export function citationAvailable(plan: PlanId): boolean {
-  return planFor(plan).limits.geoChecksPerMonth === "full";
+  return planFor(plan).limits.citationPerMonth !== 0;
 }
 
 function hostOf(url: URL): string {
@@ -91,7 +91,7 @@ export async function startCitation(
   articles: string[],
 ): Promise<{ id: number; pages: CitationPage[] }> {
   if (!citationAvailable(user.plan))
-    throw new CitationError("The Citation Readiness score is on Pro and above.");
+    throw new CitationError("The Citation Readiness score is not included in your plan.");
   const site = await siteFor(user.id);
   const targets = pagesToRead(site.url, articles);
   const today = await first<{ n: number }>(
@@ -103,6 +103,17 @@ export async function startCitation(
       `This site has had ${RUNS_PER_DAY} assessments in the last 24 hours. Try again tomorrow.`,
     );
   }
+  // Free 1 and Starter 4 a month; given back if the pages cannot be read.
+  const monthly = planFor(user.plan).limits.citationPerMonth;
+  const { consume, refund } = await import("./usage.server");
+  if (monthly !== null && !(await consume(user.id, "citation", monthly)).allowed) {
+    throw new CitationError(
+      `Your plan includes ${monthly} Citation Readiness assessment${monthly === 1 ? "" : "s"} a month. More are available on the 1st.`,
+    );
+  }
+  const giveBack = async () => {
+    if (monthly !== null) await refund(user.id, "citation");
+  };
   const pages = await Promise.all(
     targets.map(async (t): Promise<CitationPage> => {
       const page = await fetchPublicPage(t.url, { checkOgImage: false });
@@ -111,6 +122,7 @@ export async function startCitation(
         : { url: t.url, kind: t.kind, ok: false, error: page.error };
     }),
   );
+  if (!pages[0]?.ok || !pages.some((p) => p.ok && p.kind === "article")) await giveBack();
   if (!pages[0]?.ok) {
     throw new CitationError(
       `The homepage could not be loaded: ${pages[0] && !pages[0].ok ? pages[0].error : "unknown error"}`,

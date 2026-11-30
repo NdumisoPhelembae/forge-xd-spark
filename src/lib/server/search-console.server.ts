@@ -29,7 +29,7 @@ const ROW_LIMIT = 25000;
 export class GscError extends Error {
   constructor(
     message: string,
-    readonly code: "not_connected" | "reconnect" | "no_property" | "failed" = "failed",
+    readonly code: "not_connected" | "reconnect" | "no_property" | "limit" | "failed" = "failed",
   ) {
     super(message);
   }
@@ -241,6 +241,32 @@ export async function refreshLiveReport(
 }
 
 /** Links a property to the user's site, then pulls its first report. */
+/**
+ * Plans with a monthly allowance of live pulls (Free: 1) use one here. Returns
+ * a function that gives it back if the pull fails.
+ */
+export async function takeLivePull(userId: number, plan: PlanId): Promise<() => Promise<void>> {
+  const limit = planFor(plan).limits.livePullsPerMonth;
+  if (limit === null) return async () => undefined;
+  const { consume, refund } = await import("./usage.server");
+  const used = await consume(userId, "live_pull", limit);
+  if (!used.allowed) {
+    throw new GscError(
+      `Your plan includes ${limit} live Search Console update${limit === 1 ? "" : "s"} a month. The next one is available on the 1st, or upgrade to Starter for weekly updates.`,
+      "limit",
+    );
+  }
+  return () => refund(userId, "live_pull");
+}
+
+/** Live pulls left this month, for plans with a monthly allowance. */
+export async function livePullsLeft(userId: number, plan: PlanId): Promise<number | null> {
+  const limit = planFor(plan).limits.livePullsPerMonth;
+  if (limit === null) return null;
+  const { usageFor } = await import("./usage.server");
+  return Math.max(0, limit - (await usageFor(userId, "live_pull")));
+}
+
 export async function chooseProperty(
   userId: number,
   plan: PlanId,
@@ -262,7 +288,13 @@ export async function chooseProperty(
   const site = await siteForUpload(userId, plan, url);
   await exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [property, site.id]);
   await setActiveSite(userId, Number(site.id));
-  await refreshLiveReport(userId, plan, fetcher, Number(site.id));
+  const giveBack = await takeLivePull(userId, plan);
+  try {
+    await refreshLiveReport(userId, plan, fetcher, Number(site.id));
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
 }
 
 export async function disconnect(userId: number): Promise<void> {

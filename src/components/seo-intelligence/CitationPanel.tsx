@@ -419,6 +419,12 @@ export function CitationPanel({
         Developing or Strong. Run it now to set your baseline, then again every month or two to see
         progress.
       </p>
+      {state.left && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {state.left.left} of {state.left.limit} assessment{state.left.limit === 1 ? "" : "s"} left
+          this month.
+        </p>
+      )}
 
       {!editing && shown && (
         <>

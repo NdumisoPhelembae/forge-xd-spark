@@ -16,7 +16,9 @@ type Metrics = { clicks: number; impressions: number; ctr: number; position: num
 
 function requirePlan(plan: PlanId) {
   if (!planFor(plan).limits.ctrOptimization) {
-    throw new CtrError("The CTR Optimization log is on Starter and above.");
+    throw new CtrError(
+      "The CTR Optimization log needs Search Console, which comes with every plan once connected.",
+    );
   }
 }
 
@@ -211,54 +213,71 @@ export async function startTest(
   );
   if (active) throw new CtrError("This keyword is already being tested on that page.");
 
-  // Baseline: the 28 settled days before the change.
-  const baseline = await totals(
-    userId,
-    property,
-    fields.keyword,
-    fields.pageUrl,
-    day(LAG_DAYS + TEST_DAYS - 1),
-    day(LAG_DAYS),
-    fetcher,
-  );
-  const startedOn = day(0);
-  const attempt =
-    Number(
-      (
-        await first<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM ctr_tests WHERE user_id = ? AND keyword = ? AND page_url = ?",
-          [userId, fields.keyword, fields.pageUrl],
-        )
-      )?.n ?? 0,
-    ) + 1;
-  // A new attempt replaces the one that asked for it.
-  await exec(
-    "UPDATE ctr_tests SET status = 'replaced' WHERE user_id = ? AND keyword = ? AND page_url = ? AND status = 'rewrite'",
-    [userId, fields.keyword, fields.pageUrl],
-  );
-  const result = await exec(
-    `INSERT INTO ctr_tests (user_id, site_id, keyword, page_url, old_title, old_meta, new_title, new_meta,
-       attempt, started_on, measure_on, baseline_clicks, baseline_impressions, baseline_ctr, baseline_position)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
+  // Free: 2 rewrites a month. Given back if anything below fails.
+  const monthly = planFor(plan).limits.ctrPerMonth;
+  let giveBack = async () => undefined as void;
+  if (monthly !== null) {
+    const { consume, refund } = await import("./usage.server");
+    if (!(await consume(userId, "ctr_test", monthly)).allowed) {
+      throw new CtrError(
+        `Your plan includes ${monthly} CTR Optimization rewrites a month. More are available on the 1st, or upgrade to Starter for unlimited rewrites.`,
+      );
+    }
+    giveBack = () => refund(userId, "ctr_test");
+  }
+  try {
+    // Baseline: the 28 settled days before the change.
+    const baseline = await totals(
       userId,
-      siteId,
+      property,
       fields.keyword,
       fields.pageUrl,
-      fields.oldTitle,
-      fields.oldMeta,
-      fields.newTitle,
-      fields.newMeta,
-      attempt,
-      startedOn,
-      addDays(startedOn, TEST_DAYS),
-      baseline.clicks,
-      baseline.impressions,
-      baseline.ctr,
-      baseline.position,
-    ],
-  );
-  return Number(result.insertId);
+      day(LAG_DAYS + TEST_DAYS - 1),
+      day(LAG_DAYS),
+      fetcher,
+    );
+    const startedOn = day(0);
+    const attempt =
+      Number(
+        (
+          await first<{ n: number }>(
+            "SELECT COUNT(*) AS n FROM ctr_tests WHERE user_id = ? AND keyword = ? AND page_url = ?",
+            [userId, fields.keyword, fields.pageUrl],
+          )
+        )?.n ?? 0,
+      ) + 1;
+    // A new attempt replaces the one that asked for it.
+    await exec(
+      "UPDATE ctr_tests SET status = 'replaced' WHERE user_id = ? AND keyword = ? AND page_url = ? AND status = 'rewrite'",
+      [userId, fields.keyword, fields.pageUrl],
+    );
+    const result = await exec(
+      `INSERT INTO ctr_tests (user_id, site_id, keyword, page_url, old_title, old_meta, new_title, new_meta,
+       attempt, started_on, measure_on, baseline_clicks, baseline_impressions, baseline_ctr, baseline_position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        siteId,
+        fields.keyword,
+        fields.pageUrl,
+        fields.oldTitle,
+        fields.oldMeta,
+        fields.newTitle,
+        fields.newMeta,
+        attempt,
+        startedOn,
+        addDays(startedOn, TEST_DAYS),
+        baseline.clicks,
+        baseline.impressions,
+        baseline.ctr,
+        baseline.position,
+      ],
+    );
+    return Number(result.insertId);
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
 }
 
 type TestRow = {
