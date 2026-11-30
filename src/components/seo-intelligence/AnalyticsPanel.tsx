@@ -176,7 +176,7 @@ export function AnalyticsPanel({
         are marked, so you can see what happened after.
       </p>
 
-      {notice && (
+      {notice && state.connected && !state.property && (
         <p role="status" className="mt-6 flex items-start gap-2 text-base leading-7">
           <CheckCircle2 size={18} className="mt-1 shrink-0 text-brand-olive" /> {notice}
         </p>

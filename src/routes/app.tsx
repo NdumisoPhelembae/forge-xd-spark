@@ -451,8 +451,9 @@ function Dashboard({
   // does not repeat it.
   useEffect(() => {
     if (billingNotice) window.history.replaceState(null, "", "/app#billing");
+    else if (analyticsNotice) window.history.replaceState(null, "", "/app#analytics");
     else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
-  }, [billingNotice, appError, connectedNotice]);
+  }, [billingNotice, appError, connectedNotice, analyticsNotice]);
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(
