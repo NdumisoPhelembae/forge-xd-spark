@@ -181,6 +181,7 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
     await database.exec("UPDATE sites SET ga4_property = 'properties/5' WHERE id = ?", [siteId]);
     await ga4.disconnectAnalytics(userId);
     assert.equal(await searchConsole.isConnected(userId), true);
+    assert.equal(await ga4.analyticsConnected(userId), false);
     const site = await database.first<{ ga4_property: string | null }>(
       "SELECT ga4_property FROM sites WHERE id = ?",
       [siteId],

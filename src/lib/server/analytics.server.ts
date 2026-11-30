@@ -243,6 +243,9 @@ export async function disconnectAnalytics(
         () => undefined,
       );
       await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
+    } else if (row) {
+      // Shared with Search Console: count Analytics as not connected, so the tab offers Connect.
+      await forgetAnalyticsScope(userId);
     }
   }
   await exec(`DELETE r FROM ga4_reports r JOIN sites s ON s.id = r.site_id WHERE s.user_id = ?`, [
