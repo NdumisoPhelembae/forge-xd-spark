@@ -129,7 +129,8 @@ export const PLANS: Record<PlanId, Plan> = {
       competitorKeywordsPerSite: 150,
       competitorsPerSite: 3,
       teamSeats: 3,
-      clientSeats: 15,
+      // Client view is paused until the client report is planned (30 November 2026).
+      clientSeats: 0,
       historyMonths: 16,
       liveSearchConsole: true,
       ctrOptimization: true,
@@ -157,7 +158,8 @@ export const PLANS: Record<PlanId, Plan> = {
       competitorKeywordsPerSite: 150,
       competitorsPerSite: 3,
       teamSeats: 3,
-      clientSeats: 15,
+      // Client view is paused until the client report is planned (30 November 2026).
+      clientSeats: 0,
       historyMonths: 16,
       liveSearchConsole: true,
       ctrOptimization: true,
@@ -216,7 +218,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Everything in Pro, on every site",
     "1,000 competitor keywords, 3 competitors per site",
     "White label PDF reports",
-    "3 team seats and 15 client seats",
+    "3 team seats (you and 2 team members)",
     "16 months history",
   ],
   enterprise: [

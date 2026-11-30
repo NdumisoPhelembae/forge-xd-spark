@@ -27,6 +27,9 @@ export type TeamState = {
   sites: Array<{ id: number; url: string }>;
 };
 
+/** Client view is paused until the client report is planned (30 November 2026). */
+const CLIENT_VIEW_PAUSED: boolean = true;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function ownerOnly(user: AppUser): void {
@@ -105,6 +108,9 @@ export async function invite(
   if (!EMAIL.test(email)) throw new TeamError("Enter the Google email address they sign in with.");
   if (email === user.email.toLowerCase()) throw new TeamError("That is your own address.");
   const role = input.role === "client" ? "client" : "team";
+  if (role === "client" && CLIENT_VIEW_PAUSED) {
+    throw new TeamError("Client access is paused while the client report is being planned.");
+  }
   const seats = seatsFor(user.plan);
   const used = Number(
     (

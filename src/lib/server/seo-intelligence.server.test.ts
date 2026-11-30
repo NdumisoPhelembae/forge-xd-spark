@@ -1553,7 +1553,16 @@ describe("team and client seats", { skip: !hasDb }, () => {
     const client = await person("client");
     const late = `late${unique()}@example.com`;
     await team.invite(ownerUser, { email: mate.email, role: "team", siteIds: [] });
-    await team.invite(ownerUser, { email: client.email, role: "client", siteIds: [siteB] });
+    // Client view is paused: invites are refused, but the view only protection is kept and
+    // tested through a membership added directly.
+    await assert.rejects(
+      team.invite(ownerUser, { email: client.email, role: "client", siteIds: [siteB] }),
+      /paused/,
+    );
+    await database.exec(
+      "INSERT INTO workspace_members (owner_id, member_id, email, role, site_ids, accepted_at) VALUES (?, ?, ?, 'client', ?, UTC_TIMESTAMP())",
+      [owner.id, client.id, client.email, JSON.stringify([siteB])],
+    );
     await team.invite(ownerUser, { email: late, role: "team", siteIds: [] });
     await assert.rejects(
       team.invite(ownerUser, { email: `x${unique()}@example.com`, role: "team", siteIds: [] }),
@@ -1561,7 +1570,7 @@ describe("team and client seats", { skip: !hasDb }, () => {
     );
     await assert.rejects(
       team.invite(ownerUser, { email: `y${unique()}@example.com`, role: "client", siteIds: [] }),
-      /at least one site/,
+      /paused/,
     );
 
     // The team member switches into the owner's account and works on its data.

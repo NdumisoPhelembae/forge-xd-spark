@@ -202,8 +202,8 @@ export function TeamPanel({ state }: { state: TeamState }) {
         Who can work in your account
       </h2>
       <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-        Team members use every tool on every site. Clients get view only access to the sites you
-        share with them. Billing and the Search Console connection stay with you.
+        Team members use every tool on every site of your account. Billing and the Search Console
+        connection stay with you.
       </p>
 
       <form
@@ -226,25 +226,22 @@ export function TeamPanel({ state }: { state: TeamState }) {
           <fieldset>
             <legend className="text-sm font-semibold">Access</legend>
             <div className="mt-2 flex flex-wrap gap-2">
-              {(
-                [
-                  ["team", `Team member (${team.length} of ${state.teamSeats})`],
-                  ["client", `Client, view only (${clients.length} of ${state.clientSeats})`],
-                ] as const
-              ).map(([value, label]) => (
-                <label
-                  key={value}
-                  className={`flex cursor-pointer items-center gap-2 border px-3 py-2.5 text-sm ${role === value ? "border-brand-orange" : "border-foreground/15"}`}
-                >
-                  <input
-                    type="radio"
-                    name="role"
-                    checked={role === value}
-                    onChange={() => setRole(value)}
-                  />
-                  {label}
-                </label>
-              ))}
+              {([["team", `Team member (${team.length} of ${state.teamSeats})`]] as const).map(
+                ([value, label]) => (
+                  <label
+                    key={value}
+                    className={`flex cursor-pointer items-center gap-2 border px-3 py-2.5 text-sm ${role === value ? "border-brand-orange" : "border-foreground/15"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      checked={role === value}
+                      onChange={() => setRole(value)}
+                    />
+                    {label}
+                  </label>
+                ),
+              )}
             </div>
           </fieldset>
         </div>
@@ -277,7 +274,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
 
       {[
         ["Team members", team, `${team.length} of ${state.teamSeats} seats used, plus you.`],
-        ["Clients", clients, `${clients.length} of ${state.clientSeats} seats used.`],
+        ...(clients.length ? [["Clients", clients, "Client access is paused."]] : []),
       ].map(([title, list, note]) => (
         <div key={title as string} className="mt-8">
           <p className="text-xs font-bold uppercase text-muted-foreground">{title as string}</p>

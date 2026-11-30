@@ -419,7 +419,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
 | Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20 | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site | Custom |
 | White-label PDF reports | No | No | No | Yes | Yes |
-| Seats | 1 | 1 | 1 | 3 team seats + 15 view only client seats | Custom |
+| Seats | 1 | 1 | 1 | 3 team seats (owner + 2); client seats paused | Custom |
 | History and export | Latest report only, no export | 12 months, PDF and CSV | 12 months, PDF and CSV | 16 months (matches Search Console's own retention), PDF and CSV | Custom |
 
 Why Free keeps only the latest report: a Search Console query export does not say which
@@ -522,11 +522,22 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 6 (Agency) order: team and client seats (done), white-label PDF reports, automatic CPC
+Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports, automatic CPC
 in the Visibility Gap, add-on packs, the competitor swap limit.
 
-Team and client seats (built 30 November 2026):
-- "3 team seats" counts the owner: Agency is the owner plus 2 team members, plus 15 clients.
+Client view paused (Ndumiso, 30 November 2026): a client saw the whole working tool with
+changes refused, which is not stakeholder reporting. "Clients care about the value, not the
+tool. Either do this right or leave it." Client invites are refused and the option is hidden;
+"15 client seats" is off the plan text. The view only protection stays in the code as the
+base for the real thing. Questions to answer before building the client report:
+- What one page a business owner needs: 3 or 4 headline outcomes, the work done this month,
+  what is next. What is hidden (most of the tool).
+- How the agency curates it: choose what each client sees, a monthly note, approval first.
+- Delivery: login, private expiring link, monthly PDF, email summary.
+- Branding: the agency's name, logo and colour (shares work with white-label PDFs).
+
+Team seats (built 30 November 2026):
+- "3 team seats" counts the owner: Agency is the owner plus 2 team members.
 - The owner adds people by Google email from the profile menu, "Team and clients". There is no
   invitation email: the seat is taken up when that address signs in (Google confirms the
   address), and the owner's account appears under "Work in" in their profile menu.
