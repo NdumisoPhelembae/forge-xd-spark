@@ -85,7 +85,8 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
     "SELECT id, url, brand_terms FROM sites WHERE user_id = ? ORDER BY id",
     [userId],
   );
-  const limit = planFor(plan).limits.sites;
+  const { siteLimit } = await import("./addons.server");
+  const limit = await siteLimit(userId, plan);
   if (owned.length >= limit) {
     if (limit === 1 && owned[0]) {
       // One site plans switch their site instead of adding a second one. The

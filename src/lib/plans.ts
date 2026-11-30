@@ -215,6 +215,33 @@ export const PLANS: Record<PlanId, Plan> = {
   },
 };
 
+/** Add-on packs (Agency): bought in packs on top of the plan, monthly or yearly like the plan. */
+export type AddonId = "sites" | "keywords";
+export type Addons = Record<AddonId, number>;
+
+export const ADDONS: Record<
+  AddonId,
+  { name: string; unit: number; noun: string; monthlyUsd: number; yearlyUsd: number }
+> = {
+  sites: { name: "Extra sites", unit: 5, noun: "sites", monthlyUsd: 49, yearlyUsd: 490 },
+  keywords: {
+    name: "Extra competitor keywords",
+    unit: 500,
+    noun: "competitor keywords",
+    monthlyUsd: 15,
+    yearlyUsd: 150,
+  },
+};
+
+/** The most packs of each kind one account can hold. */
+export const MAX_ADDON_PACKS = 10;
+
+export const NO_ADDONS: Addons = { sites: 0, keywords: 0 };
+
+export function addonsAllowed(plan: PlanId): boolean {
+  return plan === "agency" || plan === "enterprise";
+}
+
 export function isPlanId(value: unknown): value is PlanId {
   return typeof value === "string" && value in PLANS;
 }
@@ -266,6 +293,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "White label PDF reports",
     "3 team seats (you and 2 team members)",
     "16 months history",
+    "Add 5 sites for $49 or 500 keywords for $15 a month",
   ],
   enterprise: [
     "More sites and larger crawls",

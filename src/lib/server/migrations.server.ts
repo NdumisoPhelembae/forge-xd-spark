@@ -493,6 +493,16 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         SELECT keyword, location, volume, cpc, DATE(fetched_at) FROM dfs_volume`,
     ],
   },
+  {
+    id: "023_addon_packs",
+    statements: [
+      `ALTER TABLE subscriptions
+        ADD COLUMN addon_sites INT UNSIGNED NOT NULL DEFAULT 0,
+        ADD COLUMN addon_keywords INT UNSIGNED NOT NULL DEFAULT 0,
+        ADD COLUMN scheduled_addon_sites INT UNSIGNED NULL,
+        ADD COLUMN scheduled_addon_keywords INT UNSIGNED NULL`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

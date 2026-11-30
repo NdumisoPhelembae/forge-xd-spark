@@ -124,3 +124,106 @@ export const getInvoices = createServerFn({ method: "GET" }).handler(
     }
   },
 );
+
+type AddonInput = { sites: number; keywords: number; prorationDate?: number };
+
+function readAddons(data: unknown): AddonInput {
+  const d = (data ?? {}) as Record<string, unknown>;
+  const packs = (v: unknown) => (Number.isInteger(Number(v)) ? Number(v) : -1);
+  return {
+    sites: packs(d["sites"]),
+    keywords: packs(d["keywords"]),
+    ...(typeof d["prorationDate"] === "number" ? { prorationDate: d["prorationDate"] } : {}),
+  };
+}
+
+/** Checks a pack change is allowed; returns an error to show, or null. */
+async function addonProblem(
+  user: { id: number; plan: string; email: string; role: string },
+  data: AddonInput,
+): Promise<string | null> {
+  if (user.role !== "owner") return "Only the account owner can do that.";
+  const { ADDONS, MAX_ADDON_PACKS, planFor } = await import("./plans");
+  if (user.plan !== "agency") return "Add-on packs come with the Agency plan.";
+  for (const n of [data.sites, data.keywords])
+    if (n < 0 || n > MAX_ADDON_PACKS) return `Choose between 0 and ${MAX_ADDON_PACKS} packs.`;
+  const billing = await import("./server/billing.server");
+  if (!billing.canPurchase(user.email)) return "Upgrades open soon.";
+  const sub = await billing.subscriptionFor(user.id);
+  if (!sub || !["active", "trialing", "past_due"].includes(sub.status))
+    return "Add-on packs need an active Agency subscription.";
+  // A pack cannot go while the account still uses what it gives.
+  const { usage } = await import("./server/addons.server");
+  const used = await usage(user.id);
+  const limits = planFor("agency").limits;
+  const sites = limits.sites + data.sites * ADDONS.sites.unit;
+  const keywords = limits.competitorKeywords + data.keywords * ADDONS.keywords.unit;
+  if (used.sites > sites)
+    return `You have ${used.sites} sites. Remove ${used.sites - sites} before dropping that pack.`;
+  if (used.keywords > keywords)
+    return `You track ${used.keywords} competitor keywords. Remove ${used.keywords - keywords} before dropping that pack.`;
+  return null;
+}
+
+export const previewAddons = createServerFn({ method: "POST" })
+  .inputValidator(readAddons)
+  .handler(async ({ data }): Promise<PreviewResult> => {
+    const user = await billingUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const problem = await addonProblem(user, data);
+    if (problem) return { ok: false, error: problem };
+    const billing = await import("./server/billing.server");
+    try {
+      const sub = (await billing.subscriptionFor(user.id))!;
+      return {
+        ok: true,
+        preview: await billing.previewTargetChange(user.id, {
+          plan: "agency",
+          interval: sub.interval,
+          addons: { sites: data.sites, keywords: data.keywords },
+        }),
+      };
+    } catch (error) {
+      if (!(error instanceof billing.BillingError)) console.error("Add-on preview failed:", error);
+      return {
+        ok: false,
+        error:
+          error instanceof billing.BillingError
+            ? error.message
+            : "The price could not be worked out. Please try again.",
+      };
+    }
+  });
+
+export const confirmAddons = createServerFn({ method: "POST" })
+  .inputValidator(readAddons)
+  .handler(async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const user = await billingUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const problem = await addonProblem(user, data);
+    if (problem) return { ok: false, error: problem };
+    const billing = await import("./server/billing.server");
+    try {
+      const sub = (await billing.subscriptionFor(user.id))!;
+      await billing.changeToTarget(
+        user.id,
+        {
+          plan: "agency",
+          interval: sub.interval,
+          addons: { sites: data.sites, keywords: data.keywords },
+        },
+        data.prorationDate,
+      );
+      return { ok: true };
+    } catch (error) {
+      // Our own refusals are shown as they are; a failed charge gets the card message.
+      if (error instanceof billing.BillingError && error.message.startsWith("You have a change"))
+        return { ok: false, error: error.message };
+      console.error("Add-on change failed:", error);
+      return {
+        ok: false,
+        error:
+          "The change did not go through, so nothing was charged. If your card was declined, update it in Manage billing and try again.",
+      };
+    }
+  });

@@ -94,14 +94,15 @@ export async function addSite(userId: number, plan: PlanId, rawUrl: string): Pro
     await setActiveSite(userId, Number(existing.id));
     return Number(existing.id);
   }
-  const limit = planFor(plan).limits.sites;
+  const { siteLimit } = await import("./addons.server");
+  const limit = await siteLimit(userId, plan);
   const count = Number(
     (await first<{ n: number }>("SELECT COUNT(*) AS n FROM sites WHERE user_id = ?", [userId]))
       ?.n ?? 0,
   );
   if (count >= limit) {
     throw new SiteError(
-      `Your plan includes ${limit} site${limit === 1 ? "" : "s"}. Remove one or upgrade to add another.`,
+      `Your plan includes ${limit} site${limit === 1 ? "" : "s"}. Remove one, upgrade, or add a pack of 5 sites under Plan and billing.`,
     );
   }
   const result = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);

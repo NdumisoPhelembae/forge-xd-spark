@@ -466,7 +466,7 @@ Caps that protect margin (counted on the server):
 | Competitor keywords | 50 per account | 1,000 per account, max 150 per site |
 | Refresh | Weekly automatic | Weekly automatic, 1 manual refresh per keyword per week |
 | SERP depth | Top 20 | Top 20 |
-| Competitors | 3 per site | 3 per site, 1 swap per site per month |
+| Competitors | 3 per site, swap any time | 3 per site, swap any time |
 | Countries and devices | 1 country, 1 device per site | Same; extra combinations count against the pool |
 | Competitor data (Labs) | 500 rows per competitor per monthly pull | Same; competitor discovery once per site per month |
 | Crawl | 500 pages, 4 crawls a month, no JavaScript rendering | Same, per site |
@@ -556,14 +556,29 @@ details never touch our server. Google app verification and live Stripe keys are
 PayPal is queued for later, through Stripe's own PayPal option.
 
 Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports (done), automatic CPC
-in the Visibility Gap (done), add-on packs, the competitor swap limit.
+in the Visibility Gap (done), add-on packs (done). Phase 6 is complete.
 
 Competitor swap limit, reviewed 30 November 2026: swapping a competitor costs nothing in the
 built design, because competitor positions are read from the stored top 20 results the site
 already pays for, and keyword ideas are pulled at most once per site every 30 days whatever the
 competitors are. What does cost is changing the country or device (every keyword's results are
-bought again), which the monthly spending budget already caps. Recommendation to Ndumiso: drop
-the swap limit. Waiting on his decision.
+bought again), which the monthly spending budget already caps. Dropped by Ndumiso the same day
+("it was my idea anyway"): competitors can be swapped any time.
+
+Add-on packs (built 30 November 2026, Agency): +5 sites for $49 a month ($490 a year) and +500
+competitor keywords for $15 a month ($150 a year), up to 10 packs of each, billed with the plan
+and on the same interval (Stripe needs every line of a subscription on one interval). Each pack
+kind is one subscription line with a quantity, priced by lookup key like the plans
+(`seo_intelligence_addon_<kind>_<interval>_usd_<amount>`), so nothing is set up by hand. The
+plan line is found by its lookup key wherever Stripe lists it. Adding packs happens now and
+charges the difference (card must succeed); fewer packs wait for the renewal date with no credit,
+like downgrades, through the same subscription schedule; packs cannot be added while a change is
+waiting. A pack cannot be removed while the account still uses what it gives (sites, or competitor
+keywords across the account). Moving to yearly swaps the packs to yearly prices; leaving Agency
+drops them. The webhook stores the packs on the subscription (`addon_sites`, `addon_keywords`),
+and the limits add them: sites 10 + 5 per pack, keyword pool 1,000 + 500 per pack (the 150 per
+site cap stays). Code: `src/lib/server/addons.server.ts`, `changeToTarget` in
+`src/lib/server/billing.server.ts`, `AddonPanel` in `BillingPanel.tsx`.
 
 Early access ended 30 November 2026 (the tool is live): the landing page hero says Start free
 and goes to /app, the FAQ says anyone can start now on Free with no card, and the signup band

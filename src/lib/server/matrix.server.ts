@@ -2,6 +2,7 @@
 // weekly against stored SERPs (shared across accounts for 7 days), and each
 // check is saved as a snapshot so positions can be compared over time.
 // Server only.
+import { keywordPool } from "./addons.server";
 import { exec, first, rows } from "./db.server";
 import {
   classifyGap,
@@ -130,7 +131,7 @@ export async function addKeywords(
   const fresh = words.filter((w) => !existing.has(w));
   const room = Math.min(
     limits.competitorKeywordsPerSite - siteCount,
-    limits.competitorKeywords - accountCount,
+    (await keywordPool(user.id, user.plan)) - accountCount,
   );
   if (fresh.length > room) {
     throw new MatrixError(

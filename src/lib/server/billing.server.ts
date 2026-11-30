@@ -3,7 +3,16 @@
 // Talks to the Stripe API directly (no SDK). Server only.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { exec, first } from "./db.server";
-import { PLANS, isPlanId, type PlanId } from "../plans";
+import {
+  ADDONS,
+  NO_ADDONS,
+  PLANS,
+  addonsAllowed,
+  isPlanId,
+  type AddonId,
+  type Addons,
+  type PlanId,
+} from "../plans";
 
 export type Interval = "month" | "year";
 export type PaidPlan = "starter" | "pro" | "agency";
@@ -116,17 +125,33 @@ export function planFromLookupKey(key: unknown): { plan: PaidPlan; interval: Int
   return match ? { plan: match[1] as PaidPlan, interval: match[2] as Interval } : null;
 }
 
+export function addonLookupKey(kind: AddonId, interval: Interval): string {
+  const amount = interval === "month" ? ADDONS[kind].monthlyUsd : ADDONS[kind].yearlyUsd;
+  return `seo_intelligence_addon_${kind}_${interval}_usd_${amount}`;
+}
+
+export function addonFromLookupKey(key: unknown): { kind: AddonId; interval: Interval } | null {
+  if (typeof key !== "string") return null;
+  const match = key.match(/^seo_intelligence_addon_(sites|keywords)_(month|year)_usd_\d+$/);
+  return match ? { kind: match[1] as AddonId, interval: match[2] as Interval } : null;
+}
+
 const priceCache = new Map<string, string>();
 
-export async function priceFor(plan: PaidPlan, interval: Interval): Promise<string> {
-  const key = lookupKey(plan, interval);
+/** Finds the Stripe price with this lookup key, creating it the first time. */
+async function priceByKey(
+  key: string,
+  amount: number | null,
+  interval: Interval,
+  name: string,
+  metadata: Record<string, string>,
+): Promise<string> {
   const cached = priceCache.get(key);
   if (cached) return cached;
   const found = await stripe("GET", "/prices", { "lookup_keys[]": key, active: "true", limit: 1 });
   const existing = (found["data"] as StripeObject[] | undefined)?.[0];
   let id = typeof existing?.["id"] === "string" ? existing["id"] : null;
   if (!id) {
-    const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
     if (!amount) throw new BillingError("That plan cannot be bought online.");
     const created = await stripe(
       "POST",
@@ -136,8 +161,8 @@ export async function priceFor(plan: PaidPlan, interval: Interval): Promise<stri
         unit_amount: Math.round(amount * 100),
         recurring: { interval },
         lookup_key: key,
-        product_data: { name: `ForgeXD SEO Intelligence ${PLANS[plan].name}` },
-        metadata: { plan, interval },
+        product_data: { name },
+        metadata,
       },
       `price-${key}`,
     );
@@ -145,6 +170,104 @@ export async function priceFor(plan: PaidPlan, interval: Interval): Promise<stri
   }
   priceCache.set(key, id);
   return id;
+}
+
+export async function priceFor(plan: PaidPlan, interval: Interval): Promise<string> {
+  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
+  return priceByKey(
+    lookupKey(plan, interval),
+    amount,
+    interval,
+    `ForgeXD SEO Intelligence ${PLANS[plan].name}`,
+    { plan, interval },
+  );
+}
+
+export async function addonPriceFor(kind: AddonId, interval: Interval): Promise<string> {
+  const a = ADDONS[kind];
+  return priceByKey(
+    addonLookupKey(kind, interval),
+    interval === "month" ? a.monthlyUsd : a.yearlyUsd,
+    interval,
+    `ForgeXD SEO Intelligence add-on: ${a.unit} ${a.noun}`,
+    { addon: kind, interval },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Subscription items: one plan line, plus one line per add-on kind with a quantity.
+
+const lookupOf = (item: StripeObject) =>
+  ((item["price"] ?? {}) as StripeObject)["lookup_key"] as string | undefined;
+
+/** The plan's line on a subscription, wherever Stripe lists it. */
+export function planItemOf(items: StripeObject[]): StripeObject | undefined {
+  return (
+    items.find((i) => planFromLookupKey(lookupOf(i))) ??
+    items.find((i) => !addonFromLookupKey(lookupOf(i))) ??
+    items[0]
+  );
+}
+
+/** Packs of each add-on on a subscription. */
+export function addonsOf(items: StripeObject[]): Addons {
+  const out: Addons = { ...NO_ADDONS };
+  for (const item of items) {
+    const addon = addonFromLookupKey(lookupOf(item));
+    if (addon) out[addon.kind] += Number(item["quantity"] ?? 1);
+  }
+  return out;
+}
+
+export type Target = { plan: PaidPlan; interval: Interval; addons: Addons };
+
+/** What the subscription costs each period once the change is in place, in cents. */
+export function amountCents(target: Target): number {
+  const pick = (m: number | null, y: number | null) => (target.interval === "month" ? m : y) ?? 0;
+  let total = pick(PLANS[target.plan].monthlyUsd, PLANS[target.plan].yearlyUsd);
+  for (const kind of Object.keys(ADDONS) as AddonId[])
+    total += target.addons[kind] * pick(ADDONS[kind].monthlyUsd, ADDONS[kind].yearlyUsd);
+  return Math.round(total * 100);
+}
+
+/** Item changes that turn the current subscription into the target. */
+async function itemUpdates(items: StripeObject[], target: Target): Promise<StripeObject[]> {
+  const plan = planItemOf(items);
+  if (!plan || typeof plan["id"] !== "string")
+    throw new BillingError("That subscription cannot be changed.");
+  const updates: StripeObject[] = [
+    { id: plan["id"], price: await priceFor(target.plan, target.interval) },
+  ];
+  for (const kind of Object.keys(ADDONS) as AddonId[]) {
+    const quantity = target.addons[kind];
+    const existing = items.filter((i) => addonFromLookupKey(lookupOf(i))?.kind === kind);
+    const [first, ...extra] = existing;
+    if (first && quantity > 0)
+      updates.push({
+        id: first["id"],
+        price: await addonPriceFor(kind, target.interval),
+        quantity,
+      });
+    else if (first) updates.push({ id: first["id"], deleted: "true" });
+    else if (quantity > 0)
+      updates.push({ price: await addonPriceFor(kind, target.interval), quantity });
+    for (const item of extra) updates.push({ id: item["id"], deleted: "true" });
+  }
+  return updates;
+}
+
+/** The target as schedule phase items (price and quantity only). */
+async function phaseItems(target: Target): Promise<StripeObject[]> {
+  const out: StripeObject[] = [
+    { price: await priceFor(target.plan, target.interval), quantity: 1 },
+  ];
+  for (const kind of Object.keys(ADDONS) as AddonId[])
+    if (target.addons[kind] > 0)
+      out.push({
+        price: await addonPriceFor(kind, target.interval),
+        quantity: target.addons[kind],
+      });
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +331,7 @@ export async function createCheckout(
 
 async function stripeSubscriptionFor(
   userId: number,
-): Promise<{ sub: StripeObject; itemId: string; priceId: string }> {
+): Promise<{ sub: StripeObject; items: StripeObject[]; itemId: string; priceId: string }> {
   const row = await first<{ subscription_id: string; status: string }>(
     "SELECT subscription_id, status FROM subscriptions WHERE user_id = ? AND provider = 'stripe'",
     [userId],
@@ -220,12 +343,13 @@ async function stripeSubscriptionFor(
     "expand[]": "default_payment_method",
   });
   const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
-  const itemId = items[0]?.["id"];
-  const priceId = (items[0]?.["price"] as StripeObject | undefined)?.["id"];
+  const plan = planItemOf(items);
+  const itemId = plan?.["id"];
+  const priceId = (plan?.["price"] as StripeObject | undefined)?.["id"];
   if (typeof itemId !== "string" || typeof priceId !== "string") {
     throw new BillingError("That subscription cannot be changed.");
   }
-  return { sub, itemId, priceId };
+  return { sub, items, itemId, priceId };
 }
 
 const RANK: Record<PlanId, number> = { free: 0, starter: 1, pro: 2, agency: 3, enterprise: 4 };
@@ -243,6 +367,17 @@ export function changeTiming(
   if (to.plan === from.plan && from.interval === "year" && to.interval === "month") {
     return "renewal";
   }
+  return "now";
+}
+
+/** Fewer packs also wait for the renewal date, like a downgrade. */
+export function targetTiming(
+  from: { plan: PlanId; interval: Interval; addons: Addons },
+  to: Target,
+): "now" | "renewal" {
+  if (changeTiming(from, to) === "renewal") return "renewal";
+  if ((Object.keys(ADDONS) as AddonId[]).some((k) => to.addons[k] < from.addons[k]))
+    return "renewal";
   return "now";
 }
 
@@ -297,34 +432,45 @@ async function currentPlanOf(userId: number): Promise<{ plan: PlanId; interval: 
   return { plan: info.plan, interval: info.interval };
 }
 
-/** Shows exactly what a plan change would charge or credit, before anything happens. */
-export async function previewPlanChange(
+/** The subscription now: plan, interval and packs, read from Stripe. */
+async function currentTarget(userId: number) {
+  const { plan, interval } = await currentPlanOf(userId);
+  const found = await stripeSubscriptionFor(userId);
+  return { from: { plan, interval, addons: addonsOf(found.items) }, ...found };
+}
+
+/** A plan change keeps the packs where the new plan allows them. */
+function planTarget(from: { addons: Addons }, plan: PaidPlan, interval: Interval): Target {
+  return { plan, interval, addons: addonsAllowed(plan) ? { ...from.addons } : { ...NO_ADDONS } };
+}
+
+/** Shows exactly what a change would charge or credit, before anything happens. */
+export async function previewTargetChange(
   userId: number,
-  plan: PaidPlan,
-  interval: Interval,
+  target: Target | ((from: { addons: Addons }) => Target),
 ): Promise<PlanChangePreview> {
-  const when = changeTiming(await currentPlanOf(userId), { plan, interval });
-  const { sub, itemId } = await stripeSubscriptionFor(userId);
-  const price = await priceFor(plan, interval);
+  const { from, sub, items } = await currentTarget(userId);
+  const to = typeof target === "function" ? target(from) : target;
+  const when = targetTiming(from, to);
   const prorationDate = Math.floor(Date.now() / 1000);
-  const amount = interval === "month" ? PLANS[plan].monthlyUsd : PLANS[plan].yearlyUsd;
   const end = periodEndOf(sub);
   const base = {
     when,
-    nextAmountCents: Math.round((amount ?? 0) * 100),
+    nextAmountCents: amountCents(to),
     nextDate: end ? new Date(end * 1000).toISOString() : null,
     prorationDate,
   };
   if (when === "renewal") {
     return { ...base, dueNowCents: 0, card: await cardFor(sub) };
   }
+  const updates = await itemUpdates(items, to);
   let invoice: StripeObject;
   try {
     invoice = await stripe("POST", "/invoices/create_preview", {
       customer: String(sub["customer"]),
       subscription: String(sub["id"]),
       subscription_details: {
-        items: [{ id: itemId, price }],
+        items: updates,
         proration_behavior: "always_invoice",
         proration_date: prorationDate,
       },
@@ -334,7 +480,7 @@ export async function previewPlanChange(
     invoice = await stripe("GET", "/invoices/upcoming", {
       customer: String(sub["customer"]),
       subscription: String(sub["id"]),
-      subscription_items: [{ id: itemId, price }],
+      subscription_items: updates,
       subscription_proration_behavior: "always_invoice",
       subscription_proration_date: prorationDate,
     });
@@ -346,6 +492,14 @@ export async function previewPlanChange(
   return { ...base, dueNowCents, card: await cardFor(sub) };
 }
 
+export async function previewPlanChange(
+  userId: number,
+  plan: PaidPlan,
+  interval: Interval,
+): Promise<PlanChangePreview> {
+  return previewTargetChange(userId, (from) => planTarget(from, plan, interval));
+}
+
 async function releaseSchedule(sub: StripeObject): Promise<void> {
   const schedule = sub["schedule"];
   const id = typeof schedule === "string" ? schedule : (schedule as StripeObject | null)?.["id"];
@@ -353,21 +507,20 @@ async function releaseSchedule(sub: StripeObject): Promise<void> {
 }
 
 /**
- * Changes an existing subscription. Upgrades happen now, using the same
- * proration time as the preview so the charge matches what was shown; if the
- * card fails, nothing changes. Downgrades are scheduled for the renewal date
- * with a Stripe subscription schedule, so the customer keeps the plan they
- * paid for until then.
+ * Changes an existing subscription. Upgrades and new packs happen now, using
+ * the same proration time as the preview so the charge matches what was shown;
+ * if the card fails, nothing changes. Downgrades and fewer packs are scheduled
+ * for the renewal date with a Stripe subscription schedule, so the customer
+ * keeps what they paid for until then.
  */
-export async function changePlan(
+export async function changeToTarget(
   userId: number,
-  plan: PaidPlan,
-  interval: Interval,
+  target: Target | ((from: { addons: Addons }) => Target),
   prorationDate?: number,
 ): Promise<void> {
-  const when = changeTiming(await currentPlanOf(userId), { plan, interval });
-  const { sub, itemId, priceId } = await stripeSubscriptionFor(userId);
-  const newPrice = await priceFor(plan, interval);
+  const { from, sub, items } = await currentTarget(userId);
+  const to = typeof target === "function" ? target(from) : target;
+  const when = targetTiming(from, to);
 
   if (when === "renewal") {
     let scheduleId =
@@ -384,23 +537,42 @@ export async function changePlan(
     const phase = (schedule["current_phase"] ?? {}) as StripeObject;
     const start = Number(phase["start_date"]);
     const end = Number(phase["end_date"] ?? periodEndOf(sub));
+    const current = items.map((i) => ({
+      price: String(((i["price"] ?? {}) as StripeObject)["id"]),
+      quantity: Number(i["quantity"] ?? 1),
+    }));
     await stripe("POST", `/subscription_schedules/${scheduleId}`, {
       end_behavior: "release",
       proration_behavior: "none",
       phases: [
-        { items: [{ price: priceId, quantity: 1 }], start_date: start, end_date: end },
-        { items: [{ price: newPrice, quantity: 1 }], iterations: 1 },
+        { items: current, start_date: start, end_date: end },
+        { items: await phaseItems(to), iterations: 1 },
       ],
-      metadata: { user_id: userId, plan, interval },
+      metadata: { user_id: userId, plan: to.plan, interval: to.interval },
     });
     await exec(
-      `UPDATE subscriptions SET scheduled_plan = ?, scheduled_interval = ?, scheduled_at = ?
+      `UPDATE subscriptions SET scheduled_plan = ?, scheduled_interval = ?, scheduled_at = ?,
+          scheduled_addon_sites = ?, scheduled_addon_keywords = ?
         WHERE user_id = ?`,
-      [plan, interval, Number.isFinite(end) ? new Date(end * 1000) : null, userId],
+      [
+        to.plan,
+        to.interval,
+        Number.isFinite(end) ? new Date(end * 1000) : null,
+        to.addons.sites,
+        to.addons.keywords,
+        userId,
+      ],
     );
     return;
   }
 
+  const samePlan = to.plan === from.plan && to.interval === from.interval;
+  if (samePlan && sub["schedule"]) {
+    // Adding packs would silently cancel a change that is waiting.
+    throw new BillingError(
+      "You have a change waiting for your renewal date. Keep your current plan first, then add packs.",
+    );
+  }
   // An upgrade replaces any downgrade that was waiting.
   await releaseSchedule(sub);
   const now = Math.floor(Date.now() / 1000);
@@ -408,14 +580,23 @@ export async function changePlan(
   const at =
     prorationDate && prorationDate <= now && now - prorationDate < 30 * 60 ? prorationDate : now;
   const updated = await stripe("POST", `/subscriptions/${String(sub["id"])}`, {
-    items: [{ id: itemId, price: newPrice }],
+    items: await itemUpdates(items, to),
     proration_behavior: "always_invoice",
     proration_date: at,
     payment_behavior: "error_if_incomplete",
     cancel_at_period_end: "false",
-    metadata: { user_id: userId, plan, interval },
+    metadata: { user_id: userId, plan: to.plan, interval: to.interval },
   });
   await applySubscription(updated);
+}
+
+export async function changePlan(
+  userId: number,
+  plan: PaidPlan,
+  interval: Interval,
+  prorationDate?: number,
+): Promise<void> {
+  await changeToTarget(userId, (from) => planTarget(from, plan, interval), prorationDate);
 }
 
 /** Cancels a downgrade that is waiting for the renewal date. */
@@ -423,7 +604,8 @@ export async function cancelScheduledChange(userId: number): Promise<void> {
   const { sub } = await stripeSubscriptionFor(userId);
   await releaseSchedule(sub);
   await exec(
-    "UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL WHERE user_id = ?",
+    `UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL,
+        scheduled_addon_sites = NULL, scheduled_addon_keywords = NULL WHERE user_id = ?`,
     [userId],
   );
 }
@@ -451,8 +633,10 @@ export type SubscriptionInfo = {
   status: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
-  /** A downgrade waiting for the renewal date. */
-  scheduled: { plan: PlanId; interval: Interval; at: string | null } | null;
+  /** Add-on packs on the subscription. */
+  addons: Addons;
+  /** A downgrade, or fewer packs, waiting for the renewal date. */
+  scheduled: { plan: PlanId; interval: Interval; at: string | null; addons: Addons } | null;
 };
 
 export async function subscriptionFor(userId: number): Promise<SubscriptionInfo | null> {
@@ -465,9 +649,14 @@ export async function subscriptionFor(userId: number): Promise<SubscriptionInfo 
     scheduled_plan: string | null;
     scheduled_interval: string | null;
     scheduled_at: Date | string | null;
+    addon_sites: number;
+    addon_keywords: number;
+    scheduled_addon_sites: number | null;
+    scheduled_addon_keywords: number | null;
   }>(
     `SELECT plan, billing_interval, status, current_period_end, cancel_at_period_end,
-            scheduled_plan, scheduled_interval, scheduled_at
+            scheduled_plan, scheduled_interval, scheduled_at, addon_sites, addon_keywords,
+            scheduled_addon_sites, scheduled_addon_keywords
        FROM subscriptions WHERE user_id = ?`,
     [userId],
   );
@@ -480,12 +669,17 @@ export async function subscriptionFor(userId: number): Promise<SubscriptionInfo 
       ? new Date(row.current_period_end).toISOString()
       : null,
     cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+    addons: { sites: Number(row.addon_sites ?? 0), keywords: Number(row.addon_keywords ?? 0) },
     scheduled:
       row.scheduled_plan && isPlanId(row.scheduled_plan)
         ? {
             plan: row.scheduled_plan,
             interval: row.scheduled_interval === "year" ? "year" : "month",
             at: row.scheduled_at ? new Date(row.scheduled_at).toISOString() : null,
+            addons: {
+              sites: Number(row.scheduled_addon_sites ?? 0),
+              keywords: Number(row.scheduled_addon_keywords ?? 0),
+            },
           }
         : null,
   };
@@ -507,7 +701,8 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
     return;
   }
   const items = ((sub["items"] as StripeObject | undefined)?.["data"] ?? []) as StripeObject[];
-  const price = (items[0]?.["price"] ?? {}) as StripeObject;
+  const planItem = planItemOf(items);
+  const price = (planItem?.["price"] ?? {}) as StripeObject;
   const fromPrice = planFromLookupKey(price["lookup_key"]);
   const interval: Interval =
     fromPrice?.interval ??
@@ -515,17 +710,19 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
   const plan: PlanId =
     fromPrice?.plan ?? (isPaidPlan(metadata["plan"]) ? metadata["plan"] : "free");
   const status = String(sub["status"] ?? "incomplete");
-  const periodEnd = Number(sub["current_period_end"] ?? items[0]?.["current_period_end"]);
+  const periodEnd = Number(sub["current_period_end"] ?? planItem?.["current_period_end"]);
+  const addons = addonsAllowed(plan) ? addonsOf(items) : { ...NO_ADDONS };
   const end = Number.isFinite(periodEnd) && periodEnd > 0 ? new Date(periodEnd * 1000) : null;
 
   await exec(
     `INSERT INTO subscriptions
-       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end, livemode)
-     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?)
+       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end, livemode, addon_sites, addon_keywords)
+     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE provider = VALUES(provider), subscription_id = VALUES(subscription_id),
        customer_id = VALUES(customer_id), plan = VALUES(plan), billing_interval = VALUES(billing_interval),
        status = VALUES(status), current_period_end = VALUES(current_period_end),
-       cancel_at_period_end = VALUES(cancel_at_period_end), livemode = VALUES(livemode)`,
+       cancel_at_period_end = VALUES(cancel_at_period_end), livemode = VALUES(livemode),
+       addon_sites = VALUES(addon_sites), addon_keywords = VALUES(addon_keywords)`,
     [
       userId,
       String(sub["id"]),
@@ -536,13 +733,17 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
       end,
       sub["cancel_at_period_end"] ? 1 : 0,
       sub["livemode"] ? 1 : 0,
+      addons.sites,
+      addons.keywords,
     ],
   ); // A scheduled downgrade is finished once Stripe has no schedule left, or the
   // subscription is already on the scheduled plan.
   await exec(
-    `UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL
-      WHERE user_id = ? AND (? OR (scheduled_plan = ? AND scheduled_interval = ?))`,
-    [userId, sub["schedule"] ? 0 : 1, plan, interval],
+    `UPDATE subscriptions SET scheduled_plan = NULL, scheduled_interval = NULL, scheduled_at = NULL,
+        scheduled_addon_sites = NULL, scheduled_addon_keywords = NULL
+      WHERE user_id = ? AND (? OR (scheduled_plan = ? AND scheduled_interval = ?
+        AND COALESCE(scheduled_addon_sites, 0) = ? AND COALESCE(scheduled_addon_keywords, 0) = ?))`,
+    [userId, sub["schedule"] ? 0 : 1, plan, interval, addons.sites, addons.keywords],
   );
   await exec("UPDATE users SET plan = ? WHERE id = ?", [
     ACTIVE.has(status) ? plan : "free",

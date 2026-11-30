@@ -40,9 +40,13 @@ export const getSitesState = createServerFn({ method: "GET" }).handler(
     const user = await signedInUser();
     if (!user) return null;
     const { listSites, activeSiteId } = await import("./server/sites.server");
-    const { planFor } = await import("./plans");
-    const [sites, activeId] = await Promise.all([listSites(user.id), activeSiteId(user.id)]);
-    return { sites, activeId, limit: planFor(user.plan).limits.sites };
+    const { siteLimit } = await import("./server/addons.server");
+    const [sites, activeId, limit] = await Promise.all([
+      listSites(user.id),
+      activeSiteId(user.id),
+      siteLimit(user.id, user.plan),
+    ]);
+    return { sites, activeId, limit };
   },
 );
 
