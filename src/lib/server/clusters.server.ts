@@ -293,3 +293,66 @@ export async function checkCluster(
   ]);
   return result;
 }
+
+// ---------- suggestions from the latest crawl ----------
+
+export type SuggestState =
+  | { ready: false; reason: string }
+  | { ready: true; crawledAt: string; suggestions: import("../cluster-suggest").Suggestions };
+
+export async function suggest(user: User): Promise<SuggestState> {
+  const site = await siteFor(user);
+  const row = await first<{ data: string; crawled_at: Date | string }>(
+    "SELECT data, crawled_at FROM site_pages WHERE site_id = ?",
+    [site.id],
+  );
+  if (!row) {
+    return {
+      ready: false,
+      reason: "Run a site audit first. Suggestions are built from the pages the crawl finds.",
+    };
+  }
+  const { suggestClusters } = await import("../cluster-suggest");
+  const pages = JSON.parse(row.data) as import("../cluster-suggest").InventoryPage[];
+  const existing = (await listClusters(user)).map((c) => ({
+    name: c.name,
+    destination: c.destination,
+    posts: c.posts.map((p) => p.url),
+  }));
+  return {
+    ready: true,
+    crawledAt: new Date(row.crawled_at).toISOString(),
+    suggestions: suggestClusters(pages, existing, site.host),
+  };
+}
+
+/** Turns an approved suggestion into a cluster, with the posts and types the user kept. */
+export async function acceptSuggestion(
+  user: User,
+  input: { name: unknown; destination: unknown; posts: unknown },
+): Promise<number> {
+  const site = await siteFor(user);
+  const list = Array.isArray(input.posts) ? (input.posts as Array<Record<string, unknown>>) : [];
+  const posts = list.slice(0, MAX_POSTS + 1).map((p) => ({
+    url: siteAddress(String(p?.["url"] ?? ""), site.host),
+    title: typeof p?.["title"] === "string" ? p["title"].slice(0, 300) : "",
+    type: (POST_TYPES as readonly string[]).includes(p?.["type"] as string)
+      ? (p["type"] as PostType)
+      : guessType(String(p?.["title"] ?? "")),
+  }));
+  if (!posts.length) throw new ClusterError("Keep at least one post in the cluster.");
+  if (posts.length > MAX_POSTS) throw new ClusterError(`A cluster holds up to ${MAX_POSTS} posts.`);
+  const id = await createCluster(user, { name: input.name, destination: input.destination });
+  const seen = new Set<string>();
+  for (const p of posts) {
+    if (seen.has(linkKey(p.url))) continue;
+    seen.add(linkKey(p.url));
+    await exec("INSERT INTO cluster_posts (cluster_id, url, title, type) VALUES (?, ?, ?, ?)", [
+      id,
+      p.url,
+      p.title,
+      p.type,
+    ]);
+  }
+  return id;
+}

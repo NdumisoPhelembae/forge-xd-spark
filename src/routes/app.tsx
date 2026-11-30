@@ -436,6 +436,7 @@ function Dashboard({
             key={clusters.siteUrl ?? "none"}
             state={clusters}
             onUpgrade={() => openTab("billing")}
+            onOpenAudit={() => openTab("audit")}
           />
         )}
         {tab === "audit" && audit && (

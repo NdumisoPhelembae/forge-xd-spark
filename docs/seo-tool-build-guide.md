@@ -226,6 +226,18 @@ Priority:
   brandjacking share across all clusters is flagged above 20%. Links match with or without
   www, a trailing slash, query or #. Code: `src/lib/clusters.ts`,
   `src/lib/server/clusters.server.ts`.
+- Suggested clusters (Ndumiso's idea, 30 November 2026; rule based, no AI): every site audit
+  crawl now keeps its live, indexable pages with titles and the links between them (one list
+  per site, replaced each crawl). "Suggest clusters from my site" finds destination pages by
+  address (/services/, /courses/, /product/, /pricing/ and similar) or a title naming a
+  service, course or programme, never a question or cost style title. Articles are matched to
+  the destination sharing the rarest topic words in title and address (weighted by how rare
+  the word is on the site; words on over a third of a large site are ignored), plus one point
+  when the article already links to it, up to 12 per cluster. Each suggestion shows post
+  types, which posts already link to the destination, posts already in another cluster, and
+  missing types; the user unticks posts, fixes types, renames, then creates it. Also listed:
+  offer pages with no articles, and topics with 3 or more articles but no offer page. AI
+  grouping by meaning can be added on top later. Code: `src/lib/cluster-suggest.ts`.
 
 ### 2.11 GEO (GEO Framework and GEO Playbook)
 

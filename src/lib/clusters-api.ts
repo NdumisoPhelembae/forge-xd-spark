@@ -121,3 +121,21 @@ export const checkClusterFn = createServerFn({ method: "POST" })
       return {};
     }),
   );
+
+export const getClusterSuggestions = createServerFn({ method: "POST" }).handler(
+  async (): Promise<Result<{ state: import("./server/clusters.server").SuggestState }>> =>
+    run(async (user, mod) => ({ state: await mod.suggest(user) })),
+);
+
+export const acceptClusterSuggestion = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({
+    name: obj(d)["name"],
+    destination: obj(d)["destination"],
+    posts: obj(d)["posts"],
+  }))
+  .handler(async ({ data }): Promise<Result> =>
+    run(async (user, mod) => {
+      await mod.acceptSuggestion(user, data);
+      return {};
+    }),
+  );

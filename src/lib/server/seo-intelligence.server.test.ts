@@ -1138,6 +1138,17 @@ describe("site audit", { skip: !hasDb }, () => {
     );
     assert.equal(state.used, 1);
     assert.match(state.latest!.result.speedNote, /not set up/);
+    const inventory = await database.first<{ data: string }>(
+      "SELECT data FROM site_pages WHERE site_id = (SELECT id FROM sites WHERE user_id = ? LIMIT 1)",
+      [userId],
+    );
+    const saved = JSON.parse(inventory!.data) as Array<{ u: string; t: string; l: number[] }>;
+    assert.deepEqual(
+      saved.map((p) => p.u),
+      ["https://www.audit.test/", "https://www.audit.test/a"],
+      "only live pages are kept",
+    );
+    assert.deepEqual(saved[1]!.l, [0], "links are kept as positions, redirects resolved");
 
     await database.exec(
       "UPDATE site_crawls SET created_at = UTC_TIMESTAMP() WHERE site_id = (SELECT id FROM sites WHERE user_id = ? LIMIT 1)",
@@ -1237,5 +1248,66 @@ describe("cluster architecture audit", { skip: !hasDb }, () => {
     [view] = await clusters.listClusters(pro);
     assert.equal(view!.posts[2]!.type, "Brandjacking");
     assert.equal(view!.result, null, "a change clears the old result");
+  });
+
+  it("suggests clusters from the crawl and creates the approved one", async () => {
+    const clusters = await import("./clusters.server");
+    const sites = await import("./sites.server");
+    const userId = await accounts.upsertGoogleUser({
+      sub: unique(),
+      email: `s${unique()}@example.com`,
+      name: "S",
+    });
+    const pro = { id: userId, plan: "pro" as const };
+    const siteId = await sites.addSite(userId, "pro", "s.test");
+    assert.equal((await clusters.suggest(pro)).ready, false, "no crawl yet");
+    const page = (path: string, t: string, l: number[] = []) => ({
+      u: `https://s.test${path}`,
+      t,
+      l,
+    });
+    await database.exec(
+      "INSERT INTO site_pages (site_id, data, crawled_at) VALUES (?, ?, UTC_TIMESTAMP())",
+      [
+        siteId,
+        JSON.stringify([
+          page("/", "Home"),
+          page("/services/plumbing/", "Plumbing services"),
+          page("/plumbing-cost/", "How much does it cost to hire a plumber?", [1]),
+          page("/plumbing-vs-diy/", "Plumber vs DIY plumbing repairs", [1]),
+        ]),
+      ],
+    );
+    const s = await clusters.suggest(pro);
+    assert.ok(s.ready);
+    const [first] = s.suggestions.clusters;
+    assert.equal(first?.destination, "https://s.test/services/plumbing/");
+    assert.deepEqual(
+      first?.posts.map((p) => p.type),
+      ["Cost", "Comparison"],
+    );
+    await assert.rejects(
+      clusters.acceptSuggestion(pro, {
+        name: "Plumbing",
+        destination: first!.destination,
+        posts: [{ url: "https://x.test/a" }],
+      }),
+      /not part of s\.test/,
+    );
+    await clusters.acceptSuggestion(pro, {
+      name: "Plumbing",
+      destination: first!.destination,
+      posts: first!.posts.map((p) => ({
+        ...p,
+        type: p.type === "Comparison" ? "Question" : p.type,
+      })),
+    });
+    const [view] = await clusters.listClusters(pro);
+    assert.deepEqual(
+      view!.posts.map((p) => p.type),
+      ["Cost", "Question"],
+    );
+    const again = await clusters.suggest(pro);
+    assert.ok(again.ready && again.suggestions.clusters[0]?.existing === "Plumbing");
   });
 });

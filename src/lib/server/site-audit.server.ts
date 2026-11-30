@@ -200,6 +200,7 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
   );
 
   const pages = new Map<string, CrawledPage>();
+  const outlinks = new Map<string, string[]>();
   const queue: string[] = [];
   const record = (url: string, depth: number): CrawledPage => {
     let p = pages.get(url);
@@ -264,6 +265,10 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
         page.meta = parsed.meta;
         page.noindex = parsed.noindex;
         if (parsed.canonical) page.canonical = parsed.canonical;
+        outlinks.set(
+          url,
+          parsed.links.filter((l) => sameSite(l, host)),
+        );
         for (const link of parsed.links) {
           if (!sameSite(link, host) || !crawlable(link) || link === url) continue;
           // Query string addresses are only checked when the sitemap lists them.
@@ -281,6 +286,7 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
   const limitReached = stoppedEarly && queue.length > 0;
 
   await exec("UPDATE site_crawls SET pages_done = ? WHERE id = ?", [crawled.length, crawlId]);
+  await saveInventory(Number(site.id), crawled, outlinks);
 
   const speed = await speedFor(userId, Number(site.id), homeUrl, crawled, deps);
   const { latestCannibalisation } = await import("./cannibal.server");
@@ -301,6 +307,41 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
   await exec(
     "UPDATE site_crawls SET status = 'done', result = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
     [JSON.stringify(result), crawlId],
+  );
+}
+
+// ---------- page inventory, for cluster suggestions ----------
+
+/**
+ * Keeps the live, indexable pages from the latest crawl with their titles and
+ * the links between them (as positions in the list, to keep it small).
+ */
+async function saveInventory(
+  siteId: number,
+  crawled: CrawledPage[],
+  outlinks: Map<string, string[]>,
+): Promise<void> {
+  const live = crawled.filter((p) => p.html && p.status >= 200 && p.status < 300 && !p.noindex);
+  const index = new Map(live.map((p, i) => [p.url, i]));
+  const redirectTo = new Map(
+    crawled.filter((p) => p.redirectTo).map((p) => [p.url, p.redirectTo!]),
+  );
+  const resolve = (u: string) => index.get(u) ?? index.get(redirectTo.get(u) ?? "");
+  const data = live.map((p) => ({
+    u: p.url,
+    t: (p.title ?? "").slice(0, 200),
+    l: [
+      ...new Set(
+        (outlinks.get(p.url) ?? [])
+          .map(resolve)
+          .filter((i): i is number => i !== undefined && live[i]!.url !== p.url),
+      ),
+    ],
+  }));
+  await exec(
+    `INSERT INTO site_pages (site_id, data, crawled_at) VALUES (?, ?, UTC_TIMESTAMP())
+      ON DUPLICATE KEY UPDATE data = VALUES(data), crawled_at = VALUES(crawled_at)`,
+    [siteId, JSON.stringify(data)],
   );
 }
 

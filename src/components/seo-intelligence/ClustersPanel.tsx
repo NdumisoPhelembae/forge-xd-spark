@@ -21,6 +21,7 @@ import {
   type ClustersState,
 } from "../../lib/clusters-api";
 import type { ClusterView } from "../../lib/server/clusters.server";
+import { ClusterSuggestions } from "./ClusterSuggestions";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -402,9 +403,11 @@ function ClusterCard({
 export function ClustersPanel({
   state,
   onUpgrade,
+  onOpenAudit,
 }: {
   state: ClustersState;
   onUpgrade: () => void;
+  onOpenAudit: () => void;
 }) {
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -488,6 +491,7 @@ export function ClustersPanel({
           {error}
         </p>
       )}
+      <ClusterSuggestions act={act} busyKey={busyKey} onOpenAudit={onOpenAudit} />
       <div className="mt-8 space-y-6">
         {state.clusters.map((c) => (
           <ClusterCard key={c.id} cluster={c} busyKey={busyKey} act={act} />
