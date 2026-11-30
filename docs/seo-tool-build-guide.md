@@ -355,6 +355,45 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   first third, question or answer headings (40% or more), closing section naming the brand
   (GEO Playbook, Step 4). The server fetches and meters; the browser analyses. A page that
   cannot be loaded does not use a check. Code: `src/lib/geo-check.ts`.
+- Automated and merged (Ndumiso, 1 December 2026: "Citation Readiness is like the unautomated
+  version of the GEO page checker... we should automate it"). One GEO tab: Citation Readiness on
+  top, the GEO page check below it ("See what to fix" on any assessed page fills it in; #citation
+  opens the same tab). What changed:
+  - Two access checks come first in both tools, because nothing else matters if assistants cannot
+    read the site: AI crawlers allowed (robots.txt read per crawler, RFC 9309 groups: search
+    crawlers Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot, PerplexityBot and user crawlers
+    ChatGPT-User, Claude-User are scored; training crawlers GPTBot, ClaudeBot, Google-Extended are
+    reported but never scored, since blocking them is a business choice; a robots.txt that answers
+    with a server error is flagged; a request identifying as OAI-SearchBot, Claude-SearchBot or
+    PerplexityBot that the server refuses while a normal request works is flagged as bot protection
+    or a firewall; cached an hour per site; `src/lib/ai-access.ts`,
+    `src/lib/server/ai-access.server.ts`), and Readable without JavaScript (words of text in the
+    page's HTML: 250+ Strong, 80+ Developing, below that Weak, with an app shell or many scripts
+    named as the likely cause, because ChatGPT, Claude and Perplexity do not run JavaScript). A
+    Weak access check replaces the diagnosis with "fix access first". They are not scored as
+    components, so the framework's nine stay intact.
+  - The page check adds "Updated date and named author" to Level 1 (a date within 18 months and an
+    author from schema, meta or rel=author for Strong).
+  - Pages are picked automatically: the homepage plus the top 5 pages by clicks from Search Console
+    (last 90 settled days), or the most linked pages from the latest site audit, leaving out
+    accounts, carts, search, legal and contact pages, files and addresses with a query. The user
+    can still choose pages. Every page runs through the full GEO page check and its score is shown.
+  - Measured instead of asked: Brand Parsability (homepage heading and opening: says who it is for,
+    no vague words such as innovative, solutions, cutting edge, unlock, transform; under 12 words
+    is Weak), and Platform presence (profile links in the schema sameAs and on the homepage, share
+    buttons ignored; LinkedIn, YouTube, Reddit, X, Facebook, Instagram, TikTok). The user only
+    marks which found profiles are active, since activity cannot be crawled. Still asked: other
+    platforms' descriptions (optional), pillars and cadence, proprietary proof, external
+    corroboration, community. Every component shows where its rating came from (measured, both,
+    or your answers) and the result says how many of the nine were measured.
+  - Proof next to the score: visits from AI assistants over the last 28 days against the 28
+    before, from Google Analytics. Until Analytics opens to the account (Google's review of
+    analytics.readonly, then GA4_PUBLIC=1) the card says it is coming; once open and connected it
+    fills itself in, with no further build.
+  - Connector: citation_readiness returns the latest assessment, access checks, components with
+    their source, page scores and AI assistant visits.
+  - Not done yet: the two rule tweaks from the review (question headings rewarding past 40%, and
+    years and prices counting as specific figures).
 - How the Citation Readiness Assessment applies this (built in Phase 5, Citation Readiness
   tab, Pro and above, per site): step 1 reads the homepage and 1 to 5 articles from the same
   site (10 runs per site a day); step 2 asks seven questions. Questionnaire options use the

@@ -387,8 +387,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
-  { id: "geo", label: "GEO page check" },
-  { id: "citation", label: "Citation Readiness" },
+  { id: "geo", label: "GEO" },
   { id: "gaps", label: "Gaps and calendar" },
   { id: "audit", label: "Site audit" },
   { id: "clusters", label: "Clusters" },
@@ -447,6 +446,7 @@ function Dashboard({
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
+    if (hash === "citation") return "geo";
     return hash === "geo" ||
       hash === "ctr" ||
       hash === "cannibal" ||
@@ -467,6 +467,7 @@ function Dashboard({
     else if (analyticsNotice) window.history.replaceState(null, "", "/app#analytics");
     else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
   }, [billingNotice, appError, connectedNotice, analyticsNotice]);
+  const [pageToCheck, setPageToCheck] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(
@@ -593,18 +594,33 @@ function Dashboard({
               onUpgrade={() => openTab("billing")}
             />
           )}
-          {tab === "citation" && citation && (
+          {(tab === "geo" || tab === "citation") && citation && (
             <CitationPanel
               key={citation.siteUrl ?? "none"}
               state={citation}
               onUpgrade={() => openTab("billing")}
+              onCheckPage={
+                geo
+                  ? (url) => {
+                      setPageToCheck(url);
+                      setTimeout(
+                        () =>
+                          document
+                            .getElementById("geo-page-check")
+                            ?.scrollIntoView({ behavior: "smooth" }),
+                        50,
+                      );
+                    }
+                  : null
+              }
             />
           )}
-          {tab === "geo" && geo && (
+          {(tab === "geo" || tab === "citation") && geo && (
             <GeoCheckPanel
               latest={geo.latest}
               usage={geo.usage}
               onUpgrade={() => openTab("billing")}
+              pageToCheck={pageToCheck}
             />
           )}
           {tab === "ctr" && ctr && (

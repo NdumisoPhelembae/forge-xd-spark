@@ -1,6 +1,9 @@
-// Citation Readiness Assessment: fetching pages and storing results, per site.
-// Pages are read in the browser (src/lib/citation.ts); the server fetches
-// them, works out the score again from the cleaned scan and stores it.
+// Citation Readiness Assessment: picking and fetching pages, and storing
+// results, per site. The server picks the homepage and the site's top pages by
+// clicks (Search Console, or the latest site audit), reads robots.txt and the
+// firewall answers for AI crawlers, and fetches the pages; the browser reads
+// them (src/lib/citation.ts); the server scores the cleaned scan again and
+// stores it.
 import { exec, first, rows } from "./db.server";
 import { fetchPublicPage, validateTarget } from "../page-fetch.server";
 import {
@@ -19,6 +22,76 @@ export class CitationError extends Error {}
 
 export const MAX_ARTICLES = 5;
 export const RUNS_PER_DAY = 10;
+
+/** Addresses that are not content: accounts, carts, search and the like. */
+const NOT_CONTENT =
+  /\/(cart|checkout|basket|my-account|account|login|log-in|sign-in|signin|register|wp-admin|wp-login|feed|tag|author|search|privacy|terms|cookie|contact|thank-you|thanks)(\/|$)/i;
+
+/** How the pages for an assessment were chosen. */
+export type PagePick = "search_console" | "site_audit" | "chosen";
+
+/**
+ * The site's top content pages: by clicks from Search Console when connected,
+ * otherwise by internal links from the latest site audit.
+ */
+export async function topPages(
+  userId: number,
+  site: { id: number; url: string },
+  limit = MAX_ARTICLES,
+): Promise<{ urls: string[]; pick: PagePick } | null> {
+  const home = new URL(`https://${site.url.replace(/^https?:\/\//, "").split("/")[0]}/`);
+  const usable = (raw: string) => {
+    try {
+      const u = new URL(raw);
+      return (
+        hostOf(u) === hostOf(home) &&
+        u.pathname.replace(/\/+$/, "") !== "" &&
+        !u.search &&
+        !NOT_CONTENT.test(u.pathname) &&
+        !/\.(pdf|jpe?g|png|gif|webp|xml|zip)$/i.test(u.pathname)
+      );
+    } catch {
+      return false;
+    }
+  };
+  const gsc = await import("./search-console.server");
+  const live = await gsc.liveSite(userId, site.id);
+  if (live?.gsc_property && (await gsc.isConnected(userId))) {
+    try {
+      const data = await gsc.gsc(
+        userId,
+        `/sites/${encodeURIComponent(live.gsc_property)}/searchAnalytics/query`,
+        { ...gsc.reportWindow(), type: "web", dimensions: ["page"], rowLimit: 60 },
+      );
+      const urls = ((data["rows"] ?? []) as Array<{ keys?: string[]; clicks?: number }>)
+        .sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0))
+        .map((r) => String(r.keys?.[0] ?? ""))
+        .filter(usable);
+      if (urls.length) return { urls: [...new Set(urls)].slice(0, limit), pick: "search_console" };
+    } catch {
+      // Fall back to the site audit.
+    }
+  }
+  const stored = await first<{ data: string }>("SELECT data FROM site_pages WHERE site_id = ?", [
+    site.id,
+  ]);
+  if (stored) {
+    try {
+      const pages = JSON.parse(stored.data) as Array<{ u: string; l?: number[] }>;
+      const inbound = new Map<number, number>();
+      for (const p of pages) for (const i of p.l ?? []) inbound.set(i, (inbound.get(i) ?? 0) + 1);
+      const urls = pages
+        .map((p, i) => ({ url: p.u, links: inbound.get(i) ?? 0 }))
+        .filter((p) => usable(p.url))
+        .sort((a, b) => b.links - a.links)
+        .map((p) => p.url);
+      if (urls.length) return { urls: urls.slice(0, limit), pick: "site_audit" };
+    } catch {
+      // Nothing usable.
+    }
+  }
+  return null;
+}
 
 export type CitationPage =
   | { url: string; kind: "home" | "article"; ok: true; html: string }
@@ -89,11 +162,23 @@ export function pagesToRead(
 export async function startCitation(
   user: { id: number; plan: PlanId },
   articles: string[],
-): Promise<{ id: number; pages: CitationPage[] }> {
+): Promise<{ id: number; pages: CitationPage[]; pick: PagePick }> {
   if (!citationAvailable(user.plan))
     throw new CitationError("The Citation Readiness score is not included in your plan.");
   const site = await siteFor(user.id);
-  const targets = pagesToRead(site.url, articles);
+  // No addresses given: pick the site's top pages automatically.
+  let pick: PagePick = "chosen";
+  let chosen = articles.filter((a) => a.trim());
+  if (!chosen.length) {
+    const top = await topPages(user.id, site);
+    if (!top)
+      throw new CitationError(
+        "Connect Search Console or run a site audit so we can pick your top pages, or choose the pages yourself.",
+      );
+    chosen = top.urls;
+    pick = top.pick;
+  }
+  const targets = pagesToRead(site.url, chosen);
   const today = await first<{ n: number }>(
     "SELECT COUNT(*) AS n FROM citation_assessments WHERE site_id = ? AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY",
     [site.id],
@@ -137,7 +222,7 @@ export async function startCitation(
     user.id,
     site.id,
   ]);
-  return { id: Number(inserted.insertId), pages };
+  return { id: Number(inserted.insertId), pages, pick };
 }
 
 /** Scores the browser's scan with the answers and stores the result. */
@@ -156,7 +241,10 @@ export async function saveCitation(
   if (!pages.some((p) => p.kind === "home"))
     throw new CitationError("The homepage scan is missing.");
   const answers = cleanAnswers(input.answers);
-  const result = scoreCitation(pages, cleanHome(input.home), answers);
+  const home = pages.find((p) => p.kind === "home")!;
+  const { accessFor } = await import("./ai-access.server");
+  const access = await accessFor(new URL(home.url).origin).catch(() => null);
+  const result = scoreCitation(pages, cleanHome(input.home), answers, access);
   await exec(
     "UPDATE citation_assessments SET answers = ?, result = ? WHERE id = ? AND user_id = ?",
     [JSON.stringify(answers), JSON.stringify(result), id, user.id],

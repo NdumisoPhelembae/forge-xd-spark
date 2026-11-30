@@ -63,7 +63,8 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
       {result.groups.map((group) => (
         <section key={group.id} className="mt-10">
           <h4 className="text-xs font-bold uppercase text-brand-orange">
-            {group.id === "level1" ? "Level 1" : "Level 2"} · {group.label}
+            {group.id === "access" ? "First" : group.id === "level1" ? "Level 1" : "Level 2"} ·{" "}
+            {group.label}
           </h4>
           <ul className="mt-4 divide-y divide-foreground/10 border border-foreground/15">
             {group.checks.map((check) => (
@@ -117,10 +118,13 @@ export function GeoCheckPanel({
   latest,
   usage,
   onUpgrade,
+  pageToCheck = null,
 }: {
   latest: StoredGeoCheck | null;
   usage: GeoUsage;
   onUpgrade: () => void;
+  /** A page picked from Citation Readiness, filled in ready to check. */
+  pageToCheck?: string | null;
 }) {
   const router = useRouter();
   const id = useId();
@@ -149,7 +153,7 @@ export function GeoCheckPanel({
         return;
       }
       const doc = new DOMParser().parseFromString(started.html, "text/html");
-      const result = analyseGeo(doc, started.url, started.homeDescription);
+      const result = analyseGeo(doc, started.url, started.homeDescription, started.access);
       setFresh({ id: started.id, createdAt: new Date().toISOString(), result });
       await saveGeo({ data: { id: started.id, result } });
       if (started.usage.limit !== null && started.usage.used >= started.usage.limit) {
@@ -164,7 +168,10 @@ export function GeoCheckPanel({
   }
 
   return (
-    <section id="geo" className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
+    <section
+      id="geo-page-check"
+      className="mt-10 scroll-mt-6 border border-foreground/15 bg-card p-6 md:p-10"
+    >
       <p className="text-xs font-bold uppercase text-brand-orange">GEO page check</p>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Is this page ready to be cited by AI search?
@@ -204,6 +211,8 @@ export function GeoCheckPanel({
               inputMode="url"
               required
               placeholder="https://yourwebsite.com/your-page"
+              defaultValue={pageToCheck ?? undefined}
+              key={pageToCheck ?? "empty"}
               className="w-full border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-brand-orange"
             />
             <button

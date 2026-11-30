@@ -186,7 +186,7 @@ type RawResponse = {
   body?: Buffer;
 };
 
-function requestOnce(url: URL, headersOnly = false): Promise<RawResponse> {
+function requestOnce(url: URL, headersOnly = false, userAgent = USER_AGENT): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const client = url.protocol === "https:" ? https : http;
     const req = client.request(
@@ -196,7 +196,7 @@ function requestOnce(url: URL, headersOnly = false): Promise<RawResponse> {
         lookup: safeLookup,
         timeout: TIMEOUT_MS,
         headers: {
-          "user-agent": USER_AGENT,
+          "user-agent": userAgent,
           accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
           "accept-language": "en",
         },
@@ -384,5 +384,44 @@ export async function fetchOnce(raw: string): Promise<CrawlResponse> {
     if (code === "ECONNREFUSED") return { ok: false, error: "connection refused" };
     if (code === "ECONNRESET") return { ok: false, error: "connection reset" };
     return { ok: false, error: "could not be loaded" };
+  }
+}
+
+/**
+ * A site's robots.txt. "missing" for a 4xx (no rules), "error" for a 5xx or no
+ * answer (Google then pauses crawling).
+ */
+export async function fetchRobotsTxt(
+  origin: string,
+): Promise<{ status: "found" | "missing" | "error"; text: string | null }> {
+  try {
+    let url = validateTarget(`${origin.replace(/\/+$/, "")}/robots.txt`);
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const res = await requestOnce(url);
+      if (res.location) {
+        url = validateTarget(new URL(res.location, url).href);
+        continue;
+      }
+      if (res.status >= 200 && res.status < 300)
+        return {
+          status: "found",
+          text: decode(res.body ?? Buffer.alloc(0), res.contentType).slice(0, 500_000),
+        };
+      if (res.status >= 400 && res.status < 500) return { status: "missing", text: null };
+      return { status: "error", text: null };
+    }
+    return { status: "missing", text: null };
+  } catch {
+    return { status: "error", text: null };
+  }
+}
+
+/** The status a page answers with for a given user agent, following no redirects. */
+export async function statusAs(raw: string, userAgent: string): Promise<number | null> {
+  try {
+    const res = await requestOnce(validateTarget(raw), true, userAgent);
+    return res.status;
+  } catch {
+    return null;
   }
 }

@@ -1,9 +1,22 @@
 // Citation Readiness Assessment (ForgeXD GEO Framework, section 6). Nine
-// components across three levels, each Weak, Developing or Strong. Pages are
-// read in the browser; the questionnaire covers what cannot be crawled. The
-// score is always worked out here, on the server too, so it cannot be edited.
+// components across three levels, each Weak, Developing or Strong, measured
+// from the site wherever possible: the homepage and the top pages are run
+// through the GEO page check, brand parsability is read from the homepage and
+// platform presence from the profile links on it. A short questionnaire covers
+// only what cannot be crawled. Two access checks come first, because nothing
+// else matters if AI assistants cannot read the site. The score is always
+// worked out here, on the server too, so it cannot be edited.
 // Rules: docs/seo-tool-build-guide.md, section 2.11.
-import { analyseGeo, descriptionOf, meta, overlap, ratingFor, type Rating } from "./geo-check";
+import {
+  analyseGeo,
+  descriptionOf,
+  meta,
+  overlap,
+  ratingFor,
+  type GeoCheckItem,
+  type Rating,
+} from "./geo-check";
+import { crawlerAccess, type AccessInput } from "./ai-access";
 
 export type LevelId = "level1" | "level2" | "level3";
 
@@ -19,10 +32,14 @@ export type ComponentId =
   | "community";
 
 export const PLATFORMS = [
-  { id: "linkedin", label: "LinkedIn" },
-  { id: "youtube", label: "YouTube" },
-  { id: "reddit", label: "Reddit" },
-  { id: "industry", label: "Industry directories and publications" },
+  { id: "linkedin", label: "LinkedIn", hosts: ["linkedin.com"] },
+  { id: "youtube", label: "YouTube", hosts: ["youtube.com", "youtu.be"] },
+  { id: "reddit", label: "Reddit", hosts: ["reddit.com"] },
+  { id: "x", label: "X (Twitter)", hosts: ["x.com", "twitter.com"] },
+  { id: "facebook", label: "Facebook", hosts: ["facebook.com", "fb.com"] },
+  { id: "instagram", label: "Instagram", hosts: ["instagram.com"] },
+  { id: "tiktok", label: "TikTok", hosts: ["tiktok.com"] },
+  { id: "industry", label: "Industry directories and publications", hosts: [] },
 ] as const;
 export type PlatformId = (typeof PLATFORMS)[number]["id"];
 export type PlatformLevel = "none" | "listed" | "active";
@@ -47,14 +64,23 @@ export type PageScan = {
   title: string;
   claims: Rating;
   structure: Rating[]; // answer first, summary list, question headings, closing anchor
+  /** Whether the text is in the HTML, for assistants that do not run JavaScript. */
+  readable: Rating;
+  /** The GEO page check score for this page. */
+  score: number;
 };
 
-/** What the homepage says about the brand, for parsability and consistency. */
+/** What the homepage says about the brand, for parsability, consistency and platforms. */
 export type HomeScan = {
   h1: string;
   opening: string;
   descriptions: Array<{ source: string; text: string }>;
+  /** Profiles the site links to or lists in its schema. */
+  profiles: Array<{ platform: PlatformId; url: string }>;
 };
+
+/** Where a component's rating came from: the site itself, the user's answers, or both. */
+export type Source = "measured" | "answers" | "both";
 
 export type ComponentResult = {
   id: ComponentId;
@@ -64,6 +90,7 @@ export type ComponentResult = {
   found: string;
   action: string | null;
   evidence?: string[];
+  source?: Source;
 };
 
 export type CitationResult = {
@@ -72,7 +99,11 @@ export type CitationResult = {
   levels: Array<{ id: LevelId; label: string; rating: Rating; components: ComponentResult[] }>;
   diagnosis: string;
   priorities: ComponentId[];
-  pages: Array<{ url: string; kind: "home" | "article"; title: string }>;
+  pages: Array<{ url: string; kind: "home" | "article"; title: string; score?: number }>;
+  /** Checked before the nine components: can AI assistants read the site at all? */
+  gates?: { crawlers: GeoCheckItem | null; javascript: GeoCheckItem };
+  /** How many of the nine components were measured from the site. */
+  measured?: number;
 };
 
 export const LEVELS: Array<{ id: LevelId; label: string }> = [
@@ -215,6 +246,44 @@ function schemaDescriptions(doc: Document): string[] {
   return out;
 }
 
+/** Profile links in the schema (sameAs) and anywhere on the homepage. */
+export function profileLinks(doc: Document): HomeScan["profiles"] {
+  const urls: string[] = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(visit);
+    const o = node as Record<string, unknown>;
+    for (const v of ([] as unknown[]).concat(o["sameAs"] ?? []))
+      if (typeof v === "string") urls.push(v);
+    if (o["@graph"]) visit(o["@graph"]);
+  };
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try {
+      visit(JSON.parse(s.textContent ?? ""));
+    } catch {
+      /* ignore broken schema */
+    }
+  });
+  doc.querySelectorAll("a[href]").forEach((a) => urls.push(a.getAttribute("href") ?? ""));
+  const out: HomeScan["profiles"] = [];
+  for (const raw of urls) {
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      continue;
+    }
+    // Share buttons are not profiles.
+    if (/share|sharer|intent\/|\/dialog\//i.test(u.pathname + u.search)) continue;
+    if (u.pathname.replace(/\/+$/, "") === "") continue;
+    const host = u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, "");
+    const p = PLATFORMS.find((x) => x.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
+    if (p && !out.some((o) => o.platform === p.id))
+      out.push({ platform: p.id, url: u.href.slice(0, 300) });
+  }
+  return out;
+}
+
 export function scanHome(doc: Document): HomeScan {
   const h1 = (doc.querySelector("h1")?.textContent ?? "").replace(/\s+/g, " ").trim();
   const body = doc.body?.cloneNode(true) as HTMLElement | undefined;
@@ -232,19 +301,27 @@ export function scanHome(doc: Document): HomeScan {
   add("Homepage meta description", descriptionOf(doc));
   add("Homepage social sharing description", meta(doc, "og:description") || null);
   schemaDescriptions(doc).forEach((d) => add("Homepage schema description", d));
-  return { h1: clip(h1, 200), opening: clip(opening, 500), descriptions: descriptions.slice(0, 4) };
+  return {
+    h1: clip(h1, 200),
+    opening: clip(opening, 500),
+    descriptions: descriptions.slice(0, 4),
+    profiles: profileLinks(doc),
+  };
 }
 
 export function scanPage(doc: Document, url: string, kind: "home" | "article"): PageScan {
   const geo = analyseGeo(doc, url);
   const level1 = geo.groups.find((g) => g.id === "level1")?.checks ?? [];
   const level2 = geo.groups.find((g) => g.id === "level2")?.checks ?? [];
+  const reach = geo.groups.find((g) => g.id === "access")?.checks ?? [];
   return {
     url,
     kind,
     title: clip(geo.title, 200),
     claims: level1.find((c) => c.id === "specific-claims")?.rating ?? "weak",
     structure: level2.map((c) => c.rating),
+    readable: reach.find((c) => c.id === "no-javascript")?.rating ?? "strong",
+    score: geo.score,
   };
 }
 
@@ -260,7 +337,16 @@ export function emptyAnswers(): CitationAnswers {
     pillars: [],
     cadence: null,
     proof: null,
-    platforms: { linkedin: "none", youtube: "none", reddit: "none", industry: "none" },
+    platforms: {
+      linkedin: "none",
+      youtube: "none",
+      reddit: "none",
+      x: "none",
+      facebook: "none",
+      instagram: "none",
+      tiktok: "none",
+      industry: "none",
+    },
     corroboration: null,
     community: null,
   };
@@ -307,6 +393,9 @@ export function cleanPages(input: unknown): PageScan[] {
       title: str(raw["title"], 200),
       claims: raw["claims"],
       structure,
+      readable: isRating(raw["readable"]) ? raw["readable"] : "strong",
+      score:
+        typeof raw["score"] === "number" ? Math.max(0, Math.min(100, Math.round(raw["score"]))) : 0,
     });
   }
   return pages;
@@ -320,7 +409,13 @@ export function cleanHome(input: unknown): HomeScan {
         .filter((d) => d.text)
         .slice(0, 4)
     : [];
-  return { h1: str(h["h1"], 200), opening: str(h["opening"], 500), descriptions };
+  const profiles = Array.isArray(h["profiles"])
+    ? (h["profiles"] as Array<Record<string, unknown>>)
+        .filter((p) => PLATFORMS.some((x) => x.id === p?.["platform"]))
+        .map((p) => ({ platform: p["platform"] as PlatformId, url: str(p["url"], 300) }))
+        .slice(0, PLATFORMS.length)
+    : [];
+  return { h1: str(h["h1"], 200), opening: str(h["opening"], 500), descriptions, profiles };
 }
 
 function fromAnswer(id: ComponentId, answer: Rating | null): ComponentResult {
@@ -333,6 +428,7 @@ function fromAnswer(id: ComponentId, answer: Rating | null): ComponentResult {
       rating: "weak",
       found: "Not answered yet, so counted as Weak.",
       action: ACTIONS[id],
+      source: "answers",
     };
   }
   return {
@@ -342,6 +438,7 @@ function fromAnswer(id: ComponentId, answer: Rating | null): ComponentResult {
     rating: answer,
     found: `You rated this: ${d[answer]}.`,
     action: answer === "strong" ? null : ACTIONS[id],
+    source: "answers",
   };
 }
 
@@ -350,6 +447,7 @@ function component(
   rating: Rating,
   found: string,
   evidence?: string[],
+  source: Source = "measured",
 ): ComponentResult {
   const d = DESCRIPTORS[id];
   return {
@@ -360,7 +458,57 @@ function component(
     found,
     action: rating === "strong" ? null : ACTIONS[id],
     ...(evidence?.length ? { evidence } : {}),
+    source,
   };
+}
+
+const JARGON =
+  /\b(innovative|innovation|solutions?|synerg\w*|empower\w*|next[ -]?gen\w*|cutting[ -]edge|world[ -]class|best[ -]in[ -]class|leverag\w*|unlock\w*|transform\w*|seamless\w*|holistic|disrupt\w*|ecosystems?|paradigm|elevat\w*|reimagin\w*|bespoke)\b/gi;
+const AUDIENCE =
+  /\b(for|helps?|helping|built for|made for|designed for|serving|we work with)\s+([a-z]+)/i;
+
+/**
+ * Brand Parsability, read from the homepage: does the opening say plainly what
+ * the brand does and who it is for, in the customer's words?
+ */
+export function parsability(home: HomeScan): ComponentResult {
+  const opening = [home.h1, home.opening].filter(Boolean).join(". ");
+  const first = opening
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, 3)
+    .join(" ");
+  const jargon = [...new Set((first.match(JARGON) ?? []).map((j) => j.toLowerCase()))];
+  const audience = AUDIENCE.exec(first);
+  const what = home.descriptions[0]?.text ?? "";
+  const evidence = [
+    home.h1 && `Main heading: ${home.h1}`,
+    home.opening && `Opening text: ${clip(home.opening, 240)}`,
+  ].filter((x): x is string => Boolean(x));
+  if (first.split(/\s+/).filter(Boolean).length < 12)
+    return component(
+      "parsability",
+      "weak",
+      "The homepage has almost no text that says what the brand does. AI tools read the opening first.",
+      evidence,
+    );
+  const plain = audience && jargon.length === 0 && (!what || overlap(first, what) > 0);
+  if (plain)
+    return component(
+      "parsability",
+      "strong",
+      `The homepage opening says what you do and who it is for ("${audience![0]}…"), without vague language.`,
+      evidence,
+    );
+  const notes = [
+    !audience && "It does not say who the brand is for.",
+    jargon.length && `It uses vague words AI tools cannot pin down: ${jargon.join(", ")}.`,
+  ].filter(Boolean);
+  return component(
+    "parsability",
+    "developing",
+    `The opening is mostly clear. ${notes.join(" ")}`,
+    evidence,
+  );
 }
 
 /** Description Consistency: every description compared with the core one. */
@@ -421,17 +569,68 @@ function pillarRating(a: CitationAnswers): ComponentResult {
   return component("pillars", "developing", `${list} ${notes.join(" ")}`);
 }
 
-function platformRating(a: CitationAnswers): ComponentResult {
-  const active = PLATFORMS.filter((p) => a.platforms[p.id] === "active");
-  const listed = PLATFORMS.filter((p) => a.platforms[p.id] === "listed");
-  const found = `Active on ${active.length ? active.map((p) => p.label).join(", ") : "no platforms"}${
-    listed.length
-      ? `; a profile with little activity on ${listed.map((p) => p.label).join(", ")}`
-      : ""
-  }.`;
+/**
+ * Platform Authority: presence is read from the profile links on the site; the
+ * user confirms which ones are active, since activity cannot be crawled.
+ */
+function platformRating(home: HomeScan, a: CitationAnswers): ComponentResult {
+  const found = PLATFORMS.filter((p) => home.profiles.some((x) => x.platform === p.id));
+  const present = PLATFORMS.filter(
+    (p) => found.includes(p) || a.platforms[p.id] === "listed" || a.platforms[p.id] === "active",
+  );
+  const active = present.filter((p) => a.platforms[p.id] === "active");
+  const text = `${
+    found.length
+      ? `Your site links to ${found.map((p) => p.label).join(", ")}.`
+      : "Your site does not link to any profiles on priority platforms."
+  } ${active.length ? `You post regularly on ${active.map((p) => p.label).join(", ")}.` : "None marked as active yet."}`;
   const rating: Rating =
-    active.length >= 3 ? "strong" : active.length + listed.length >= 1 ? "developing" : "weak";
-  return component("platforms", rating, found);
+    active.length >= 3 ? "strong" : present.length >= 1 ? "developing" : "weak";
+  const evidence = found.length
+    ? []
+    : [
+        "Link your profiles from the homepage footer and list them as sameAs in your Organization schema, so AI tools connect them to you.",
+      ];
+  return component(
+    "platforms",
+    rating,
+    text,
+    evidence,
+    found.length && active.length ? "both" : found.length ? "measured" : "answers",
+  );
+}
+
+/** Can the assistants' crawlers read the pages' text without running JavaScript? */
+function javascriptGate(pages: PageScan[]): GeoCheckItem {
+  const weak = pages.filter((p) => p.readable === "weak");
+  const thin = pages.filter((p) => p.readable === "developing");
+  const base = { id: "no-javascript", label: "Readable without JavaScript" };
+  const list = [...weak, ...thin].map((p) => `${p.title || p.url}: little text in the HTML`);
+  const examples = list.length
+    ? { label: "Pages to check", items: list.slice(0, 6), more: Math.max(0, list.length - 6) }
+    : undefined;
+  if (weak.length)
+    return {
+      ...base,
+      rating: "weak",
+      found: `${weak.length} of ${pages.length} pages show almost no text to assistants that do not run JavaScript, like ChatGPT, Claude and Perplexity.`,
+      fix: "Serve the main content as HTML from the server (server rendering, prerendering or static pages).",
+      examples,
+    };
+  if (thin.length)
+    return {
+      ...base,
+      rating: "developing",
+      found: `${thin.length} of ${pages.length} pages have little text in their HTML.`,
+      fix: "Check that the main content is in the HTML the server sends, not added by JavaScript.",
+      examples,
+    };
+  return {
+    ...base,
+    rating: "strong",
+    found: `All ${pages.length} pages carry their text in the HTML.`,
+    fix: null,
+  };
 }
 
 function claimsRating(pages: PageScan[]): ComponentResult {
@@ -472,6 +671,8 @@ function structureRating(pages: PageScan[]): ComponentResult {
 }
 
 const DIAGNOSES = {
+  access:
+    "AI assistants cannot read your site properly yet. Fix the access problems above first: until their crawlers can reach the pages and read the text, none of the nine components can earn citations.",
   foundation:
     "Foundation problem. All three Level 1 components are Weak, so AI tools cannot tell clearly who you are. More content or community work will not earn reliable citations until Level 1 is fixed.",
   nothingToCite:
@@ -489,15 +690,22 @@ export function scoreCitation(
   pages: PageScan[],
   home: HomeScan,
   answers: CitationAnswers,
+  access: AccessInput | null = null,
 ): CitationResult {
+  const homeUrl = pages.find((p) => p.kind === "home")?.url ?? pages[0]?.url ?? "";
+  const gates = {
+    crawlers: access && homeUrl ? crawlerAccess(access, homeUrl) : null,
+    javascript: javascriptGate(pages),
+  };
+  const consistent = consistency(home, answers.descriptions);
   const comps: ComponentResult[] = [
-    fromAnswer("parsability", answers.parsability),
-    consistency(home, answers.descriptions),
+    parsability(home),
+    { ...consistent, source: answers.descriptions.length ? "both" : "measured" },
     claimsRating(pages),
-    pillarRating(answers),
+    { ...pillarRating(answers), source: "answers" },
     fromAnswer("proof", answers.proof),
     structureRating(pages),
-    platformRating(answers),
+    platformRating(home, answers),
     fromAnswer("corroboration", answers.corroboration),
     fromAnswer("community", answers.community),
   ];
@@ -510,7 +718,9 @@ export function scoreCitation(
   );
   const [l1, l2, l3] = levels as [(typeof levels)[0], (typeof levels)[0], (typeof levels)[0]];
   let diagnosis = DIAGNOSES.general;
-  if (l1.components.every((c) => c.rating === "weak")) diagnosis = DIAGNOSES.foundation;
+  if (gates.crawlers?.rating === "weak" || gates.javascript.rating === "weak")
+    diagnosis = DIAGNOSES.access;
+  else if (l1.components.every((c) => c.rating === "weak")) diagnosis = DIAGNOSES.foundation;
   else if (comps.every((c) => c.rating === "strong")) diagnosis = DIAGNOSES.allStrong;
   else if (l1.rating === "strong" && l2.rating === "strong" && l3.rating === "weak")
     diagnosis = DIAGNOSES.isolation;
@@ -532,6 +742,8 @@ export function scoreCitation(
     levels,
     diagnosis,
     priorities,
-    pages: pages.map((p) => ({ url: p.url, kind: p.kind, title: p.title })),
+    pages: pages.map((p) => ({ url: p.url, kind: p.kind, title: p.title, score: p.score })),
+    gates,
+    measured: comps.filter((c) => c.source !== "answers").length,
   };
 }

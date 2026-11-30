@@ -4,6 +4,7 @@
 import { exec, first } from "./db.server";
 import { fetchPublicPage, validateTarget } from "../page-fetch.server";
 import { cleanGeoResult, type GeoResult } from "../geo-check";
+import type { AccessInput } from "../ai-access";
 import { geoAllowance, planFor, type PlanId } from "../plans";
 import { consume, consumeForDevice, refund, refundDevice, usageFor } from "./usage.server";
 
@@ -16,6 +17,8 @@ export type GeoStart =
       url: string;
       html: string;
       homeDescription: string | null;
+      /** robots.txt and firewall answers for AI crawlers. */
+      access: AccessInput;
       usage: GeoUsage;
     }
   | { ok: false; error: string; limitReached?: boolean; usage: GeoUsage };
@@ -106,6 +109,7 @@ export async function startGeoCheck(
     url: page.url,
     html: page.html,
     homeDescription,
+    access: await (await import("./ai-access.server")).accessFor(pageUrl.origin),
     usage: await usageNow(),
   };
 }

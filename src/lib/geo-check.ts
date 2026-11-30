@@ -2,6 +2,7 @@
 // be measured on one page; Level 3 (earned presence) is never crawled. Pure
 // functions over a parsed Document, so it runs in the browser and in tests.
 // Rules: docs/seo-tool-build-guide.md, section 2.11.
+import { crawlerAccess, type AccessInput } from "./ai-access";
 
 export type Rating = "weak" | "developing" | "strong";
 
@@ -15,7 +16,8 @@ export type GeoCheckItem = {
   examples?: { label: string; items: string[]; more: number } | undefined;
 };
 
-export type GeoGroup = { id: "level1" | "level2"; label: string; checks: GeoCheckItem[] };
+export type GeoGroupId = "access" | "level1" | "level2";
+export type GeoGroup = { id: GeoGroupId; label: string; checks: GeoCheckItem[] };
 
 export type GeoResult = {
   url: string;
@@ -550,10 +552,124 @@ export function brandNames(doc: Document, pageUrl: string): string[] {
   return [...names];
 }
 
+/**
+ * AI assistants mostly read the page's HTML without running its JavaScript, so
+ * the text in the HTML is what they get. This page check reads the same HTML.
+ */
+function readableWithoutJs(doc: Document, total: number): GeoCheckItem {
+  const base = { id: "no-javascript", label: "Readable without JavaScript" };
+  const shell = doc.querySelector("#root, #__next, #app, #__nuxt, #___gatsby, [data-reactroot]");
+  const scripts = doc.querySelectorAll("script[src]").length;
+  if (total >= 250)
+    return {
+      ...base,
+      rating: "strong",
+      found: `${total.toLocaleString("en-US")} words of text are in the page's HTML, so assistants that do not run JavaScript can read it.`,
+      fix: null,
+    };
+  const likelyScript = Boolean(shell) || scripts >= 8;
+  if (total >= 80)
+    return {
+      ...base,
+      rating: "developing",
+      found: `Only ${total} words of text are in the page's HTML.${likelyScript ? " The rest may load with JavaScript, which ChatGPT, Claude and Perplexity do not run." : ""}`,
+      fix: likelyScript
+        ? "Make sure the main content is in the HTML the server sends (server rendering or prerendering), not added by JavaScript afterwards."
+        : "If this page has more to say, add it as text on the page. Short pages give assistants little to cite.",
+    };
+  return {
+    ...base,
+    rating: "weak",
+    found: `AI assistants that do not run JavaScript see almost nothing here: ${total} words of text in the page's HTML.${likelyScript ? " The content appears to load with JavaScript." : ""}`,
+    fix: "Serve the main content as HTML from the server (server rendering, prerendering or a static page). Until then ChatGPT, Claude and Perplexity cannot read or cite this page.",
+  };
+}
+
+/** Dates and authors anywhere in the page's schema. */
+function schemaFacts(doc: Document): { dates: string[]; authors: string[] } {
+  const dates: string[] = [];
+  const authors: string[] = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(visit);
+    const o = node as Record<string, unknown>;
+    for (const k of ["dateModified", "datePublished"])
+      if (typeof o[k] === "string") dates.push(o[k] as string);
+    const a = o["author"];
+    for (const one of ([] as unknown[]).concat(a ?? [])) {
+      if (typeof one === "string" && one.trim()) authors.push(one.trim());
+      else if (
+        one &&
+        typeof one === "object" &&
+        typeof (one as Record<string, unknown>)["name"] === "string"
+      )
+        authors.push(String((one as Record<string, unknown>)["name"]).trim());
+    }
+    if (o["@graph"]) visit(o["@graph"]);
+  };
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
+    try {
+      visit(JSON.parse(s.textContent ?? ""));
+    } catch {
+      /* ignore broken schema */
+    }
+  });
+  return { dates, authors: authors.filter(Boolean) };
+}
+
+/** A date the page was updated or published, and a named author: trust signals assistants weigh. */
+function freshnessCheck(doc: Document, now: Date): GeoCheckItem {
+  const base = { id: "date-author", label: "Updated date and named author" };
+  const facts = schemaFacts(doc);
+  const dates = [
+    ...facts.dates,
+    meta(doc, "article:modified_time"),
+    meta(doc, "article:published_time"),
+    ...[...doc.querySelectorAll("time[datetime]")].map((t) => t.getAttribute("datetime") ?? ""),
+  ]
+    .map((d) => Date.parse(d))
+    .filter((t) => Number.isFinite(t) && t <= now.getTime() + 86_400_000);
+  const latest = dates.length ? Math.max(...dates) : null;
+  const author =
+    facts.authors[0] ||
+    meta(doc, "author") ||
+    clean(doc.querySelector('[rel="author"]')?.textContent) ||
+    "";
+  const months = latest === null ? null : (now.getTime() - latest) / (30.4 * 86_400_000);
+  const when = latest === null ? null : new Date(latest).toISOString().slice(0, 10);
+  const found = [
+    when
+      ? `Latest date on the page: ${when}${months !== null && months > 18 ? ", over 18 months ago" : ""}.`
+      : "No published or updated date found.",
+    author ? `Author: ${cut(author, 80)}.` : "No named author found.",
+  ].join(" ");
+  if (latest !== null && months !== null && months <= 18 && author)
+    return { ...base, rating: "strong", found, fix: null };
+  if (latest !== null || author)
+    return {
+      ...base,
+      rating: "developing",
+      found,
+      fix: !author
+        ? "Name the author, with their role or credentials, in the byline and in the article schema."
+        : latest === null
+          ? "Show when the page was last updated, and add dateModified to the schema."
+          : "Review the content and update it, then show the new updated date.",
+    };
+  return {
+    ...base,
+    rating: "weak",
+    found,
+    fix: "Show a visible updated date and a named author with their credentials, and add dateModified and author to the schema. Assistants weigh who wrote a page and how current it is.",
+  };
+}
+
 export function analyseGeo(
   doc: Document,
   pageUrl: string,
   homeDescription: string | null = null,
+  access: AccessInput | null = null,
+  now = new Date(),
 ): GeoResult {
   const root = mainContent(doc);
   const blocks = blockList(root);
@@ -570,6 +686,11 @@ export function analyseGeo(
     schemaCheck(doc),
     openGraph(doc, pageUrl, title || h1),
     metaDescription(doc, pageUrl, homeDescription),
+    freshnessCheck(doc, now),
+  ];
+  const reach: GeoCheckItem[] = [
+    ...(access ? [crawlerAccess(access, pageUrl)] : []),
+    readableWithoutJs(doc, total),
   ];
   const level2: GeoCheckItem[] = [
     answerFirst(blocks, h1),
@@ -577,7 +698,7 @@ export function analyseGeo(
     questionHeadings(root),
     closingAnchor(blocks, brandNames(doc, pageUrl), text),
   ];
-  const all = [...level1, ...level2];
+  const all = [...reach, ...level1, ...level2];
   const score = Math.round(
     (all.reduce((sum, c) => sum + POINTS[c.rating], 0) / (all.length * 2)) * 100,
   );
@@ -588,6 +709,7 @@ export function analyseGeo(
     rating: ratingFor(score),
     words: total,
     groups: [
+      { id: "access", label: "Can AI assistants read it", checks: reach },
       { id: "level1", label: "AI Identity and Clarity", checks: level1 },
       { id: "level2", label: "Citation Structure", checks: level2 },
     ],
@@ -609,7 +731,11 @@ export function cleanGeoResult(input: unknown): GeoResult | null {
   if (!Array.isArray(r["groups"]) || typeof r["score"] !== "number") return null;
   const groups: GeoGroup[] = [];
   for (const g of r["groups"].slice(0, 4) as Record<string, unknown>[]) {
-    if (!g || (g["id"] !== "level1" && g["id"] !== "level2") || !Array.isArray(g["checks"])) {
+    if (
+      !g ||
+      (g["id"] !== "access" && g["id"] !== "level1" && g["id"] !== "level2") ||
+      !Array.isArray(g["checks"])
+    ) {
       return null;
     }
     const checks: GeoCheckItem[] = [];
@@ -636,7 +762,7 @@ export function cleanGeoResult(input: unknown): GeoResult | null {
       }
       checks.push(item);
     }
-    groups.push({ id: g["id"], label: str(g["label"], 80), checks });
+    groups.push({ id: g["id"] as GeoGroupId, label: str(g["label"], 80), checks });
   }
   const score = Math.max(0, Math.min(100, Math.round(r["score"])));
   return {
