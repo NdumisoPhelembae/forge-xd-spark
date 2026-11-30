@@ -439,7 +439,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Live Search Console (built in Phase 4) | Starter and above. Connect at `/app/auth/google?connect=search-console` (refused below Starter, and flagged if the user unticks the Search Console box). The user picks one property per site (domain properties listed first). Each pull is web search, query dimension, the last 90 settled days (ending 2 days ago), top 5,000 queries, saved as a Visibility Gap report with source `search_console` and the user's previous brand names and CPC. Refresh: automatic every 7 days by an hourly in-process job (`scheduler.server.ts`, started on the first request), 20 sites an hour, oldest first, so each site keeps the weekday it was connected and any backlog simply waits for the next hour. Paid plans can also Update now by hand once every 24 hours, because Search Console's data changes daily (Ndumiso, 30 November 2026: don't be strict, the Search Console API allows 30,000,000 queries a day per project; a short lived weekly only rule was reverted the same day). The cannibalisation check follows the same rule. Free keeps its one live update a month. Tokens refresh automatically; if Google says access was removed, the connection is deleted and the user is asked to reconnect. Disconnect revokes the token at Google. The same job deletes reports past each plan's history (12 months Starter and Pro, 16 Agency) and old device fingerprints. Needs the Google Search Console API enabled in the Google Cloud project |
 | History and exports (built in Phase 4) | Paid plans pick any kept Visibility Gap report from a "Report from" list (past reports are read only) and see missed clicks a month report by report. Exports: Visibility Gap fix list, CTR Optimization log and cannibalisation results as CSV (Excel ready, formula safe), and the Visibility Gap report as a branded PDF through the browser's Save as PDF, with the full list and the three headline numbers. Free sees an upgrade note instead |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
-| AI | No Claude or MCP integration in V1. CTR rewrites are rule-checked, not AI-generated. Idea parked for after the build (Ndumiso, 30 November 2026): AI in Citation Readiness, decided later |
+| AI | No AI built into the app (each question would cost ForgeXD). Instead, an MCP connector (built 1 December 2026, section 3.4) lets each user's own assistant read their data. CTR rewrites stay rule-checked: assistants check drafts with the SOP-003 rules and rewrites are only saved in the app, which runs the same checks. Idea parked: AI in Citation Readiness, decided later |
 | Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
 | Tier names and prices | Free $0. Starter $19 a month or $190 a year. Pro $49 a month or $490 a year. Agency $199 a month or $1,990 a year (from 30 November 2026; was $179). The pricing page has a Monthly / Yearly switch, opening on Monthly; existing subscribers keep the price they signed up at. Enterprise custom. Annual billing gives 2 months free. Features per tier are in section 3.1 |
 | Visibility Gap Calculator | Needs an account (it handles the user's own Search Console data). No usage limit on any plan, because it costs nothing to run. CSV upload is available on every plan, paid ones included, alongside the live Search Console connection |
@@ -600,6 +600,42 @@ Ndumiso chose to start Google verification now, before clients arrive.
   `src/components/seo-intelligence/AnalyticsPanel.tsx`.
 - Next, once approved: missed leads in the Visibility Gap (missed clicks times the landing page's
   organic conversion rate) and engagement before and after in the CTR verdict.
+
+### 3.4 AI assistant connector (MCP, built 1 December 2026)
+
+Why (Ndumiso, 1 December 2026: "i love mcp because it allows people to take advantage of ai
+without knowing APIs"): people ask their own assistant in plain language ("what should I fix this
+week on ghosttraders.co?") and it reads their SEO Intelligence data. The user's assistant does the
+thinking, so a question costs ForgeXD nothing.
+
+- Address: `https://forgexd.co.za/mcp`. Streamable HTTP, each POST answered with one JSON response
+  (no server sent events, no sessions), protocol versions 2025-11-25, 2025-06-18, 2025-03-26 and
+  2024-11-05. Methods: initialize, ping, tools/list, tools/call (resources and prompts lists are
+  empty). Code: `src/lib/server/mcp.server.ts`.
+- Sign in (OAuth 2.1, as the MCP specification asks; `mcp-auth.server.ts`, `mcp-routes.server.ts`):
+  discovery at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`;
+  dynamic client registration at `/mcp/oauth/register` (public clients only; redirect addresses
+  https, localhost, or an app's own scheme; 30 registrations an hour per address); authorize at
+  `/mcp/oauth/authorize`, which sends people who are not signed in through Google sign in and back
+  (the `fx_next` cookie, ten minutes, only for this page), then shows a ForgeXD consent page saying
+  what the assistant can and cannot do, tied to the session by an HMAC so other sites cannot submit
+  it; PKCE S256 required; `resource` must be the /mcp address. Codes last 10 minutes and work once.
+  Access tokens last 1 hour, refresh tokens 90 days and rotate on every use. Only SHA-256 hashes of
+  codes and tokens are stored (`mcp_clients`, `mcp_codes`, `mcp_tokens`).
+- Who: every paid plan (Starter and up), owners and team members; not clients, not Free (they see
+  an upgrade page). Each token is for the person and the account they were working in when they
+  approved, and is checked against current access on every call (`userForPerson`, the same
+  resolution as a browser session), so a lapsed plan or removed seat cuts it off at once.
+- Tools, all read only: list_sites, weekly_priorities (audit Critical and High, biggest Visibility
+  Gap keywords, CTR tests needing a rewrite or due this week, page changes that lost 20% or more of
+  clicks, strong cannibalisation splits, and the SOP order to work in), visibility_gap, ctr_tests,
+  check_ctr_rewrite (SOP-003 checks on a draft), page_changes, site_audit, cannibalisation,
+  competitors (by country), analytics. Each takes an optional site (domain); the choice applies to
+  that request only (`requestContext().siteId`, read by `activeSiteId`), so it never changes the
+  site open in the app. Results follow the same plan limits as the app.
+- In the app: "AI assistants" in the profile menu shows the address with a copy button, steps for
+  Claude (Settings, Connectors, Add custom connector), example questions, and the connected
+  assistants with last use and Disconnect.
 
 ## 4. Method to feature map
 

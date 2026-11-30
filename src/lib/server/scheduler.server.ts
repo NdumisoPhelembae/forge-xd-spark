@@ -66,6 +66,8 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("page_watch", "Page change checks failed", error),
       );
+    // Expired AI assistant connector tokens and codes.
+    await (await import("./mcp-auth.server")).pruneTokens().catch(() => undefined);
     // Weekly Google Analytics reads for sites with a property chosen.
     const ga4 = await import("./analytics.server");
     await ga4

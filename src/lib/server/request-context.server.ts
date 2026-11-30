@@ -18,7 +18,15 @@ export type Actor = {
   allowedSites: number[] | null;
 };
 
-export type RequestContext = { method: string; actor: Actor | null };
+export type RequestContext = {
+  method: string;
+  actor: Actor | null;
+  /**
+   * Site chosen for this request only (the AI assistant connector names a site per
+   * question), so it never changes the site open in the app.
+   */
+  siteId?: number | null;
+};
 
 const storage = new AsyncLocalStorage<RequestContext>();
 

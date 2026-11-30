@@ -614,6 +614,42 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "029_mcp_connector",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS mcp_clients (
+        id VARCHAR(64) NOT NULL PRIMARY KEY,
+        name VARCHAR(200) NOT NULL,
+        redirect_uris JSON NOT NULL,
+        created_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS mcp_codes (
+        code_hash CHAR(64) NOT NULL PRIMARY KEY,
+        client_id VARCHAR(64) NOT NULL,
+        person_id BIGINT UNSIGNED NOT NULL,
+        owner_id BIGINT UNSIGNED NOT NULL,
+        redirect_uri VARCHAR(2000) NOT NULL,
+        code_challenge VARCHAR(128) NOT NULL,
+        expires_at DATETIME NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS mcp_tokens (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        access_hash CHAR(64) NOT NULL,
+        refresh_hash CHAR(64) NOT NULL,
+        client_id VARCHAR(64) NOT NULL,
+        person_id BIGINT UNSIGNED NOT NULL,
+        owner_id BIGINT UNSIGNED NOT NULL,
+        access_expires_at DATETIME NOT NULL,
+        refresh_expires_at DATETIME NOT NULL,
+        created_at DATETIME NOT NULL,
+        last_used_at DATETIME NULL,
+        UNIQUE KEY mcp_tokens_access (access_hash),
+        UNIQUE KEY mcp_tokens_refresh (refresh_hash),
+        KEY mcp_tokens_person (person_id),
+        CONSTRAINT mcp_tokens_person_fk FOREIGN KEY (person_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

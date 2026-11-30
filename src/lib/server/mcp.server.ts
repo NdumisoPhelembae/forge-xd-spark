@@ -1,0 +1,750 @@
+// The AI assistant connector: an MCP server at https://forgexd.co.za/mcp.
+// Server only.
+//
+// People add the connector to Claude or another assistant that supports MCP,
+// approve it once (mcp-auth.server.ts), then ask in plain language ("what
+// should I fix this week on ghosttraders.co?"). The assistant calls these read
+// only tools, which return the same data the app shows, for the same account
+// and with the same plan limits. The user's own assistant does the thinking,
+// so a question costs ForgeXD nothing. CTR rewrites stay rule checked: the
+// assistant can check a draft against SOP-003 here, and a rewrite is only
+// saved through the CTR Optimization tab, which runs the same checks.
+//
+// Transport: Streamable HTTP, answering each POST with one JSON response
+// (no server sent events, no sessions), which the specification allows.
+import type { AppUser } from "./accounts.server";
+import { requestContext } from "./request-context.server";
+import { MCP_URL, BASE_URL, userForAccessToken } from "./mcp-auth.server";
+import { first, rows } from "./db.server";
+import { memberActor } from "./request-context.server";
+import { planFor } from "../plans";
+
+const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const LATEST = "2025-06-18";
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, GET, OPTIONS, DELETE",
+  "access-control-allow-headers":
+    "authorization, content-type, mcp-protocol-version, mcp-session-id, last-event-id",
+  "access-control-expose-headers": "www-authenticate, mcp-session-id",
+};
+
+const INSTRUCTIONS = `ForgeXD SEO Intelligence turns a website's Google Search Console (and optionally Google Analytics) data into an SEO fix list, using ForgeXD's SOPs.
+Start with list_sites if you do not know the site. For "what should I fix" questions, call weekly_priorities first, then the specific tools for detail.
+Methods behind the data: Visibility Gap (SOP-001) compares each keyword's CTR at positions 1 to 5 with ForgeXD's expected CTR by position and counts missed clicks. CTR tests (SOP-003) rewrite title and meta together and are judged after 28 days. Site audit severities follow the SEO Audit SOP: week 1 Critical, week 2 High, week 3 Core Web Vitals. Never recommend removing a page without a 301 redirect.
+Before suggesting a new title and meta description, run check_ctr_rewrite and only present drafts that pass every check. Write without hyphens or em dashes in suggested titles and descriptions.
+All tools are read only. Changes are made by the user in the app at ${BASE_URL}/app.`;
+
+type Json = Record<string, unknown>;
+type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Json;
+  run: (user: AppUser, args: Json) => Promise<unknown>;
+};
+
+const siteArg = {
+  site: {
+    type: "string",
+    description:
+      "The site's domain or address, for example ghosttraders.co. Leave out to use the site open in the app.",
+  },
+};
+
+const pct = (n: number) => Math.round(n * 1000) / 10;
+const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+
+class ToolError extends Error {}
+
+/** Picks the site a question is about and makes it the site for this request only. */
+async function pickSite(user: AppUser, args: Json): Promise<{ id: number; url: string } | null> {
+  const list = await rows<{ id: number; url: string }>(
+    "SELECT id, url FROM sites WHERE user_id = ? ORDER BY id",
+    [user.id],
+  );
+  const member = memberActor(user.id);
+  const allowed = list.filter(
+    (s) => !member?.allowedSites || member.allowedSites.includes(Number(s.id)),
+  );
+  const host = (u: string) => {
+    try {
+      return new URL(u.includes("://") ? u : `https://${u}`).hostname
+        .replace(/^www\./, "")
+        .toLowerCase();
+    } catch {
+      return u.toLowerCase();
+    }
+  };
+  const want = typeof args["site"] === "string" ? args["site"].trim() : "";
+  let site: { id: number; url: string } | undefined;
+  if (want) {
+    site = allowed.find((s) => host(s.url) === host(want));
+    if (!site)
+      throw new ToolError(
+        `No site called ${want} on this account. Sites: ${allowed.map((s) => host(s.url)).join(", ") || "none yet"}.`,
+      );
+  } else {
+    const { activeSiteId } = await import("./sites.server");
+    const id = await activeSiteId(user.id);
+    site = allowed.find((s) => Number(s.id) === id) ?? allowed[0];
+  }
+  if (!site) return null;
+  const ctx = requestContext();
+  if (ctx) ctx.siteId = Number(site.id);
+  return { id: Number(site.id), url: site.url };
+}
+
+async function needSite(user: AppUser, args: Json) {
+  const site = await pickSite(user, args);
+  if (!site) throw new ToolError("This account has no site yet. Add one in the app first.");
+  return site;
+}
+
+// ---------- tool bodies ----------
+
+async function visibilityGap(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const limit = Math.min(100, Math.max(1, Number(args["limit"]) || 20));
+  const reports = await import("./reports.server");
+  const { withCpcFor } = await import("./gap-cpc.server");
+  const { analyse, expectedCtr } = await import("../visibility-gap");
+  const latest = await reports.latestGapReport(user.id, site.id);
+  if (!latest)
+    return {
+      site: site.url,
+      report: null,
+      note: "No Visibility Gap report yet. Connect Search Console or upload a Search Console export in the app.",
+    };
+  const report = await withCpcFor(latest, user.plan);
+  const a = analyse(report.rows, report.settings, report.cpcs);
+  const months = report.settings.months || 1;
+  const keyword = (r: (typeof a.nonBranded.underperforming)[number]) => ({
+    keyword: r.query,
+    position: round(r.position),
+    impressionsPerMonth: Math.round(r.impressions / months),
+    clicksPerMonth: Math.round(r.clicks / months),
+    ctrPercent: pct(r.ctr),
+    expectedCtrPercent: pct(expectedCtr(r.position) ?? 0),
+    missedClicksPerMonth: Math.round(r.missedClicks / months),
+    googleAdsCpcUsd: report.cpcs?.[r.query.toLowerCase()] ?? null,
+    placeholderCtr: r.placeholder,
+  });
+  return {
+    site: site.url,
+    source: report.source === "search_console" ? "Search Console (live)" : "Uploaded export",
+    reportDate: report.createdAt,
+    monthsCovered: months,
+    missedClicksPerMonth: a.missedClicksPerMonth,
+    adValuePerMonthUsd: a.hasCpc ? Math.round(a.adValuePerMonth) : null,
+    keywordsToFix: a.nonBranded.underperforming.length,
+    minimumImpressions: report.settings.minImpressions ?? 100,
+    leftOutForFewImpressions: a.nonBranded.belowMinimum,
+    brandedMissedClicks: Math.round(a.branded.missedClicks / months),
+    keywords: a.nonBranded.underperforming.slice(0, limit).map(keyword),
+    method:
+      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder.",
+  };
+}
+
+async function ctrTests(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { listTests } = await import("./ctr.server");
+  const tests = (await listTests(user.id)).filter((t) => t.status !== "replaced");
+  const label = {
+    testing: "Testing",
+    on_track: "On track",
+    rewrite: "Needs a second rewrite",
+    visibility_up: "Visibility up (impressions grew, CTR flat; AI answers may be taking clicks)",
+    replaced: "Replaced",
+  } as const;
+  return {
+    site: site.url,
+    tests: tests.slice(0, 50).map((t) => ({
+      keyword: t.keyword,
+      page: t.pageUrl,
+      status: label[t.status],
+      attempt: t.attempt,
+      startedOn: t.startedOn,
+      resultDueOn: t.measureOn,
+      newTitle: t.newTitle,
+      newMeta: t.newMeta,
+      before: t.before,
+      after: t.after,
+      liftPercent: t.lift === null ? null : pct(t.lift),
+      confidence: t.confidence,
+      serpLayoutWarning: t.serpWarning,
+    })),
+    method:
+      "SOP-003: title and meta rewritten together, nothing else on the page changed, judged 28 days later against similar keywords at the same position.",
+  };
+}
+
+async function pageChanges(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { changesState } = await import("./page-watch.server");
+  const state = await changesState(user.id, user.plan, site.id);
+  return {
+    site: site.url,
+    watchedPages: state.watched,
+    lastCheck: state.lastCheck,
+    changes: state.changes.slice(0, 50).map((c) => ({
+      page: c.url,
+      field: c.field,
+      from: c.old,
+      to: c.new,
+      noticedOn: c.detectedOn,
+      clicks14DaysBefore: c.before?.clicks ?? null,
+      clicks14DaysAfter: c.after?.clicks ?? null,
+      positionBefore: c.before ? round(c.before.position) : null,
+      positionAfter: c.after ? round(c.after.position) : null,
+      resultsDueOn: c.after ? null : c.measureOn,
+    })),
+  };
+}
+
+async function siteAudit(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { auditState } = await import("./site-audit.server");
+  const state = await auditState(user);
+  if (!state.available)
+    return { site: site.url, available: false, note: "The site audit is on Pro and above." };
+  const latest = state.latest;
+  if (!latest)
+    return {
+      site: site.url,
+      audit: null,
+      crawling: state.current ? true : false,
+      note: "No finished crawl yet. Start one from the Site audit tab.",
+    };
+  const r = latest.result;
+  return {
+    site: site.url,
+    crawledOn: latest.finishedAt ?? latest.createdAt,
+    pagesCrawled: r.summary.pagesCrawled,
+    counts: r.summary.counts,
+    groups: r.groups.map((g) => ({
+      problem: g.title,
+      severity: g.severity,
+      week: g.week,
+      impact: g.impact,
+      fix: g.steps,
+      pages: g.issues.length,
+      examples: g.issues
+        .slice(0, 8)
+        .map((i) => ({ url: i.url, detail: i.detail, linkedFrom: i.linkedFrom?.slice(0, 3) })),
+    })),
+    coreWebVitals: r.speed.map((s) => ({
+      url: s.url,
+      source: s.source,
+      lcpSeconds: s.lcp,
+      cls: s.cls,
+      inpMs: s.inp ?? null,
+    })),
+    method:
+      "SEO Audit SOP: week 1 Critical, week 2 High, week 3 Core Web Vitals (LCP above 2.5 s), week 4 recrawl and resubmit the sitemap.",
+  };
+}
+
+async function cannibalisation(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { latestCannibalisation } = await import("./cannibal.server");
+  const result = await latestCannibalisation(user.id, site.id);
+  if (!result)
+    return {
+      site: site.url,
+      result: null,
+      note: "Not checked yet. Open the Cannibalisation tab, or connect Search Console.",
+    };
+  return {
+    site: site.url,
+    checkedOn: result.createdAt,
+    searchesWithSeveralPages: result.total,
+    groups: result.groups.slice(0, 25).map((g) => ({
+      search: g.query,
+      impressions: g.impressions,
+      clicks: g.clicks,
+      severity: g.severity === "high" ? "Strong split" : "Split",
+      pages: g.pages.map((p) => ({
+        page: p.page,
+        main: p.main,
+        sharePercent: pct(p.share),
+        position: round(p.position),
+        clicks: p.clicks,
+      })),
+    })),
+    method:
+      "Keyword Mapping Playbook: one page per search. Link the other pages to the main page with the search as anchor text, refocus them, or merge with a 301 redirect.",
+  };
+}
+
+async function competitors(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { matrixState } = await import("./matrix.server");
+  const { COUNTRIES } = await import("../matrix");
+  const want = typeof args["country"] === "string" ? args["country"].trim().toLowerCase() : "";
+  const country = want
+    ? (COUNTRIES.find((c) => c.name.toLowerCase() === want)?.code ?? null)
+    : null;
+  const state = await matrixState(user, 3, country);
+  if (!state.available)
+    return {
+      site: site.url,
+      available: false,
+      note: "The Competitor Keyword Matrix is on Pro and above.",
+    };
+  if (!state.configured)
+    return {
+      site: site.url,
+      note: "Not set up yet. Choose a country and competitors in the Competitors tab.",
+    };
+  const name = (code: number | null) => COUNTRIES.find((c) => c.code === code)?.name ?? null;
+  return {
+    site: site.url,
+    country: name(state.viewing),
+    otherCountries: state.settings
+      ? [state.settings.location, ...state.settings.extraLocations]
+          .filter((c) => c !== state.viewing)
+          .map(name)
+      : [],
+    competitors: state.settings?.competitors ?? [],
+    comparedWith: `${state.compare.months} months ago`,
+    keywords: state.rows.map((r) => ({
+      keyword: r.keyword,
+      you: r.you,
+      yourPage: r.yourUrl,
+      competitors: Object.fromEntries(
+        (state.settings?.competitors ?? []).map((c, i) => [c, r.competitors[i] ?? null]),
+      ),
+      gap: r.gap,
+      priority: r.priority,
+      intent: r.intent,
+      monthlySearches: r.volume,
+      cpcUsd: r.cpc,
+      youBefore: r.before?.you ?? null,
+      checkedOn: r.checkedOn,
+    })),
+    method:
+      "Gap types: Dominated (a competitor in 1 to 3, you absent or below 5), Untapped (nobody in the top 10), Defend (you in 1 to 3), Contest (everyone 4 to 10). Positions are null when not in the top 20.",
+  };
+}
+
+async function analytics(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { analyticsState } = await import("./analytics.server");
+  const state = await analyticsState(user, site.id);
+  if (!state.open)
+    return {
+      site: site.url,
+      available: false,
+      note: "Google Analytics is not available on this account yet.",
+    };
+  if (!state.connected || !state.property || !state.report)
+    return {
+      site: site.url,
+      report: null,
+      note: "Connect Google Analytics and choose a property in the Analytics tab.",
+    };
+  const r = state.report;
+  return {
+    site: site.url,
+    property: state.property.name,
+    period: `${r.start} to ${r.end}, against the 28 days before`,
+    aiAssistantVisits: { now: r.ai.sessions, before: r.ai.prevSessions, keyEvents: r.ai.keyEvents },
+    byAssistant: r.ai.byAssistant,
+    aiPages: r.ai.pages
+      .slice(0, 30)
+      .map((p) => ({ ...p, changedByYou: state.changes[p.page] ?? null })),
+    organic: {
+      visits: r.organic.sessions,
+      visitsBefore: r.organic.prevSessions,
+      keyEvents: r.organic.keyEvents,
+      keyEventsSetUp: r.propertyKeyEvents > 0,
+      pages: r.organic.pages.slice(0, 50).map((p) => ({
+        ...p,
+        conversionPercent: p.sessions ? pct(p.keyEvents / p.sessions) : null,
+        changedByYou: state.changes[p.page] ?? null,
+      })),
+    },
+    note: "AI assistant figures are a floor: app visits and copied links often count as Direct, and clicks from Google's AI Overviews count as Google organic.",
+  };
+}
+
+async function weeklyPriorities(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const limits = planFor(user.plan).limits;
+  const safe = async <T>(task: () => Promise<T>) => {
+    try {
+      return await task();
+    } catch (error) {
+      return { unavailable: error instanceof Error ? error.message : "Could not be read." };
+    }
+  };
+  const gap = (await safe(() => visibilityGap(user, { ...args, limit: 5 }))) as Json;
+  const ctr = (await safe(() => ctrTests(user, args))) as Json;
+  const tests = (Array.isArray(ctr["tests"]) ? ctr["tests"] : []) as Json[];
+  const audit = limits.siteAudit ? ((await safe(() => siteAudit(user, args))) as Json) : null;
+  const groups = (audit && Array.isArray(audit["groups"]) ? audit["groups"] : []) as Json[];
+  const changes = (await safe(() => pageChanges(user, args))) as Json;
+  const changeList = (Array.isArray(changes["changes"]) ? changes["changes"] : []) as Json[];
+  const cannibal = (await safe(() => cannibalisation(user, args))) as Json;
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    site: site.url,
+    plan: planFor(user.plan).name,
+    siteAudit: audit
+      ? {
+          crawledOn: audit["crawledOn"] ?? null,
+          counts: audit["counts"] ?? null,
+          fixFirst: groups
+            .filter((g) => g["severity"] === "critical" || g["severity"] === "high")
+            .slice(0, 5)
+            .map((g) => ({
+              problem: g["problem"],
+              severity: g["severity"],
+              pages: g["pages"],
+              fix: g["fix"],
+            })),
+        }
+      : "Not on this plan",
+    visibilityGap: {
+      missedClicksPerMonth: gap["missedClicksPerMonth"] ?? null,
+      adValuePerMonthUsd: gap["adValuePerMonthUsd"] ?? null,
+      biggestGaps: gap["keywords"] ?? [],
+      note: gap["note"] ?? undefined,
+    },
+    ctrTests: {
+      needRewrite: tests.filter((t) => String(t["status"]).startsWith("Needs")).slice(0, 5),
+      resultsDueThisWeek: tests
+        .filter(
+          (t) =>
+            t["status"] === "Testing" &&
+            String(t["resultDueOn"]) <=
+              new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+        )
+        .map((t) => ({ keyword: t["keyword"], resultDueOn: t["resultDueOn"] })),
+      running: tests.filter((t) => t["status"] === "Testing").length,
+    },
+    recentPageChanges: changeList
+      .filter((c) => {
+        const before = Number(c["clicks14DaysBefore"] ?? NaN);
+        const after = Number(c["clicks14DaysAfter"] ?? NaN);
+        return Number.isFinite(before) && Number.isFinite(after) && after < before * 0.8;
+      })
+      .slice(0, 5),
+    cannibalisation: Array.isArray(cannibal["groups"])
+      ? (cannibal["groups"] as Json[]).filter((g) => g["severity"] === "Strong split").slice(0, 3)
+      : (cannibal["note"] ?? null),
+    today,
+    howToOrder:
+      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve strong cannibalisation splits.",
+  };
+}
+
+async function checkCtrRewrite(_user: AppUser, args: Json) {
+  const { checkRewrite } = await import("../ctr-rules");
+  const text = (k: string) => (typeof args[k] === "string" ? (args[k] as string) : "");
+  if (!text("keyword") || !text("new_title") || !text("new_meta_description"))
+    throw new ToolError("Give keyword, new_title and new_meta_description.");
+  const checks = checkRewrite({
+    keyword: text("keyword"),
+    oldTitle: text("current_title"),
+    oldMeta: text("current_meta_description"),
+    newTitle: text("new_title"),
+    newMeta: text("new_meta_description"),
+  });
+  return {
+    passes: checks.every((c) => c.pass),
+    checks: checks.map((c) => ({ check: c.label, pass: c.pass, detail: c.detail })),
+    titleLength: text("new_title").trim().length,
+    metaLength: text("new_meta_description").trim().length,
+    next: "When it passes, the user saves it in the CTR Optimization tab, which starts the 28 day test.",
+  };
+}
+
+async function listSitesTool(user: AppUser) {
+  const list = await rows<{
+    id: number;
+    url: string;
+    gsc_property: string | null;
+    ga4_property: string | null;
+  }>("SELECT id, url, gsc_property, ga4_property FROM sites WHERE user_id = ? ORDER BY id", [
+    user.id,
+  ]);
+  const member = memberActor(user.id);
+  const { activeSiteId } = await import("./sites.server");
+  const active = await activeSiteId(user.id);
+  const limits = planFor(user.plan).limits;
+  const owner = user.workspace
+    ? user.workspace.ownerName
+    : ((await first<{ name: string | null }>("SELECT name FROM users WHERE id = ?", [user.id]))
+        ?.name ?? null);
+  return {
+    account: owner,
+    plan: planFor(user.plan).name,
+    sites: list
+      .filter((s) => !member?.allowedSites || member.allowedSites.includes(Number(s.id)))
+      .map((s) => ({
+        site: s.url,
+        openInApp: Number(s.id) === active,
+        searchConsoleConnected: Boolean(s.gsc_property) && user.searchConsoleConnected,
+        googleAnalyticsProperty: Boolean(s.ga4_property),
+      })),
+    onThisPlan: {
+      siteAudit: limits.siteAudit,
+      competitorMatrix: limits.competitorKeywordsPerSite > 0,
+      pageChanges: limits.watchPages > 0,
+    },
+  };
+}
+
+const TOOLS: Tool[] = [
+  {
+    name: "list_sites",
+    title: "List sites",
+    description:
+      "The account's sites, which one is open in the app, what is connected, and what the plan includes.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: (u) => listSitesTool(u),
+  },
+  {
+    name: "weekly_priorities",
+    title: "What to fix this week",
+    description:
+      "A site's most important SEO work right now, drawn from the site audit, Visibility Gap, CTR tests, page changes and cannibalisation, with the order ForgeXD's SOPs recommend. Use this first for questions like 'what should I fix this week?'.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: weeklyPriorities,
+  },
+  {
+    name: "visibility_gap",
+    title: "Visibility Gap (SOP-001)",
+    description:
+      "Keywords ranking in positions 1 to 5 whose click through rate is below ForgeXD's benchmark for that position, with the clicks missed each month and their Google Ads value. Biggest gap first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "How many keywords to return (default 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: visibilityGap,
+  },
+  {
+    name: "ctr_tests",
+    title: "CTR tests (SOP-003)",
+    description:
+      "Title and meta description rewrites being tested, with before and after clicks, CTR and position, and the 28 day verdicts.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: ctrTests,
+  },
+  {
+    name: "check_ctr_rewrite",
+    title: "Check a title and meta rewrite",
+    description:
+      "Checks a proposed SEO title and meta description against ForgeXD's SOP-003 rules (title 50 to 60 characters with the keyword near the front and a click trigger, meta 140 to 155 characters with the keyword, not repeating the title, no dashes between words). Run it on every draft before suggesting it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        keyword: { type: "string", description: "The search the page should win clicks for." },
+        new_title: { type: "string" },
+        new_meta_description: { type: "string" },
+        current_title: {
+          type: "string",
+          description: "Optional, to confirm the rewrite changes it.",
+        },
+        current_meta_description: { type: "string", description: "Optional." },
+      },
+      required: ["keyword", "new_title", "new_meta_description"],
+      additionalProperties: false,
+    },
+    run: checkCtrRewrite,
+  },
+  {
+    name: "page_changes",
+    title: "Page changes",
+    description:
+      "Changes found on the site's top pages (title, meta, H1, status code, redirect, canonical, noindex, content length, internal links) and the clicks in the 14 days before and after each change.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: pageChanges,
+  },
+  {
+    name: "site_audit",
+    title: "Site audit",
+    description:
+      "The latest crawl's problems by severity, with the fix steps, example addresses and Core Web Vitals, per the SEO Audit SOP.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: siteAudit,
+  },
+  {
+    name: "cannibalisation",
+    title: "Keyword cannibalisation",
+    description:
+      "Searches where two or more of the site's pages compete for the same impressions, with the main page and each page's share.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: cannibalisation,
+  },
+  {
+    name: "competitors",
+    title: "Competitor Keyword Matrix",
+    description:
+      "Tracked keywords with the site's and each competitor's Google position, gap type, priority, search volume and cost per click.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        country: {
+          type: "string",
+          description:
+            "Country name, for sites tracked in several countries. Default: the main country.",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: competitors,
+  },
+  {
+    name: "analytics",
+    title: "Google Analytics: AI assistant and organic visits",
+    description:
+      "From the site's Google Analytics 4 property: visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini and others) and organic search visits, engaged visits and key events per landing page, last 28 days against the 28 before.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: analytics,
+  },
+];
+
+export const TOOL_NAMES = TOOLS.map((t) => t.name);
+
+function listing() {
+  return TOOLS.map((t) => ({
+    name: t.name,
+    title: t.title,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: {
+      title: t.title,
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  }));
+}
+
+/** Runs one tool for a user (also used by tests). */
+export async function callTool(user: AppUser, name: string, args: Json) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) return { isError: true, content: [{ type: "text", text: `Unknown tool ${name}.` }] };
+  try {
+    const data = await tool.run(user, args ?? {});
+    return {
+      content: [{ type: "text", text: JSON.stringify(data, null, 1) }],
+      structuredContent: data,
+    };
+  } catch (error) {
+    if (error instanceof ToolError)
+      return { isError: true, content: [{ type: "text", text: error.message }] };
+    console.error(`MCP tool ${name} failed:`, error);
+    return {
+      isError: true,
+      content: [
+        { type: "text", text: "This could not be read right now. Please try again shortly." },
+      ],
+    };
+  }
+}
+
+type RpcMessage = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Json };
+
+async function answer(user: AppUser, msg: RpcMessage): Promise<Json | null> {
+  const id = msg.id ?? null;
+  const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
+  const err = (code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
+  if (msg.jsonrpc !== "2.0" || typeof msg.method !== "string")
+    return err(-32600, "Invalid request");
+  // Notifications get no answer.
+  if (msg.id === undefined || msg.method.startsWith("notifications/")) return null;
+  switch (msg.method) {
+    case "initialize": {
+      const asked = String(msg.params?.["protocolVersion"] ?? "");
+      return ok({
+        protocolVersion: SUPPORTED_VERSIONS.includes(asked) ? asked : LATEST,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: {
+          name: "forgexd-seo-intelligence",
+          title: "ForgeXD SEO Intelligence",
+          version: "1.0.0",
+          websiteUrl: `${BASE_URL}/seo-intelligence`,
+        },
+        instructions: INSTRUCTIONS,
+      });
+    }
+    case "ping":
+      return ok({});
+    case "tools/list":
+      return ok({ tools: listing() });
+    case "tools/call": {
+      const name = String(msg.params?.["name"] ?? "");
+      const args = (msg.params?.["arguments"] ?? {}) as Json;
+      if (!TOOLS.some((t) => t.name === name)) return err(-32602, `Unknown tool: ${name}`);
+      return ok(await callTool(user, name, args));
+    }
+    case "resources/list":
+      return ok({ resources: [] });
+    case "prompts/list":
+      return ok({ prompts: [] });
+    default:
+      return err(-32601, `Method not found: ${msg.method}`);
+  }
+}
+
+function reply(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      ...(body === null ? {} : { "content-type": "application/json" }),
+      "cache-control": "no-store",
+      ...CORS,
+      ...extra,
+    },
+  });
+}
+
+export async function handleMcp(request: Request): Promise<Response> {
+  if (request.method === "OPTIONS") return reply(null, 204);
+  if (request.method !== "POST")
+    return reply({ error: "Use POST." }, 405, { allow: "POST, OPTIONS" });
+  const header = request.headers.get("authorization");
+  const user = await userForAccessToken(header);
+  if (!user)
+    return reply(
+      { error: "unauthorized", error_description: "Sign in to ForgeXD SEO Intelligence." },
+      401,
+      {
+        "www-authenticate": `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource"${header ? ', error="invalid_token"' : ""}`,
+      },
+    );
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return reply(
+      { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+      400,
+    );
+  }
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.map((m) => answer(user, m as RpcMessage)))).filter(Boolean);
+    return out.length ? reply(out) : reply(null, 202);
+  }
+  const out = await answer(user, body as RpcMessage);
+  return out ? reply(out) : reply(null, 202);
+}
+
+export { MCP_URL };

@@ -2,7 +2,7 @@
 // Agency ten. Every tool works on the user's active site. Server only.
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
-import { memberActor } from "./request-context.server";
+import { memberActor, requestContext } from "./request-context.server";
 
 export class SiteError extends Error {}
 
@@ -34,6 +34,16 @@ export async function listSites(userId: number): Promise<SiteSummary[]> {
 
 /** The site the user is working on: the one they chose, or their first site. */
 export async function activeSiteId(userId: number): Promise<number | null> {
+  const chosen = requestContext()?.siteId;
+  if (chosen) {
+    const own = await first<{ id: number }>("SELECT id FROM sites WHERE id = ? AND user_id = ?", [
+      chosen,
+      userId,
+    ]);
+    const member = memberActor(userId);
+    if (own && (!member?.allowedSites || member.allowedSites.includes(Number(own.id))))
+      return Number(own.id);
+  }
   const member = memberActor(userId);
   if (member) {
     // Team members and clients keep their own choice of site in their membership.

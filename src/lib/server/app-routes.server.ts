@@ -79,6 +79,15 @@ function emailPage(heading: string, body: string, form = ""): Response {
   });
 }
 
+const NEXT_COOKIE = "fx_next";
+/** Where to go after signing in, for the AI assistant connector. Ten minutes. */
+function nextCookie(path: string): string {
+  return `${NEXT_COOKIE}=${encodeURIComponent(path)}; Path=/app/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
+}
+function clearNextCookie(): string {
+  return `${NEXT_COOKIE}=; Path=/app/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
 export async function handleAppRoute(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
@@ -194,7 +203,12 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       }
     }
     const { url: target, state } = authorizationUrl(mode);
-    return redirect(target, [stateCookie(state)]);
+    // Signing in for the AI assistant connector comes back to its consent page.
+    const next = url.searchParams.get("next") ?? "";
+    const cookies = [stateCookie(state)];
+    if (mode === "login" && next.startsWith("/mcp/oauth/authorize?") && next.length < 4000)
+      cookies.push(nextCookie(next));
+    return redirect(target, cookies);
   }
 
   if (path === "/app/auth/google/callback" && request.method === "GET") {
@@ -236,6 +250,9 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
         return redirect("/app?connected=search-console", [clearStateCookie()]);
       }
       const token = await createSession(userId, request.headers.get("user-agent"));
+      const next = readCookie(request.headers.get("cookie"), NEXT_COOKIE);
+      if (next && next.startsWith("/mcp/oauth/authorize?"))
+        return redirect(next, [clearStateCookie(), sessionCookie(token), clearNextCookie()]);
       return redirect("/app", [clearStateCookie(), sessionCookie(token)]);
     } catch (error) {
       console.error("Google sign in failed:", error);

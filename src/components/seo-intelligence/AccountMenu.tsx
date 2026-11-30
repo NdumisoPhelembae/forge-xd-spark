@@ -1,4 +1,4 @@
-import { Building2, Check, CreditCard, LogOut, Palette, UserRound, Users } from "lucide-react";
+import { Bot, Building2, Check, CreditCard, LogOut, Palette, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** The account menu behind the profile picture: accounts, team, billing and signing out. */
@@ -10,6 +10,7 @@ export function AccountMenu({
   onBilling,
   onTeam,
   onBranding,
+  onAssistants,
   workspaces,
   activeOwnerId,
   onSwitch,
@@ -24,6 +25,8 @@ export function AccountMenu({
   onTeam: (() => void) | null;
   /** Report branding, for Agency accounts. */
   onBranding: (() => void) | null;
+  /** The AI assistant connector page. */
+  onAssistants: (() => void) | null;
   workspaces: Array<{ ownerId: number; ownerName: string; role: "team" | "client" }>;
   /** The account being worked in; null for your own. */
   activeOwnerId: number | null;
@@ -148,6 +151,19 @@ export function AccountMenu({
               }}
             >
               <Palette size={16} className="text-brand-orange" /> Report branding
+            </button>
+          )}
+          {onAssistants && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onAssistants();
+              }}
+            >
+              <Bot size={16} className="text-brand-orange" /> AI assistants
             </button>
           )}
           {onBilling && (

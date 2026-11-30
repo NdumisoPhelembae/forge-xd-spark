@@ -111,6 +111,22 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
 
     // SEO Intelligence: Google sign in, sign out, billing and the health check.
     const pathname = new URL(request.url).pathname;
+
+    // The AI assistant connector (MCP) and its sign in.
+    {
+      const mcp = await import("./lib/server/mcp-routes.server");
+      if (mcp.isMcpPath(pathname.replace(/\/+$/, "") || "/")) {
+        try {
+          return await mcp.handleMcpRoute(request);
+        } catch (error) {
+          console.error("Connector request failed:", error);
+          return new Response(JSON.stringify({ error: "server_error" }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+    }
     if (
       pathname.startsWith("/app/auth/") ||
       pathname.startsWith("/app/billing/") ||

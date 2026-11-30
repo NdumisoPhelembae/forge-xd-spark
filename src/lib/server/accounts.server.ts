@@ -119,6 +119,27 @@ export async function userForSession(token: string | null | undefined): Promise<
   );
   if (!row) return null;
   await exec("UPDATE sessions SET last_seen_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
+  return resolveUser(row, row.active_workspace);
+}
+
+/**
+ * The same user a browser session gives, for a person working in a given account
+ * (their own, or one they are a member of). Null when that access has ended.
+ * Used by the AI assistant connector.
+ */
+export async function userForPerson(personId: number, ownerId: number): Promise<AppUser | null> {
+  const row = await first<UserRow>(
+    `SELECT u.id, u.email, u.name, u.avatar_url, u.plan,
+       (g.user_id IS NOT NULL AND g.scope LIKE '%webmasters.readonly%') AS gsc
+     FROM users u LEFT JOIN google_connections g ON g.user_id = u.id WHERE u.id = ?`,
+    [personId],
+  );
+  if (!row) return null;
+  const user = await resolveUser(row, ownerId === personId ? null : ownerId);
+  return user.id === ownerId ? user : null;
+}
+
+async function resolveUser(row: UserRow, workspace: number | null): Promise<AppUser> {
   const person = toUser(row);
   // Invitations are accepted by signing in with the invited Google address.
   await exec(
@@ -150,7 +171,7 @@ export async function userForSession(token: string | null | undefined): Promise<
     role: m.role === "client" ? "client" : "team",
   }));
   const ctx = requestContext();
-  const active = live.find((m) => Number(m.owner_id) === Number(row.active_workspace));
+  const active = live.find((m) => Number(m.owner_id) === Number(workspace));
   if (!active) {
     if (ctx)
       ctx.actor = {

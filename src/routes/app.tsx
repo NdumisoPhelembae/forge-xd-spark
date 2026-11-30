@@ -26,6 +26,8 @@ import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
 import { getAnalyticsState } from "../lib/analytics-api";
 import type { AnalyticsState } from "../lib/server/analytics.server";
 import { AnalyticsPanel } from "../components/seo-intelligence/AnalyticsPanel";
+import { getConnectorState, type ConnectorState } from "../lib/connector-api";
+import { AssistantsPanel } from "../components/seo-intelligence/AssistantsPanel";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
@@ -85,6 +87,7 @@ export const Route = createFileRoute("/app")({
         branding: null as BrandingState | null,
         changes: null as ChangesState | null,
         analytics: null as AnalyticsState | null,
+        connector: null as ConnectorState | null,
       };
     }
     const [
@@ -104,6 +107,7 @@ export const Route = createFileRoute("/app")({
       branding,
       changes,
       analytics,
+      connector,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -121,6 +125,7 @@ export const Route = createFileRoute("/app")({
       getBrandingState(),
       getChangesState(),
       getAnalyticsState(),
+      getConnectorState(),
     ]);
     return {
       session,
@@ -140,6 +145,7 @@ export const Route = createFileRoute("/app")({
       branding,
       changes,
       analytics,
+      connector,
     };
   },
   component: AppPage,
@@ -178,6 +184,7 @@ function AppPage() {
     branding,
     changes,
     analytics,
+    connector,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -196,6 +203,7 @@ function AppPage() {
     branding: BrandingState | null;
     changes: ChangesState | null;
     analytics: AnalyticsState | null;
+    connector: ConnectorState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -219,6 +227,7 @@ function AppPage() {
         branding={branding}
         changes={changes}
         analytics={analytics}
+        connector={connector}
         analyticsNotice={
           connected === "analytics"
             ? "Google Analytics is connected. Choose the property for this site."
@@ -365,6 +374,7 @@ type Tab =
   | "matrix"
   | "team"
   | "branding"
+  | "assistants"
   | "ctr"
   | "changes"
   | "analytics"
@@ -404,6 +414,7 @@ function Dashboard({
   branding,
   changes,
   analytics,
+  connector,
   analyticsNotice,
   appError,
   connectedNotice,
@@ -426,6 +437,7 @@ function Dashboard({
   branding: BrandingState | null;
   changes: ChangesState | null;
   analytics: AnalyticsState | null;
+  connector: ConnectorState | null;
   analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
@@ -439,6 +451,7 @@ function Dashboard({
       hash === "ctr" ||
       hash === "cannibal" ||
       hash === "billing" ||
+      (hash === "assistants" && connector) ||
       (hash === "analytics" && analytics?.open)
       ? hash
       : "gap";
@@ -495,6 +508,7 @@ function Dashboard({
                 onBilling={user.role === "owner" ? () => openTab("billing") : null}
                 onTeam={team?.available ? () => openTab("team") : null}
                 onBranding={branding?.available ? () => openTab("branding") : null}
+                onAssistants={connector ? () => openTab("assistants") : null}
                 workspaces={user.workspaces}
                 activeOwnerId={user.workspace?.ownerId ?? null}
                 onSwitch={async (ownerId) => {
@@ -626,7 +640,7 @@ function Dashboard({
               accounts from your profile menu.
             </p>
           )}
-          {(tab === "billing" || tab === "team" || tab === "branding") && (
+          {(tab === "billing" || tab === "team" || tab === "branding" || tab === "assistants") && (
             <button
               type="button"
               onClick={() => openTab("gap")}
@@ -636,6 +650,9 @@ function Dashboard({
             </button>
           )}
           {tab === "team" && team && <TeamPanel state={team} />}
+          {tab === "assistants" && connector && (
+            <AssistantsPanel state={connector} onUpgrade={() => openTab("billing")} />
+          )}
           {tab === "branding" && branding && (
             <BrandingPanel state={branding} onUpgrade={() => openTab("billing")} />
           )}
