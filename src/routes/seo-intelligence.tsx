@@ -1,4 +1,5 @@
-import { PLAN_FEATURES } from "../lib/plans";
+import { useState } from "react";
+import { PLANS as PLAN_DATA, PLAN_FEATURES } from "../lib/plans";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, Check } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
@@ -126,37 +127,37 @@ const PLANS: Plan[] = [
   {
     name: "Free",
     job: "See the gap",
-    monthly: 0,
-    yearly: null,
+    monthly: PLAN_DATA.free.monthlyUsd,
+    yearly: PLAN_DATA.free.yearlyUsd,
     features: PLAN_FEATURES.free,
   },
   {
     name: "Starter",
     job: "Fix the gap",
-    monthly: 19,
-    yearly: 190,
+    monthly: PLAN_DATA.starter.monthlyUsd,
+    yearly: PLAN_DATA.starter.yearlyUsd,
     features: PLAN_FEATURES.starter,
   },
   {
     name: "Pro",
     job: "Build authority",
-    monthly: 49,
-    yearly: 490,
+    monthly: PLAN_DATA.pro.monthlyUsd,
+    yearly: PLAN_DATA.pro.yearlyUsd,
     featured: true,
     features: PLAN_FEATURES.pro,
   },
   {
     name: "Agency",
     job: "Run it for clients",
-    monthly: 179,
-    yearly: 1790,
+    monthly: PLAN_DATA.agency.monthlyUsd,
+    yearly: PLAN_DATA.agency.yearlyUsd,
     features: PLAN_FEATURES.agency,
   },
   {
     name: "Enterprise",
     job: "Custom",
-    monthly: null,
-    yearly: null,
+    monthly: PLAN_DATA.enterprise.monthlyUsd,
+    yearly: PLAN_DATA.enterprise.yearlyUsd,
     features: PLAN_FEATURES.enterprise,
   },
 ];
@@ -188,7 +189,51 @@ const FAQS = [
   },
 ];
 
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+
+/** The price for the chosen billing period, with the other period underneath. */
+function PlanPrice({ plan, period }: { plan: Plan; period: "month" | "year" }) {
+  if (plan.monthly === null)
+    return (
+      <>
+        <p className="mt-5 font-display text-4xl font-medium">Custom</p>
+        <p className="mt-2 min-h-10 text-sm text-muted-foreground" />
+      </>
+    );
+  if (!plan.monthly || !plan.yearly)
+    return (
+      <>
+        <p className="mt-5 font-display text-4xl font-medium">$0</p>
+        <p className="mt-2 min-h-10 text-sm text-muted-foreground">Free for as long as you like</p>
+      </>
+    );
+  const saving = plan.monthly * 12 - plan.yearly;
+  return period === "year" ? (
+    <>
+      <p className="mt-5 font-display text-4xl font-medium">
+        {usd(plan.yearly)}
+        <span className="text-base font-normal text-muted-foreground"> a year</span>
+      </p>
+      <p className="mt-2 min-h-10 text-sm text-muted-foreground">
+        Works out at {usd(Math.round((plan.yearly / 12) * 100) / 100)} a month. You save{" "}
+        {usd(saving)}.
+      </p>
+    </>
+  ) : (
+    <>
+      <p className="mt-5 font-display text-4xl font-medium">
+        {usd(plan.monthly)}
+        <span className="text-base font-normal text-muted-foreground"> a month</span>
+      </p>
+      <p className="mt-2 min-h-10 text-sm text-muted-foreground">
+        Or {usd(plan.yearly)} a year, two months free
+      </p>
+    </>
+  );
+}
+
 function SeoIntelligencePage() {
+  const [period, setPeriod] = useState<"month" | "year">("month");
   return (
     <main className="overflow-hidden bg-background text-foreground">
       {/* Hero */}
@@ -284,9 +329,42 @@ function SeoIntelligencePage() {
           <h2 className="max-w-3xl font-display text-4xl font-medium leading-tight md:text-5xl">
             Start free. Upgrade when you are ready to fix.
           </h2>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-            Prices in US dollars, excluding VAT. Yearly billing gives you two months free.
-          </p>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
+            <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
+              Prices in US dollars, excluding VAT. Pay monthly, or yearly and get two months free.
+            </p>
+            <div
+              role="radiogroup"
+              aria-label="Billing period"
+              className="flex border border-foreground/20"
+            >
+              {(["month", "year"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={period === value}
+                  onClick={() => setPeriod(value)}
+                  className={`px-5 py-3 text-sm font-semibold transition-colors ${
+                    period === value
+                      ? "bg-brand-ink text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {value === "month" ? "Monthly" : "Yearly"}
+                  {value === "year" && (
+                    <span
+                      className={`ml-2 text-xs font-bold uppercase ${
+                        period === "year" ? "text-brand-orange" : "text-brand-orange/80"
+                      }`}
+                    >
+                      2 months free
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-5">
             {PLANS.map((plan) => (
               <div
@@ -297,15 +375,7 @@ function SeoIntelligencePage() {
               >
                 <p className="text-xs font-bold uppercase text-brand-orange">{plan.job}</p>
                 <h3 className="mt-3 font-display text-2xl font-medium">{plan.name}</h3>
-                <p className="mt-5 font-display text-4xl font-medium">
-                  {plan.monthly === null ? "Custom" : `$${plan.monthly}`}
-                  {plan.monthly ? (
-                    <span className="text-base font-normal text-muted-foreground"> a month</span>
-                  ) : null}
-                </p>
-                <p className="mt-2 min-h-6 text-sm text-muted-foreground">
-                  {plan.yearly ? `or $${plan.yearly.toLocaleString("en-US")} a year` : ""}
-                </p>
+                <PlanPrice plan={plan} period={period} />
                 <ul className="mt-6 flex-1 space-y-3">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-3 text-base leading-6">

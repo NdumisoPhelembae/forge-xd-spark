@@ -47,7 +47,9 @@ describe("plans", () => {
     assert.equal(plans.PLANS.starter.limits.citationPerMonth, 4);
     assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
     assert.equal(plans.PLANS.pro.limits.competitorKeywords, 50);
-    assert.equal(plans.PLANS.agency.limits.sites, 15);
+    assert.equal(plans.PLANS.agency.limits.sites, 10);
+    assert.equal(plans.PLANS.agency.monthlyUsd, 199);
+    assert.equal(plans.PLANS.agency.yearlyUsd, 1990);
     assert.equal(plans.PLANS.agency.limits.competitorKeywords, 1000);
     assert.equal(plans.planFor("nonsense").id, "free");
   });

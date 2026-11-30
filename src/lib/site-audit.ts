@@ -483,15 +483,42 @@ export function analyseCrawl(input: {
           urls.filter((x) => x !== u),
         );
 
-  for (const s of input.speed)
-    if (s.lcp !== null && s.lcp > LCP_LIMIT)
-      add(
-        "slow_lcp",
-        s.url,
-        `LCP ${s.lcp.toFixed(1)} s (${s.source === "field" ? "real visitors, last 28 days" : "lab test"}).`,
-      );
+  issues.push(...speedIssues(input.speed));
 
-  const groups: IssueGroup[] = ISSUE_ORDER.map((type) => {
+  const groups = groupIssues(issues);
+  const counts: Record<Severity, number> = { Critical: 0, High: 0, Medium: 0 };
+  for (const i of issues) counts[i.severity] += 1;
+
+  return {
+    summary: {
+      pagesCrawled: input.pages.length,
+      htmlPages: input.pages.filter((p) => p.html).length,
+      limitReached: input.limitReached,
+      robotsNote: input.robotsNote,
+      sitemapPages: input.sitemapPages,
+      counts,
+    },
+    groups,
+    speed: input.speed,
+    speedCheckedAt: input.speedCheckedAt,
+    speedNote: input.speedNote,
+    cannibalisation: input.cannibalisation,
+  };
+}
+
+function speedIssues(speed: SpeedResult[]): Issue[] {
+  return speed
+    .filter((s) => s.lcp !== null && s.lcp > LCP_LIMIT)
+    .map((s) => ({
+      type: "slow_lcp" as const,
+      severity: GROUPS.slow_lcp.severity,
+      url: s.url,
+      detail: `LCP ${s.lcp!.toFixed(1)} s (${s.source === "field" ? "real visitors, last 28 days" : "lab test"}).`,
+    }));
+}
+
+function groupIssues(issues: Issue[]): IssueGroup[] {
+  return ISSUE_ORDER.map((type) => {
     const list = issues.filter((i) => i.type === type);
     const g = GROUPS[type];
     const severity = list.some((i) => i.severity === "Critical") ? "Critical" : g.severity;
@@ -511,24 +538,31 @@ export function analyseCrawl(input: {
         SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
         ISSUE_ORDER.indexOf(a.type) - ISSUE_ORDER.indexOf(b.type),
     );
+}
 
+/**
+ * Puts new page speed results into a finished audit, for speed checks that
+ * waited for the next day's PageSpeed allowance. Everything else is kept.
+ */
+export function withSpeed(
+  result: AuditResult,
+  speed: SpeedResult[],
+  speedCheckedAt: string | null,
+  speedNote: string,
+): AuditResult {
+  const issues = [
+    ...result.groups.filter((g) => g.type !== "slow_lcp").flatMap((g) => g.issues),
+    ...speedIssues(speed),
+  ];
   const counts: Record<Severity, number> = { Critical: 0, High: 0, Medium: 0 };
   for (const i of issues) counts[i.severity] += 1;
-
   return {
-    summary: {
-      pagesCrawled: input.pages.length,
-      htmlPages: input.pages.filter((p) => p.html).length,
-      limitReached: input.limitReached,
-      robotsNote: input.robotsNote,
-      sitemapPages: input.sitemapPages,
-      counts,
-    },
-    groups,
-    speed: input.speed,
-    speedCheckedAt: input.speedCheckedAt,
-    speedNote: input.speedNote,
-    cannibalisation: input.cannibalisation,
+    ...result,
+    summary: { ...result.summary, counts },
+    groups: groupIssues(issues),
+    speed,
+    speedCheckedAt,
+    speedNote,
   };
 }
 

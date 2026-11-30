@@ -1,5 +1,5 @@
 // Background jobs for SEO Intelligence, run inside the app process: the
-// weekly Search Console refresh and history clean up. One timer per process,
+// weekly Search Console refresh, waiting page speed checks and history clean up. One timer per process,
 // started on the first request. Server only.
 import { isDatabaseConfigured } from "./db.server";
 
@@ -29,11 +29,18 @@ export async function runJobs(): Promise<void> {
     await matrix
       .weeklyJob()
       .catch((error) => console.error("Competitor matrix job failed:", error));
+    // Page speed checks that waited for a new day's PageSpeed allowance.
+    const audit = await import("./site-audit.server");
+    await audit
+      .finishWaitingSpeed()
+      .catch((error) => console.error("Waiting page speed checks failed:", error));
     const ctr = await import("./ctr.server");
     await ctr.measureDue(null, 25);
     await gsc.pruneHistory();
     const { deleteOldFingerprints } = await import("./usage.server");
     await deleteOldFingerprints();
+    const { pruneQuotaDays } = await import("./api-quota.server");
+    await pruneQuotaDays();
   } catch (error) {
     console.error("Scheduled jobs failed:", error);
   } finally {

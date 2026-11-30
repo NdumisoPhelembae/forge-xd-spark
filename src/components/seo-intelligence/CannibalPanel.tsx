@@ -191,16 +191,21 @@ export function CannibalPanel({
                 {groups.length > 0 && ` · ${num(split)} impressions on second pages`}
               </p>
             )}
-            <button
-              type="button"
-              onClick={run}
-              disabled={busy || !state.canRefresh}
-              title={state.canRefresh ? undefined : "Available once a day"}
-              className="inline-flex items-center gap-2 border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50"
-            >
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-              {busy ? "Checking every search and page" : latest ? "Check again" : "Run the check"}
-            </button>
+            {state.canRefresh ? (
+              <button
+                type="button"
+                onClick={run}
+                disabled={busy}
+                className="inline-flex items-center gap-2 border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50"
+              >
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                {busy ? "Checking every search and page" : latest ? "Check again" : "Run the check"}
+              </button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Checked again automatically every week with your Search Console update.
+              </p>
+            )}
             {latest && groups.length > 0 && (
               <button
                 type="button"

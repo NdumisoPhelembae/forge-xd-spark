@@ -10,6 +10,7 @@ import {
   parseRobots,
   robotsAllows,
   sameSite,
+  withSpeed,
   type AuditResult,
   type CrawledPage,
   type RobotsRules,
@@ -444,6 +445,65 @@ async function samplePages(
   return picks;
 }
 
+/**
+ * Checks pages for speed: real visitor data first (no daily quota), then a
+ * PageSpeed lab test, which uses one call from the service wide daily
+ * allowance. Pages that need a lab test after the allowance runs out wait.
+ */
+async function checkPages(
+  urls: string[],
+  key: string,
+  f: typeof fetch,
+): Promise<{ results: SpeedResult[]; waiting: string[] }> {
+  const { takeCall } = await import("./api-quota.server");
+  const results: SpeedResult[] = [];
+  const waiting: string[] = [];
+  for (const url of urls) {
+    try {
+      const field = await fieldData(url, key, f).catch(() => null);
+      if (field) {
+        results.push(field);
+        continue;
+      }
+      if (!(await takeCall("pagespeed"))) {
+        waiting.push(url);
+        continue;
+      }
+      // Lab tests can take two minutes and sometimes fail once, so they get a second try.
+      let lab = await labData(url, key, f).catch(() => null);
+      if (!lab && (await takeCall("pagespeed"))) lab = await labData(url, key, f);
+      if (lab) results.push(lab);
+    } catch (error) {
+      console.error(`Page speed check failed for ${url}:`, error);
+    }
+  }
+  return { results, waiting };
+}
+
+function speedNote(results: SpeedResult[], waiting: number): string {
+  const field = results.filter((r) => r.source === "field").length;
+  const checked = `${results.length} page${results.length === 1 ? "" : "s"} checked on mobile: ${field} with real visitor data (last 28 days), ${results.length - field} with a lab test.`;
+  return waiting
+    ? `${checked} ${waiting} more page${waiting === 1 ? "" : "s"} will be checked tomorrow, when the daily page speed allowance resets.`
+    : `${checked} Rechecked every 28 days, because real visitor data is a 28 day average.`;
+}
+
+async function saveSpeed(siteId: number, results: SpeedResult[], waiting: string[]) {
+  const note = speedNote(results, waiting.length);
+  await exec(
+    `INSERT INTO site_speed (site_id, data, note, checked_at, pending_urls) VALUES (?, ?, ?, UTC_TIMESTAMP(), ?)
+      ON DUPLICATE KEY UPDATE data = VALUES(data), note = VALUES(note), checked_at = VALUES(checked_at),
+        pending_urls = VALUES(pending_urls)`,
+    [
+      siteId,
+      JSON.stringify(results),
+      note.slice(0, 300),
+      waiting.length ? JSON.stringify(waiting) : null,
+    ],
+  );
+  return note;
+}
+
 async function speedFor(
   userId: number,
   siteId: number,
@@ -451,11 +511,17 @@ async function speedFor(
   crawled: CrawledPage[],
   deps: Deps,
 ): Promise<{ results: SpeedResult[]; checkedAt: string | null; note: string }> {
-  const cached = await first<{ data: string; note: string; checked_at: Date | string }>(
-    "SELECT data, note, checked_at FROM site_speed WHERE site_id = ?",
-    [siteId],
-  );
-  if (cached && Date.now() - new Date(cached.checked_at).getTime() < SPEED_DAYS * 86_400_000) {
+  const cached = await first<{
+    data: string;
+    note: string;
+    checked_at: Date | string;
+    pending_urls: string | null;
+  }>("SELECT data, note, checked_at, pending_urls FROM site_speed WHERE site_id = ?", [siteId]);
+  if (
+    cached &&
+    !cached.pending_urls &&
+    Date.now() - new Date(cached.checked_at).getTime() < SPEED_DAYS * 86_400_000
+  ) {
     return {
       results: JSON.parse(cached.data) as SpeedResult[],
       checkedAt: new Date(cached.checked_at).toISOString(),
@@ -465,27 +531,54 @@ async function speedFor(
   const key = process.env["GOOGLE_API_KEY"]?.trim();
   if (!key) return { results: [], checkedAt: null, note: "Page speed checks are not set up yet." };
   const sample = await samplePages(userId, siteId, homeUrl, crawled, deps.fetch);
-  const results: SpeedResult[] = [];
-  for (const url of sample) {
-    try {
-      // Lab tests can take two minutes and sometimes fail once, so they get a second try.
-      const r =
-        (await fieldData(url, key, deps.fetch).catch(() => null)) ??
-        (await labData(url, key, deps.fetch).catch(() => null)) ??
-        (await labData(url, key, deps.fetch));
-      if (r) results.push(r);
-    } catch (error) {
-      console.error(`Page speed check failed for ${url}:`, error);
-    }
-  }
-  const field = results.filter((r) => r.source === "field").length;
-  const note = `${results.length} page${results.length === 1 ? "" : "s"} checked on mobile: ${field} with real visitor data (last 28 days), ${results.length - field} with a lab test. Rechecked every 28 days, because real visitor data is a 28 day average.`;
-  await exec(
-    `INSERT INTO site_speed (site_id, data, note, checked_at) VALUES (?, ?, ?, UTC_TIMESTAMP())
-      ON DUPLICATE KEY UPDATE data = VALUES(data), note = VALUES(note), checked_at = VALUES(checked_at)`,
-    [siteId, JSON.stringify(results), note.slice(0, 300)],
-  );
+  const { results, waiting } = await checkPages(sample, key, deps.fetch);
+  const note = await saveSpeed(siteId, results, waiting);
   return { results, checkedAt: new Date().toISOString(), note };
+}
+
+/**
+ * Runs speed checks that waited for a new day's allowance, then puts the
+ * results into the site's latest audit. Run by the scheduler every hour.
+ */
+export async function finishWaitingSpeed(deps: Deps = defaultDeps, limit = 25): Promise<number> {
+  const key = process.env["GOOGLE_API_KEY"]?.trim();
+  if (!key) return 0;
+  const quota = await import("./api-quota.server");
+  if ((await quota.usedToday("pagespeed")) >= quota.dailyCap("pagespeed")) return 0;
+  const waiting = await rows<{ site_id: number; data: string; pending_urls: string }>(
+    "SELECT site_id, data, pending_urls FROM site_speed WHERE pending_urls IS NOT NULL ORDER BY checked_at LIMIT ?",
+    [limit],
+  );
+  let finished = 0;
+  for (const row of waiting) {
+    const siteId = Number(row.site_id);
+    const before = JSON.parse(row.data) as SpeedResult[];
+    const urls = (JSON.parse(row.pending_urls) as string[]).filter(
+      (u) => !before.some((r) => r.url === u),
+    );
+    const { results, waiting: still } = await checkPages(urls, key, deps.fetch);
+    if (urls.length && still.length === urls.length) break; // today's allowance is used up
+    const all = [...before, ...results];
+    const note = await saveSpeed(siteId, all, still);
+    const crawl = await first<{ id: number; result: string }>(
+      "SELECT id, result FROM site_crawls WHERE site_id = ? AND status = 'done' AND result IS NOT NULL ORDER BY id DESC LIMIT 1",
+      [siteId],
+    );
+    if (crawl) {
+      const updated = withSpeed(
+        JSON.parse(crawl.result) as AuditResult,
+        all,
+        new Date().toISOString(),
+        note,
+      );
+      await exec("UPDATE site_crawls SET result = ? WHERE id = ?", [
+        JSON.stringify(updated),
+        crawl.id,
+      ]);
+    }
+    if (!still.length) finished += 1;
+  }
+  return finished;
 }
 
 // ---------- reading results ----------

@@ -22,7 +22,6 @@ export const WINDOW_DAYS = 90;
 /** Search Console data settles after about 2 days. */
 export const LAG_DAYS = 2;
 export const REFRESH_DAYS = 7;
-export const MANUAL_REFRESH_HOURS = 24;
 /** The most Search Console returns in one request. */
 const ROW_LIMIT = 25000;
 

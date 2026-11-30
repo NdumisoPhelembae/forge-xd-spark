@@ -452,6 +452,18 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "020_pagespeed_quota",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS api_daily_usage (
+        api VARCHAR(20) NOT NULL,
+        day CHAR(10) NOT NULL,
+        used INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (api, day)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      "ALTER TABLE site_speed ADD COLUMN pending_urls TEXT NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

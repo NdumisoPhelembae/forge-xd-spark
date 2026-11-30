@@ -1,5 +1,5 @@
 // Sites for SEO Intelligence. Free and Starter have one site, Pro three and
-// Agency fifteen. Every tool works on the user's active site. Server only.
+// Agency ten. Every tool works on the user's active site. Server only.
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import { memberActor } from "./request-context.server";

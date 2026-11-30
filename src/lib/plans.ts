@@ -22,7 +22,7 @@ export type PlanLimits = {
   gapTracker: boolean;
   whiteLabel: boolean;
   exports: boolean;
-  /** Live Search Console pulls a month; null means weekly refreshes plus a daily manual one. */
+  /** Live Search Console pulls a month; null means automatic weekly refreshes. */
   livePullsPerMonth: number | null;
   /** CTR Optimization rewrites a month; null means no monthly cap. */
   ctrPerMonth: number | null;
@@ -144,10 +144,11 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "agency",
     name: "Agency",
     job: "Run it for clients",
-    monthlyUsd: 179,
-    yearlyUsd: 1790,
+    // $199 and 10 sites from 30 November 2026 (was $179 and 15 sites).
+    monthlyUsd: 199,
+    yearlyUsd: 1990,
     limits: {
-      sites: 15,
+      sites: 10,
       geoChecksPerMonth: "full",
       crawlPagesPerCrawl: 500,
       crawlsPerMonth: 4,
@@ -180,7 +181,7 @@ export const PLANS: Record<PlanId, Plan> = {
     yearlyUsd: null,
     // Set per contract; these defaults match Agency until a deal says otherwise.
     limits: {
-      sites: 15,
+      sites: 10,
       geoChecksPerMonth: "full",
       crawlPagesPerCrawl: 500,
       crawlsPerMonth: 4,
@@ -235,7 +236,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   ],
   starter: [
     "1 site",
-    "Live Search Console connection, refreshed weekly",
+    "Live Search Console connection, refreshed automatically every week",
     "CTR Optimization log with 28 day check",
     "Cannibalisation finder",
     "20 GEO page checks and 4 Citation Readiness scores a month",
@@ -251,7 +252,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Competitor Keyword Matrix: 50 keywords",
   ],
   agency: [
-    "15 sites",
+    "10 sites",
     "Everything in Pro, on every site",
     "1,000 competitor keywords, 3 competitors per site",
     "White label PDF reports",
