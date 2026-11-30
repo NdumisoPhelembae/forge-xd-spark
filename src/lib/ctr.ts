@@ -1,8 +1,14 @@
 // Server functions for the CTR Optimization log (SOP-003) in /app.
 import { createServerFn } from "@tanstack/react-start";
-import type { CtrTest, RewriteStart } from "./server/ctr.server";
+import type { CtrDraft, CtrTest, RewriteStart } from "./server/ctr.server";
 
-export type CtrState = { available: boolean; connected: boolean; tests: CtrTest[] };
+export type CtrState = {
+  available: boolean;
+  connected: boolean;
+  tests: CtrTest[];
+  /** Rewrites drafted by the user's AI assistant, waiting for review. */
+  drafts: CtrDraft[];
+};
 type Fail = { ok: false; error: string };
 
 async function signedInUser() {
@@ -30,9 +36,14 @@ export const getCtrState = createServerFn({ method: "GET" }).handler(
     const available = planFor(user.plan).limits.ctrOptimization;
     const gsc = await import("./server/search-console.server");
     const connected = Boolean((await gsc.isConnected(user.id)) && (await gsc.liveSite(user.id)));
-    if (!available) return { available, connected, tests: [] };
-    const { listTests } = await import("./server/ctr.server");
-    return { available, connected, tests: await listTests(user.id) };
+    if (!available) return { available, connected, tests: [], drafts: [] };
+    const { listTests, listDrafts } = await import("./server/ctr.server");
+    return {
+      available,
+      connected,
+      tests: await listTests(user.id),
+      drafts: await listDrafts(user.id),
+    };
   },
 );
 
@@ -76,5 +87,15 @@ export const deleteCtrTest = createServerFn({ method: "POST" })
     if (!user) return { ok: false };
     const { deleteTest } = await import("./server/ctr.server");
     await deleteTest(user.id, data.id);
+    return { ok: true };
+  });
+
+export const deleteCtrDraft = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({ id: Number((data as { id?: unknown } | null)?.id) }))
+  .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    const user = await signedInUser();
+    if (!user || !data.id) return { ok: false };
+    const { deleteDraft } = await import("./server/ctr.server");
+    await deleteDraft(user.id, data.id);
     return { ok: true };
   });

@@ -1,6 +1,21 @@
-import { AlertTriangle, Check, ChevronDown, Download, Eye, Loader2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Download,
+  Eye,
+  Loader2,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
-import { deleteCtrTest, prepareCtrRewrite, startCtrTest, type CtrState } from "../../lib/ctr";
+import {
+  deleteCtrDraft,
+  deleteCtrTest,
+  prepareCtrRewrite,
+  startCtrTest,
+  type CtrState,
+} from "../../lib/ctr";
 import { downloadCsv } from "../../lib/csv";
 import {
   allPass,
@@ -53,11 +68,14 @@ const STATUS: Record<CtrTest["status"], { label: string; style: string }> = {
 
 function Editor({
   start,
+  draft,
   onPage,
   onCancel,
   onSaved,
 }: {
   start: RewriteStart;
+  /** A rewrite drafted by the user's AI assistant, filled in for review. */
+  draft: { newTitle: string; newMeta: string } | null;
   onPage: (url: string) => void;
   onCancel: () => void;
   onSaved: () => void;
@@ -65,8 +83,8 @@ function Editor({
   const id = useId();
   const [oldTitle, setOldTitle] = useState(start.oldTitle);
   const [oldMeta, setOldMeta] = useState(start.oldMeta);
-  const [newTitle, setNewTitle] = useState("");
-  const [newMeta, setNewMeta] = useState("");
+  const [newTitle, setNewTitle] = useState(draft?.newTitle ?? "");
+  const [newMeta, setNewMeta] = useState(draft?.newMeta ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const checks = checkRewrite({ keyword: start.keyword, oldTitle, oldMeta, newTitle, newMeta });
@@ -399,6 +417,8 @@ export function CtrPanel({
   const options = candidates.filter((c) => !testing.has(c.query));
   const [keyword, setKeyword] = useState(initialKeyword ?? options[0]?.query ?? "");
   const [start, setStart] = useState<RewriteStart | null>(null);
+  const [draft, setDraft] = useState<CtrState["drafts"][number] | null>(null);
+  const [drafts, setDrafts] = useState(state.drafts);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -463,15 +483,75 @@ export function CtrPanel({
             </button>
           </div>
         ) : start ? (
-          <Editor
-            key={`${start.keyword}|${start.pageUrl}`}
-            start={start}
-            onPage={(url) => void load(start.keyword, url)}
-            onCancel={() => setStart(null)}
-            onSaved={() => window.location.replace("/app#ctr")}
-          />
+          <>
+            {draft && draft.keyword === start.keyword && draft.pageUrl === start.pageUrl && (
+              <p className="mt-8 flex items-start gap-2 border-l-2 border-brand-orange bg-background px-5 py-4 text-base leading-7">
+                <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />
+                Drafted by your AI assistant and checked against SOP-003. Edit anything you like,
+                publish it on your site, then start the test.
+              </p>
+            )}
+            <Editor
+              key={`${start.keyword}|${start.pageUrl}|${draft?.id ?? 0}`}
+              start={start}
+              draft={
+                draft && draft.keyword === start.keyword && draft.pageUrl === start.pageUrl
+                  ? draft
+                  : null
+              }
+              onPage={(url) => void load(start.keyword, url)}
+              onCancel={() => {
+                setStart(null);
+                setDraft(null);
+              }}
+              onSaved={() => window.location.replace("/app#ctr")}
+            />
+          </>
         ) : (
           <div className="mt-8">
+            {drafts.length > 0 && (
+              <div className="mb-10">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <Sparkles size={16} className="text-brand-orange" /> Drafts from your AI assistant
+                </p>
+                <ul className="mt-3 space-y-3">
+                  {drafts.map((d) => (
+                    <li key={d.id} className="border border-foreground/15 bg-background p-5">
+                      <p className="font-display text-lg font-medium">{d.keyword}</p>
+                      <p className="mt-1 break-all text-sm text-muted-foreground">{d.pageUrl}</p>
+                      <p className="mt-3 text-base font-semibold">{d.newTitle}</p>
+                      <p className="mt-1 text-base text-muted-foreground">{d.newMeta}</p>
+                      {d.note && (
+                        <p className="mt-2 text-sm italic text-muted-foreground">{d.note}</p>
+                      )}
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => {
+                            setDraft(d);
+                            void load(d.keyword, d.pageUrl);
+                          }}
+                          className={primary}
+                        >
+                          Review and publish
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteCtrDraft({ data: { id: d.id } }).catch(() => null);
+                            setDrafts(drafts.filter((x) => x.id !== d.id));
+                          }}
+                          className="text-sm font-semibold text-muted-foreground hover:text-foreground"
+                        >
+                          Discard
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {options.length === 0 ? (
               <p className="text-base text-muted-foreground">
                 No underperforming keywords are waiting. Every keyword on your list is on track or

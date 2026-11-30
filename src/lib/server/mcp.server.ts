@@ -33,8 +33,8 @@ const CORS = {
 const INSTRUCTIONS = `ForgeXD SEO Intelligence turns a website's Google Search Console (and optionally Google Analytics) data into an SEO fix list, using ForgeXD's SOPs.
 Start with list_sites if you do not know the site. For "what should I fix" questions, call weekly_priorities first, then the specific tools for detail.
 Methods behind the data: Visibility Gap (SOP-001) compares each keyword's CTR at positions 1 to 5 with ForgeXD's expected CTR by position and counts missed clicks. CTR tests (SOP-003) rewrite title and meta together and are judged after 28 days. Site audit severities follow the SEO Audit SOP: week 1 Critical, week 2 High, week 3 Core Web Vitals. Never recommend removing a page without a 301 redirect.
-Before suggesting a new title and meta description, run check_ctr_rewrite and only present drafts that pass every check. Write without hyphens or em dashes in suggested titles and descriptions.
-All tools are read only. Changes are made by the user in the app at ${BASE_URL}/app.`;
+To rewrite a title and meta description (SOP-003): call get_rewrite_context for the keyword to get the ranking page and its live title and meta, write a new title and meta that match the search intent, run check_ctr_rewrite, fix anything that fails, then save_ctr_draft. Only drafts that pass every check are saved. Write without hyphens or em dashes. Show the user the draft and tell them to publish it on their site, then open the CTR Optimization tab and click Review and publish to start the 28 day test.
+The connector never publishes anything or starts a test; saving a draft is its only change. Everything else is read only.`;
 
 type Json = Record<string, unknown>;
 type Tool = {
@@ -459,8 +459,86 @@ async function checkCtrRewrite(_user: AppUser, args: Json) {
     checks: checks.map((c) => ({ check: c.label, pass: c.pass, detail: c.detail })),
     titleLength: text("new_title").trim().length,
     metaLength: text("new_meta_description").trim().length,
-    next: "When it passes, the user saves it in the CTR Optimization tab, which starts the 28 day test.",
+    next: "When it passes, save it with save_ctr_draft. The user publishes it on their site and starts the 28 day test from the CTR Optimization tab.",
   };
+}
+
+async function rewriteContext(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const keyword = typeof args["keyword"] === "string" ? args["keyword"].trim() : "";
+  if (!keyword) throw new ToolError("Give the keyword.");
+  const { prepareRewrite, CtrError } = await import("./ctr.server");
+  try {
+    const start = await prepareRewrite(
+      user.id,
+      user.plan,
+      keyword,
+      typeof args["page_url"] === "string" ? args["page_url"] : null,
+    );
+    return {
+      site: site.url,
+      keyword: start.keyword,
+      page: start.pageUrl,
+      otherPagesRanking: start.pages.filter((p) => p.url !== start.pageUrl),
+      currentTitle: start.oldTitle || null,
+      currentMetaDescription: start.oldMeta || null,
+      pageCouldBeRead: start.pageRead,
+      positionLast90Days: round(start.position),
+      ctrPercent: pct(start.ctr),
+      benchmarkCtrPercent: start.expectedCtr === null ? null : pct(start.expectedCtr),
+      impressionsLast90Days: start.impressions,
+      attempt: start.attempt,
+      alreadyBeingTested: start.activeTest,
+      rules:
+        "Title 50 to 60 characters, every word of the keyword near the front, at least one click trigger (a number, a year, a bracketed note, a question or a direct benefit), matched to the search intent. Meta description 140 to 155 characters, the keyword used naturally once, a value statement, not a restatement of the title, ending with a call to action that fits the intent. No hyphens or dashes between words. Rewrite both.",
+    };
+  } catch (error) {
+    if (error instanceof CtrError) throw new ToolError(error.message);
+    throw error;
+  }
+}
+
+async function saveCtrDraft(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const text = (k: string) => (typeof args[k] === "string" ? (args[k] as string) : "");
+  if (!text("keyword") || !text("new_title") || !text("new_meta_description"))
+    throw new ToolError("Give keyword, new_title and new_meta_description.");
+  const { saveDraft, CtrError } = await import("./ctr.server");
+  try {
+    const result = await saveDraft(user.id, user.plan, {
+      keyword: text("keyword"),
+      pageUrl: text("page_url") || null,
+      newTitle: text("new_title"),
+      newMeta: text("new_meta_description"),
+      note: text("note") || null,
+    });
+    const failed = result.checks
+      .filter((c) => !c.pass)
+      .map((c) => ({ check: c.label, detail: c.detail }));
+    if (!result.draft)
+      return {
+        saved: false,
+        site: site.url,
+        failedChecks: failed,
+        checkedAgainst: {
+          currentTitle: result.start.oldTitle,
+          currentMetaDescription: result.start.oldMeta,
+        },
+        next: "Fix the failed checks and save again.",
+      };
+    return {
+      saved: true,
+      site: site.url,
+      keyword: result.draft.keyword,
+      page: result.draft.pageUrl,
+      newTitle: result.draft.newTitle,
+      newMetaDescription: result.draft.newMeta,
+      next: `Tell the user: publish this title and meta description on ${result.draft.pageUrl}, then open ${BASE_URL}/app#ctr and click Review and publish on the draft to start the 28 day test. While it runs, do not change the page address, H1 or body text.`,
+    };
+  } catch (error) {
+    if (error instanceof CtrError) throw new ToolError(error.message);
+    throw error;
+  }
 }
 
 async function listSitesTool(user: AppUser) {
@@ -567,6 +645,46 @@ const TOOLS: Tool[] = [
     run: checkCtrRewrite,
   },
   {
+    name: "get_rewrite_context",
+    title: "Get what a rewrite needs",
+    description:
+      "For one keyword: the page ranking for it, that page's live title and meta description, its position, CTR and benchmark, and the SOP-003 rules. Call this before writing a new title and meta.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        keyword: { type: "string", description: "The search, usually from visibility_gap." },
+        page_url: { type: "string", description: "Optional, when several pages rank." },
+      },
+      required: ["keyword"],
+      additionalProperties: false,
+    },
+    run: rewriteContext,
+  },
+  {
+    name: "save_ctr_draft",
+    title: "Save a rewrite draft for review",
+    description:
+      "Saves a new title and meta description for a keyword as a draft in the user's CTR Optimization tab, only if it passes every SOP-003 check against the page's live title and meta. It does not publish anything or start a test: the user publishes the change on their site and starts the 28 day test from the app. Saving again for the same keyword and page replaces the draft.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        keyword: { type: "string" },
+        page_url: { type: "string", description: "The ranking page from get_rewrite_context." },
+        new_title: { type: "string" },
+        new_meta_description: { type: "string" },
+        note: {
+          type: "string",
+          description: "Optional: one line on why this angle, shown to the user.",
+        },
+      },
+      required: ["keyword", "page_url", "new_title", "new_meta_description"],
+      additionalProperties: false,
+    },
+    run: saveCtrDraft,
+  },
+  {
     name: "page_changes",
     title: "Page changes",
     description:
@@ -629,7 +747,7 @@ function listing() {
     inputSchema: t.inputSchema,
     annotations: {
       title: t.title,
-      readOnlyHint: true,
+      readOnlyHint: t.name !== "save_ctr_draft",
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,

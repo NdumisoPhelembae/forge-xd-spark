@@ -225,11 +225,11 @@ export async function handleMcpRoute(request: Request): Promise<Response> {
         `<p style="margin:0 0 8px;font-size:14px;font-weight:bold">It will be able to:</p>
 <ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#44403c">
 ${li("Read the reports for every site on this account: Visibility Gap, CTR tests, page changes, site audit, cannibalisation, competitors and Google Analytics, as your plan allows")}
-${li("Check draft titles and meta descriptions against the SOP-003 rules")}
+${li("Write title and meta description rewrites that pass the SOP-003 rules, and save them as drafts in your CTR Optimization tab for you to review")}
 </ul>
 <p style="margin:0 0 8px;font-size:14px;font-weight:bold">It cannot:</p>
 <ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#44403c">
-${li("Change anything in SEO Intelligence, Search Console or Google Analytics")}
+${li("Publish anything, start a test, or change anything else in SEO Intelligence, Search Console or Google Analytics")}
 ${li("See your billing details or your Google sign in")}
 </ul>` +
         p(

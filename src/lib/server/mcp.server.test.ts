@@ -229,11 +229,13 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
     ).json();
     const names = list.result.tools.map((t: { name: string }) => t.name);
     assert.ok(names.includes("weekly_priorities") && names.includes("check_ctr_rewrite"));
-    assert.ok(
-      list.result.tools.every(
-        (t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint,
-      ),
-    );
+    // Every tool reads only, except saving a rewrite draft for the user to review.
+    for (const t of list.result.tools as Array<{
+      name: string;
+      annotations: { readOnlyHint: boolean };
+    }>)
+      assert.equal(t.annotations.readOnlyHint, t.name !== "save_ctr_draft", t.name);
+    assert.ok(names.includes("save_ctr_draft") && names.includes("get_rewrite_context"));
 
     const sitesResult = await (
       await rpc(tokens.access_token, {

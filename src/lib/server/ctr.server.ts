@@ -2,6 +2,7 @@
 // rule-checked title and meta rewrite, and measure it after 28 days against
 // the 28 days before. Starter and above, with Search Console connected.
 // Server only.
+import { createHash } from "node:crypto";
 import { exec, first, rows } from "./db.server";
 import { activeSiteId } from "./sites.server";
 import { fetchPublicPage } from "../page-fetch.server";
@@ -184,6 +185,122 @@ export async function prepareRewrite(
   };
 }
 
+export type CtrDraft = {
+  id: number;
+  keyword: string;
+  pageUrl: string;
+  oldTitle: string;
+  oldMeta: string;
+  newTitle: string;
+  newMeta: string;
+  note: string | null;
+  source: string;
+  createdAt: string;
+};
+
+/**
+ * Saves a rewrite drafted by the user's AI assistant, for the user to review,
+ * publish and start in the CTR Optimization tab. The page must rank for the
+ * keyword, and the draft must pass every SOP-003 check against the page's live
+ * title and meta; nothing is published and no test starts.
+ */
+export async function saveDraft(
+  userId: number,
+  plan: PlanId,
+  input: {
+    keyword: string;
+    pageUrl?: string | null;
+    newTitle: string;
+    newMeta: string;
+    note?: string | null;
+  },
+  source = "assistant",
+  fetcher: typeof fetch = fetch,
+): Promise<{
+  draft: CtrDraft | null;
+  checks: ReturnType<typeof checkRewrite>;
+  start: RewriteStart;
+}> {
+  const start = await prepareRewrite(userId, plan, input.keyword, input.pageUrl ?? null, fetcher);
+  if (input.pageUrl && start.pageUrl !== input.pageUrl)
+    throw new CtrError(
+      `That page does not rank for "${start.keyword}". Pages that do: ${start.pages.map((p) => p.url).join(", ")}.`,
+    );
+  if (start.activeTest) throw new CtrError("This keyword is already being tested on that page.");
+  const newTitle = input.newTitle.trim().slice(0, 500);
+  const newMeta = input.newMeta.trim().slice(0, 1000);
+  const checks = checkRewrite({
+    keyword: start.keyword,
+    oldTitle: start.oldTitle,
+    oldMeta: start.oldMeta,
+    newTitle,
+    newMeta,
+  });
+  if (!allPass(checks)) return { draft: null, checks, start };
+  const { siteId } = await propertyFor(userId);
+  const hash = createHash("sha256").update(start.pageUrl).digest("hex");
+  await exec(
+    `INSERT INTO ctr_drafts (user_id, site_id, keyword, page_url, page_hash, old_title, old_meta, new_title, new_meta, note, source, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE old_title = VALUES(old_title), old_meta = VALUES(old_meta), new_title = VALUES(new_title),
+       new_meta = VALUES(new_meta), note = VALUES(note), source = VALUES(source), created_at = VALUES(created_at)`,
+    [
+      userId,
+      siteId,
+      start.keyword,
+      start.pageUrl,
+      hash,
+      start.oldTitle.slice(0, 500),
+      start.oldMeta.slice(0, 1000),
+      newTitle,
+      newMeta,
+      input.note?.trim().slice(0, 1000) || null,
+      source,
+    ],
+  );
+  const draft = (await listDrafts(userId)).find(
+    (d) => d.keyword === start.keyword && d.pageUrl === start.pageUrl,
+  );
+  return { draft: draft ?? null, checks, start };
+}
+
+/** Drafts waiting for the active site, newest first. */
+export async function listDrafts(userId: number): Promise<CtrDraft[]> {
+  const site = await activeSiteId(userId);
+  if (!site) return [];
+  const list = await rows<{
+    id: number;
+    keyword: string;
+    page_url: string;
+    old_title: string;
+    old_meta: string;
+    new_title: string;
+    new_meta: string;
+    note: string | null;
+    source: string;
+    created_at: Date | string;
+  }>(
+    "SELECT * FROM ctr_drafts WHERE user_id = ? AND site_id = ? ORDER BY created_at DESC, id DESC LIMIT 50",
+    [userId, site],
+  );
+  return list.map((d) => ({
+    id: Number(d.id),
+    keyword: d.keyword,
+    pageUrl: d.page_url,
+    oldTitle: d.old_title,
+    oldMeta: d.old_meta,
+    newTitle: d.new_title,
+    newMeta: d.new_meta,
+    note: d.note,
+    source: d.source,
+    createdAt: new Date(d.created_at).toISOString(),
+  }));
+}
+
+export async function deleteDraft(userId: number, id: number): Promise<void> {
+  await exec("DELETE FROM ctr_drafts WHERE id = ? AND user_id = ?", [id, userId]);
+}
+
 function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -258,6 +375,11 @@ export async function startTest(
     await exec(
       "UPDATE ctr_tests SET status = 'replaced' WHERE user_id = ? AND keyword = ? AND page_url = ? AND status = 'rewrite'",
       [userId, fields.keyword, fields.pageUrl],
+    );
+    // A draft for this keyword and page has now been used.
+    await exec(
+      "DELETE FROM ctr_drafts WHERE user_id = ? AND site_id = ? AND keyword = ? AND page_hash = ?",
+      [userId, siteId, fields.keyword, createHash("sha256").update(fields.pageUrl).digest("hex")],
     );
     const result = await exec(
       `INSERT INTO ctr_tests (user_id, site_id, keyword, page_url, old_title, old_meta, new_title, new_meta,

@@ -626,13 +626,22 @@ thinking, so a question costs ForgeXD nothing.
   an upgrade page). Each token is for the person and the account they were working in when they
   approved, and is checked against current access on every call (`userForPerson`, the same
   resolution as a browser session), so a lapsed plan or removed seat cuts it off at once.
-- Tools, all read only: list_sites, weekly_priorities (audit Critical and High, biggest Visibility
+- Tools, read only except save_ctr_draft: list_sites, weekly_priorities (audit Critical and High, biggest Visibility
   Gap keywords, CTR tests needing a rewrite or due this week, page changes that lost 20% or more of
   clicks, strong cannibalisation splits, and the SOP order to work in), visibility_gap, ctr_tests,
-  check_ctr_rewrite (SOP-003 checks on a draft), page_changes, site_audit, cannibalisation,
+  check_ctr_rewrite (SOP-003 checks on a draft), get_rewrite_context, save_ctr_draft, page_changes, site_audit, cannibalisation,
   competitors (by country), analytics. Each takes an optional site (domain); the choice applies to
   that request only (`requestContext().siteId`, read by `activeSiteId`), so it never changes the
   site open in the app. Results follow the same plan limits as the app.
+- Rewrites by the assistant (Ndumiso, 1 December 2026: the assistant should do the CTR rewrite,
+  following the SOP-003 rules): get_rewrite_context returns the ranking page, its live title and
+  meta, position, CTR, benchmark and the rules; save_ctr_draft saves a title and meta only when
+  they pass every SOP-003 check against the live page (`saveDraft` in `ctr.server.ts`, one draft
+  per site, keyword and page in `ctr_drafts`). It is the connector's only change, and it publishes
+  nothing and starts no test, because the test baseline assumes the user published the change that
+  day. The CTR Optimization tab lists "Drafts from your AI assistant"; Review and publish opens the
+  usual rewrite screen filled in, and starting the test deletes the draft. The consent page says
+  so.
 - In the app: "AI assistants" in the profile menu shows the address with a copy button, steps for
   Claude (Settings, Connectors, Add custom connector), example questions, and the connected
   assistants with last use and Disconnect.

@@ -650,6 +650,28 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "030_ctr_drafts",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ctr_drafts (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        keyword VARCHAR(300) NOT NULL,
+        page_url VARCHAR(2048) NOT NULL,
+        page_hash CHAR(64) NOT NULL,
+        old_title VARCHAR(500) NOT NULL,
+        old_meta VARCHAR(1000) NOT NULL,
+        new_title VARCHAR(500) NOT NULL,
+        new_meta VARCHAR(1000) NOT NULL,
+        note VARCHAR(1000) NULL,
+        source VARCHAR(40) NOT NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY ctr_drafts_one (site_id, keyword(191), page_hash),
+        CONSTRAINT ctr_drafts_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

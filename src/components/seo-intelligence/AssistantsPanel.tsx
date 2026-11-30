@@ -15,6 +15,7 @@ const QUESTIONS = [
   "What should I fix this week on my site?",
   "Which keywords are losing the most clicks, and what titles would fix them?",
   "Did the title changes I made last month work?",
+  "Rewrite the titles for my 3 biggest Visibility Gap keywords.",
   "Which pages get visits from ChatGPT and Perplexity?",
   "Where are my competitors beating me in the UK?",
 ];
@@ -50,8 +51,9 @@ export function AssistantsPanel({
         Connect SEO Intelligence to Claude, or any assistant that supports MCP connectors. Then ask
         in your own words. The assistant reads your Visibility Gap, CTR tests, page changes, site
         audit, cannibalisation, competitors and Google Analytics, and answers with ForgeXD's
-        methods. It can read, never change anything, and drafts it suggests for titles and meta
-        descriptions are checked against the SOP-003 rules.
+        methods. It can also write title and meta description rewrites to the SOP-003 rules and save
+        them as drafts in your CTR Optimization tab. You review each draft, publish it on your site
+        and start the test yourself: the assistant never publishes or changes anything else.
       </p>
 
       {state.isClient ? (
