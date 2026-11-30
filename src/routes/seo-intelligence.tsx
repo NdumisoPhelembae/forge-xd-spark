@@ -324,7 +324,7 @@ function ExampleReport() {
         ].map(([label, value, unit]) => (
           <div key={label} className="bg-white p-3">
             <dt className="text-[11px] font-bold uppercase text-muted-foreground">{label}</dt>
-            <dd className="mt-1 font-display text-2xl font-medium leading-none md:text-3xl">
+            <dd className="mt-1 font-display text-2xl font-medium leading-none md:text-3xl lg:text-2xl xl:text-3xl">
               {value}
             </dd>
             <dd className="mt-1 text-xs text-muted-foreground">{unit}</dd>
@@ -335,22 +335,24 @@ function ExampleReport() {
         <thead className="text-[11px] font-bold uppercase text-muted-foreground">
           <tr>
             <th className="py-2 font-bold">Keyword</th>
-            <th className="py-2 text-right font-bold">Pos.</th>
-            <th className="py-2 text-right font-bold">CTR</th>
-            <th className="hidden py-2 text-right font-bold sm:table-cell">Expected</th>
-            <th className="py-2 text-right font-bold">Missed</th>
+            <th className="py-2 pl-3 text-right font-bold">Pos.</th>
+            <th className="py-2 pl-3 text-right font-bold">CTR</th>
+            <th className="hidden py-2 pl-3 text-right font-bold sm:table-cell lg:hidden xl:table-cell">
+              Expected
+            </th>
+            <th className="py-2 pl-3 text-right font-bold">Missed</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.k} className="border-t border-foreground/10">
               <td className="py-2.5 pr-2">{r.k}</td>
-              <td className="py-2.5 text-right tabular-nums">{r.pos}</td>
-              <td className="py-2.5 text-right tabular-nums">{r.ctr}</td>
-              <td className="hidden py-2.5 text-right tabular-nums text-muted-foreground sm:table-cell">
+              <td className="py-2.5 pl-3 text-right tabular-nums">{r.pos}</td>
+              <td className="py-2.5 pl-3 text-right tabular-nums">{r.ctr}</td>
+              <td className="hidden py-2.5 pl-3 text-right tabular-nums text-muted-foreground sm:table-cell lg:hidden xl:table-cell">
                 {r.exp}
               </td>
-              <td className="py-2.5 text-right font-semibold tabular-nums">{r.missed}</td>
+              <td className="py-2.5 pl-3 text-right font-semibold tabular-nums">{r.missed}</td>
             </tr>
           ))}
         </tbody>
