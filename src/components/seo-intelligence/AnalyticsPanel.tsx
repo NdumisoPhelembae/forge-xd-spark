@@ -3,7 +3,7 @@
 // the tool has tracked.
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
 import { conversionRate } from "../../lib/ai-referrals";
 import type { AnalyticsState } from "../../lib/server/analytics.server";
@@ -219,53 +219,67 @@ export function AnalyticsPanel({
         )
       ) : (
         <>
-          <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-            <span>
-              {state.property.name}
-              {r && ` · ${date(r.start)} to ${date(r.end)}`}
-              {state.fetchedAt && ` · updated ${date(state.fetchedAt)}, again every week`}
-            </span>
-            <button
-              type="button"
-              disabled={!state.canUpdate || busy === "update"}
-              onClick={() => act("update", () => updateAnalytics())}
-              className="inline-flex items-center gap-1 font-semibold text-brand-orange disabled:text-muted-foreground"
-              title={state.canUpdate ? undefined : "You can update once a day"}
-            >
-              {busy === "update" ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <RefreshCw size={14} />
+          <div className="mt-8 flex flex-col gap-5 border border-foreground/15 bg-background p-5 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={22} className="mt-0.5 shrink-0 text-brand-olive" />
+              <div>
+                <p className="text-base font-semibold">Google Analytics connected, read only</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Property: <span className="text-foreground">{state.property.name}</span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {r && `Data from ${date(r.start)} to ${date(r.end)}. `}
+                  {state.fetchedAt
+                    ? `Updated ${date(state.fetchedAt)}, and again every week.`
+                    : "First read in progress."}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={!state.canUpdate || busy === "update"}
+                onClick={() => act("update", () => updateAnalytics())}
+                className={SECONDARY}
+                title={state.canUpdate ? undefined : "You can update once a day"}
+              >
+                {busy === "update" ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={16} />
+                )}
+                {state.canUpdate ? "Update now" : "Updated today"}
+              </button>
+              {state.canConnect && properties === null && (
+                <button type="button" onClick={loadProperties} className={SECONDARY}>
+                  {busy === "list" && <Loader2 size={16} className="animate-spin" />}
+                  Change property
+                </button>
               )}
-              Update now
-            </button>
-            {state.canConnect && properties === null && (
-              <button
-                type="button"
-                onClick={loadProperties}
-                className="font-semibold text-brand-orange"
-              >
-                Change property
-              </button>
-            )}
-            {state.canConnect && (
-              <button
-                type="button"
-                disabled={busy === "disconnect"}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Stop reading Google Analytics and delete what was read for every site?",
+              {state.canConnect && (
+                <button
+                  type="button"
+                  disabled={busy === "disconnect"}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Disconnect Google Analytics? The tool stops reading Analytics and deletes the Analytics data it stored for every site.",
+                      )
                     )
-                  )
-                    void act("disconnect", () => disconnectAnalytics());
-                }}
-                className="font-semibold text-muted-foreground hover:text-foreground"
-              >
-                Disconnect
-              </button>
-            )}
-          </p>
+                      void act("disconnect", () => disconnectAnalytics());
+                  }}
+                  className="inline-flex items-center gap-2 border border-red-700/60 px-4 py-2.5 text-sm font-semibold text-red-700 transition-colors hover:border-red-700 hover:bg-red-700 hover:text-white disabled:opacity-60 dark:text-red-400"
+                >
+                  {busy === "disconnect" ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Unplug size={16} />
+                  )}
+                  Disconnect Google Analytics
+                </button>
+              )}
+            </div>
+          </div>
           {properties !== null && picker}
 
           {!r ? (
