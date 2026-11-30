@@ -9,7 +9,7 @@ import {
   Loader2,
   Printer,
 } from "lucide-react";
-import logoAsset from "../../assets/forgexd-logo-cropped.png";
+import { PrintFooter, PrintHeader } from "./ReportBrand";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { getGapHistory, getGapReportById, saveGapSettings } from "../../lib/gap-report";
@@ -354,12 +354,7 @@ function GapReportBody({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
-      <div className="mb-8 hidden items-center justify-between border-b border-foreground/20 pb-4 print:flex">
-        <span className="bg-brand-ink px-3 py-2">
-          <img src={logoAsset} alt="ForgeXD" className="h-7 w-auto" />
-        </span>
-        <p className="text-sm font-semibold">ForgeXD SEO Intelligence</p>
-      </div>
+      <PrintHeader title="Visibility Gap report" subtitle={report.site.url} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs font-bold uppercase text-brand-orange">Visibility Gap report</p>
         {report.source === "search_console" ? (
@@ -477,6 +472,7 @@ function GapReportBody({
           {brandedOpen && branded.length > 0 && <GapTable rows={branded} cpc={0} months={months} />}
         </div>
       )}
+      <PrintFooter />
     </section>
   );
 }

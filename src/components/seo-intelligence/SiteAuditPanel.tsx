@@ -14,6 +14,7 @@ import {
 import { getCrawlProgress, startSiteCrawl } from "../../lib/site-audit-api";
 import type { AuditState, CrawlSummary, StoredAudit } from "../../lib/server/site-audit.server";
 import { downloadCsv, fileSafe } from "../../lib/csv";
+import { PrintFooter, PrintHeader } from "./ReportBrand";
 
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
@@ -124,6 +125,7 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
   const earlier = history.filter((h) => h.id !== audit.id);
   return (
     <div className="mt-10 border-t border-foreground/10 pt-8 print:mt-0 print:border-0 print:pt-0">
+      <PrintHeader title="SEO Audit Action Memo" subtitle={audit.siteUrl} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase text-brand-orange">SEO Audit Action Memo</p>
@@ -291,6 +293,7 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
           </ul>
         </section>
       )}
+      <PrintFooter />
     </div>
   );
 }

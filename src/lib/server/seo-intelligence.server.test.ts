@@ -1660,3 +1660,66 @@ describe("team and client seats", { skip: !hasDb }, () => {
     assert.equal(removed.id, mate.id);
   });
 });
+
+describe("white-label report branding", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("checks the branding and keeps it to Agency owners", async () => {
+    const brand = await import("./branding.server");
+    assert.throws(() => brand.cleanBranding({ name: "", color: "#ffffff" }), /name/);
+    assert.throws(() => brand.cleanBranding({ name: "A", color: "red" }), /colour/);
+    assert.throws(
+      () =>
+        brand.cleanBranding({
+          name: "A",
+          color: "#ffffff",
+          logo: "data:image/svg+xml;base64,PHN2Zz4=",
+        }),
+      /PNG, JPG or WebP/,
+    );
+    const clean = brand.cleanBranding({
+      name: "  Acme   Digital ",
+      color: "#E85410",
+      contact: "hi",
+      logo: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    assert.deepEqual(clean, {
+      name: "Acme Digital",
+      color: "#e85410",
+      contact: "hi",
+      logo: "data:image/png;base64,iVBORw0KGgo=",
+    });
+
+    const id = await accounts.upsertGoogleUser({
+      sub: unique(),
+      email: `b${unique()}@example.com`,
+      name: "B",
+    });
+    const base = {
+      email: "x",
+      name: null,
+      avatarUrl: null,
+      searchConsoleConnected: false,
+      personId: id,
+      workspace: null,
+      workspaces: [],
+    };
+    await assert.rejects(
+      brand.saveBranding({ ...base, id, plan: "pro", role: "owner" }, clean),
+      /Agency/,
+    );
+    await assert.rejects(
+      brand.saveBranding({ ...base, id, plan: "agency", role: "team" }, clean),
+      /owner/,
+    );
+    await brand.saveBranding({ ...base, id, plan: "agency", role: "owner" }, clean);
+    assert.equal((await brand.brandingFor(id, "agency"))?.name, "Acme Digital");
+    assert.equal(
+      await brand.brandingFor(id, "pro"),
+      null,
+      "a downgraded account prints as ForgeXD",
+    );
+  });
+});

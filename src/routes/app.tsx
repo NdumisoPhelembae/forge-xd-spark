@@ -25,6 +25,9 @@ import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
 import { getMatrixState } from "../lib/matrix-api";
 import { getTeamState, switchWorkspaceFn } from "../lib/team-api";
+import { getBrandingState, type BrandingState } from "../lib/branding-api";
+import { BrandingPanel } from "../components/seo-intelligence/BrandingPanel";
+import { BrandingContext } from "../components/seo-intelligence/branding-context";
 import type { TeamState } from "../lib/server/team.server";
 import { TeamPanel } from "../components/seo-intelligence/TeamPanel";
 import type { MatrixState } from "../lib/server/matrix.server";
@@ -73,6 +76,7 @@ export const Route = createFileRoute("/app")({
         clusters: null as ClustersState | null,
         matrix: null as MatrixState | null,
         team: null as TeamState | null,
+        branding: null as BrandingState | null,
       };
     }
     const [
@@ -89,6 +93,7 @@ export const Route = createFileRoute("/app")({
       clusters,
       matrix,
       team,
+      branding,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -103,6 +108,7 @@ export const Route = createFileRoute("/app")({
       getClustersState(),
       getMatrixState({ data: { months: 3 } }),
       getTeamState(),
+      getBrandingState(),
     ]);
     return {
       session,
@@ -119,6 +125,7 @@ export const Route = createFileRoute("/app")({
       clusters,
       matrix,
       team,
+      branding,
     };
   },
   component: AppPage,
@@ -152,6 +159,7 @@ function AppPage() {
     clusters,
     matrix,
     team,
+    branding,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -167,6 +175,7 @@ function AppPage() {
     clusters: ClustersState | null;
     matrix: MatrixState | null;
     team: TeamState | null;
+    branding: BrandingState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -187,6 +196,7 @@ function AppPage() {
         clusters={clusters}
         matrix={matrix}
         team={team}
+        branding={branding}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -335,6 +345,7 @@ type Tab =
   | "clusters"
   | "matrix"
   | "team"
+  | "branding"
   | "ctr"
   | "cannibal"
   | "billing";
@@ -368,6 +379,7 @@ function Dashboard({
   clusters,
   matrix,
   team,
+  branding,
   appError,
   connectedNotice,
 }: {
@@ -386,6 +398,7 @@ function Dashboard({
   clusters: ClustersState | null;
   matrix: MatrixState | null;
   team: TeamState | null;
+  branding: BrandingState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -420,320 +433,330 @@ function Dashboard({
     : ["0", "0", "0"];
   const firstName = user.name?.split(" ")[0] ?? "there";
   return (
-    <main className="min-h-screen bg-background text-foreground print:bg-white">
-      <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground print:hidden">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
-          <Link to="/app" className="flex items-center gap-4">
-            <img src={logoAsset} alt="ForgeXD" width={120} height={50} className="h-8 w-auto" />
-            <span className="hidden border-l border-primary-foreground/25 pl-4 font-display text-lg sm:inline">
-              SEO Intelligence
-            </span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => user.role === "owner" && openTab("billing")}
-              className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
-            >
-              {plan.name}
-            </button>
-            <AccountMenu
-              name={user.name}
-              email={user.email}
-              avatarUrl={user.avatarUrl}
-              planName={plan.name}
-              onBilling={user.role === "owner" ? () => openTab("billing") : null}
-              onTeam={team?.available ? () => openTab("team") : null}
-              workspaces={user.workspaces}
-              activeOwnerId={user.workspace?.ownerId ?? null}
-              onSwitch={async (ownerId) => {
-                const r = await switchWorkspaceFn({ data: { ownerId } });
-                if (r.ok) window.location.assign("/app");
-              }}
-            />
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14 print:max-w-none print:p-0">
-        <div className="print:hidden">
-          <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
-          <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
-            Welcome, {firstName}
-          </h1>
-          <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
-        </div>
-        {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
-        <div
-          role="tablist"
-          aria-label="Tools"
-          className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15 print:hidden"
-        >
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => openTab(t.id)}
-              className={`-mb-px border-b-2 pb-3 text-base font-semibold transition-colors ${
-                tab === t.id
-                  ? "border-brand-orange text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {tab === "matrix" && matrix && (
-          <MatrixPanel
-            key={matrix.siteUrl ?? "none"}
-            state={matrix}
-            onUpgrade={() => openTab("billing")}
-          />
-        )}
-        {tab === "clusters" && clusters && (
-          <ClustersPanel
-            key={clusters.siteUrl ?? "none"}
-            state={clusters}
-            onUpgrade={() => openTab("billing")}
-            onOpenAudit={() => openTab("audit")}
-          />
-        )}
-        {tab === "audit" && audit && (
-          <SiteAuditPanel
-            key={audit.siteUrl ?? "none"}
-            state={audit}
-            onUpgrade={() => openTab("billing")}
-          />
-        )}
-        {tab === "gaps" && gaps && (
-          <GapsPanel
-            key={gaps.siteUrl ?? "none"}
-            state={gaps}
-            onUpgrade={() => openTab("billing")}
-          />
-        )}
-        {tab === "citation" && citation && (
-          <CitationPanel
-            key={citation.siteUrl ?? "none"}
-            state={citation}
-            onUpgrade={() => openTab("billing")}
-          />
-        )}
-        {tab === "geo" && geo && (
-          <GeoCheckPanel
-            latest={geo.latest}
-            usage={geo.usage}
-            onUpgrade={() => openTab("billing")}
-          />
-        )}
-        {tab === "ctr" && ctr && (
-          <CtrPanel
-            state={ctr}
-            initialKeyword={rewriteKeyword}
-            candidates={(analysis?.nonBranded.underperforming ?? []).map((row) => ({
-              query: row.query,
-              position: row.position,
-              ctr: row.ctr,
-              expectedCtr: row.expectedCtr,
-              impressions: row.impressions,
-              missedPerMonth: Math.round(row.missedClicks / (report?.settings.months || 1)),
-            }))}
-            onUpgrade={() => openTab("billing")}
-            onConnect={() => openTab("gap")}
-          />
-        )}
-
-        {tab === "cannibal" && cannibal && (
-          <CannibalPanel
-            state={cannibal}
-            onUpgrade={() => openTab("billing")}
-            onConnect={() => openTab("gap")}
-          />
-        )}
-
-        {user.workspace && (
-          <p className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base print:hidden">
-            You are working in <span className="font-semibold">{user.workspace.ownerName}</span>'s
-            account as{" "}
-            {user.role === "client" ? "a client, with view only access" : "a team member"}. Switch
-            accounts from your profile menu.
-          </p>
-        )}
-        {(tab === "billing" || tab === "team") && (
-          <button
-            type="button"
-            onClick={() => openTab("gap")}
-            className="mt-8 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <ChevronLeft size={16} /> Back to your tools
-          </button>
-        )}
-        {tab === "team" && team && <TeamPanel state={team} />}
-        {tab === "billing" && billing && (
-          <BillingPanel plan={user.plan} billing={billing} notice={billingNotice} />
-        )}
-        {tab === "gap" && (
-          <>
-            <section
-              aria-label="Key numbers"
-              className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3 print:hidden"
-            >
-              {KPIS.map(({ label, icon: Icon, hint }, index) => (
-                <div key={label} className="bg-card p-7">
-                  <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
-                    <Icon size={15} className="text-brand-orange" /> {label}
-                  </p>
-                  <p
-                    className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
-                  >
-                    {kpiValues[index]}
-                  </p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
-                </div>
-              ))}
-            </section>
-
-            <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] print:hidden">
-              <section className="border border-foreground/15 bg-card p-8 md:p-10">
-                <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
-                  <Globe size={15} /> Your sites
-                </p>
-                {appError && (
-                  <p
-                    role="alert"
-                    className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
-                  >
-                    {appError}
-                  </p>
-                )}
-                {gsc?.available && !uploading ? (
-                  <LiveSearchConsole
-                    state={gsc}
-                    siteUrl={report?.site.url ?? null}
-                    notice={connectedNotice}
-                    onUpload={() => setUploading(true)}
-                  />
-                ) : report && !uploading ? (
-                  <>
-                    <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-                      {report.site.url}
-                    </h2>
-                    <p className="mt-4 text-lg leading-8 text-muted-foreground">
-                      Your report uses the export you uploaded. Upload a fresh one whenever you want
-                      new numbers.
-                      {plan.limits.historyMonths === "latest" &&
-                        " A new upload replaces this report on the Free plan."}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setUploading(true)}
-                      className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
-                    >
-                      <Upload size={17} /> Upload a new export
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-                      {report
-                        ? "Upload a new export"
-                        : "Your first report starts with a Search Console export"}
-                    </h2>
-                    <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
-                      <li>1. In Search Console, open Performance and choose the last 3 months.</li>
-                      <li>2. Click Export at the top right, then Download CSV.</li>
-                      <li>3. Upload the zip file here. Queries.csv from inside it works too.</li>
-                    </ol>
-                    <UploadPanel
-                      {...(report
-                        ? {
-                            siteUrl: report.site.url,
-                            brandTerms: report.settings.brandTerms.join(", "),
-                            cpc: report.settings.cpc,
-                          }
-                        : activeSiteUrl
-                          ? { siteUrl: activeSiteUrl }
-                          : {})}
-                      {...(report || gsc?.available ? { onCancel: () => setUploading(false) } : {})}
-                    />
-                    {!gsc?.available && (
-                      <p className="mt-6 border-t border-foreground/10 pt-5 text-sm leading-6 text-muted-foreground">
-                        Want this without exports? Starter connects straight to Search Console and
-                        updates every week.{" "}
-                        <button
-                          type="button"
-                          onClick={() => openTab("billing")}
-                          className="font-semibold text-brand-orange hover:text-brand-ember"
-                        >
-                          See Starter
-                        </button>
-                      </p>
-                    )}
-                  </>
-                )}
-              </section>
-
-              <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
-                <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
-                <h2 className="mt-4 font-display text-2xl font-medium">
-                  {plan.name}
-                  <span className="ml-3 text-base font-normal text-muted-foreground">
-                    {plan.job}
-                  </span>
-                </h2>
-                <ul className="mt-6 space-y-3 text-base">
-                  {[
-                    `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
-                    "Visibility Gap from CSV uploads, no limit",
-                    plan.limits.geoChecksPerMonth === "full"
-                      ? "Full Citation Readiness score"
-                      : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
-                    user.searchConsoleConnected
-                      ? "Search Console connected"
-                      : plan.limits.liveSearchConsole
-                        ? "Live Search Console connection available"
-                        : "Live Search Console connection on Starter and above",
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>{" "}
-                <button
-                  type="button"
-                  onClick={() => openTab("billing")}
-                  className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-                >
-                  {plan.id === "free" ? "Compare plans and upgrade" : "Plan and billing"}
-                </button>
-              </section>
-            </div>
-
-            {report && analysis && (
-              <GapReport
-                report={report}
-                analysis={analysis}
-                canExport={plan.limits.exports}
-                canPdf={plan.limits.gapPdf}
-                keepsHistory={plan.limits.historyMonths !== "latest"}
-                onUpgrade={() => openTab("billing")}
-                {...(ctr?.available && ctr.connected
-                  ? {
-                      onRewrite: (keyword: string) => {
-                        setRewriteKeyword(keyword);
-                        openTab("ctr");
-                      },
-                    }
-                  : {})}
+    <BrandingContext.Provider value={branding?.branding ?? null}>
+      <main className="min-h-screen bg-background text-foreground print:bg-white">
+        <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground print:hidden">
+          <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
+            <Link to="/app" className="flex items-center gap-4">
+              <img src={logoAsset} alt="ForgeXD" width={120} height={50} className="h-8 w-auto" />
+              <span className="hidden border-l border-primary-foreground/25 pl-4 font-display text-lg sm:inline">
+                SEO Intelligence
+              </span>
+            </Link>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => user.role === "owner" && openTab("billing")}
+                className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
+              >
+                {plan.name}
+              </button>
+              <AccountMenu
+                name={user.name}
+                email={user.email}
+                avatarUrl={user.avatarUrl}
+                planName={plan.name}
+                onBilling={user.role === "owner" ? () => openTab("billing") : null}
+                onTeam={team?.available ? () => openTab("team") : null}
+                onBranding={branding?.available ? () => openTab("branding") : null}
+                workspaces={user.workspaces}
+                activeOwnerId={user.workspace?.ownerId ?? null}
+                onSwitch={async (ownerId) => {
+                  const r = await switchWorkspaceFn({ data: { ownerId } });
+                  if (r.ok) window.location.assign("/app");
+                }}
               />
-            )}
-          </>
-        )}
-      </div>
-    </main>
+            </div>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14 print:max-w-none print:p-0">
+          <div className="print:hidden">
+            <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
+            <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
+              Welcome, {firstName}
+            </h1>
+            <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
+          </div>
+          {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
+          <div
+            role="tablist"
+            aria-label="Tools"
+            className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15 print:hidden"
+          >
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => openTab(t.id)}
+                className={`-mb-px border-b-2 pb-3 text-base font-semibold transition-colors ${
+                  tab === t.id
+                    ? "border-brand-orange text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {tab === "matrix" && matrix && (
+            <MatrixPanel
+              key={matrix.siteUrl ?? "none"}
+              state={matrix}
+              onUpgrade={() => openTab("billing")}
+            />
+          )}
+          {tab === "clusters" && clusters && (
+            <ClustersPanel
+              key={clusters.siteUrl ?? "none"}
+              state={clusters}
+              onUpgrade={() => openTab("billing")}
+              onOpenAudit={() => openTab("audit")}
+            />
+          )}
+          {tab === "audit" && audit && (
+            <SiteAuditPanel
+              key={audit.siteUrl ?? "none"}
+              state={audit}
+              onUpgrade={() => openTab("billing")}
+            />
+          )}
+          {tab === "gaps" && gaps && (
+            <GapsPanel
+              key={gaps.siteUrl ?? "none"}
+              state={gaps}
+              onUpgrade={() => openTab("billing")}
+            />
+          )}
+          {tab === "citation" && citation && (
+            <CitationPanel
+              key={citation.siteUrl ?? "none"}
+              state={citation}
+              onUpgrade={() => openTab("billing")}
+            />
+          )}
+          {tab === "geo" && geo && (
+            <GeoCheckPanel
+              latest={geo.latest}
+              usage={geo.usage}
+              onUpgrade={() => openTab("billing")}
+            />
+          )}
+          {tab === "ctr" && ctr && (
+            <CtrPanel
+              state={ctr}
+              initialKeyword={rewriteKeyword}
+              candidates={(analysis?.nonBranded.underperforming ?? []).map((row) => ({
+                query: row.query,
+                position: row.position,
+                ctr: row.ctr,
+                expectedCtr: row.expectedCtr,
+                impressions: row.impressions,
+                missedPerMonth: Math.round(row.missedClicks / (report?.settings.months || 1)),
+              }))}
+              onUpgrade={() => openTab("billing")}
+              onConnect={() => openTab("gap")}
+            />
+          )}
+
+          {tab === "cannibal" && cannibal && (
+            <CannibalPanel
+              state={cannibal}
+              onUpgrade={() => openTab("billing")}
+              onConnect={() => openTab("gap")}
+            />
+          )}
+
+          {user.workspace && (
+            <p className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base print:hidden">
+              You are working in <span className="font-semibold">{user.workspace.ownerName}</span>'s
+              account as{" "}
+              {user.role === "client" ? "a client, with view only access" : "a team member"}. Switch
+              accounts from your profile menu.
+            </p>
+          )}
+          {(tab === "billing" || tab === "team" || tab === "branding") && (
+            <button
+              type="button"
+              onClick={() => openTab("gap")}
+              className="mt-8 inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft size={16} /> Back to your tools
+            </button>
+          )}
+          {tab === "team" && team && <TeamPanel state={team} />}
+          {tab === "branding" && branding && (
+            <BrandingPanel state={branding} onUpgrade={() => openTab("billing")} />
+          )}
+          {tab === "billing" && billing && (
+            <BillingPanel plan={user.plan} billing={billing} notice={billingNotice} />
+          )}
+          {tab === "gap" && (
+            <>
+              <section
+                aria-label="Key numbers"
+                className="mt-10 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3 print:hidden"
+              >
+                {KPIS.map(({ label, icon: Icon, hint }, index) => (
+                  <div key={label} className="bg-card p-7">
+                    <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
+                      <Icon size={15} className="text-brand-orange" /> {label}
+                    </p>
+                    <p
+                      className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
+                    >
+                      {kpiValues[index]}
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
+                  </div>
+                ))}
+              </section>
+
+              <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] print:hidden">
+                <section className="border border-foreground/15 bg-card p-8 md:p-10">
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+                    <Globe size={15} /> Your sites
+                  </p>
+                  {appError && (
+                    <p
+                      role="alert"
+                      className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
+                    >
+                      {appError}
+                    </p>
+                  )}
+                  {gsc?.available && !uploading ? (
+                    <LiveSearchConsole
+                      state={gsc}
+                      siteUrl={report?.site.url ?? null}
+                      notice={connectedNotice}
+                      onUpload={() => setUploading(true)}
+                    />
+                  ) : report && !uploading ? (
+                    <>
+                      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                        {report.site.url}
+                      </h2>
+                      <p className="mt-4 text-lg leading-8 text-muted-foreground">
+                        Your report uses the export you uploaded. Upload a fresh one whenever you
+                        want new numbers.
+                        {plan.limits.historyMonths === "latest" &&
+                          " A new upload replaces this report on the Free plan."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setUploading(true)}
+                        className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
+                      >
+                        <Upload size={17} /> Upload a new export
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                        {report
+                          ? "Upload a new export"
+                          : "Your first report starts with a Search Console export"}
+                      </h2>
+                      <ol className="mt-6 space-y-3 text-lg leading-8 text-muted-foreground">
+                        <li>
+                          1. In Search Console, open Performance and choose the last 3 months.
+                        </li>
+                        <li>2. Click Export at the top right, then Download CSV.</li>
+                        <li>3. Upload the zip file here. Queries.csv from inside it works too.</li>
+                      </ol>
+                      <UploadPanel
+                        {...(report
+                          ? {
+                              siteUrl: report.site.url,
+                              brandTerms: report.settings.brandTerms.join(", "),
+                              cpc: report.settings.cpc,
+                            }
+                          : activeSiteUrl
+                            ? { siteUrl: activeSiteUrl }
+                            : {})}
+                        {...(report || gsc?.available
+                          ? { onCancel: () => setUploading(false) }
+                          : {})}
+                      />
+                      {!gsc?.available && (
+                        <p className="mt-6 border-t border-foreground/10 pt-5 text-sm leading-6 text-muted-foreground">
+                          Want this without exports? Starter connects straight to Search Console and
+                          updates every week.{" "}
+                          <button
+                            type="button"
+                            onClick={() => openTab("billing")}
+                            className="font-semibold text-brand-orange hover:text-brand-ember"
+                          >
+                            See Starter
+                          </button>
+                        </p>
+                      )}
+                    </>
+                  )}
+                </section>
+
+                <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
+                  <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
+                  <h2 className="mt-4 font-display text-2xl font-medium">
+                    {plan.name}
+                    <span className="ml-3 text-base font-normal text-muted-foreground">
+                      {plan.job}
+                    </span>
+                  </h2>
+                  <ul className="mt-6 space-y-3 text-base">
+                    {[
+                      `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
+                      "Visibility Gap from CSV uploads, no limit",
+                      plan.limits.geoChecksPerMonth === "full"
+                        ? "Full Citation Readiness score"
+                        : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
+                      user.searchConsoleConnected
+                        ? "Search Console connected"
+                        : plan.limits.liveSearchConsole
+                          ? "Live Search Console connection available"
+                          : "Live Search Console connection on Starter and above",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-3">
+                        <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>{" "}
+                  <button
+                    type="button"
+                    onClick={() => openTab("billing")}
+                    className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+                  >
+                    {plan.id === "free" ? "Compare plans and upgrade" : "Plan and billing"}
+                  </button>
+                </section>
+              </div>
+
+              {report && analysis && (
+                <GapReport
+                  report={report}
+                  analysis={analysis}
+                  canExport={plan.limits.exports}
+                  canPdf={plan.limits.gapPdf}
+                  keepsHistory={plan.limits.historyMonths !== "latest"}
+                  onUpgrade={() => openTab("billing")}
+                  {...(ctr?.available && ctr.connected
+                    ? {
+                        onRewrite: (keyword: string) => {
+                          setRewriteKeyword(keyword);
+                          openTab("ctr");
+                        },
+                      }
+                    : {})}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </main>
+    </BrandingContext.Provider>
   );
 }

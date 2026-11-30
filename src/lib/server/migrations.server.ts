@@ -438,6 +438,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "019_white_label",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS white_label (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        name VARCHAR(120) NOT NULL,
+        logo MEDIUMTEXT NULL,
+        color VARCHAR(7) NOT NULL,
+        contact VARCHAR(200) NOT NULL DEFAULT '',
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT white_label_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

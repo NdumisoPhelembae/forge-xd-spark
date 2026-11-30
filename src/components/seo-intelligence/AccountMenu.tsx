@@ -1,4 +1,4 @@
-import { Building2, Check, CreditCard, LogOut, UserRound, Users } from "lucide-react";
+import { Building2, Check, CreditCard, LogOut, Palette, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** The account menu behind the profile picture: accounts, team, billing and signing out. */
@@ -9,6 +9,7 @@ export function AccountMenu({
   planName,
   onBilling,
   onTeam,
+  onBranding,
   workspaces,
   activeOwnerId,
   onSwitch,
@@ -21,6 +22,8 @@ export function AccountMenu({
   onBilling: (() => void) | null;
   /** Shown to account owners whose plan includes seats. */
   onTeam: (() => void) | null;
+  /** Report branding, for Agency accounts. */
+  onBranding: (() => void) | null;
   workspaces: Array<{ ownerId: number; ownerName: string; role: "team" | "client" }>;
   /** The account being worked in; null for your own. */
   activeOwnerId: number | null;
@@ -132,6 +135,19 @@ export function AccountMenu({
               }}
             >
               <Users size={16} className="text-brand-orange" /> Team and clients
+            </button>
+          )}
+          {onBranding && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onBranding();
+              }}
+            >
+              <Palette size={16} className="text-brand-orange" /> Report branding
             </button>
           )}
           {onBilling && (

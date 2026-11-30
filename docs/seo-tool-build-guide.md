@@ -530,8 +530,17 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports, automatic CPC
+Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports (done), automatic CPC
 in the Visibility Gap, add-on packs, the competitor swap limit.
+
+White-label reports (built 30 November 2026): the account owner sets a name, logo (PNG, JPG or
+WebP, scaled in the browser to fit 600 by 240 and stored as a PNG under about 200 KB), brand colour
+and an optional contact line under "Report branding" in the profile menu. Save as PDF on the
+Visibility Gap report and the SEO Audit Action Memo then prints the agency's header (logo or name,
+a bar in the brand colour) and a "Prepared by" footer, with no ForgeXD branding. Everyone else's PDFs
+carry the ForgeXD header and footer. Team members print with the agency's branding; a downgraded
+account prints as ForgeXD. Code: `src/lib/server/branding.server.ts`,
+`src/components/seo-intelligence/ReportBrand.tsx`.
 
 Client view paused (Ndumiso, 30 November 2026): a client saw the whole working tool with
 changes refused, which is not stakeholder reporting. "Clients care about the value, not the
