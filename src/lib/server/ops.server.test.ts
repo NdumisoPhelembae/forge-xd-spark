@@ -12,6 +12,8 @@ import { gunzipSync } from "node:zlib";
 const hasDb = Boolean(process.env["DB_HOST"]);
 process.env["APP_ENCRYPTION_KEY"] ??= randomBytes(32).toString("base64");
 process.env["BACKUP_DIR"] = await mkdtemp(join(tmpdir(), "fxdb-"));
+// The test database keeps every email logged, so lift the daily cap for these tests.
+process.env["MAIL_DAILY_LIMIT"] = "1000000";
 
 const database = await import("./db.server");
 const backup = await import("./backup.server");
@@ -167,5 +169,67 @@ describe("operations", { skip: !hasDb }, () => {
     );
     assert.match(await done!.text(), /Emails turned off/);
     assert.equal(await mail.emailUser(userId, "crawl_done", "9", build), false);
+  });
+});
+
+describe("weekly digest", { skip: !hasDb }, () => {
+  after(async () => {
+    mail.setSendHook(null);
+    await database.closeDatabase();
+  });
+
+  it("reports what Search Console does not, once a week, and skips quiet accounts", async () => {
+    // The first group put the real sender back; capture again, with room under the daily cap.
+    mail.setSendHook(async (m) => {
+      sent.push(m);
+    });
+    const digest = await import("./digest.server");
+    const reports = await import("./reports.server");
+    assert.equal(digest.isoWeek(new Date("2026-11-30T12:00:00Z")), "2026-W49");
+    assert.equal(digest.isoWeek(new Date("2027-01-01T12:00:00Z")), "2026-W53");
+
+    const sub = `digest${unique()}`;
+    const email = `${sub}@example.com`;
+    const userId = await accounts.upsertGoogleUser({ sub, email, name: "Digest Test" });
+    const host = `digest${unique()}.example.com`;
+    await reports.saveGapReport(userId, "pro", {
+      siteUrl: host,
+      settings: { brandTerms: "", cpc: 2, months: 1 },
+      rows: [
+        { query: "seo audit tool", clicks: 20, impressions: 1000, ctr: 0.02, position: 2.4 },
+        { query: "seo agency", clicks: 25, impressions: 1000, ctr: 0.025, position: 4.2 },
+      ],
+    });
+    const lines = (await digest.buildDigest(userId, "pro"))!;
+    assert.equal(lines[0], `## ${host}`);
+    assert.match(
+      lines[1]!,
+      /Missed clicks: 185 a month, worth \$370 a month in Google Ads\. 2 keywords to fix\./,
+    );
+    assert.match(
+      lines[2]!,
+      /Biggest gap: "seo audit tool" at position 2\.4, missing about 130 clicks a month\./,
+    );
+
+    // An account with no sites gets nothing.
+    const quiet = await accounts.upsertGoogleUser({
+      sub: `q${sub}`,
+      email: `q${email}`,
+      name: "Quiet",
+    });
+    assert.equal(await digest.buildDigest(quiet, "free"), null);
+
+    // Monday 06:00 in South Africa: sent once; a second run the same week sends nothing more.
+    const monday = new Date("2030-01-07T05:00:00Z");
+    sent.length = 0;
+    await digest.sendDigests(monday, 100000);
+    assert.equal(sent.filter((m) => m.to === email).length, 1);
+    const mine = sent.find((m) => m.to === email)!;
+    assert.match(mine.html, /seo audit tool/);
+    assert.match(mine.text, /Turn these emails off/);
+    await digest.sendDigests(monday, 100000);
+    assert.equal(sent.filter((m) => m.to === email).length, 1);
+    // Not on a Thursday.
+    assert.equal(await digest.sendDigests(new Date("2030-01-10T05:00:00Z")), 0);
   });
 });

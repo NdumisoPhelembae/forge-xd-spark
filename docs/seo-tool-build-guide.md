@@ -525,6 +525,18 @@ line, which is another reason to push annual billing.
   finished, each sent once (`email_log`). CTR and audit emails carry a signed link to
   `/app/email/unsubscribe`, which asks before turning them off (so link scanners cannot), and can
   turn them back on (`users.email_notifications`). Code: `src/lib/server/mail.server.ts`.
+- **Weekly digest** (built 30 November 2026). Monday from 06:00 in South Africa (04:00 UTC) to the
+  end of Tuesday, one email per account owner, only with what Search Console does not show
+  itself, per site: missed clicks a month and the change since the report a week earlier, their
+  Google Ads value, keywords to fix and the biggest gap; CTR verdicts that came in that week and
+  the next result due; site audit issue counts against the previous crawl (when a crawl finished
+  that week); tracked keywords where you lost 3+ places or dropped out. Accounts with nothing to
+  report get nothing. Same opt out as the other notification emails. Code:
+  `src/lib/server/digest.server.ts`.
+- **Daily email limit.** The current mailbox sends 250 emails a day. User emails stop at
+  `MAIL_DAILY_LIMIT` (default 200) a day and digests at three quarters of it, carrying on the next
+  hour or day, so alerts always have room. Move to a dedicated sending service before this
+  becomes a limit.
 
 ## 4. Method to feature map
 

@@ -45,6 +45,7 @@ const escapeHtml = (s: string) =>
 /** A plain, branded email: a heading, paragraphs, one button and a footer. */
 export function renderEmail(opts: {
   heading: string;
+  /** A paragraph starting with "## " is shown as a small section heading. */
   paragraphs: string[];
   button?: { label: string; url: string };
   footer?: string;
@@ -52,7 +53,7 @@ export function renderEmail(opts: {
   const text = [
     opts.heading,
     "",
-    ...opts.paragraphs.flatMap((p) => [p, ""]),
+    ...opts.paragraphs.flatMap((p) => [p.startsWith("## ") ? p.slice(3).toUpperCase() : p, ""]),
     ...(opts.button ? [`${opts.button.label}: ${opts.button.url}`, ""] : []),
     "ForgeXD SEO Intelligence",
     ...(opts.footer ? ["", opts.footer] : []),
@@ -63,7 +64,13 @@ export function renderEmail(opts: {
 <tr><td style="background:#171311;padding:20px 28px;color:#ffffff;font-size:14px;font-weight:bold;letter-spacing:.04em">FORGEXD <span style="color:#e8501a">SEO INTELLIGENCE</span></td></tr>
 <tr><td style="padding:28px">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${escapeHtml(opts.heading)}</h1>
-${opts.paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#44403c">${escapeHtml(p)}</p>`).join("\n")}
+${opts.paragraphs
+  .map((p) =>
+    p.startsWith("## ")
+      ? `<h2 style="margin:24px 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#e8501a">${escapeHtml(p.slice(3))}</h2>`
+      : `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#44403c">${escapeHtml(p)}</p>`,
+  )
+  .join("\n")}
 ${opts.button ? `<p style="margin:24px 0 8px"><a href="${escapeHtml(opts.button.url)}" style="display:inline-block;background:#e8501a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:14px 22px">${escapeHtml(opts.button.label)}</a></p>` : ""}
 </td></tr>
 ${opts.footer ? `<tr><td style="padding:16px 28px;border-top:1px solid #e7e2d8;font-size:12px;line-height:1.5;color:#78716c">${escapeHtml(opts.footer)}</td></tr>` : ""}
@@ -167,7 +174,18 @@ export function unsubscribeUrl(userId: number): string {
   return `${APP_URL}/app/email/unsubscribe?token=${encodeURIComponent(unsubscribeToken(userId))}`;
 }
 
-export type UserEmailKind = "welcome" | "ctr_result" | "crawl_done";
+export type UserEmailKind = "welcome" | "ctr_result" | "crawl_done" | "weekly_digest";
+
+/**
+ * User emails a day, to stay inside the mailbox's sending limit (250 a day on
+ * the current mailbox) with room for alerts. Weekly digests stop at three
+ * quarters of it and carry on the next hour or day, so results always get through.
+ */
+export function dailyEmailLimit(kind: UserEmailKind): number {
+  const raw = Number(process.env["MAIL_DAILY_LIMIT"]);
+  const limit = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 200;
+  return kind === "weekly_digest" ? Math.floor(limit * 0.75) : limit;
+}
 
 /**
  * Sends a user email once per (user, kind, ref). Notification emails respect
@@ -191,6 +209,10 @@ export async function emailUser(
     );
     if (!user?.email) return false;
     if (kind !== "welcome" && !Number(user.email_notifications)) return false;
+    const today = await first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM email_log WHERE sent_at >= UTC_DATE() AND kind <> 'digest_skip'",
+    );
+    if (Number(today?.n ?? 0) >= dailyEmailLimit(kind)) return false;
     const claimed = await exec(
       "INSERT IGNORE INTO email_log (user_id, kind, ref, sent_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
       [userId, kind, ref.slice(0, 120)],

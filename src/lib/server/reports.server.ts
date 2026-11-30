@@ -244,6 +244,21 @@ export async function latestGapReport(
   return row ? toReport(row) : null;
 }
 
+/** The newest Visibility Gap report from before a date, for week on week comparisons. */
+export async function gapReportBefore(
+  userId: number,
+  siteId: number,
+  before: Date,
+): Promise<StoredGapReport | null> {
+  const row = await first<ReportRow>(
+    `SELECT ${REPORT_COLUMNS}
+      WHERE r.user_id = ? AND r.kind = ? AND r.site_id = ? AND r.created_at < ?
+      ORDER BY r.created_at DESC, r.id DESC LIMIT 1`,
+    [userId, GAP_KIND, siteId, before],
+  );
+  return row ? toReport(row) : null;
+}
+
 /** One past report, only if it belongs to the user. */
 export async function gapReportById(userId: number, id: number): Promise<StoredGapReport | null> {
   const row = await first<ReportRow>(

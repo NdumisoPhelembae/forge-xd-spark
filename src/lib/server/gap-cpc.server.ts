@@ -175,6 +175,12 @@ export async function cpcBefore(
   return out;
 }
 
+/** A report with its Google Ads prices attached, for server side summaries. */
+export async function withCpcFor(report: StoredGapReport, plan: PlanId): Promise<StoredGapReport> {
+  const cpcs = await cpcMap(report, plan);
+  return cpcs ? { ...report, cpcs } : report;
+}
+
 export async function cpcState(report: StoredGapReport | null, plan: PlanId): Promise<CpcState> {
   const available = planFor(plan).limits.autoCpc;
   if (!available || !report) return { available, location: null, waiting: 0 };

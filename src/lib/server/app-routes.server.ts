@@ -103,18 +103,18 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       return on
         ? emailPage(
             "Emails are back on",
-            "You will get an email when a 28 day CTR result is ready and when a site audit finishes.",
+            "You will get your weekly digest, and an email when a 28 day CTR result is ready or a site audit finishes.",
             button("Turn them off", false),
           )
         : emailPage(
             "Emails turned off",
-            "You will no longer get CTR result and site audit emails. Account and billing emails still arrive.",
+            "You will no longer get the weekly digest, CTR result or site audit emails. Account and billing emails still arrive.",
             button("Turn them back on", true),
           );
     }
     return emailPage(
       "Turn off notification emails?",
-      "These are the emails telling you a 28 day CTR result is ready or a site audit has finished. Account and billing emails still arrive.",
+      "These are the weekly digest and the emails telling you a 28 day CTR result is ready or a site audit has finished. Account and billing emails still arrive.",
       button("Turn them off", false),
     );
   }

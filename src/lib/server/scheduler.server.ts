@@ -59,6 +59,13 @@ export async function runJobs(): Promise<void> {
     await deleteOldFingerprints();
     const { pruneQuotaDays } = await import("./api-quota.server");
     await pruneQuotaDays();
+    // Weekly digest emails (Monday from 06:00 in South Africa).
+    const digest = await import("./digest.server");
+    await digest
+      .sendDigests()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("digest", "Sending weekly digests failed", error),
+      );
     // Nightly database backup (from 00:00 UTC).
     const backup = await import("./backup.server");
     await backup
