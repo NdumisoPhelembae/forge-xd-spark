@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { sitemapResponse } from "./lib/sitemap";
+import { runWithRequest } from "./lib/server/request-context.server";
 
 let schedulerStarted = false;
 
@@ -81,7 +82,22 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  fetch(request: Request, env: unknown, ctx: unknown) {
+    // Started outside any request's context, so its timers never inherit one.
+    // SEO Intelligence background jobs (weekly Search Console refresh). Started once.
+    if (!schedulerStarted) {
+      schedulerStarted = true;
+      void import("./lib/server/scheduler.server")
+        .then((jobs) => jobs.ensureScheduler())
+        .catch((error) => console.error("Scheduler failed to start:", error));
+    }
+    // Every request gets its own context: who is acting, and how (see request-context).
+    return runWithRequest(request, () => handle(request, env, ctx));
+  },
+};
+
+async function handle(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+  {
     const redirect = canonicalRedirect(request);
     if (redirect) return redirect;
 
@@ -91,14 +107,6 @@ export default {
         return sitemapResponse(request.method);
       }
       return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
-    }
-
-    // SEO Intelligence background jobs (weekly Search Console refresh). Started once.
-    if (!schedulerStarted) {
-      schedulerStarted = true;
-      void import("./lib/server/scheduler.server")
-        .then((jobs) => jobs.ensureScheduler())
-        .catch((error) => console.error("Scheduler failed to start:", error));
     }
 
     // SEO Intelligence: Google sign in, sign out, billing and the health check.
@@ -158,5 +166,5 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
-  },
-};
+  }
+}

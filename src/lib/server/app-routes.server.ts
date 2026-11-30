@@ -93,6 +93,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     if (origin && new URL(origin).host !== url.host) return json({ ok: false }, 403);
     const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
     if (!user) return redirect("/app?error=signin_required");
+    if (user.role !== "owner") return redirect("/app?error=owner_only");
     if (!stripeConfigured() || !canPurchase(user.email)) {
       return redirect("/app?billing=unavailable#billing");
     }
@@ -117,6 +118,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     if (mode === "connect") {
       const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
       if (!user) return fail("signin_required");
+      if (user.role !== "owner") return fail("owner_only");
       if (!hasEncryptionKey()) return fail("unavailable");
       if (!planFor(user.plan).limits.liveSearchConsole) return redirect("/app#billing");
     }
@@ -145,7 +147,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
         });
       }
       const existing = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
-      if (mode === "connect" && existing && (await userForSession(existing))?.id === userId) {
+      if (mode === "connect" && existing && (await userForSession(existing))?.personId === userId) {
         // Google lets people untick Search Console on the consent screen.
         if (!tokens.scope.split(" ").includes(SEARCH_CONSOLE_SCOPE)) {
           return redirect("/app?error=scope_missing", [clearStateCookie()]);

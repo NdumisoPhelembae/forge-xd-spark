@@ -26,6 +26,8 @@ async function run<T extends object>(
   } catch (error) {
     if (error instanceof mod.MatrixError || error instanceof DfsError)
       return { ok: false, error: error.message };
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Competitor matrix failed:", error);
     return { ok: false, error: "Something went wrong. Please try again." };
   }

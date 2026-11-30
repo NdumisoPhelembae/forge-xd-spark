@@ -18,6 +18,8 @@ async function signedInUser() {
 async function failure(error: unknown): Promise<{ ok: false; error: string }> {
   const { CitationError } = await import("./server/citation.server");
   if (error instanceof CitationError) return { ok: false, error: error.message };
+  if (error instanceof Error && error.name === "ReadOnlyError")
+    return { ok: false, error: error.message };
   console.error("Citation Readiness failed:", error);
   return { ok: false, error: "Something went wrong. Please try again." };
 }

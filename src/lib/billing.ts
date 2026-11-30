@@ -14,7 +14,8 @@ export const getBillingState = createServerFn({ method: "GET" }).handler(
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const { readCookie, SESSION_COOKIE, userForSession } = await import("./server/accounts.server");
     const user = await userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
-    if (!user) return null;
+    // Billing belongs to the owner; team members and clients do not see it.
+    if (!user || user.role !== "owner") return null;
     const { canPurchase, stripeMode, subscriptionFor } = await import("./server/billing.server");
     const available = canPurchase(user.email);
     return {
@@ -49,6 +50,7 @@ export const previewChange = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<PreviewResult> => {
     const user = await billingUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const billing = await import("./server/billing.server");
     if (!billing.isPaidPlan(data.plan)) return { ok: false, error: "Choose a plan." };
     if (!billing.canPurchase(user.email)) return { ok: false, error: "Upgrades open soon." };
@@ -74,6 +76,7 @@ export const confirmChange = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
     const user = await billingUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const billing = await import("./server/billing.server");
     if (!billing.isPaidPlan(data.plan)) return { ok: false, error: "Choose a plan." };
     if (!billing.canPurchase(user.email)) return { ok: false, error: "Upgrades open soon." };
@@ -94,11 +97,14 @@ export const cancelScheduled = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ ok: boolean; error?: string }> => {
     const user = await billingUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const billing = await import("./server/billing.server");
     try {
       await billing.cancelScheduledChange(user.id);
       return { ok: true };
     } catch (error) {
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
       console.error("Cancelling a scheduled change failed:", error);
       return { ok: false, error: "That could not be cancelled. Please try again." };
     }
@@ -108,7 +114,7 @@ export const cancelScheduled = createServerFn({ method: "POST" }).handler(
 export const getInvoices = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ ok: true; invoices: InvoiceInfo[] } | { ok: false }> => {
     const user = await billingUser();
-    if (!user) return { ok: false };
+    if (!user || user.role !== "owner") return { ok: false };
     const { listInvoices } = await import("./server/billing.server");
     try {
       return { ok: true, invoices: await listInvoices(user.id) };

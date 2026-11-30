@@ -1,18 +1,28 @@
 // Users, sessions and Google connections for SEO Intelligence. Server only.
+import { requestContext, type Role } from "./request-context.server";
 import { encrypt, randomToken, sha256 } from "./crypto.server";
-import { exec, first } from "./db.server";
+import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 
 export const SESSION_COOKIE = "fx_session";
 export const SESSION_DAYS = 30;
 
 export type AppUser = {
+  /** The account being worked on: the person's own, or the agency they work for. */
   id: number;
+  /** The person signed in (shown in the account menu). */
   email: string;
   name: string | null;
   avatarUrl: string | null;
+  /** The plan of the account being worked on. */
   plan: PlanId;
   searchConsoleConnected: boolean;
+  role: Role;
+  personId: number;
+  /** Set when working in someone else's account. */
+  workspace: { ownerId: number; ownerName: string; ownerEmail: string } | null;
+  /** Accounts this person can switch to (their own is always available). */
+  workspaces: Array<{ ownerId: number; ownerName: string; role: Exclude<Role, "owner"> }>;
 };
 
 type UserRow = {
@@ -32,7 +42,17 @@ function toUser(row: UserRow): AppUser {
     avatarUrl: row.avatar_url,
     plan: planFor(row.plan).id,
     searchConsoleConnected: Boolean(row.gsc),
+    role: "owner",
+    personId: Number(row.id),
+    workspace: null,
+    workspaces: [],
   };
+}
+
+/** True when an account's plan includes team or client seats. */
+export function hasSeats(plan: PlanId): boolean {
+  const limits = planFor(plan).limits;
+  return limits.teamSeats > 1 || limits.clientSeats > 0;
 }
 
 /** Creates the user on first sign in, or refreshes their profile. */
@@ -70,8 +90,8 @@ export async function createSession(userId: number, userAgent?: string | null): 
 export async function userForSession(token: string | null | undefined): Promise<AppUser | null> {
   if (!token || token.length > 200) return null;
   const id = sha256(token);
-  const row = await first<UserRow>(
-    `SELECT u.id, u.email, u.name, u.avatar_url, u.plan,
+  const row = await first<UserRow & { active_workspace: number | null }>(
+    `SELECT u.id, u.email, u.name, u.avatar_url, u.plan, u.active_workspace,
        (g.user_id IS NOT NULL AND g.scope LIKE '%webmasters.readonly%') AS gsc
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -81,7 +101,81 @@ export async function userForSession(token: string | null | undefined): Promise<
   );
   if (!row) return null;
   await exec("UPDATE sessions SET last_seen_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
-  return toUser(row);
+  const person = toUser(row);
+  // Invitations are accepted by signing in with the invited Google address.
+  await exec(
+    "UPDATE workspace_members SET member_id = ?, accepted_at = UTC_TIMESTAMP() WHERE email = ? AND member_id IS NULL AND owner_id <> ?",
+    [person.id, person.email.toLowerCase(), person.id],
+  );
+  const memberships = await rows<{
+    id: number;
+    owner_id: number;
+    role: string;
+    site_ids: string | null;
+    owner_name: string | null;
+    owner_email: string;
+    owner_plan: string;
+    gsc: number | null;
+  }>(
+    `SELECT m.id, m.owner_id, m.role, m.site_ids, o.name AS owner_name, o.email AS owner_email, o.plan AS owner_plan,
+        (g.user_id IS NOT NULL AND g.scope LIKE '%webmasters.readonly%') AS gsc
+       FROM workspace_members m JOIN users o ON o.id = m.owner_id
+       LEFT JOIN google_connections g ON g.user_id = o.id
+      WHERE m.member_id = ?`,
+    [person.id],
+  );
+  // Seats end when the owner's plan no longer includes them.
+  const live = memberships.filter((m) => hasSeats(planFor(m.owner_plan).id));
+  person.workspaces = live.map((m) => ({
+    ownerId: Number(m.owner_id),
+    ownerName: m.owner_name || m.owner_email,
+    role: m.role === "client" ? "client" : "team",
+  }));
+  const ctx = requestContext();
+  const active = live.find((m) => Number(m.owner_id) === Number(row.active_workspace));
+  if (!active) {
+    if (ctx)
+      ctx.actor = {
+        ownerId: person.id,
+        personId: person.id,
+        role: "owner",
+        memberId: null,
+        allowedSites: null,
+      };
+    return person;
+  }
+  const role: Role = active.role === "client" ? "client" : "team";
+  let allowed: number[] | null = null;
+  if (role === "client") {
+    try {
+      allowed = (JSON.parse(active.site_ids ?? "[]") as unknown[])
+        .map(Number)
+        .filter(Number.isSafeInteger);
+    } catch {
+      allowed = [];
+    }
+  }
+  if (ctx) {
+    ctx.actor = {
+      ownerId: Number(active.owner_id),
+      personId: person.id,
+      role,
+      memberId: Number(active.id),
+      allowedSites: allowed,
+    };
+  }
+  return {
+    ...person,
+    id: Number(active.owner_id),
+    plan: planFor(active.owner_plan).id,
+    searchConsoleConnected: Boolean(active.gsc),
+    role,
+    workspace: {
+      ownerId: Number(active.owner_id),
+      ownerName: active.owner_name || active.owner_email,
+      ownerEmail: active.owner_email,
+    },
+  };
 }
 
 export async function deleteSession(token: string | null | undefined): Promise<void> {

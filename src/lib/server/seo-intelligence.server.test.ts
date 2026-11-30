@@ -1524,3 +1524,106 @@ describe("competitor keyword matrix", { skip: !hasDb }, () => {
     }
   });
 });
+
+describe("team and client seats", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("lets team members work in the owner's account and keeps clients view only", async () => {
+    const team = await import("./team.server");
+    const sites = await import("./sites.server");
+    const ctx = await import("./request-context.server");
+    const as = <T>(method: string, task: () => Promise<T>) =>
+      ctx.runWithRequest(new Request("http://app.test/", { method }), task);
+    const person = async (tag: string) => {
+      const email = `${tag}${unique()}@example.com`;
+      const id = await accounts.upsertGoogleUser({ sub: unique(), email, name: tag });
+      return { id, email, token: await accounts.createSession(id) };
+    };
+    const owner = await person("owner");
+    await database.exec("UPDATE users SET plan = 'agency' WHERE id = ?", [owner.id]);
+    const siteA = await sites.addSite(owner.id, "agency", "client-a.test");
+    const siteB = await sites.addSite(owner.id, "agency", "client-b.test");
+    await sites.setActiveSite(owner.id, siteA);
+    const ownerUser = (await as("GET", () => accounts.userForSession(owner.token)))!;
+    assert.equal(ownerUser.role, "owner");
+
+    const mate = await person("mate");
+    const client = await person("client");
+    const late = `late${unique()}@example.com`;
+    await team.invite(ownerUser, { email: mate.email, role: "team", siteIds: [] });
+    await team.invite(ownerUser, { email: client.email, role: "client", siteIds: [siteB] });
+    await team.invite(ownerUser, { email: late, role: "team", siteIds: [] });
+    await assert.rejects(
+      team.invite(ownerUser, { email: `x${unique()}@example.com`, role: "team", siteIds: [] }),
+      /seats are in use/,
+    );
+    await assert.rejects(
+      team.invite(ownerUser, { email: `y${unique()}@example.com`, role: "client", siteIds: [] }),
+      /at least one site/,
+    );
+
+    // The team member switches into the owner's account and works on its data.
+    let mateUser = (await as("GET", () => accounts.userForSession(mate.token)))!;
+    assert.deepEqual(
+      mateUser.workspaces.map((w) => w.ownerId),
+      [owner.id],
+    );
+    await as("POST", () => team.switchWorkspace(mateUser, owner.id));
+    await as("POST", async () => {
+      mateUser = (await accounts.userForSession(mate.token))!;
+      assert.equal(mateUser.id, owner.id);
+      assert.equal(mateUser.role, "team");
+      assert.equal(mateUser.email, mate.email, "the menu still shows the person");
+      await sites.setActiveSite(owner.id, siteB);
+      assert.equal(await sites.activeSiteId(owner.id), siteB);
+      await assert.rejects(
+        team.invite(mateUser, { email: `z${unique()}@example.com`, role: "team", siteIds: [] }),
+        /owner/,
+      );
+    });
+    // The owner's own choice of site is untouched by the team member's.
+    await as("GET", async () => {
+      await accounts.userForSession(owner.token);
+      assert.equal(await sites.activeSiteId(owner.id), siteA);
+    });
+
+    // The client sees only the shared site and cannot change anything.
+    const clientUser = (await as("GET", () => accounts.userForSession(client.token)))!;
+    await as("POST", () => team.switchWorkspace(clientUser, owner.id));
+    await as("GET", async () => {
+      const u = (await accounts.userForSession(client.token))!;
+      assert.equal(u.role, "client");
+      assert.deepEqual(
+        (await sites.listSites(owner.id)).map((s) => s.id),
+        [siteB],
+      );
+      assert.equal(await sites.activeSiteId(owner.id), siteB);
+    });
+    await as("POST", async () => {
+      await accounts.userForSession(client.token);
+      await assert.rejects(sites.addSite(owner.id, "agency", "new.test"), /view only/);
+      await assert.rejects(sites.setActiveSite(owner.id, siteA), /not in your account/);
+    });
+
+    // Someone invited before they had an account joins when they first sign in.
+    const lateId = await accounts.upsertGoogleUser({ sub: unique(), email: late, name: "Late" });
+    const lateUser = (await as("GET", async () =>
+      accounts.userForSession(await accounts.createSession(lateId)),
+    ))!;
+    assert.equal(lateUser.workspaces.length, 1);
+
+    // Seats end when the owner leaves Agency.
+    await database.exec("UPDATE users SET plan = 'pro' WHERE id = ?", [owner.id]);
+    const after = (await as("GET", () => accounts.userForSession(mate.token)))!;
+    assert.equal(after.id, mate.id);
+    assert.equal(after.role, "owner");
+    assert.equal(after.workspaces.length, 0);
+    await database.exec("UPDATE users SET plan = 'agency' WHERE id = ?", [owner.id]);
+    const members = (await team.teamState(ownerUser)).members;
+    await team.removeMember(ownerUser, members.find((m) => m.email === mate.email)!.id);
+    const removed = (await as("GET", () => accounts.userForSession(mate.token)))!;
+    assert.equal(removed.id, mate.id);
+  });
+});

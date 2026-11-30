@@ -57,6 +57,8 @@ export const runCannibal = createServerFn({ method: "POST" }).handler(
       if (error instanceof mod.CannibalError || error instanceof gsc.GscError) {
         return { ok: false, error: error.message };
       }
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
       console.error("Cannibalisation check failed:", error);
       return { ok: false, error: "Search Console could not be reached. Please try again later." };
     }

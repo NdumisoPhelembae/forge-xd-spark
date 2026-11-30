@@ -3,7 +3,7 @@
 // Only the Search Analytics query data needed for the report is read, as the
 // privacy policy's Google user data section describes. Server only.
 import { decrypt, encrypt } from "./crypto.server";
-import { activeSiteId } from "./sites.server";
+import { activeSiteId, setActiveSite } from "./sites.server";
 import { exec, first, rows } from "./db.server";
 import { refreshAccessToken, revokeToken } from "./google-auth.server";
 import {
@@ -261,7 +261,7 @@ export async function chooseProperty(
   }
   const site = await siteForUpload(userId, plan, url);
   await exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [property, site.id]);
-  await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [site.id, userId]);
+  await setActiveSite(userId, Number(site.id));
   await refreshLiveReport(userId, plan, fetcher, Number(site.id));
 }
 

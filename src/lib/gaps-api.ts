@@ -32,6 +32,8 @@ async function run<T extends object>(
     if (error instanceof GapError) return { ok: false, error: error.message };
     const { GscError } = await import("./server/search-console.server");
     if (error instanceof GscError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Gap tracker failed:", error);
     return { ok: false, error: "Something went wrong. Please try again." };
   }

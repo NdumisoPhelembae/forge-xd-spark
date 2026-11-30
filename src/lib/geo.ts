@@ -53,11 +53,14 @@ export const startGeo = createServerFn({ method: "POST" })
     try {
       return await startGeoCheck(user, data.url, fingerprint);
     } catch (error) {
-      console.error("GEO check failed:", error);
+      const readOnly = error instanceof Error && error.name === "ReadOnlyError";
+      if (!readOnly) console.error("GEO check failed:", error);
       const { geoUsage } = await import("./server/geo.server");
       return {
         ok: false,
-        error: "Something went wrong running the check. Please try again.",
+        error: readOnly
+          ? (error as Error).message
+          : "Something went wrong running the check. Please try again.",
         usage: await geoUsage(user.id, user.plan),
       };
     }

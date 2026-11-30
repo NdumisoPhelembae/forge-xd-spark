@@ -1,6 +1,6 @@
 // Sites and Visibility Gap reports for SEO Intelligence. Server only.
 import { exec, first, rows } from "./db.server";
-import { activeSiteId } from "./sites.server";
+import { activeSiteId, setActiveSite } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
 import {
   analyse,
@@ -140,7 +140,7 @@ export async function saveGapReport(
     [userId, site.id, GAP_KIND, source, JSON.stringify(settings), JSON.stringify(clean)],
   );
   const id = Number(result.insertId);
-  await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [site.id, userId]);
+  await setActiveSite(userId, Number(site.id));
   if (planFor(plan).limits.historyMonths === "latest") {
     await exec("DELETE FROM reports WHERE user_id = ? AND kind = ? AND id <> ?", [
       userId,

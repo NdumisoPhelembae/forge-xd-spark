@@ -27,6 +27,8 @@ export const startSiteCrawl = createServerFn({ method: "POST" }).handler(
       return { ok: true };
     } catch (error) {
       if (error instanceof mod.AuditError) return { ok: false, error: error.message };
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
       console.error("Starting a crawl failed:", error);
       return { ok: false, error: "Something went wrong. Please try again." };
     }

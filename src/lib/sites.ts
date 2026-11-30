@@ -23,6 +23,8 @@ async function run(task: () => Promise<unknown>): Promise<Result> {
   } catch (error) {
     const { SiteError } = await import("./server/sites.server");
     if (error instanceof SiteError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Site change failed:", error);
     return { ok: false, error: "Something went wrong. Please try again." };
   }

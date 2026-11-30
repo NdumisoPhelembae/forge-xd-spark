@@ -17,6 +17,8 @@ async function run(task: () => Promise<void>): Promise<GapResult> {
     return { ok: true };
   } catch (error) {
     if (error instanceof ReportError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Visibility Gap report failed:", error);
     return { ok: false, error: "Something went wrong saving your report. Please try again." };
   }

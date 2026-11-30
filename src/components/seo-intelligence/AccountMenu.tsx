@@ -1,19 +1,30 @@
-import { CreditCard, LogOut, UserRound } from "lucide-react";
+import { Building2, Check, CreditCard, LogOut, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-/** The account menu behind the profile picture: billing and signing out. */
+/** The account menu behind the profile picture: accounts, team, billing and signing out. */
 export function AccountMenu({
   name,
   email,
   avatarUrl,
   planName,
   onBilling,
+  onTeam,
+  workspaces,
+  activeOwnerId,
+  onSwitch,
 }: {
   name: string | null;
   email: string;
   avatarUrl: string | null;
   planName: string;
-  onBilling: () => void;
+  /** Null when billing belongs to someone else (team members and clients). */
+  onBilling: (() => void) | null;
+  /** Shown to account owners whose plan includes seats. */
+  onTeam: (() => void) | null;
+  workspaces: Array<{ ownerId: number; ownerName: string; role: "team" | "client" }>;
+  /** The account being worked in; null for your own. */
+  activeOwnerId: number | null;
+  onSwitch: (ownerId: number | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -70,17 +81,72 @@ export function AccountMenu({
             <p className="mt-0.5 break-all text-sm text-muted-foreground">{email}</p>
             <p className="mt-2 text-xs font-bold uppercase text-brand-orange">{planName} plan</p>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false);
-              onBilling();
-            }}
-          >
-            <CreditCard size={16} className="text-brand-orange" /> Plan and billing
-          </button>
+          {workspaces.length > 0 && (
+            <div className="border-b border-foreground/10 py-1">
+              <p className="px-4 pt-2 text-xs font-bold uppercase text-muted-foreground">Work in</p>
+              {[
+                {
+                  ownerId: null,
+                  ownerName: "Your own account",
+                  role: null as null | "team" | "client",
+                },
+                ...workspaces,
+              ].map((w) => (
+                <button
+                  key={w.ownerId ?? "own"}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={activeOwnerId === w.ownerId}
+                  className={item}
+                  onClick={() => {
+                    setOpen(false);
+                    if (activeOwnerId !== w.ownerId) onSwitch(w.ownerId);
+                  }}
+                >
+                  {w.ownerId === null ? (
+                    <UserRound size={16} className="text-brand-orange" />
+                  ) : (
+                    <Building2 size={16} className="text-brand-orange" />
+                  )}
+                  <span className="flex-1">
+                    {w.ownerName}
+                    {w.role && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {w.role === "client" ? "Client, view only" : "Team member"}
+                      </span>
+                    )}
+                  </span>
+                  {activeOwnerId === w.ownerId && <Check size={16} />}
+                </button>
+              ))}
+            </div>
+          )}
+          {onTeam && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onTeam();
+              }}
+            >
+              <Users size={16} className="text-brand-orange" /> Team and clients
+            </button>
+          )}
+          {onBilling && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onBilling();
+              }}
+            >
+              <CreditCard size={16} className="text-brand-orange" /> Plan and billing
+            </button>
+          )}
           <form method="post" action="/app/auth/signout" className="border-t border-foreground/10">
             <button type="submit" role="menuitem" className={item}>
               <LogOut size={16} className="text-brand-orange" /> Sign out

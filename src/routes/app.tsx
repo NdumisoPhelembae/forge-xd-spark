@@ -24,6 +24,9 @@ import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
 import { getClustersState, type ClustersState } from "../lib/clusters-api";
 import { getMatrixState } from "../lib/matrix-api";
+import { getTeamState, switchWorkspaceFn } from "../lib/team-api";
+import type { TeamState } from "../lib/server/team.server";
+import { TeamPanel } from "../components/seo-intelligence/TeamPanel";
 import type { MatrixState } from "../lib/server/matrix.server";
 import { MatrixPanel } from "../components/seo-intelligence/MatrixPanel";
 import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
@@ -69,6 +72,7 @@ export const Route = createFileRoute("/app")({
         audit: null as AuditState | null,
         clusters: null as ClustersState | null,
         matrix: null as MatrixState | null,
+        team: null as TeamState | null,
       };
     }
     const [
@@ -84,6 +88,7 @@ export const Route = createFileRoute("/app")({
       audit,
       clusters,
       matrix,
+      team,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -97,6 +102,7 @@ export const Route = createFileRoute("/app")({
       getAuditState(),
       getClustersState(),
       getMatrixState({ data: { months: 3 } }),
+      getTeamState(),
     ]);
     return {
       session,
@@ -112,12 +118,15 @@ export const Route = createFileRoute("/app")({
       audit,
       clusters,
       matrix,
+      team,
     };
   },
   component: AppPage,
 });
 
 const ERRORS: Record<string, string> = {
+  owner_only:
+    "Only the account owner can do that. Search Console connections and billing stay with the owner.",
   unavailable: "Sign in is not available right now. Please try again shortly.",
   signin_required: "Please sign in first.",
   state: "That sign in link expired. Please try again.",
@@ -142,6 +151,7 @@ function AppPage() {
     audit,
     clusters,
     matrix,
+    team,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -156,6 +166,7 @@ function AppPage() {
     audit: AuditState | null;
     clusters: ClustersState | null;
     matrix: MatrixState | null;
+    team: TeamState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -175,6 +186,7 @@ function AppPage() {
         audit={audit}
         clusters={clusters}
         matrix={matrix}
+        team={team}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -322,6 +334,7 @@ type Tab =
   | "audit"
   | "clusters"
   | "matrix"
+  | "team"
   | "ctr"
   | "cannibal"
   | "billing";
@@ -354,6 +367,7 @@ function Dashboard({
   audit,
   clusters,
   matrix,
+  team,
   appError,
   connectedNotice,
 }: {
@@ -371,6 +385,7 @@ function Dashboard({
   audit: AuditState | null;
   clusters: ClustersState | null;
   matrix: MatrixState | null;
+  team: TeamState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -417,7 +432,7 @@ function Dashboard({
           <div className="flex items-center gap-4">
             <button
               type="button"
-              onClick={() => openTab("billing")}
+              onClick={() => user.role === "owner" && openTab("billing")}
               className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
             >
               {plan.name}
@@ -427,7 +442,14 @@ function Dashboard({
               email={user.email}
               avatarUrl={user.avatarUrl}
               planName={plan.name}
-              onBilling={() => openTab("billing")}
+              onBilling={user.role === "owner" ? () => openTab("billing") : null}
+              onTeam={team?.available ? () => openTab("team") : null}
+              workspaces={user.workspaces}
+              activeOwnerId={user.workspace?.ownerId ?? null}
+              onSwitch={async (ownerId) => {
+                const r = await switchWorkspaceFn({ data: { ownerId } });
+                if (r.ok) window.location.assign("/app");
+              }}
             />
           </div>
         </div>
@@ -532,7 +554,15 @@ function Dashboard({
           />
         )}
 
-        {tab === "billing" && (
+        {user.workspace && (
+          <p className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base print:hidden">
+            You are working in <span className="font-semibold">{user.workspace.ownerName}</span>'s
+            account as{" "}
+            {user.role === "client" ? "a client, with view only access" : "a team member"}. Switch
+            accounts from your profile menu.
+          </p>
+        )}
+        {(tab === "billing" || tab === "team") && (
           <button
             type="button"
             onClick={() => openTab("gap")}
@@ -541,6 +571,7 @@ function Dashboard({
             <ChevronLeft size={16} /> Back to your tools
           </button>
         )}
+        {tab === "team" && team && <TeamPanel state={team} />}
         {tab === "billing" && billing && (
           <BillingPanel plan={user.plan} billing={billing} notice={billingNotice} />
         )}

@@ -28,6 +28,8 @@ async function guard(task: () => Promise<void>): Promise<GscResult> {
     if (error instanceof GscError) {
       return { ok: false, error: error.message, reconnect: error.code === "reconnect" };
     }
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Search Console action failed:", error);
     return { ok: false, error: "Something went wrong with Search Console. Please try again." };
   }
@@ -60,11 +62,14 @@ export const listGscProperties = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ ok: true; properties: Property[] } | { ok: false; error: string }> => {
     const user = await signedInUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const gsc = await import("./server/search-console.server");
     try {
       return { ok: true, properties: await gsc.listProperties(user.id) };
     } catch (error) {
       if (error instanceof gsc.GscError) return { ok: false, error: error.message };
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
       console.error("Listing Search Console properties failed:", error);
       return { ok: false, error: "Your Search Console properties could not be loaded." };
     }
@@ -78,6 +83,7 @@ export const chooseGscProperty = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GscResult> => {
     const user = await signedInUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const gsc = await import("./server/search-console.server");
     return guard(() => gsc.chooseProperty(user.id, user.plan, data.property));
   });
@@ -104,6 +110,7 @@ export const disconnectGsc = createServerFn({ method: "POST" }).handler(
   async (): Promise<GscResult> => {
     const user = await signedInUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const gsc = await import("./server/search-console.server");
     return guard(() => gsc.disconnect(user.id));
   },

@@ -417,6 +417,27 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "017_snapshot_depth",
     statements: ["ALTER TABLE matrix_snapshots ADD COLUMN checked SMALLINT UNSIGNED NULL"],
   },
+  {
+    id: "018_workspaces",
+    statements: [
+      "ALTER TABLE users ADD COLUMN active_workspace BIGINT UNSIGNED NULL",
+      `CREATE TABLE IF NOT EXISTS workspace_members (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        owner_id BIGINT UNSIGNED NOT NULL,
+        member_id BIGINT UNSIGNED NULL,
+        email VARCHAR(255) NOT NULL,
+        role VARCHAR(10) NOT NULL,
+        site_ids TEXT NULL,
+        active_site_id BIGINT UNSIGNED NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        accepted_at DATETIME NULL,
+        UNIQUE KEY workspace_member_email (owner_id, email),
+        KEY workspace_member_user (member_id),
+        CONSTRAINT workspace_owner_fk FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT workspace_member_fk FOREIGN KEY (member_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

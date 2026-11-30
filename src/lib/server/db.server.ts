@@ -1,5 +1,6 @@
 // MySQL connection for SEO Intelligence. Server only. Settings come from the
 // DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD environment variables.
+import { assertWriteAllowed } from "./request-context.server";
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import { runMigrations } from "./migrations.server";
 
@@ -50,6 +51,7 @@ export async function first<T>(sql: string, params: unknown[] = []): Promise<T |
 }
 
 export async function exec(sql: string, params: unknown[] = []): Promise<ResultSetHeader> {
+  assertWriteAllowed(sql);
   const [result] = await (await db()).query<ResultSetHeader>(sql, params);
   return result;
 }

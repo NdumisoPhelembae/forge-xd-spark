@@ -2,6 +2,7 @@
 // Agency fifteen. Every tool works on the user's active site. Server only.
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
+import { memberActor } from "./request-context.server";
 
 export class SiteError extends Error {}
 
@@ -19,16 +20,35 @@ export async function listSites(userId: number): Promise<SiteSummary[]> {
     "SELECT id, url, gsc_property, created_at FROM sites WHERE user_id = ? ORDER BY id",
     [userId],
   );
-  return list.map((s) => ({
-    id: Number(s.id),
-    url: s.url,
-    gscProperty: s.gsc_property,
-    createdAt: new Date(s.created_at).toISOString(),
-  }));
+  // Clients only see the sites the owner shared with them.
+  const allowed = memberActor(userId)?.allowedSites;
+  return list
+    .filter((s) => !allowed || allowed.includes(Number(s.id)))
+    .map((s) => ({
+      id: Number(s.id),
+      url: s.url,
+      gscProperty: s.gsc_property,
+      createdAt: new Date(s.created_at).toISOString(),
+    }));
 }
 
 /** The site the user is working on: the one they chose, or their first site. */
 export async function activeSiteId(userId: number): Promise<number | null> {
+  const member = memberActor(userId);
+  if (member) {
+    // Team members and clients keep their own choice of site in their membership.
+    const row = await first<{ active_site_id: number | null }>(
+      "SELECT active_site_id FROM workspace_members WHERE id = ?",
+      [member.memberId],
+    );
+    const sites = (
+      await rows<{ id: number }>("SELECT id FROM sites WHERE user_id = ? ORDER BY id", [userId])
+    )
+      .map((r) => Number(r.id))
+      .filter((id) => !member.allowedSites || member.allowedSites.includes(id));
+    const chosen = row?.active_site_id ? Number(row.active_site_id) : null;
+    return chosen && sites.includes(chosen) ? chosen : (sites[0] ?? null);
+  }
   const row = await first<{ id: number }>(
     `SELECT s.id FROM users u JOIN sites s ON s.id = u.active_site_id AND s.user_id = u.id
       WHERE u.id = ?`,
@@ -44,7 +64,16 @@ export async function activeSiteId(userId: number): Promise<number | null> {
 
 export async function setActiveSite(userId: number, siteId: number): Promise<void> {
   const owned = await first("SELECT id FROM sites WHERE id = ? AND user_id = ?", [siteId, userId]);
-  if (!owned) throw new SiteError("That site is not in your account.");
+  const member = memberActor(userId);
+  if (!owned || (member?.allowedSites && !member.allowedSites.includes(siteId)))
+    throw new SiteError("That site is not in your account.");
+  if (member) {
+    await exec("UPDATE workspace_members SET active_site_id = ? WHERE id = ?", [
+      siteId,
+      member.memberId,
+    ]);
+    return;
+  }
   await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [siteId, userId]);
 }
 

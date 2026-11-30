@@ -522,6 +522,25 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
+Phase 6 (Agency) order: team and client seats (done), white-label PDF reports, automatic CPC
+in the Visibility Gap, add-on packs, the competitor swap limit.
+
+Team and client seats (built 30 November 2026):
+- "3 team seats" counts the owner: Agency is the owner plus 2 team members, plus 15 clients.
+- The owner adds people by Google email from the profile menu, "Team and clients". There is no
+  invitation email: the seat is taken up when that address signs in (Google confirms the
+  address), and the owner's account appears under "Work in" in their profile menu.
+- Team members use every tool on every site of the owner's account. Clients see only the sites
+  the owner ticks, with view only access. Each member keeps their own choice of site.
+- Billing, the Search Console connection and the team list stay with the owner.
+- Seats end the moment the owner's plan stops including them; members fall back to their own
+  account. Removing someone sends them back to their own account.
+- How: every request runs in its own context (src/server.ts, request-context.server.ts) that
+  records who is acting. Sign in resolves the account being worked on; clients' change
+  requests (POST) cannot write to the database except sessions, their membership and Google
+  token refreshes, so view only holds across every tool. Background jobs start outside any
+  request context. Code: `src/lib/server/team.server.ts`.
+
 Phase 5 order (multi site support, Citation Readiness, the gap tracker, the site audit, the cluster audit and the Competitor Keyword Matrix done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.

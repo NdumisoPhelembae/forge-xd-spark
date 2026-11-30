@@ -25,6 +25,8 @@ async function run<T extends object>(
     return { ok: true, ...(await task(user, mod)) };
   } catch (error) {
     if (error instanceof mod.ClusterError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.name === "ReadOnlyError")
+      return { ok: false, error: error.message };
     console.error("Cluster audit failed:", error);
     return { ok: false, error: "Something went wrong. Please try again." };
   }
