@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { label: "About", to: "/about" as const },
   { label: "Blog", to: "/blog" as const },
   { label: "Free SEO Audit", to: "/tools/free-on-page-seo-audit-tool" as const },
+  { label: "SEO Intelligence", to: "/seo-intelligence" as const },
   { label: "Approach", href: "/#approach" },
   { label: "Contact", to: "/contact" as const },
 ];
@@ -22,7 +23,7 @@ export function SiteHeader() {
           <img src={logoAsset} alt="ForgeXD logo" className="h-11 w-auto md:h-[50px]" />
         </Link>
         <nav
-          className="hidden items-center gap-8 text-sm text-primary-foreground/75 md:flex"
+          className="hidden items-center gap-8 text-sm text-primary-foreground/75 xl:flex"
           aria-label="Main navigation"
         >
           {NAV_ITEMS.map((item) =>
@@ -44,7 +45,7 @@ export function SiteHeader() {
         </nav>
         <Link
           to="/contact"
-          className="hidden items-center gap-2 border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange md:flex"
+          className="hidden items-center gap-2 border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange xl:flex"
         >
           Start a project <ArrowUpRight size={16} />
         </Link>
@@ -53,14 +54,14 @@ export function SiteHeader() {
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
-          className="flex h-10 w-10 items-center justify-center border border-primary-foreground/30 text-primary-foreground transition-colors hover:border-brand-orange hover:text-brand-orange md:hidden"
+          className="flex h-10 w-10 items-center justify-center border border-primary-foreground/30 text-primary-foreground transition-colors hover:border-brand-orange hover:text-brand-orange xl:hidden"
         >
           {menuOpen ? <X size={19} /> : <Menu size={19} />}
         </button>
       </div>
 
       {menuOpen && (
-        <div className="absolute inset-x-0 top-full border-y border-primary-foreground/15 bg-brand-ink/95 backdrop-blur md:hidden">
+        <div className="absolute inset-x-0 top-full border-y border-primary-foreground/15 bg-brand-ink/95 backdrop-blur xl:hidden">
           <nav className="flex flex-col px-5 py-4" aria-label="Mobile navigation">
             {NAV_ITEMS.map((item) =>
               "to" in item ? (
