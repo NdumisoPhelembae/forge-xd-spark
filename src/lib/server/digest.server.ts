@@ -115,10 +115,11 @@ export async function buildDigest(
     // Competitor moves: tracked keywords where you lost 3+ places or dropped out this week.
     const moves = await rows<{ keyword: string; you: number | null; was: number | null }>(
       `SELECT k.keyword, s1.you, s0.you AS was FROM matrix_keywords k
-         JOIN matrix_snapshots s1 ON s1.keyword_id = k.id
-          AND s1.captured_on = (SELECT MAX(captured_on) FROM matrix_snapshots WHERE keyword_id = k.id)
-         JOIN matrix_snapshots s0 ON s0.keyword_id = k.id
-          AND s0.captured_on = (SELECT MAX(captured_on) FROM matrix_snapshots WHERE keyword_id = k.id AND captured_on < s1.captured_on)
+         JOIN matrix_settings m ON m.site_id = k.site_id
+         JOIN matrix_snapshots s1 ON s1.keyword_id = k.id AND s1.location = m.location
+          AND s1.captured_on = (SELECT MAX(captured_on) FROM matrix_snapshots WHERE keyword_id = k.id AND location = m.location)
+         JOIN matrix_snapshots s0 ON s0.keyword_id = k.id AND s0.location = m.location
+          AND s0.captured_on = (SELECT MAX(captured_on) FROM matrix_snapshots WHERE keyword_id = k.id AND location = m.location AND captured_on < s1.captured_on)
         WHERE k.site_id = ? AND s1.captured_on >= ? AND s0.you IS NOT NULL
           AND (s1.you IS NULL OR s1.you >= s0.you + 3)
         ORDER BY s0.you LIMIT 3`,

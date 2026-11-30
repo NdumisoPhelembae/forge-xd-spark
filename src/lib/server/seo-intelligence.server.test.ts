@@ -1454,8 +1454,8 @@ describe("competitor keyword matrix", { skip: !hasDb }, () => {
 
       // History: an older snapshot is used for the comparison.
       await database.exec(
-        `INSERT INTO matrix_snapshots (keyword_id, captured_on, you, your_url, competitors, gap)
-         VALUES (?, UTC_DATE() - INTERVAL 4 MONTH, 15, NULL, '[]', 'Contest')`,
+        `INSERT INTO matrix_snapshots (keyword_id, location, captured_on, you, your_url, competitors, gap)
+         VALUES (?, 2710, UTC_DATE() - INTERVAL 4 MONTH, 15, NULL, '[]', 'Contest')`,
         [row.keywordId],
       );
       const compared = await matrix.matrixState(pro, 3);

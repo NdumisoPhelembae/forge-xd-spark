@@ -40,12 +40,15 @@ const int = (v: unknown) => {
 };
 
 export const getMatrixState = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => ({ months: int(obj(d)["months"]) || 3 }))
+  .inputValidator((d: unknown) => ({
+    months: int(obj(d)["months"]) || 3,
+    country: int(obj(d)["country"]) || null,
+  }))
   .handler(async ({ data }): Promise<MatrixState | null> => {
     const user = await signedInUser();
     if (!user) return null;
     const mod = await import("./server/matrix.server");
-    return mod.matrixState(user, data.months);
+    return mod.matrixState(user, data.months, data.country);
   });
 
 export const saveMatrixSettings = createServerFn({ method: "POST" })
@@ -53,6 +56,7 @@ export const saveMatrixSettings = createServerFn({ method: "POST" })
     location: obj(d)["location"],
     device: obj(d)["device"],
     competitors: obj(d)["competitors"],
+    extraLocations: obj(d)["extraLocations"],
   }))
   .handler(async ({ data }): Promise<Result> =>
     run(async (user, mod) => {
@@ -104,7 +108,10 @@ export const suggestMatrixCompetitors = createServerFn({ method: "POST" }).handl
 );
 
 export const getKeywordHistory = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => ({ id: int(obj(d)["id"]) }))
+  .inputValidator((d: unknown) => ({
+    id: int(obj(d)["id"]),
+    country: int(obj(d)["country"]) || null,
+  }))
   .handler(
     async ({
       data,
@@ -117,13 +124,19 @@ export const getKeywordHistory = createServerFn({ method: "POST" })
           gap: string;
         }>;
       }>
-    > => run(async (user, mod) => ({ history: await mod.keywordHistory(user, data.id) })),
+    > =>
+      run(async (user, mod) => ({
+        history: await mod.keywordHistory(user, data.id, data.country),
+      })),
   );
 
 export const getKeywordSerp = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => ({ id: int(obj(d)["id"]) }))
+  .inputValidator((d: unknown) => ({
+    id: int(obj(d)["id"]),
+    country: int(obj(d)["country"]) || null,
+  }))
   .handler(async ({ data }) =>
-    run(async (user, mod) => ({ serp: await mod.keywordSerp(user, data.id) })),
+    run(async (user, mod) => ({ serp: await mod.keywordSerp(user, data.id, data.country) })),
   );
 
 export const getIdeas = createServerFn({ method: "POST" }).handler(async () =>

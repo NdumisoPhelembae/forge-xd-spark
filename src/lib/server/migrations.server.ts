@@ -579,6 +579,23 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE sites ADD COLUMN watch_checked_at DATETIME NULL",
     ],
   },
+  {
+    id: "027_matrix_countries",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS matrix_locations (
+        site_id BIGINT UNSIGNED NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        PRIMARY KEY (site_id, location),
+        CONSTRAINT matrix_locations_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      "ALTER TABLE matrix_snapshots ADD COLUMN location INT UNSIGNED NOT NULL DEFAULT 0",
+      // Snapshots so far were all in the site's main country.
+      `UPDATE matrix_snapshots s JOIN matrix_keywords k ON k.id = s.keyword_id
+         JOIN matrix_settings m ON m.site_id = k.site_id SET s.location = m.location`,
+      `ALTER TABLE matrix_snapshots ADD UNIQUE KEY matrix_snapshot_country_day (keyword_id, location, captured_on),
+         DROP INDEX matrix_snapshot_day`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

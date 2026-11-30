@@ -260,11 +260,18 @@ function Setup({
 }: {
   state: MatrixState;
   busy: boolean;
-  onSave: (v: { location: number; device: Device; competitors: string[] }) => void;
+  onSave: (v: {
+    location: number;
+    device: Device;
+    competitors: string[];
+    extraLocations: number[];
+  }) => void;
   onCancel: (() => void) | null;
 }) {
   const [location, setLocation] = useState(state.settings?.location ?? 2710);
   const [device, setDevice] = useState<Device>(state.settings?.device ?? "mobile");
+  const [extras, setExtras] = useState<number[]>(state.settings?.extraLocations ?? []);
+  const keywordCount = state.rows.length;
   const [competitors, setCompetitors] = useState<string[]>(() => {
     const list = [...(state.settings?.competitors ?? [])];
     while (list.length < state.limits.competitors) list.push("");
@@ -319,6 +326,63 @@ function Setup({
             ))}
           </div>
         </fieldset>
+      </div>
+      <div className="mt-5">
+        <p className="text-sm font-semibold">
+          More countries{" "}
+          <span className="font-normal text-muted-foreground">
+            {state.extraCountries
+              ? `(up to ${state.extraCountries} beside your main one)`
+              : "(on Pro and Agency)"}
+          </span>
+        </p>
+        {state.extraCountries > 0 ? (
+          <>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {extras.map((code) => (
+                <span
+                  key={code}
+                  className="inline-flex items-center gap-2 border border-foreground/15 px-3 py-1.5 text-sm"
+                >
+                  {COUNTRIES.find((c) => c.code === code)?.name}
+                  <button
+                    type="button"
+                    aria-label={`Stop tracking ${COUNTRIES.find((c) => c.code === code)?.name}`}
+                    onClick={() => setExtras(extras.filter((x) => x !== code))}
+                    className="font-semibold text-muted-foreground hover:text-foreground"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {extras.length < state.extraCountries && (
+                <select
+                  aria-label="Add a country"
+                  value=""
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (v && !extras.includes(v)) setExtras([...extras, v]);
+                  }}
+                  className={`${INPUT} w-auto`}
+                >
+                  <option value="">Add a country</option>
+                  {COUNTRIES.filter((c) => c.code !== location && !extras.includes(c.code)).map(
+                    (c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ),
+                  )}
+                </select>
+              )}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Each keyword counts once per country.
+              {keywordCount > 0 &&
+                ` Your ${keywordCount} keyword${keywordCount === 1 ? "" : "s"} would use ${keywordCount * (1 + extras.length)} of your allowance.`}
+            </p>
+          </>
+        ) : null}
       </div>
       <div className="mt-5">
         <p className="text-sm font-semibold">Competitors (up to {state.limits.competitors})</p>
@@ -394,6 +458,7 @@ function Setup({
               location,
               device,
               competitors: competitors.map((c) => c.trim()).filter(Boolean),
+              extraLocations: extras.filter((x) => x !== location),
             })
           }
           className={PRIMARY}
@@ -435,9 +500,16 @@ export function MatrixPanel({
 
   useEffect(() => setState(initial), [initial]);
 
-  const reload = async (months = state.compare.months) => {
-    const next = await getMatrixState({ data: { months } }).catch(() => null);
-    if (next) setState(next);
+  const reload = async (months = state.compare.months, country = state.viewing) => {
+    const next = await getMatrixState({ data: { months, country } }).catch(() => null);
+    if (next) {
+      setState(next);
+      if (country !== state.viewing) {
+        setHistory({});
+        setSerps({});
+        setOpenHistory(null);
+      }
+    }
   };
 
   const waiting = state.waiting;
@@ -529,9 +601,11 @@ export function MatrixPanel({
           </h2>
           {state.settings && !editing && (
             <p className="mt-2 text-base text-muted-foreground">
-              {COUNTRIES.find((c) => c.code === state.settings!.location)?.name} ·{" "}
-              {state.settings.device === "mobile" ? "Mobile" : "Desktop"} · top 20 results, checked
-              weekly · {comps.length ? comps.join(", ") : "no competitors yet"} ·{" "}
+              {[state.settings.location, ...state.settings.extraLocations]
+                .map((code) => COUNTRIES.find((c) => c.code === code)?.name)
+                .join(", ")}{" "}
+              · {state.settings.device === "mobile" ? "Mobile" : "Desktop"} · top 20 results,
+              checked weekly · {comps.length ? comps.join(", ") : "no competitors yet"} ·{" "}
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -650,6 +724,27 @@ export function MatrixPanel({
 
       {state.rows.length > 0 && (
         <>
+          {state.settings && state.settings.extraLocations.length > 0 && (
+            <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label="Country shown">
+              {[state.settings.location, ...state.settings.extraLocations].map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={state.viewing === code}
+                  disabled={busy === "country"}
+                  onClick={async () => {
+                    if (code === state.viewing) return;
+                    setBusy("country");
+                    await reload(state.compare.months, code);
+                    setBusy(null);
+                  }}
+                  className={`border px-4 py-2 text-sm font-semibold ${state.viewing === code ? "border-brand-orange text-foreground" : "border-foreground/15 text-muted-foreground hover:text-foreground"}`}
+                >
+                  {COUNTRIES.find((c) => c.code === code)?.name}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 lg:grid-cols-4">
             {GAP_TYPES.map((g) => (
               <button
@@ -786,10 +881,12 @@ export function MatrixPanel({
                               setOpenHistory(r.keywordId);
                               if (!history[r.keywordId]) {
                                 const [h, sp] = await Promise.all([
-                                  getKeywordHistory({ data: { id: r.keywordId } }).catch(
-                                    () => null,
-                                  ),
-                                  getKeywordSerp({ data: { id: r.keywordId } }).catch(() => null),
+                                  getKeywordHistory({
+                                    data: { id: r.keywordId, country: state.viewing },
+                                  }).catch(() => null),
+                                  getKeywordSerp({
+                                    data: { id: r.keywordId, country: state.viewing },
+                                  }).catch(() => null),
                                 ]);
                                 if (h?.ok) setHistory((x) => ({ ...x, [r.keywordId]: h.history }));
                                 if (sp?.ok)

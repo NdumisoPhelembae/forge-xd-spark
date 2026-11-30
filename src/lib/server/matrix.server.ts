@@ -45,7 +45,38 @@ export function monthlyBudget(plan: PlanId): number {
   return plan === "agency" || plan === "enterprise" ? 25 : 5;
 }
 
-type Settings = { location: number; device: Device; competitors: string[] };
+/**
+ * Extra countries a site can be tracked in beyond its main market. Each keyword
+ * counts once per country against the keyword allowance and costs a search per
+ * country, so the monthly data budget covers it.
+ */
+export function extraCountriesAllowed(plan: PlanId): number {
+  if (plan === "agency" || plan === "enterprise") return 4;
+  return plan === "pro" ? 2 : 0;
+}
+
+type Settings = {
+  location: number;
+  device: Device;
+  competitors: string[];
+  /** Extra countries tracked beside the main one. */
+  extraLocations: number[];
+};
+
+/** Every country a site is tracked in, main first. */
+const allLocations = (s: Settings) => [s.location, ...s.extraLocations];
+
+/** Keyword slots used: each keyword counts once per country. */
+async function slotsUsed(where: "site" | "user", id: number): Promise<number> {
+  const list = await rows<{ site_id: number; n: number; extras: number }>(
+    `SELECT k.site_id, COUNT(*) AS n,
+        (SELECT COUNT(*) FROM matrix_locations l WHERE l.site_id = k.site_id) AS extras
+       FROM matrix_keywords k WHERE ${where === "site" ? "k.site_id" : "k.user_id"} = ?
+      GROUP BY k.site_id`,
+    [id],
+  );
+  return list.reduce((sum, r) => sum + Number(r.n) * (1 + Number(r.extras)), 0);
+}
 
 async function siteFor(user: User): Promise<{ id: number; host: string }> {
   if (!matrixAvailable(user.plan))
@@ -64,16 +95,21 @@ export async function settingsFor(siteId: number): Promise<Settings | null> {
     [siteId],
   );
   if (!row) return null;
+  const extras = await rows<{ location: number }>(
+    "SELECT location FROM matrix_locations WHERE site_id = ? ORDER BY location",
+    [siteId],
+  );
   return {
     location: Number(row.location),
     device: row.device === "desktop" ? "desktop" : "mobile",
     competitors: JSON.parse(row.competitors) as string[],
+    extraLocations: extras.map((e) => Number(e.location)).filter((l) => l !== Number(row.location)),
   };
 }
 
 export async function saveSettings(
   user: User,
-  input: { location: unknown; device: unknown; competitors: unknown },
+  input: { location: unknown; device: unknown; competitors: unknown; extraLocations?: unknown },
 ): Promise<void> {
   const site = await siteFor(user);
   const location = Number(input.location);
@@ -87,14 +123,59 @@ export async function saveSettings(
   if (competitors.length > limit)
     throw new MatrixError(`Track up to ${limit} competitors per site.`);
   const old = await settingsFor(site.id);
+  const extras = [
+    ...new Set(
+      (Array.isArray(input.extraLocations) ? input.extraLocations : (old?.extraLocations ?? []))
+        .map(Number)
+        .filter((l) => l !== location && COUNTRIES.some((c) => c.code === l)),
+    ),
+  ];
+  const allowed = extraCountriesAllowed(user.plan);
+  if (extras.length > allowed)
+    throw new MatrixError(
+      allowed
+        ? `Track up to ${allowed} more countries per site on your plan.`
+        : "Tracking more than one country is on Pro and Agency.",
+    );
+  // Each keyword counts once per country, so more countries must still fit the allowance.
+  if (extras.length > (old?.extraLocations.length ?? 0)) {
+    const keywords = Number(
+      (
+        await first<{ n: number }>("SELECT COUNT(*) AS n FROM matrix_keywords WHERE site_id = ?", [
+          site.id,
+        ])
+      )?.n ?? 0,
+    );
+    const limits = planFor(user.plan).limits;
+    const siteSlots = keywords * (1 + extras.length);
+    const accountSlots =
+      (await slotsUsed("user", user.id)) - (await slotsUsed("site", site.id)) + siteSlots;
+    if (
+      siteSlots > limits.competitorKeywordsPerSite ||
+      accountSlots > (await keywordPool(user.id, user.plan))
+    )
+      throw new MatrixError(
+        `${keywords} keywords in ${1 + extras.length} countries count as ${siteSlots}, more than your plan allows. Track fewer keywords or countries.`,
+      );
+  }
   await exec(
     `INSERT INTO matrix_settings (site_id, location, device, competitors) VALUES (?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE location = VALUES(location), device = VALUES(device), competitors = VALUES(competitors)`,
     [site.id, location, device, JSON.stringify(competitors)],
   );
+  await exec("DELETE FROM matrix_locations WHERE site_id = ?", [site.id]);
+  for (const l of extras)
+    await exec("INSERT IGNORE INTO matrix_locations (site_id, location) VALUES (?, ?)", [
+      site.id,
+      l,
+    ]);
   // A new country or device needs new results; new competitors are read from stored SERPs.
-  if (!old || old.location !== location || old.device !== device)
-    await refreshSite(user, site.id).catch(() => 0);
+  const added =
+    !old ||
+    old.location !== location ||
+    old.device !== device ||
+    extras.some((l) => !old.extraLocations.includes(l));
+  if (added) await refreshSite(user, site.id).catch(() => 0);
   else await snapshotSite(site.id, true);
 }
 
@@ -107,20 +188,10 @@ export async function addKeywords(
   if (!settings) throw new MatrixError("Choose the country and competitors first.");
   const limits = planFor(user.plan).limits;
   const words = [...new Set(raw.map(cleanKeyword).filter((k) => k.length >= 2))];
-  const siteCount = Number(
-    (
-      await first<{ n: number }>("SELECT COUNT(*) AS n FROM matrix_keywords WHERE site_id = ?", [
-        site.id,
-      ])
-    )?.n ?? 0,
-  );
-  const accountCount = Number(
-    (
-      await first<{ n: number }>("SELECT COUNT(*) AS n FROM matrix_keywords WHERE user_id = ?", [
-        user.id,
-      ])
-    )?.n ?? 0,
-  );
+  // Slots: each keyword counts once per country the site is tracked in.
+  const countries = 1 + settings.extraLocations.length;
+  const siteCount = await slotsUsed("site", site.id);
+  const accountCount = await slotsUsed("user", user.id);
   const existing = new Set(
     (
       await rows<{ keyword: string }>("SELECT keyword FROM matrix_keywords WHERE site_id = ?", [
@@ -129,15 +200,17 @@ export async function addKeywords(
     ).map((r) => r.keyword),
   );
   const fresh = words.filter((w) => !existing.has(w));
-  const room = Math.min(
-    limits.competitorKeywordsPerSite - siteCount,
-    (await keywordPool(user.id, user.plan)) - accountCount,
+  const room = Math.floor(
+    Math.min(
+      limits.competitorKeywordsPerSite - siteCount,
+      (await keywordPool(user.id, user.plan)) - accountCount,
+    ) / countries,
   );
   if (fresh.length > room) {
     throw new MatrixError(
       room <= 0
-        ? `You are tracking the most keywords your plan allows (${limits.competitorKeywordsPerSite} for this site).`
-        : `Only ${room} more keyword${room === 1 ? "" : "s"} fit on your plan. Remove some or add fewer.`,
+        ? `You are tracking the most keywords your plan allows (${limits.competitorKeywordsPerSite} for this site${countries > 1 ? `, counting each of ${countries} countries` : ""}).`
+        : `Only ${room} more keyword${room === 1 ? "" : "s"} fit on your plan${countries > 1 ? ` across ${countries} countries` : ""}. Remove some or add fewer.`,
     );
   }
   const brand = [site.host.split(".")[0] ?? ""];
@@ -147,13 +220,15 @@ export async function addKeywords(
       [site.id, user.id, k, guessIntent(k, brand)],
     );
   }
-  const queued = await dfs.requestSerps(
-    user.id,
-    monthlyBudget(user.plan),
-    fresh,
-    settings.location,
-    settings.device,
-  );
+  let queued = 0;
+  for (const location of allLocations(settings))
+    queued += await dfs.requestSerps(
+      user.id,
+      monthlyBudget(user.plan),
+      fresh,
+      location,
+      settings.device,
+    );
   await snapshotSite(site.id);
   return { added: fresh.length, queued };
 }
@@ -192,15 +267,16 @@ export async function refreshKeyword(user: User, keywordId: number): Promise<voi
     throw new MatrixError(
       "This keyword was checked in the last 24 hours. Search results rarely change faster.",
     );
-  await dfs.requestSerps(
-    user.id,
-    monthlyBudget(user.plan),
-    [row.keyword],
-    settings.location,
-    settings.device,
-    fetch,
-    true,
-  );
+  for (const location of allLocations(settings))
+    await dfs.requestSerps(
+      user.id,
+      monthlyBudget(user.plan),
+      [row.keyword],
+      location,
+      settings.device,
+      fetch,
+      true,
+    );
   await exec("UPDATE matrix_keywords SET last_manual = UTC_TIMESTAMP() WHERE id = ?", [keywordId]);
 }
 
@@ -230,24 +306,37 @@ export async function suggestCompetitors(user: User) {
 
 // ---------- snapshots ----------
 
-/** Saves a snapshot for each keyword with a stored SERP and no snapshot in the last 6 days. */
+/** Saves a snapshot for each keyword and country with a stored SERP and no snapshot in the last 6 days. */
 export async function snapshotSite(siteId: number, replaceToday = false): Promise<number> {
   const settings = await settingsFor(siteId);
+  if (!settings) return 0;
+  let saved = 0;
+  for (const location of allLocations(settings))
+    saved += await snapshotCountry(siteId, settings, location, replaceToday);
+  return saved;
+}
+
+async function snapshotCountry(
+  siteId: number,
+  settings: Settings,
+  location: number,
+  replaceToday: boolean,
+): Promise<number> {
   const site = await first<{ url: string }>("SELECT url FROM sites WHERE id = ?", [siteId]);
-  if (!settings || !site) return 0;
+  if (!site) return 0;
   const host = hostKey(site.url);
   const keywords = await rows<{ id: number; keyword: string; last: Date | string | null }>(
     `SELECT k.id, k.keyword, MAX(s.captured_on) AS last FROM matrix_keywords k
-       LEFT JOIN matrix_snapshots s ON s.keyword_id = k.id AND s.checked IS NOT NULL
+       LEFT JOIN matrix_snapshots s ON s.keyword_id = k.id AND s.checked IS NOT NULL AND s.location = ?
       WHERE k.site_id = ? GROUP BY k.id, k.keyword`,
-    [siteId],
+    [location, siteId],
   );
   let saved = 0;
   for (const k of keywords) {
     const lastDay = k.last ? new Date(k.last).getTime() : 0;
     const due = !lastDay || Date.now() - lastDay > SNAPSHOT_DAYS * 86_400_000;
     if (!due && !replaceToday) continue;
-    const serp = await dfs.freshSerp(k.keyword, settings.location, settings.device);
+    const serp = await dfs.freshSerp(k.keyword, location, settings.device);
     if (!serp) continue;
     const you = rankFor(serp.items, host);
     const yourUrl = you === null ? null : (serp.items.find((i) => i.rank === you)?.url ?? null);
@@ -258,10 +347,11 @@ export async function snapshotSite(siteId: number, replaceToday = false): Promis
     );
     const day = serp.fetchedAt.slice(0, 10);
     await exec(
-      `INSERT INTO matrix_snapshots (keyword_id, captured_on, you, your_url, competitors, gap, checked) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO matrix_snapshots (keyword_id, location, captured_on, you, your_url, competitors, gap, checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE you = VALUES(you), your_url = VALUES(your_url), competitors = VALUES(competitors), gap = VALUES(gap), checked = VALUES(checked)`,
       [
         k.id,
+        location,
         day,
         you,
         yourUrl,
@@ -279,21 +369,24 @@ export async function snapshotSite(siteId: number, replaceToday = false): Promis
 export async function refreshSite(user: User, siteId: number): Promise<number> {
   const settings = await settingsFor(siteId);
   if (!settings) return 0;
-  const due = await rows<{ keyword: string }>(
-    // Due: no full depth snapshot (checked is set) in the last 6 days.
-    `SELECT k.keyword FROM matrix_keywords k LEFT JOIN matrix_snapshots s
-        ON s.keyword_id = k.id AND s.checked IS NOT NULL
-      WHERE k.site_id = ? GROUP BY k.id, k.keyword
-     HAVING MAX(s.captured_on) IS NULL OR MAX(s.captured_on) < UTC_DATE() - INTERVAL ? DAY`,
-    [siteId, SNAPSHOT_DAYS],
-  );
-  const queued = await dfs.requestSerps(
-    user.id,
-    monthlyBudget(user.plan),
-    due.map((d) => d.keyword),
-    settings.location,
-    settings.device,
-  );
+  let queued = 0;
+  for (const location of allLocations(settings)) {
+    const due = await rows<{ keyword: string }>(
+      // Due: no full depth snapshot (checked is set) in this country in the last 6 days.
+      `SELECT k.keyword FROM matrix_keywords k LEFT JOIN matrix_snapshots s
+          ON s.keyword_id = k.id AND s.checked IS NOT NULL AND s.location = ?
+        WHERE k.site_id = ? GROUP BY k.id, k.keyword
+       HAVING MAX(s.captured_on) IS NULL OR MAX(s.captured_on) < UTC_DATE() - INTERVAL ? DAY`,
+      [location, siteId, SNAPSHOT_DAYS],
+    );
+    queued += await dfs.requestSerps(
+      user.id,
+      monthlyBudget(user.plan),
+      due.map((d) => d.keyword),
+      location,
+      settings.device,
+    );
+  }
   await snapshotSite(siteId);
   return queued;
 }
@@ -335,10 +428,13 @@ export async function collectJob(): Promise<void> {
   if (!Number(waiting?.n)) return;
   const got = await dfs.collectReady();
   if (!got.serps.length) return;
+  // Tags are country|device|keyword; any site tracking that keyword in that country.
   const sites = await rows<{ site_id: number }>(
     `SELECT DISTINCT k.site_id FROM matrix_keywords k JOIN matrix_settings s ON s.site_id = k.site_id
-      WHERE CONCAT(s.location, '|', s.device, '|', k.keyword) IN (${got.serps.map(() => "?").join(",")})`,
-    got.serps,
+       LEFT JOIN matrix_locations l ON l.site_id = k.site_id
+      WHERE CONCAT(s.location, '|', s.device, '|', k.keyword) IN (${got.serps.map(() => "?").join(",")})
+         OR CONCAT(l.location, '|', s.device, '|', k.keyword) IN (${got.serps.map(() => "?").join(",")})`,
+    [...got.serps, ...got.serps],
   );
   for (const s of sites) await snapshotSite(Number(s.site_id));
 }
@@ -350,6 +446,9 @@ export type MatrixState = {
   configured: boolean;
   siteUrl: string | null;
   settings: Settings | null;
+  /** The country the table shows, the main one unless another was chosen. */
+  viewing: number | null;
+  extraCountries: number;
   limits: { keywords: number; competitors: number; manual: boolean };
   rows: MatrixRow[];
   waiting: number;
@@ -371,7 +470,11 @@ type SnapshotRow = {
 const day = (d: Date | string) =>
   typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10);
 
-export async function matrixState(user: User, compareMonths = 3): Promise<MatrixState> {
+export async function matrixState(
+  user: User,
+  compareMonths = 3,
+  country: number | null = null,
+): Promise<MatrixState> {
   const limits = planFor(user.plan).limits;
   const historyMonths = matrixHistoryMonths(user.plan);
   const options = [1, 3, 6, 12, 16, 24, 36].filter((m) => m <= historyMonths);
@@ -381,6 +484,8 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
     configured: dfs.dfsConfigured(),
     siteUrl: null,
     settings: null,
+    viewing: null,
+    extraCountries: extraCountriesAllowed(user.plan),
     limits: {
       keywords: limits.competitorKeywordsPerSite,
       competitors: limits.competitorsPerSite,
@@ -398,6 +503,10 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
     : null;
   if (!site || !base.available) return { ...base, siteUrl: site?.url ?? null };
   const settings = await settingsFor(Number(site.id));
+  const viewing =
+    settings && country && allLocations(settings).includes(country)
+      ? country
+      : (settings?.location ?? null);
   const keywords = await rows<{ id: number; keyword: string; intent: string }>(
     "SELECT id, keyword, intent FROM matrix_keywords WHERE site_id = ? ORDER BY keyword",
     [site.id],
@@ -405,14 +514,14 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
   const snaps = keywords.length
     ? await rows<SnapshotRow>(
         `SELECT keyword_id, captured_on, you, your_url, competitors, gap, checked FROM matrix_snapshots
-          WHERE keyword_id IN (${keywords.map(() => "?").join(",")}) ORDER BY captured_on DESC`,
-        keywords.map((k) => k.id),
+          WHERE location = ? AND keyword_id IN (${keywords.map(() => "?").join(",")}) ORDER BY captured_on DESC`,
+        [viewing, ...keywords.map((k) => k.id)],
       )
     : [];
   const volumes = settings
     ? await rows<{ keyword: string; volume: number | null; cpc: number | null }>(
         "SELECT keyword, volume, cpc FROM dfs_volume WHERE location = ?",
-        [settings.location],
+        [viewing],
       )
     : [];
   const volumeOf = new Map(volumes.map((v) => [v.keyword, v]));
@@ -457,7 +566,7 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
           await first<{ n: number }>(
             `SELECT COUNT(*) AS n FROM dfs_tasks t JOIN matrix_keywords k
                ON t.tag = CONCAT(?, '|', ?, '|', k.keyword) WHERE k.site_id = ? AND t.kind = 'serp'`,
-            [settings.location, settings.device, site.id],
+            [viewing, settings.device, site.id],
           )
         )?.n ?? 0,
       )
@@ -466,6 +575,7 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
     ...base,
     siteUrl: site.url,
     settings,
+    viewing,
     rows: rowsOut,
     waiting,
     spend: {
@@ -476,7 +586,7 @@ export async function matrixState(user: User, compareMonths = 3): Promise<Matrix
 }
 
 /** Every saved position for one keyword, oldest first, for its history chart. */
-export async function keywordHistory(user: User, keywordId: number) {
+export async function keywordHistory(user: User, keywordId: number, country: number | null = null) {
   const site = await siteFor(user);
   const owned = await first("SELECT id FROM matrix_keywords WHERE id = ? AND site_id = ?", [
     keywordId,
@@ -484,10 +594,15 @@ export async function keywordHistory(user: User, keywordId: number) {
   ]);
   if (!owned) throw new MatrixError("That keyword was not found.");
   const months = matrixHistoryMonths(user.plan);
+  const settings = await settingsFor(site.id);
+  const location =
+    settings && country && allLocations(settings).includes(country)
+      ? country
+      : (settings?.location ?? 0);
   const list = await rows<SnapshotRow>(
     `SELECT keyword_id, captured_on, you, your_url, competitors, gap FROM matrix_snapshots
-      WHERE keyword_id = ? AND captured_on >= UTC_DATE() - INTERVAL ? MONTH ORDER BY captured_on`,
-    [keywordId, months],
+      WHERE keyword_id = ? AND location = ? AND captured_on >= UTC_DATE() - INTERVAL ? MONTH ORDER BY captured_on`,
+    [keywordId, location, months],
   );
   return list.map((s) => ({
     on: day(s.captured_on),
@@ -498,7 +613,7 @@ export async function keywordHistory(user: User, keywordId: number) {
 }
 
 /** The latest stored top 20 for a tracked keyword, so the user can see exactly what was checked. */
-export async function keywordSerp(user: User, keywordId: number) {
+export async function keywordSerp(user: User, keywordId: number, country: number | null = null) {
   const site = await siteFor(user);
   const k = await first<{ keyword: string }>(
     "SELECT keyword FROM matrix_keywords WHERE id = ? AND site_id = ?",
@@ -507,7 +622,9 @@ export async function keywordSerp(user: User, keywordId: number) {
   if (!k) throw new MatrixError("That keyword was not found.");
   const settings = await settingsFor(site.id);
   if (!settings) throw new MatrixError("Choose the country first.");
-  const serp = await dfs.freshSerp(k.keyword, settings.location, settings.device, 3650);
+  const location =
+    country && allLocations(settings).includes(country) ? country : settings.location;
+  const serp = await dfs.freshSerp(k.keyword, location, settings.device, 3650);
   return serp ? { fetchedAt: serp.fetchedAt, items: serp.items, info: serp.info } : null;
 }
 

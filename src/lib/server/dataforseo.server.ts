@@ -377,11 +377,13 @@ export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
     `SELECT DISTINCT q.keyword, q.location FROM (
         SELECT k.keyword, s.location, ? AS days FROM matrix_keywords k
           JOIN matrix_settings s ON s.site_id = k.site_id
+        UNION ALL SELECT k.keyword, l.location, ? AS days FROM matrix_keywords k
+          JOIN matrix_locations l ON l.site_id = k.site_id
         UNION ALL SELECT keyword, location, ? AS days FROM cpc_keywords
       ) q
        LEFT JOIN dfs_volume v ON v.keyword = q.keyword AND v.location = q.location
       WHERE v.keyword IS NULL OR v.fetched_at < UTC_TIMESTAMP() - INTERVAL q.days DAY`,
-    [VOLUME_FRESH_DAYS, CPC_FRESH_DAYS],
+    [VOLUME_FRESH_DAYS, VOLUME_FRESH_DAYS, CPC_FRESH_DAYS],
   );
   if (!needed.length) return 0;
   const posted = await rows<{ tag: string }>(

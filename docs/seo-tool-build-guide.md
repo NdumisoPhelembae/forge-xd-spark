@@ -240,6 +240,14 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   kept 36 months; the app shows 12 months on Pro and the full 36 months on Agency (Ndumiso,
   30 November 2026). Compare
   with 1 to 36 months ago, plus a position chart per keyword.
+- Several countries (Ndumiso, 30 November 2026: "Tracking a site in several countries... this
+  is very important do it"): a site has its main country plus up to 2 more on Pro and up to 4
+  more on Agency (Starter has none). Each keyword counts once per country against the per site
+  and account keyword allowance, so 50 keywords in 2 countries use 100 slots; adding a country
+  that no longer fits is refused with the count. Every country gets its own weekly search, own
+  snapshots (snapshots carry the country) and own volume and CPC, all from the same monthly
+  data budget. Buttons above the table switch the country shown; history and the stored top 20
+  follow it. The weekly digest reports competitor moves in the main country only.
 - Spending: recorded from DataForSEO's own cost figures. Internal monthly budget per account,
   Pro $5 and Agency $25, after which refreshes pause until the 1st; the app shows the share
   used, never dollar amounts. A service wide daily cap, `DATAFORSEO_DAILY_LIMIT_USD` in
@@ -457,7 +465,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Site audit and SEO Audit Action Memo | 20 pages, 1 crawl a month | 100 pages, 2 crawls a month | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
-| Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20 | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site | Custom |
+| Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20, up to 3 countries | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site, up to 5 countries | Custom |
 | White-label PDF reports | No | No | No | Yes | Yes |
 | Seats | 1 | 1 | 1 | 3 team seats (owner + 2); client seats paused | Custom |
 | History and export | Latest report only, Visibility Gap PDF | 12 months, PDF and CSV | 12 months, PDF and CSV | 16 months (matches Search Console's own retention), PDF and CSV | Custom |
