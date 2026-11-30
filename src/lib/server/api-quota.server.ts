@@ -46,7 +46,16 @@ export async function takeCall(api: QuotaApi, now = new Date()): Promise<boolean
     "UPDATE api_daily_usage SET used = used + 1 WHERE api = ? AND day = ? AND used < ?",
     [api, day, dailyCap(api)],
   );
-  return result.affectedRows === 1;
+  if (result.affectedRows !== 1) {
+    const { alert } = await import("./mail.server");
+    await alert(
+      `pagespeed_cap_${day}`,
+      "PageSpeed daily allowance reached",
+      `The ${dailyCap(api)} lab tests for ${day} (Pacific) are used. Remaining speed checks wait for tomorrow.`,
+    );
+    return false;
+  }
+  return true;
 }
 
 /** Old days are only kept for a month, to see usage over time. */

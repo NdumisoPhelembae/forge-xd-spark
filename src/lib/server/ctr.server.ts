@@ -332,7 +332,7 @@ export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch):
     { ctr: Number(test.baseline_ctr ?? 0), position: Number(test.baseline_position ?? 0) },
     after,
   );
-  await exec(
+  const updated = await exec(
     `UPDATE ctr_tests SET after_clicks = ?, after_impressions = ?, after_ctr = ?, after_position = ?,
        status = ?, serp_warning = ?, measured_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'testing'`,
     [
@@ -345,6 +345,29 @@ export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch):
       test.id,
     ],
   );
+  if (updated.affectedRows === 1) {
+    const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+    const { emailUser, appUrl } = await import("./mail.server");
+    await emailUser(Number(test.user_id), "ctr_result", String(test.id), () => ({
+      subject: onTrack
+        ? `Your rewrite for "${test.keyword}" worked`
+        : `Your rewrite for "${test.keyword}" needs a second try`,
+      heading: onTrack
+        ? "The 28 day result is in: on track"
+        : "The 28 day result is in: rewrite again",
+      paragraphs: [
+        `Keyword: ${test.keyword}`,
+        `Page: ${test.page_url}`,
+        `Click through rate went from ${pct(Number(test.baseline_ctr ?? 0))} to ${pct(after.ctr)} at position ${after.position.toFixed(1)}${benchmark !== null ? `, against ${pct(benchmark)} expected for that position` : ""}.`,
+        onTrack
+          ? "The keyword now earns the clicks its position should. It moves to On Track."
+          : warning
+            ? "Click through rate is still below what the position should earn, but the results page layout looks like it changed (ads, AI answers or other features), which a rewrite cannot fix. Check the results page before rewriting."
+            : "Click through rate is still below what the position should earn. Try a second rewrite with a different angle.",
+      ],
+      button: { label: "See the CTR log", url: appUrl("/app#ctr") },
+    }));
+  }
 }
 
 /** Tests whose 28 days are over and whose data has settled. */
@@ -368,7 +391,8 @@ export async function measureDue(
       await measureTest(test, fetcher);
       measured += 1;
     } catch (error) {
-      console.error(`Measuring CTR test ${test.id} failed:`, error);
+      const { alert } = await import("./mail.server");
+      await alert("ctr_measure", "Measuring a 28 day CTR result failed", error);
     }
   }
   return measured;

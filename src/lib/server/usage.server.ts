@@ -4,12 +4,7 @@ import { sha256 } from "./crypto.server";
 import { exec, first } from "./db.server";
 
 export type Metric =
-  | "geo_check"
-  | "competitor_keyword"
-  | "crawl"
-  | "live_pull"
-  | "ctr_test"
-  | "citation";
+  "geo_check" | "competitor_keyword" | "crawl" | "live_pull" | "ctr_test" | "citation";
 
 /** Calendar month in UTC, e.g. "2026-11". */
 export function currentPeriod(now = new Date()): string {

@@ -116,7 +116,8 @@ export async function runQueue(deps: Deps = defaultDeps): Promise<void> {
     active += 1;
     void crawlSite(Number(next.id), deps)
       .catch(async (error: unknown) => {
-        console.error(`Crawl ${next.id} failed:`, error);
+        const { alert } = await import("./mail.server");
+        await alert("crawl_failed", "A site audit crawl failed", error);
         await exec(
           "UPDATE site_crawls SET status = 'failed', error = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
           [
@@ -309,6 +310,19 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     "UPDATE site_crawls SET status = 'done', result = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
     [JSON.stringify(result), crawlId],
   );
+  const { emailUser, appUrl } = await import("./mail.server");
+  const c = result.summary.counts;
+  await emailUser(userId, "crawl_done", String(crawlId), () => ({
+    subject: `Your site audit of ${host} is ready`,
+    heading: "Your SEO Audit Action Memo is ready",
+    paragraphs: [
+      `We crawled ${result.summary.pagesCrawled} page${result.summary.pagesCrawled === 1 ? "" : "s"} on ${host}.`,
+      c.Critical + c.High + c.Medium === 0
+        ? "No issues found. Nice work."
+        : `Found ${c.Critical} critical, ${c.High} high and ${c.Medium} medium issue${c.Medium === 1 ? "" : "s"}, with a four week plan to fix them, critical first.`,
+    ],
+    button: { label: "Open the memo", url: appUrl("/app#audit") },
+  }));
 }
 
 // ---------- page inventory, for cluster suggestions ----------

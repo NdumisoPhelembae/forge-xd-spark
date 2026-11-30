@@ -503,6 +503,36 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         ADD COLUMN scheduled_addon_keywords INT UNSIGNED NULL`,
     ],
   },
+  {
+    id: "024_backups_alerts_emails",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS db_backups (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        started_at DATETIME NOT NULL,
+        finished_at DATETIME NULL,
+        file VARCHAR(120) NULL,
+        bytes BIGINT UNSIGNED NULL,
+        tables_count INT UNSIGNED NULL,
+        rows_count BIGINT UNSIGNED NULL,
+        offsite TINYINT(1) NOT NULL DEFAULT 0,
+        error VARCHAR(500) NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ops_alerts (
+        alert_key VARCHAR(120) NOT NULL PRIMARY KEY,
+        last_sent_at DATETIME NOT NULL,
+        count_since INT UNSIGNED NOT NULL DEFAULT 0
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS email_log (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NULL,
+        kind VARCHAR(40) NOT NULL,
+        ref VARCHAR(120) NOT NULL DEFAULT '',
+        sent_at DATETIME NOT NULL,
+        UNIQUE KEY email_once (user_id, kind, ref)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      "ALTER TABLE users ADD COLUMN email_notifications TINYINT(1) NOT NULL DEFAULT 1",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

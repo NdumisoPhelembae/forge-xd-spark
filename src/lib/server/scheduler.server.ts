@@ -1,5 +1,6 @@
 // Background jobs for SEO Intelligence, run inside the app process: the
-// weekly Search Console refresh, waiting page speed checks and history clean up. One timer per process,
+// weekly Search Console refresh, waiting page speed checks, history clean up and
+// the nightly database backup; failures are emailed to the ForgeXD inbox. One timer per process,
 // started on the first request. Server only.
 import { isDatabaseConfigured } from "./db.server";
 
@@ -22,18 +23,35 @@ export async function runJobs(): Promise<void> {
         }
       } catch (error) {
         // A user who removed access is handled inside; others try again next hour.
-        console.error(`Weekly Search Console refresh failed for user ${user.id}:`, error);
+        const { alert } = await import("./mail.server");
+        await alert(
+          "gsc_refresh",
+          "A weekly Search Console update failed",
+          `User ${user.id}: ${String(error instanceof Error ? error.message : error)}`,
+        );
       }
     }
     const matrix = await import("./matrix.server");
     await matrix
       .weeklyJob()
-      .catch((error) => console.error("Competitor matrix job failed:", error));
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "matrix_job",
+          "The competitor matrix job failed",
+          error,
+        ),
+      );
     // Page speed checks that waited for a new day's PageSpeed allowance.
     const audit = await import("./site-audit.server");
     await audit
       .finishWaitingSpeed()
-      .catch((error) => console.error("Waiting page speed checks failed:", error));
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "speed_job",
+          "Waiting page speed checks failed",
+          error,
+        ),
+      );
     const ctr = await import("./ctr.server");
     await ctr.measureDue(null, 25);
     await gsc.pruneHistory();
@@ -41,8 +59,20 @@ export async function runJobs(): Promise<void> {
     await deleteOldFingerprints();
     const { pruneQuotaDays } = await import("./api-quota.server");
     await pruneQuotaDays();
+    // Nightly database backup (from 00:00 UTC).
+    const backup = await import("./backup.server");
+    await backup
+      .nightlyBackup()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "backup",
+          "The nightly database backup failed",
+          error,
+        ),
+      );
   } catch (error) {
-    console.error("Scheduled jobs failed:", error);
+    const { alert } = await import("./mail.server");
+    await alert("scheduler", "Scheduled jobs failed", error);
   } finally {
     running = false;
   }
@@ -51,6 +81,12 @@ export async function runJobs(): Promise<void> {
 export function ensureScheduler(): void {
   if (started) return;
   started = true;
+  // Anything that escapes a handler is reported, not just logged.
+  process.on("unhandledRejection", (reason) => {
+    void import("./mail.server").then(({ alert }) =>
+      alert("unhandled", "An unexpected error escaped a handler", reason),
+    );
+  });
   // Straight away on start: clear test billing if the keys are now live.
   if (isDatabaseConfigured()) {
     void import("./billing.server")
@@ -67,7 +103,9 @@ export function ensureScheduler(): void {
         const matrix = await import("./matrix.server");
         await matrix.collectJob();
       })
-      .catch((error) => console.error("Site crawl queue failed:", error));
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("crawl_queue", "The site crawl queue failed", error),
+      );
   };
   setTimeout(crawlTick, 60 * 1000).unref?.();
   setInterval(crawlTick, 5 * 60 * 1000).unref?.();

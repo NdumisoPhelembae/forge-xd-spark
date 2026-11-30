@@ -814,7 +814,8 @@ export async function handleWebhook(payload: string, signature: string | null): 
   } catch (error) {
     // Let Stripe retry later.
     await exec("DELETE FROM billing_events WHERE id = ?", [String(event["id"])]);
-    console.error("Stripe webhook failed:", error);
+    const { alert } = await import("./mail.server");
+    await alert("stripe_webhook", "A Stripe webhook failed (Stripe will retry)", error);
     return 500;
   }
 }

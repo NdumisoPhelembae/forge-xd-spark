@@ -59,9 +59,65 @@ function fail(code: string, cookies: string[] = []): Response {
   return redirect(`/app?error=${encodeURIComponent(code)}`, [clearStateCookie(), ...cookies]);
 }
 
+/** A small standalone page for the email settings link. */
+function emailPage(heading: string, body: string, form = ""): Response {
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${heading} | ForgeXD SEO Intelligence</title></head>
+<body style="margin:0;background:#f7f5f0;font-family:Arial,Helvetica,sans-serif;color:#1c1917">
+<main style="max-width:520px;margin:64px auto;padding:32px;background:#fff;border:1px solid #e7e2d8">
+<p style="margin:0 0 12px;font-size:12px;font-weight:bold;color:#e8501a;letter-spacing:.04em">FORGEXD SEO INTELLIGENCE</p>
+<h1 style="margin:0 0 16px;font-size:24px">${heading}</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.6;color:#44403c">${body}</p>${form}
+<p style="margin:24px 0 0;font-size:14px"><a href="/app" style="color:#1c1917">Open SEO Intelligence</a></p>
+</main></body></html>`;
+  return new Response(page, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
 export async function handleAppRoute(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
+
+  if (path === "/app/email/unsubscribe") {
+    const { userFromUnsubscribeToken } = await import("./mail.server");
+    // The form is read once: a request body can only be read one time.
+    const form = request.method === "POST" ? await request.formData().catch(() => null) : null;
+    const token = form ? String(form.get("token") ?? "") : (url.searchParams.get("token") ?? "");
+    const userId = userFromUnsubscribeToken(token);
+    if (!userId)
+      return emailPage(
+        "Link not recognised",
+        "This email settings link is not valid. Sign in to SEO Intelligence to manage your emails.",
+      );
+    const safe = token.replace(/[^0-9A-Za-z._-]/g, "");
+    const button = (label: string, on: boolean) =>
+      `<form method="post"><input type="hidden" name="token" value="${safe}"><input type="hidden" name="on" value="${on ? 1 : 0}"><button type="submit" style="background:#e8501a;color:#fff;border:0;padding:14px 22px;font-weight:bold;font-size:14px;cursor:pointer">${label}</button></form>`;
+    if (request.method === "POST") {
+      const { exec } = await import("./db.server");
+      const on = String(form?.get("on") ?? "0") === "1";
+      await exec("UPDATE users SET email_notifications = ? WHERE id = ?", [on ? 1 : 0, userId]);
+      return on
+        ? emailPage(
+            "Emails are back on",
+            "You will get an email when a 28 day CTR result is ready and when a site audit finishes.",
+            button("Turn them off", false),
+          )
+        : emailPage(
+            "Emails turned off",
+            "You will no longer get CTR result and site audit emails. Account and billing emails still arrive.",
+            button("Turn them back on", true),
+          );
+    }
+    return emailPage(
+      "Turn off notification emails?",
+      "These are the emails telling you a 28 day CTR result is ready or a site audit has finished. Account and billing emails still arrive.",
+      button("Turn them off", false),
+    );
+  }
 
   if (path === "/api/health") {
     const database = await databaseStatus();
@@ -73,6 +129,13 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       encryptionKey: hasEncryptionKey(),
       stripe: stripeMode(),
       stripeWebhook: Boolean(process.env["STRIPE_WEBHOOK_SECRET"]?.trim()),
+      mail: (await import("./mail.server")).mailConfigured(),
+      backup: database.connected
+        ? {
+            last: await (await import("./backup.server")).lastBackup().catch(() => null),
+            offsiteConfigured: Boolean((await import("./backup.server")).s3Settings()),
+          }
+        : null,
     });
   }
 

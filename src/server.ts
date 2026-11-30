@@ -114,6 +114,7 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
     if (
       pathname.startsWith("/app/auth/") ||
       pathname.startsWith("/app/billing/") ||
+      pathname.startsWith("/app/email/") ||
       pathname.startsWith("/api/billing/") ||
       pathname === "/api/health"
     ) {

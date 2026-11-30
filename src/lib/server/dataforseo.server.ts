@@ -114,6 +114,12 @@ export async function checkBudget(
   estimate: number,
 ): Promise<void> {
   if ((await spentToday()) + estimate > dailyLimit()) {
+    const { alert } = await import("./mail.server");
+    await alert(
+      "dfs_daily_cap",
+      "Competitor data hit the daily spending cap",
+      `Today's spend reached the $${dailyLimit()} cap (DATAFORSEO_DAILY_LIMIT_USD). Refreshes continue tomorrow.`,
+    );
     throw new DfsError("Competitor data has reached today's limit. Refreshes continue tomorrow.");
   }
   if ((await spentThisMonth(userId)) + estimate > monthly) {

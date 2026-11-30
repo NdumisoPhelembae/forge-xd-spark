@@ -486,6 +486,32 @@ line, which is another reason to push annual billing.
 
 ---
 
+### 3.2 Operations (built 30 November 2026)
+
+- **Nightly database backups.** xCloud cannot back up this kind of site and the server had no
+  whole-server backups, so the app backs itself up. From 00:00 UTC (02:00 in South Africa) the
+  hourly job dumps every table to a gzipped SQL file in `BACKUP_DIR` (default
+  `~/forgexd-db-backups`), keeps the newest 14, and, when `BACKUP_S3_ENDPOINT`,
+  `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` are set (any S3
+  compatible storage; `BACKUP_S3_REGION` defaults to auto for Cloudflare R2), uploads a copy
+  sealed with AES-256-GCM using `APP_ENCRYPTION_KEY`. Keep that key somewhere safe outside the
+  server: without it the off site copies cannot be opened. JSON columns are written as JSON text
+  (the driver returns them as objects). A test restores a real backup into a second database.
+  Restore: `gunzip -c file.sql.gz | mysql -u USER -p DATABASE`; open an off site copy with
+  `npx tsx scripts/decrypt-backup.ts file.enc > file.sql.gz`. `/api/health` shows the last good
+  backup and whether off site storage is set. Code: `src/lib/server/backup.server.ts`.
+- **Alerts.** Failures in scheduled jobs (Search Console updates, competitor matrix, page speed,
+  CTR measuring, crawls, backups), Stripe webhooks, escaped errors, and the PageSpeed and
+  competitor data daily caps email `ALERT_EMAIL` (default hello@forgexd.co.za), each problem at
+  most every 6 hours with a count of repeats (`ops_alerts`). An outside uptime check on
+  `/api/health` covers the server being down, which the app cannot report itself.
+- **Email.** Sent through any SMTP mailbox: `SMTP_HOST`, `SMTP_PORT` (465 uses TLS, 587
+  STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, optional `MAIL_FROM`. Without them nothing is sent and
+  nothing fails. User emails: welcome on first sign in, the 28 day CTR result, and site audit
+  finished, each sent once (`email_log`). CTR and audit emails carry a signed link to
+  `/app/email/unsubscribe`, which asks before turning them off (so link scanners cannot), and can
+  turn them back on (`users.email_notifications`). Code: `src/lib/server/mail.server.ts`.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

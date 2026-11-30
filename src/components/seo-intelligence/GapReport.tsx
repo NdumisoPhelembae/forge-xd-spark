@@ -460,21 +460,36 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
         </>
       ) : (
         <p>
-          Your top {Math.min(10, listed)} keyword{Math.min(10, listed) === 1 ? "" : "s"} by missed
-          clicks {Math.min(10, listed) === 1 ? "is" : "are"} priced with Google Ads cost per click
-          in {countryName(state.location)}
-          {analysis.cpcFromAds < Math.min(10, listed) && state.waiting === 0
-            ? ` (${analysis.cpcFromAds} had a Google Ads figure)`
-            : ""}
-          .{" "}
-          {state.waiting > 0
-            ? `Prices for ${state.waiting} are on their way from Google Ads data and usually arrive within a few hours. `
-            : "Cost per click is rechecked every 3 months. "}
-          {listed > analysis.cpcFromAds
-            ? report.settings.cpc > 0
-              ? "The rest use your average cost per click. "
-              : "Add an average cost per click above to price the rest. "
-            : ""}
+          {state.waiting === 0 && analysis.cpcFromAds === 0 ? (
+            <>
+              Google Ads has no cost per click for your top {Math.min(10, listed)} keyword
+              {Math.min(10, listed) === 1 ? "" : "s"} in {countryName(state.location)}, so nobody is
+              bidding on {Math.min(10, listed) === 1 ? "it" : "them"} there. This is common for
+              informational searches and in niches where Google restricts ads, such as financial
+              trading.{" "}
+              {report.settings.cpc > 0
+                ? "Your average cost per click is used instead. "
+                : "Add an average cost per click above to see the ad value. "}
+            </>
+          ) : (
+            <>
+              Your top {Math.min(10, listed)} keyword{Math.min(10, listed) === 1 ? "" : "s"} by
+              missed clicks {Math.min(10, listed) === 1 ? "is" : "are"} priced with Google Ads cost
+              per click in {countryName(state.location)}
+              {analysis.cpcFromAds < Math.min(10, listed) && state.waiting === 0
+                ? ` (${analysis.cpcFromAds} had a Google Ads figure; the others have no bidders)`
+                : ""}
+              .{" "}
+              {state.waiting > 0
+                ? `Prices for ${state.waiting} are on their way from Google Ads data and usually arrive within a few hours. `
+                : "Cost per click is rechecked every 3 months. "}
+              {listed > analysis.cpcFromAds
+                ? report.settings.cpc > 0
+                  ? "The rest use your average cost per click. "
+                  : "Add an average cost per click above to price the rest. "
+                : ""}
+            </>
+          )}
           <button
             type="button"
             onClick={() => setEditing(true)}

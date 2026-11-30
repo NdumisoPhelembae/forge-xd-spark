@@ -9,7 +9,7 @@ export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function encryptionKey(): Buffer {
+export function encryptionKey(): Buffer {
   const raw = process.env["APP_ENCRYPTION_KEY"]?.trim();
   if (!raw) throw new Error("APP_ENCRYPTION_KEY is not set.");
   const key = Buffer.from(raw, "base64");
