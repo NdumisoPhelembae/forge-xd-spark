@@ -478,6 +478,21 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "022_volume_history",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS dfs_volume_history (
+        keyword VARCHAR(120) NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        volume INT UNSIGNED NULL,
+        cpc DOUBLE NULL,
+        fetched_on DATE NOT NULL,
+        PRIMARY KEY (keyword, location, fetched_on)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `INSERT IGNORE INTO dfs_volume_history (keyword, location, volume, cpc, fetched_on)
+        SELECT keyword, location, volume, cpc, DATE(fetched_at) FROM dfs_volume`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

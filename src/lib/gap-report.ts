@@ -31,9 +31,15 @@ async function withCpc(
   plan: PlanId,
 ): Promise<StoredGapReport | null> {
   if (!report) return null;
-  const { cpcMap, cpcState } = await import("./server/gap-cpc.server");
+  const { cpcBefore, cpcMap, cpcState } = await import("./server/gap-cpc.server");
   const cpcs = await cpcMap(report, plan);
-  return { ...report, ...(cpcs ? { cpcs } : {}), cpc: await cpcState(report, plan) };
+  const before = await cpcBefore(report, plan);
+  return {
+    ...report,
+    ...(cpcs ? { cpcs } : {}),
+    ...(before && Object.keys(before).length ? { cpcsBefore: before } : {}),
+    cpc: await cpcState(report, plan),
+  };
 }
 
 export const getGapReport = createServerFn({ method: "GET" }).handler(

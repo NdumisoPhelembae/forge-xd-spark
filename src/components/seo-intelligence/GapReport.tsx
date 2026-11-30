@@ -98,6 +98,7 @@ function GapTable({
   rows,
   price,
   adsCpc,
+  before,
   months,
   onRewrite,
 }: {
@@ -106,6 +107,8 @@ function GapTable({
   price?: ((query: string) => number) | undefined;
   /** Google Ads prices (paid plans): adds a CPC column. */
   adsCpc?: CpcMap | undefined;
+  /** Earlier prices for keywords whose price changed at the last check. */
+  before?: Record<string, { cpc: number; on: string }> | undefined;
   months: number;
   onRewrite?: ((keyword: string) => void) | undefined;
 }) {
@@ -216,11 +219,20 @@ function GapTable({
                           : "No Google Ads figure yet, so your average is used"
                       }
                     >
-                      {adsCpc[row.query.toLowerCase()]
-                        ? usd(adsCpc[row.query.toLowerCase()]!)
-                        : price && price(row.query) > 0
-                          ? `${usd(price(row.query))} avg`
-                          : ""}
+                      {adsCpc[row.query.toLowerCase()] ? (
+                        <>
+                          {usd(adsCpc[row.query.toLowerCase()]!)}
+                          {before?.[row.query.toLowerCase()] && (
+                            <span className="block text-xs text-muted-foreground">
+                              was {usd(before[row.query.toLowerCase()]!.cpc)}
+                            </span>
+                          )}
+                        </>
+                      ) : price && price(row.query) > 0 ? (
+                        `${usd(price(row.query))} avg`
+                      ) : (
+                        ""
+                      )}
                     </td>
                   )}
                   {price && (
@@ -457,7 +469,7 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
           .{" "}
           {state.waiting > 0
             ? `Prices for ${state.waiting} are on their way and usually arrive within a day. `
-            : ""}
+            : "Prices are rechecked every 3 months. "}
           {listed > analysis.cpcFromAds
             ? report.settings.cpc > 0
               ? "The rest use your average cost per click. "

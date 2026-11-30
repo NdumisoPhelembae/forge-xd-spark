@@ -30,6 +30,8 @@ export type StoredGapReport = {
   cpcs?: CpcMap;
   /** Automatic cost per click status for the report's site (paid plans). */
   cpc?: CpcState;
+  /** The previous Google Ads price for top keywords whose price changed at the last check. */
+  cpcsBefore?: Record<string, { cpc: number; on: string }>;
 };
 
 export class ReportError extends Error {}

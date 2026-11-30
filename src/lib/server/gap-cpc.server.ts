@@ -131,6 +131,44 @@ export async function cpcMap(report: StoredGapReport, plan: PlanId): Promise<Cpc
   return map;
 }
 
+/** The price each top keyword had at the check before the current one, when it differs. */
+export async function cpcBefore(
+  report: StoredGapReport,
+  plan: PlanId,
+): Promise<Record<string, { cpc: number; on: string }> | undefined> {
+  if (!planFor(plan).limits.autoCpc) return undefined;
+  const location = await cpcLocation(report.site.id);
+  const keywords = topKeywords(report);
+  if (location === null || !keywords.length) return undefined;
+  const found = await rows<{
+    keyword: string;
+    cpc: number | null;
+    fetched_on: Date | string;
+    now: number | null;
+  }>(
+    `SELECT h.keyword, h.cpc, h.fetched_on, v.cpc AS now FROM dfs_volume_history h
+       JOIN dfs_volume v ON v.keyword = h.keyword AND v.location = h.location
+      WHERE h.location = ? AND h.fetched_on < DATE(v.fetched_at)
+        AND h.keyword IN (${keywords.map(() => "?").join(",")})
+      ORDER BY h.fetched_on DESC`,
+    [location, ...keywords],
+  );
+  const out: Record<string, { cpc: number; on: string }> = {};
+  for (const f of found) {
+    if (f.keyword in out || f.cpc === null) continue;
+    if (Number(f.cpc) === Number(f.now)) {
+      out[f.keyword] = { cpc: -1, on: "" }; // unchanged: marks the keyword as seen
+      continue;
+    }
+    out[f.keyword] = {
+      cpc: Number(f.cpc),
+      on: new Date(f.fetched_on).toISOString().slice(0, 10),
+    };
+  }
+  for (const k of Object.keys(out)) if (out[k]!.cpc < 0) delete out[k];
+  return out;
+}
+
 export async function cpcState(report: StoredGapReport | null, plan: PlanId): Promise<CpcState> {
   const available = planFor(plan).limits.autoCpc;
   if (!available || !report) return { available, location: null, waiting: 0 };

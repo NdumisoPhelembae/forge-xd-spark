@@ -79,6 +79,14 @@ describe("automatic cost per click", { skip: !hasDb }, () => {
     assert.deepEqual(await cpc.cpcMap(report, "agency"), { [`${word} audit tool`]: 3.2 });
     assert.equal(await cpc.cpcMap(report, "free"), undefined);
 
+    // Three months earlier the same keyword cost less: the earlier price is shown.
+    await database.exec(
+      "INSERT INTO dfs_volume_history (keyword, location, volume, cpc, fetched_on) VALUES (?, 2710, 800, 2.5, UTC_DATE() - INTERVAL 90 DAY)",
+      [`${word} audit tool`],
+    );
+    assert.deepEqual(Object.keys((await cpc.cpcBefore(report, "agency"))!), [`${word} audit tool`]);
+    assert.equal((await cpc.cpcBefore(report, "agency"))![`${word} audit tool`]!.cpc, 2.5);
+
     // History prices each report the same way.
     const history = await reports.gapHistory(userId, "agency");
     assert.equal(history[0]!.adValuePerMonth, 416); // 130 missed clicks × $3.20

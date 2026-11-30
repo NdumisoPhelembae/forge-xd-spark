@@ -9,6 +9,8 @@ import type { Device, SerpItem } from "../matrix";
 const API = "https://api.dataforseo.com/v3";
 export const SERP_FRESH_DAYS = 7;
 export const VOLUME_FRESH_DAYS = 30;
+/** Visibility Gap prices change slowly, so they are rechecked every 3 months (Ndumiso, 30 November 2026). */
+export const CPC_FRESH_DAYS = 90;
 /** Organic positions tracked. */
 export const SERP_DEPTH = 20;
 /**
@@ -337,6 +339,17 @@ export async function collectReady(
               v.cpc ?? null,
             ],
           );
+          // Every result is kept, so prices and volumes can be compared over time.
+          await exec(
+            `INSERT INTO dfs_volume_history (keyword, location, volume, cpc, fetched_on) VALUES (?, ?, ?, ?, UTC_DATE())
+              ON DUPLICATE KEY UPDATE volume = VALUES(volume), cpc = VALUES(cpc)`,
+            [
+              v.keyword.toLowerCase().slice(0, 120),
+              location,
+              v.search_volume ?? null,
+              v.cpc ?? null,
+            ],
+          );
         }
         out.volumes.push(location);
       }
@@ -354,14 +367,15 @@ export async function collectReady(
 export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
   const needed = await rows<{ keyword: string; location: number }>(
     // Competitor matrix keywords, plus Visibility Gap keywords queued for a cost per click.
+    // Matrix keywords refresh every 30 days, Visibility Gap prices every 90.
     `SELECT DISTINCT q.keyword, q.location FROM (
-        SELECT k.keyword, s.location FROM matrix_keywords k
+        SELECT k.keyword, s.location, ? AS days FROM matrix_keywords k
           JOIN matrix_settings s ON s.site_id = k.site_id
-        UNION SELECT keyword, location FROM cpc_keywords
+        UNION ALL SELECT keyword, location, ? AS days FROM cpc_keywords
       ) q
        LEFT JOIN dfs_volume v ON v.keyword = q.keyword AND v.location = q.location
-      WHERE v.keyword IS NULL OR v.fetched_at < UTC_TIMESTAMP() - INTERVAL ? DAY`,
-    [VOLUME_FRESH_DAYS],
+      WHERE v.keyword IS NULL OR v.fetched_at < UTC_TIMESTAMP() - INTERVAL q.days DAY`,
+    [VOLUME_FRESH_DAYS, CPC_FRESH_DAYS],
   );
   if (!needed.length) return 0;
   const posted = await rows<{ tag: string }>(

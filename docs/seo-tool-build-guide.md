@@ -74,8 +74,11 @@ These are the values the tool uses. Each one names its source and where it appli
   site's 10 listed non brand keywords with the most missed clicks from its latest report
   (`cpc_keywords`), leaving out searches Google Ads refuses (over 80 characters, over
   10 words, symbols). They join the grouped daily search volume task per country, whose
-  results already carry Google Ads cost per click, so prices are shared across accounts and
-  refreshed every 30 days at about $0.06 per country a day. Each keyword is priced with its
+  results already carry Google Ads cost per click, so prices are shared across accounts,
+  at about $0.06 per country a day. Prices change slowly, so Visibility Gap keywords are
+  rechecked every 90 days (competitor matrix keywords keep 30 days for volume). Every result
+  is also kept in `dfs_volume_history`, and when a top keyword's price changed at the last
+  check the CPC column shows "was $X" under the new price. Each keyword is priced with its
   own cost per click; the rest of the list, and keywords Google Ads has no figure for, use the
   typed average. The table
   adds a CPC column ("avg" marks the average), the CSV adds "Google Ads CPC", and the report
@@ -553,6 +556,13 @@ PayPal is queued for later, through Stripe's own PayPal option.
 
 Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports (done), automatic CPC
 in the Visibility Gap (done), add-on packs, the competitor swap limit.
+
+Competitor swap limit, reviewed 30 November 2026: swapping a competitor costs nothing in the
+built design, because competitor positions are read from the stored top 20 results the site
+already pays for, and keyword ideas are pulled at most once per site every 30 days whatever the
+competitors are. What does cost is changing the country or device (every keyword's results are
+bought again), which the monthly spending budget already caps. Recommendation to Ndumiso: drop
+the swap limit. Waiting on his decision.
 
 Early access ended 30 November 2026 (the tool is live): the landing page hero says Start free
 and goes to /app, the FAQ says anyone can start now on Free with no card, and the signup band
