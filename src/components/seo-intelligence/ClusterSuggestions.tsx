@@ -74,6 +74,19 @@ function SuggestionCard({
               >
                 {p.title}
               </a>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block break-all text-xs text-muted-foreground hover:text-brand-orange"
+              >
+                {p.url}
+              </a>
+              {!p.titleFound && (
+                <p className="text-brand-orange">
+                  The crawl could not read a title here. Open the page to check it.
+                </p>
+              )}
               <p className="text-muted-foreground">
                 {p.linksToDestination
                   ? "Already links to the destination"

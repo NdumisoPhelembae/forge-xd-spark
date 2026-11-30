@@ -13,6 +13,8 @@ export type SuggestedPost = {
   linksToDestination: boolean;
   score: number;
   inCluster: string | null;
+  /** False when the crawl could not read a title; the name comes from the address. */
+  titleFound: boolean;
 };
 
 export type SuggestedCluster = {
@@ -193,6 +195,7 @@ export function suggestClusters(
         linksToDestination: x.links,
         score: Math.round(x.score * 10) / 10,
         inCluster: inCluster.get(key(p.u)) ?? null,
+        titleFound: Boolean(p.t.trim()),
       };
     });
     const have = new Set(posts.map((p) => p.type));
