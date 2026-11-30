@@ -78,7 +78,7 @@ describe("PageSpeed daily allowance", { skip: !hasDb }, () => {
         },
       });
     }) as typeof fetch;
-    const deps = { fetch: fake } as unknown as audit.Deps;
+    const deps = { fetch: fake } as unknown as import("./site-audit.server").Deps;
 
     // Only this site's checks wait, so earlier test runs cannot use the allowance.
     await database.exec("UPDATE site_speed SET pending_urls = NULL WHERE site_id <> ?", [siteId]);

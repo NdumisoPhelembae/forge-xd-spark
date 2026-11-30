@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PLANS as PLAN_DATA, PLAN_FEATURES } from "../lib/plans";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowDown, Check } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
 import { NewsletterSignup } from "../components/NewsletterSignup";
 import { SiteHeader } from "../components/SiteHeader";
@@ -185,7 +185,7 @@ const FAQS = [
   },
   {
     q: "When can I start?",
-    a: "SEO Intelligence opens in stages, starting with the Free plan. Join the early access list below and we will email you as soon as your plan is available.",
+    a: "Now. Sign in with your Google account and you start on the Free plan, with no card needed. Upgrade from inside the app whenever you are ready.",
   },
 ];
 
@@ -253,10 +253,10 @@ function SeoIntelligencePage() {
           </p>
           <div className="mt-10 flex flex-wrap gap-4">
             <a
-              href="#early-access"
+              href="/app"
               className="inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold transition-colors hover:bg-brand-ember"
             >
-              Join early access <ArrowDown size={17} />
+              Start free <ArrowRight size={17} />
             </a>
             <a
               href="#plans"
@@ -429,12 +429,12 @@ function SeoIntelligencePage() {
         </div>
       </section>
 
-      {/* Early access */}
-      <section id="early-access" className="scroll-mt-8 px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
+      {/* Newsletter */}
+      <section id="newsletter" className="scroll-mt-8 px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <NewsletterSignup
-            title="Get early access to SEO Intelligence."
-            copy="Be first to know when your plan opens, plus practical notes on strategy, design and growth from ForgeXD."
+            title="Ideas worth forging."
+            copy="Product updates from SEO Intelligence, plus practical notes on strategy, design and growth from ForgeXD."
           />
         </div>
       </section>

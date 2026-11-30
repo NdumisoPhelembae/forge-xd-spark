@@ -54,6 +54,10 @@ export type GapAnalysis = {
   missedClicksPerMonth: number;
   /** What those monthly missed clicks would cost in Google Ads, in USD. */
   adValuePerMonth: number;
+  /** Whether any cost per click is known, typed or from Google Ads data. */
+  hasCpc: boolean;
+  /** Listed keywords priced with their own Google Ads cost per click. */
+  cpcFromAds: number;
   fewKeywords: boolean;
 };
 
@@ -140,7 +144,17 @@ function group(rows: ScoredRow[], minImpressions: number): GapGroup {
   };
 }
 
-export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
+/** Google Ads cost per click by lower case keyword, in USD (Agency, from search volume data). */
+export type CpcMap = Record<string, number>;
+
+/** A keyword's own cost per click when known, otherwise the typed average. */
+export function cpcFor(query: string, settings: GapSettings, cpcs?: CpcMap): number {
+  const own = cpcs?.[query.toLowerCase()];
+  if (typeof own === "number" && Number.isFinite(own) && own > 0) return own;
+  return Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
+}
+
+export function analyse(rows: QueryRow[], settings: GapSettings, cpcs?: CpcMap): GapAnalysis {
   const scored: ScoredRow[] = [];
   let outOfScope = 0;
   for (const row of rows) {
@@ -155,6 +169,17 @@ export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
   const months = settings.months > 0 ? settings.months : 1;
   const missedClicksPerMonth = Math.round(nonBranded.missedClicks / months);
   const cpc = Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
+  const ads = cpcs && Object.keys(cpcs).length ? cpcs : null;
+  // With per keyword prices, each keyword's missed clicks are priced on their own.
+  const adValue = ads
+    ? Math.round(
+        (nonBrandedRows
+          .filter((row) => row.status === "underperforming")
+          .reduce((sum, row) => sum + row.missedClicks * cpcFor(row.query, settings, ads), 0) /
+          months) *
+          100,
+      ) / 100
+    : Math.round(missedClicksPerMonth * cpc * 100) / 100;
   return {
     totalQueries: Math.max(rows.length, settings.totalQueries ?? 0),
     inScope: scored.length,
@@ -163,7 +188,11 @@ export function analyse(rows: QueryRow[], settings: GapSettings): GapAnalysis {
     nonBranded,
     branded: group(brandedRows, min),
     missedClicksPerMonth,
-    adValuePerMonth: Math.round(missedClicksPerMonth * cpc * 100) / 100,
+    adValuePerMonth: adValue,
+    hasCpc: cpc > 0 || ads !== null,
+    cpcFromAds: ads
+      ? nonBranded.underperforming.filter((row) => (ads[row.query.toLowerCase()] ?? 0) > 0).length
+      : 0,
     fewKeywords: nonBrandedRows.length < MIN_KEYWORDS,
   };
 }

@@ -464,6 +464,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE site_speed ADD COLUMN pending_urls TEXT NULL",
     ],
   },
+  {
+    id: "021_gap_cpc",
+    statements: [
+      "ALTER TABLE sites ADD COLUMN cpc_location INT UNSIGNED NULL",
+      `CREATE TABLE IF NOT EXISTS cpc_keywords (
+        site_id BIGINT UNSIGNED NOT NULL,
+        keyword VARCHAR(120) NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        PRIMARY KEY (site_id, keyword),
+        KEY cpc_keywords_lookup (keyword, location),
+        CONSTRAINT cpc_keywords_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

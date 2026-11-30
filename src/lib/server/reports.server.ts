@@ -1,4 +1,6 @@
 // Sites and Visibility Gap reports for SEO Intelligence. Server only.
+import type { CpcState } from "./gap-cpc.server";
+import type { CpcMap } from "../visibility-gap";
 import { exec, first, rows } from "./db.server";
 import { activeSiteId, setActiveSite } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
@@ -24,6 +26,10 @@ export type StoredGapReport = {
   settings: GapSettings;
   rows: QueryRow[];
   createdAt: string;
+  /** Google Ads cost per click by lower case keyword (Agency), added when the report is served. */
+  cpcs?: CpcMap;
+  /** Automatic cost per click status for the report's site (Agency). */
+  cpc?: CpcState;
 };
 
 export class ReportError extends Error {}
@@ -254,7 +260,11 @@ export type HistoryPoint = {
 };
 
 /** Every kept report for the user's current site, newest first, with its headline numbers. */
-export async function gapHistory(userId: number, limit = 80): Promise<HistoryPoint[]> {
+export async function gapHistory(
+  userId: number,
+  plan: PlanId = "free",
+  limit = 80,
+): Promise<HistoryPoint[]> {
   const latest = await latestGapReport(userId);
   if (!latest) return [];
   const list = await rows<ReportRow>(
@@ -263,16 +273,19 @@ export async function gapHistory(userId: number, limit = 80): Promise<HistoryPoi
       ORDER BY r.created_at DESC, r.id DESC LIMIT ?`,
     [userId, GAP_KIND, latest.site.id, limit],
   );
-  return list.map((row) => {
+  const { cpcMap } = await import("./gap-cpc.server");
+  const points: HistoryPoint[] = [];
+  for (const row of list) {
     const report = toReport(row);
-    const a = analyse(report.rows, report.settings);
-    return {
+    const a = analyse(report.rows, report.settings, await cpcMap(report, plan));
+    points.push({
       id: report.id,
       createdAt: report.createdAt,
       source: report.source,
       missedClicksPerMonth: a.missedClicksPerMonth,
       adValuePerMonth: a.adValuePerMonth,
       keywordsToFix: a.nonBranded.underperforming.length,
-    };
-  });
+    });
+  }
+  return points;
 }

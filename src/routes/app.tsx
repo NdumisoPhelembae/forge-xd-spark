@@ -258,18 +258,10 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
         <div className="w-full max-w-md">
           {unavailable ? (
             <>
-              <h2 className="font-display text-3xl font-medium">Opening soon</h2>
+              <h2 className="font-display text-3xl font-medium">Sign in is unavailable</h2>
               <p className="mt-4 text-lg leading-8 text-muted-foreground">
-                SEO Intelligence is not open for sign in yet. Join the early access list and we will
-                email you as soon as it is.
+                Sign in is not available right now. Please try again in a few minutes.
               </p>
-              <Link
-                to="/seo-intelligence"
-                hash="early-access"
-                className="mt-8 inline-flex items-center bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
-              >
-                Join early access
-              </Link>
             </>
           ) : (
             <>
@@ -423,11 +415,14 @@ function Dashboard({
   }, [billingNotice, appError, connectedNotice]);
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
-  const analysis = useMemo(() => (report ? analyse(report.rows, report.settings) : null), [report]);
+  const analysis = useMemo(
+    () => (report ? analyse(report.rows, report.settings, report.cpcs) : null),
+    [report],
+  );
   const kpiValues = analysis
     ? [
         analysis.missedClicksPerMonth.toLocaleString("en-US"),
-        report && report.settings.cpc > 0 ? usd(analysis.adValuePerMonth) : "Add CPC",
+        analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add CPC",
         analysis.nonBranded.underperforming.length.toLocaleString("en-US"),
       ]
     : ["0", "0", "0"];

@@ -12,12 +12,20 @@ import {
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { downloadCsv, fileSafe } from "../../lib/csv";
-import { getGapHistory, getGapReportById, saveGapSettings } from "../../lib/gap-report";
+import {
+  getGapHistory,
+  getGapReportById,
+  saveGapSettings,
+  setGapCpcCountry,
+} from "../../lib/gap-report";
+import { COUNTRIES } from "../../lib/matrix";
 import type { HistoryPoint, StoredGapReport } from "../../lib/server/reports.server";
 import {
   analyse,
+  cpcFor,
   DEFAULT_MIN_IMPRESSIONS,
   MIN_KEYWORDS,
+  type CpcMap,
   type GapAnalysis,
   type ScoredRow,
 } from "../../lib/visibility-gap";
@@ -88,12 +96,16 @@ function SortHeader({
 
 function GapTable({
   rows,
-  cpc,
+  price,
+  adsCpc,
   months,
   onRewrite,
 }: {
   rows: ScoredRow[];
-  cpc: number;
+  /** Cost per click for a keyword, or nothing when no price is known. */
+  price?: ((query: string) => number) | undefined;
+  /** Google Ads prices (Agency): adds a CPC column. */
+  adsCpc?: CpcMap | undefined;
   months: number;
   onRewrite?: ((keyword: string) => void) | undefined;
 }) {
@@ -141,7 +153,15 @@ function GapTable({
               <SortHeader label="CTR" column="ctr" {...header} />
               <SortHeader label="Expected" column="expectedCtr" {...header} />
               <SortHeader label="Missed clicks a month" column="missedClicks" {...header} />
-              {cpc > 0 && (
+              {adsCpc && (
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-background px-4 py-3 text-right border-b border-foreground/15"
+                >
+                  CPC
+                </th>
+              )}
+              {price && (
                 <th
                   scope="col"
                   className="sticky top-0 z-10 bg-background px-4 py-3 text-right border-b border-foreground/15"
@@ -185,8 +205,28 @@ function GapTable({
                   <td className={`${cell} text-right font-semibold tabular-nums`}>
                     {num(monthly)}
                   </td>
-                  {cpc > 0 && (
-                    <td className={`${cell} text-right tabular-nums`}>{usd(monthly * cpc)}</td>
+                  {adsCpc && (
+                    <td
+                      className={`${cell} text-right tabular-nums ${
+                        adsCpc[row.query.toLowerCase()] ? "" : "text-muted-foreground"
+                      }`}
+                      title={
+                        adsCpc[row.query.toLowerCase()]
+                          ? "Google Ads cost per click"
+                          : "No Google Ads figure yet, so your average is used"
+                      }
+                    >
+                      {adsCpc[row.query.toLowerCase()]
+                        ? usd(adsCpc[row.query.toLowerCase()]!)
+                        : price && price(row.query) > 0
+                          ? `${usd(price(row.query))} avg`
+                          : ""}
+                    </td>
+                  )}
+                  {price && (
+                    <td className={`${cell} text-right tabular-nums`}>
+                      {price(row.query) > 0 ? usd(monthly * price(row.query)) : ""}
+                    </td>
                   )}
                   {onRewrite && (
                     <td className={`${cell} text-right print:hidden`}>
@@ -262,7 +302,9 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
       </div>
       <div>
         <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
-          Average cost per click (USD)
+          {report.cpc?.available && report.cpc.location !== null
+            ? "Average CPC for the rest (USD)"
+            : "Average cost per click (USD)"}
         </label>
         <input
           id={`${id}-cpc`}
@@ -334,6 +376,101 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
   );
 }
 
+const countryName = (code: number | null) =>
+  COUNTRIES.find((c) => c.code === code)?.name ?? "your country";
+
+/** Agency: which country prices come from, and how many keywords have one. */
+function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: GapAnalysis }) {
+  const router = useRouter();
+  const state = report.cpc!;
+  const [location, setLocation] = useState<number>(state.location ?? COUNTRIES[0].code);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(state.location === null);
+  const listed = analysis.nonBranded.underperforming.length;
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const result = await setGapCpcCountry({ data: { location } });
+    setBusy(false);
+    if (!result.ok) setError(result.error);
+    else {
+      setEditing(false);
+      await router.invalidate();
+    }
+  }
+
+  return (
+    <li className="border-l-2 border-brand-orange bg-background px-4 py-3 print:hidden">
+      {editing ? (
+        <>
+          <p>
+            Each keyword can be priced with its own Google Ads cost per click. Choose the country
+            your customers search from.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <select
+              value={location}
+              onChange={(e) => setLocation(Number(e.target.value))}
+              aria-label="Country for cost per click"
+              className="border border-foreground/20 bg-card px-3 py-2.5 text-sm outline-none focus:border-brand-orange"
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={busy}
+              className="inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50"
+            >
+              {busy && <Loader2 size={15} className="animate-spin" />} Price my keywords
+            </button>
+            {state.location !== null && (
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="text-sm font-semibold text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-brand-orange">
+              {error}
+            </p>
+          )}
+        </>
+      ) : (
+        <p>
+          {analysis.cpcFromAds} of {listed} keyword{listed === 1 ? "" : "s"} priced with their
+          Google Ads cost per click in {countryName(state.location)}.{" "}
+          {state.waiting > 0
+            ? `Prices for ${state.waiting} more are on their way and usually arrive within a day. `
+            : ""}
+          {analysis.cpcFromAds < listed
+            ? report.settings.cpc > 0
+              ? "The rest use your average cost per click. "
+              : "Add an average cost per click above for keywords Google Ads has no figure for. "
+            : ""}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="font-semibold text-brand-orange hover:text-brand-ember"
+          >
+            Change country
+          </button>
+        </p>
+      )}
+    </li>
+  );
+}
+
 function GapReportBody({
   report,
   analysis,
@@ -347,8 +484,13 @@ function GapReportBody({
   isPast: boolean;
   toolbar: ReactNode;
 }) {
-  const { cpc, months } = report.settings;
+  const { months } = report.settings;
   const rows = analysis.nonBranded.underperforming;
+  const price = analysis.hasCpc
+    ? (query: string) => cpcFor(query, report.settings, report.cpcs)
+    : undefined;
+  const adsCpc =
+    report.cpc?.available && report.cpc.location !== null ? (report.cpcs ?? {}) : undefined;
   const branded = analysis.branded.underperforming;
   const [brandedOpen, setBrandedOpen] = useState(false);
 
@@ -388,7 +530,7 @@ function GapReportBody({
       <dl className="mt-6 hidden grid-cols-3 gap-px border border-foreground/20 bg-foreground/20 print:grid">
         {[
           ["Missed clicks a month", num(analysis.missedClicksPerMonth)],
-          ["Ad value a month", cpc > 0 ? usd(analysis.adValuePerMonth) : "Add a CPC"],
+          ["Ad value a month", analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add a CPC"],
           ["Keywords to fix", num(analysis.nonBranded.underperforming.length)],
         ].map(([label, value]) => (
           <div key={label} className="bg-white p-4">
@@ -428,10 +570,14 @@ function GapReportBody({
             {analysis.placeholders === 1 ? "it" : "them"} before acting.
           </li>
         )}
-        {cpc <= 0 && (
-          <li className="text-muted-foreground">
-            Add your cost per click above to see what the missed clicks would cost in Google Ads.
-          </li>
+        {report.cpc?.available && !isPast ? (
+          <CpcNotice report={report} analysis={analysis} />
+        ) : (
+          !analysis.hasCpc && (
+            <li className="text-muted-foreground">
+              Add your cost per click above to see what the missed clicks would cost in Google Ads.
+            </li>
+          )
         )}
         {analysis.nonBranded.belowMinimum > 0 && (
           <li className="text-muted-foreground">
@@ -446,7 +592,9 @@ function GapReportBody({
         )}
       </ul>
 
-      {rows.length > 0 && <GapTable rows={rows} cpc={cpc} months={months} onRewrite={onRewrite} />}
+      {rows.length > 0 && (
+        <GapTable rows={rows} price={price} adsCpc={adsCpc} months={months} onRewrite={onRewrite} />
+      )}
 
       {analysis.branded.scored.length > 0 && (
         <div className="mt-10 border-t border-foreground/10 pt-6">
@@ -469,7 +617,7 @@ function GapReportBody({
               className={`shrink-0 transition-transform ${brandedOpen ? "rotate-180" : ""}`}
             />
           </button>
-          {brandedOpen && branded.length > 0 && <GapTable rows={branded} cpc={0} months={months} />}
+          {brandedOpen && branded.length > 0 && <GapTable rows={branded} months={months} />}
         </div>
       )}
       <PrintFooter />
@@ -576,7 +724,7 @@ export function GapReport({
 
   const shown = viewing ?? report;
   const shownAnalysis = useMemo(
-    () => (viewing ? analyse(viewing.rows, viewing.settings) : analysis),
+    () => (viewing ? analyse(viewing.rows, viewing.settings, viewing.cpcs) : analysis),
     [viewing, analysis],
   );
 
@@ -590,7 +738,8 @@ export function GapReport({
 
   function exportCsv() {
     const months = shown.settings.months || 1;
-    const cpc = shown.settings.cpc;
+    const priced = shownAnalysis.hasCpc;
+    const ads = shown.cpcs && Object.keys(shown.cpcs).length ? shown.cpcs : null;
     const day = shown.createdAt.slice(0, 10);
     downloadCsv(
       `visibility-gap-${fileSafe(shown.site.url)}-${day}.csv`,
@@ -602,7 +751,8 @@ export function GapReport({
         "CTR",
         "Expected CTR",
         "Missed clicks a month",
-        ...(cpc > 0 ? ["Ad value a month (USD)"] : []),
+        ...(ads ? ["Google Ads CPC (USD)"] : []),
+        ...(priced ? ["Ad value a month (USD)"] : []),
         "2.5% placeholder",
       ],
       shownAnalysis.nonBranded.underperforming.map((row) => {
@@ -615,7 +765,8 @@ export function GapReport({
           (row.ctr * 100).toFixed(2) + "%",
           (row.expectedCtr * 100).toFixed(0) + "%",
           monthly,
-          ...(cpc > 0 ? [(monthly * cpc).toFixed(2)] : []),
+          ...(ads ? [ads[row.query.toLowerCase()]?.toFixed(2) ?? ""] : []),
+          ...(priced ? [(monthly * cpcFor(row.query, shown.settings, shown.cpcs)).toFixed(2)] : []),
           row.placeholder ? "Yes" : "",
         ];
       }),

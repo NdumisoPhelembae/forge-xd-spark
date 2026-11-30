@@ -350,12 +350,16 @@ export async function collectReady(
 
 // ---------- search volume: one grouped task a day per country ----------
 
-/** Keywords in use with no volume or volume older than 30 days, posted as one task per country a day. */
+/** Keywords in use (matrix and Visibility Gap prices) with no volume or volume older than 30 days, posted as one task per country a day. */
 export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
   const needed = await rows<{ keyword: string; location: number }>(
-    `SELECT DISTINCT k.keyword, s.location FROM matrix_keywords k
-       JOIN matrix_settings s ON s.site_id = k.site_id
-       LEFT JOIN dfs_volume v ON v.keyword = k.keyword AND v.location = s.location
+    // Competitor matrix keywords, plus Visibility Gap keywords queued for a cost per click.
+    `SELECT DISTINCT q.keyword, q.location FROM (
+        SELECT k.keyword, s.location FROM matrix_keywords k
+          JOIN matrix_settings s ON s.site_id = k.site_id
+        UNION SELECT keyword, location FROM cpc_keywords
+      ) q
+       LEFT JOIN dfs_volume v ON v.keyword = q.keyword AND v.location = q.location
       WHERE v.keyword IS NULL OR v.fetched_at < UTC_TIMESTAMP() - INTERVAL ? DAY`,
     [VOLUME_FRESH_DAYS],
   );

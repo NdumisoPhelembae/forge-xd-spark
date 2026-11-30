@@ -1,6 +1,7 @@
 // Server functions for the Visibility Gap report in /app.
 import { createServerFn } from "@tanstack/react-start";
 import type { HistoryPoint, StoredGapReport } from "./server/reports.server";
+import type { PlanId } from "./plans";
 
 export type GapResult = { ok: true } | { ok: false; error: string };
 
@@ -24,12 +25,23 @@ async function run(task: () => Promise<void>): Promise<GapResult> {
   }
 }
 
+/** Adds Google Ads cost per click (Agency) to a report before it is served. */
+async function withCpc(
+  report: StoredGapReport | null,
+  plan: PlanId,
+): Promise<StoredGapReport | null> {
+  if (!report) return null;
+  const { cpcMap, cpcState } = await import("./server/gap-cpc.server");
+  const cpcs = await cpcMap(report, plan);
+  return { ...report, ...(cpcs ? { cpcs } : {}), cpc: await cpcState(report, plan) };
+}
+
 export const getGapReport = createServerFn({ method: "GET" }).handler(
   async (): Promise<StoredGapReport | null> => {
     const user = await currentUser();
     if (!user) return null;
     const { latestGapReport } = await import("./server/reports.server");
-    return latestGapReport(user.id);
+    return withCpc(await latestGapReport(user.id), user.plan);
   },
 );
 
@@ -61,7 +73,7 @@ export const getGapHistory = createServerFn({ method: "GET" }).handler(
     const user = await currentUser();
     if (!user) return [];
     const { gapHistory } = await import("./server/reports.server");
-    return gapHistory(user.id);
+    return gapHistory(user.id, user.plan);
   },
 );
 
@@ -71,5 +83,28 @@ export const getGapReportById = createServerFn({ method: "POST" })
     const user = await currentUser();
     if (!user || !Number.isInteger(data.id)) return null;
     const { gapReportById } = await import("./server/reports.server");
-    return gapReportById(user.id, data.id);
+    return withCpc(await gapReportById(user.id, data.id), user.plan);
+  });
+
+export const setGapCpcCountry = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({
+    location: Number((data as { location?: unknown } | null)?.location),
+  }))
+  .handler(async ({ data }): Promise<GapResult> => {
+    const user = await currentUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const { latestGapReport } = await import("./server/reports.server");
+    const cpc = await import("./server/gap-cpc.server");
+    try {
+      const report = await latestGapReport(user.id);
+      if (!report) return { ok: false, error: "Add a Visibility Gap report first." };
+      await cpc.setCpcLocation(user.plan, report.site.id, data.location, report);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof cpc.CpcError) return { ok: false, error: error.message };
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
+      console.error("Saving the cost per click country failed:", error);
+      return { ok: false, error: "Something went wrong. Please try again." };
+    }
   });

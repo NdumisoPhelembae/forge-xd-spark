@@ -67,6 +67,18 @@ These are the values the tool uses. Each one names its source and where it appli
   higher at the same position and would hide the real gaps.
 - Missed clicks are also shown as their monthly Google Ads cost: missed clicks × CPC.
   The user enters the CPC; higher tiers can pull it from DataForSEO.
+- Automatic cost per click (built 30 November 2026, Agency and Enterprise, `autoCpc`): the
+  report asks once per site for the country its customers search from (the Competitors tab's
+  country is used when none is chosen; `sites.cpc_location`). The hourly job queues the
+  site's underperforming non brand keywords from its latest report, up to 300 by missed
+  clicks (`cpc_keywords`), leaving out searches Google Ads refuses (over 80 characters, over
+  10 words, symbols). They join the grouped daily search volume task per country, whose
+  results already carry Google Ads cost per click, so prices are shared across accounts and
+  refreshed every 30 days at about $0.06 per country a day. Each keyword is priced with its
+  own cost per click; keywords Google Ads has no figure for use the typed average. The table
+  adds a CPC column ("avg" marks the average), the CSV adds "Google Ads CPC", and the report
+  says how many keywords are priced and how many are still on their way (usually within a
+  day). Code: `src/lib/server/gap-cpc.server.ts`, `cpcFor` in `src/lib/visibility-gap.ts`.
 - Minimum impressions (Ndumiso's rule, 29 November 2026, added on top of SOP-001): only
   underperforming keywords with at least 100 impressions in the window are listed and
   counted in "Keywords to fix". Smaller ones stay in the missed clicks and ad value totals,
@@ -538,7 +550,11 @@ details never touch our server. Google app verification and live Stripe keys are
 PayPal is queued for later, through Stripe's own PayPal option.
 
 Phase 6 (Agency) order: team seats (done; client view paused), white-label PDF reports (done), automatic CPC
-in the Visibility Gap, add-on packs, the competitor swap limit.
+in the Visibility Gap (done), add-on packs, the competitor swap limit.
+
+Early access ended 30 November 2026 (the tool is live): the landing page hero says Start free
+and goes to /app, the FAQ says anyone can start now on Free with no card, and the signup band
+at the bottom is the ForgeXD newsletter.
 
 White-label reports (built 30 November 2026): the account owner sets a name, logo (PNG, JPG or
 WebP, scaled in the browser to fit 600 by 240 and stored as a PNG under about 200 KB), brand colour

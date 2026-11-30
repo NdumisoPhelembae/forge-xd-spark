@@ -314,6 +314,8 @@ export async function weeklyJob(): Promise<void> {
         console.error(`Matrix refresh failed for site ${s.site_id}:`, error);
     }
   }
+  const { queueAll } = await import("./gap-cpc.server");
+  await queueAll().catch((error) => console.error("Cost per click queue failed:", error));
   await dfs
     .requestVolumes()
     .catch((error) => console.error("Search volume request failed:", error));

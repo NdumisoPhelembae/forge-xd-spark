@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   analyse,
   brandFromUrl,
+  cpcFor,
   cleanRow,
   expectedCtr,
   isBranded,
@@ -150,5 +151,38 @@ describe("parsing", () => {
     assert.equal(cleanRow({ query: "x", clicks: 1, impressions: 2, ctr: 5, position: 1 }), null);
     assert.equal(cleanRow({ query: "", clicks: 1, impressions: 2, ctr: 0.1, position: 1 }), null);
     assert.ok(cleanRow({ query: "x", clicks: 1, impressions: 2, ctr: 0.1, position: 1 }));
+  });
+});
+
+describe("analyse with Google Ads cost per click (Agency)", () => {
+  const rows = [
+    // Expected 15%, actual 2%: 130 missed clicks over 3 months.
+    { query: "SEO Audit Tool", clicks: 20, impressions: 1000, ctr: 0.02, position: 2.4 },
+    // Expected 8%, actual 2.5%: 55 missed clicks.
+    { query: "seo agency south africa", clicks: 25, impressions: 1000, ctr: 0.025, position: 4.2 },
+  ];
+  const settings = { brandTerms: [], cpc: 1, months: 1 };
+
+  it("prices each keyword with its own cost per click, and the rest with the average", () => {
+    const a = analyse(rows, settings, { "seo audit tool": 4 });
+    // 130 × $4 + 55 × $1 average.
+    assert.equal(a.adValuePerMonth, 575);
+    assert.equal(a.cpcFromAds, 1);
+    assert.equal(a.hasCpc, true);
+    assert.equal(cpcFor("SEO Audit Tool", settings, { "seo audit tool": 4 }), 4);
+    assert.equal(cpcFor("other", settings, { "seo audit tool": 4 }), 1);
+  });
+
+  it("works with Google Ads prices and no typed average", () => {
+    const a = analyse(rows, { ...settings, cpc: 0 }, { "seo audit tool": 2.5 });
+    assert.equal(a.adValuePerMonth, 325);
+    assert.equal(a.hasCpc, true);
+  });
+
+  it("matches the old single price result when no prices are known", () => {
+    const a = analyse(rows, settings, {});
+    assert.equal(a.adValuePerMonth, 185);
+    assert.equal(a.cpcFromAds, 0);
+    assert.equal(analyse(rows, { ...settings, cpc: 0 }).hasCpc, false);
   });
 });

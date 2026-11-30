@@ -1,0 +1,86 @@
+// Integration tests for automatic cost per click in the Visibility Gap
+// (Agency): choosing a country queues the keywords to fix, the daily volume
+// request picks them up, and stored prices come back with the report.
+// Skipped without a database.
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { randomBytes } from "node:crypto";
+
+const hasDb = Boolean(process.env["DB_HOST"]);
+process.env["APP_ENCRYPTION_KEY"] ??= randomBytes(32).toString("base64");
+
+const database = await import("./db.server");
+const accounts = await import("./accounts.server");
+const reports = await import("./reports.server");
+const cpc = await import("./gap-cpc.server");
+
+const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
+
+describe("priceable keywords", () => {
+  it("leaves out searches Google Ads would refuse", () => {
+    assert.equal(cpc.priceable("seo audit tool"), true);
+    assert.equal(cpc.priceable("what's the best forex broker"), true);
+    assert.equal(cpc.priceable("seo @ home"), false);
+    assert.equal(cpc.priceable("one two three four five six seven eight nine ten eleven"), false);
+    assert.equal(cpc.priceable("x".repeat(81)), false);
+  });
+});
+
+describe("automatic cost per click", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("queues the keywords to fix and serves stored prices on Agency only", async () => {
+    const sub = `cpc${unique()}`;
+    const userId = await accounts.upsertGoogleUser({
+      sub,
+      email: `${sub}@example.com`,
+      name: "Cpc Test",
+    });
+    const host = `cpc${unique()}.example.com`;
+    const word = `w${unique()}`;
+    await reports.saveGapReport(userId, "agency", {
+      siteUrl: host,
+      settings: { brandTerms: "", cpc: 0, months: 1 },
+      rows: [
+        { query: `${word} audit tool`, clicks: 20, impressions: 1000, ctr: 0.02, position: 2.4 },
+        { query: `${word} agency`, clicks: 25, impressions: 1000, ctr: 0.025, position: 4.2 },
+        { query: `${word} @ home`, clicks: 1, impressions: 1000, ctr: 0.001, position: 2 },
+        { query: `${word} on track`, clicks: 300, impressions: 1000, ctr: 0.3, position: 1.1 },
+      ],
+    });
+    const report = (await reports.latestGapReport(userId))!;
+
+    // Not on Starter.
+    await assert.rejects(cpc.setCpcLocation("starter", report.site.id, 2710, report), cpc.CpcError);
+    await assert.rejects(cpc.setCpcLocation("agency", report.site.id, 1, report), cpc.CpcError);
+
+    await cpc.setCpcLocation("agency", report.site.id, 2710, report);
+    const queued = await database.rows<{ keyword: string }>(
+      "SELECT keyword FROM cpc_keywords WHERE site_id = ? ORDER BY keyword",
+      [report.site.id],
+    );
+    // Underperforming and priceable only: the symbol and the on track keyword are left out.
+    assert.deepEqual(
+      queued.map((q) => q.keyword),
+      [`${word} agency`, `${word} audit tool`],
+    );
+    let state = await cpc.cpcState(report, "agency");
+    assert.deepEqual(state, { available: true, location: 2710, waiting: 2 });
+
+    // The volume task returns: one keyword has a price, the other none.
+    await database.exec(
+      "INSERT INTO dfs_volume (keyword, location, volume, cpc, fetched_at) VALUES (?, 2710, 900, 3.2, UTC_TIMESTAMP()), (?, 2710, 40, NULL, UTC_TIMESTAMP())",
+      [`${word} audit tool`, `${word} agency`],
+    );
+    state = await cpc.cpcState(report, "agency");
+    assert.equal(state.waiting, 0);
+    assert.deepEqual(await cpc.cpcMap(report, "agency"), { [`${word} audit tool`]: 3.2 });
+    assert.equal(await cpc.cpcMap(report, "pro"), undefined);
+
+    // History prices each report the same way.
+    const history = await reports.gapHistory(userId, "agency");
+    assert.equal(history[0]!.adValuePerMonth, 416); // 130 missed clicks × $3.20
+  });
+});
