@@ -321,6 +321,18 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "014_not_offers",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS cluster_not_offers (
+        site_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(700) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (site_id, url),
+        CONSTRAINT not_offers_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

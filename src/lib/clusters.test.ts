@@ -41,6 +41,9 @@ describe("cluster audit", () => {
     assert.equal(guessType("Exness vs IC Markets: what's the actual difference?"), "Comparison");
     assert.equal(guessType("Should I learn forex or stocks?"), "Comparison");
     assert.equal(guessType("Should I hire an agency?"), "Question");
+    assert.equal(guessType("Best free forex trading courses"), "Cost");
+    assert.equal(guessType("Prop Firm Trading Guide"), "Question");
+    assert.equal(guessType("Forex Trading: Why It's Not for Everyone"), "Question");
     assert.equal(guessType("Lot size calculator"), "Template");
     assert.equal(guessType("12 trading journal examples that work"), "Examples");
     assert.equal(guessType("Best prop firms for South African traders in 2026"), "Listicle");

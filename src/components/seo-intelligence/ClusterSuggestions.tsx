@@ -4,7 +4,11 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { POST_TYPES, type PostType } from "../../lib/clusters";
 import type { SuggestedCluster } from "../../lib/cluster-suggest";
-import { acceptClusterSuggestion, getClusterSuggestions } from "../../lib/clusters-api";
+import {
+  acceptClusterSuggestion,
+  getClusterSuggestions,
+  markNotOffer,
+} from "../../lib/clusters-api";
 import type { SuggestState } from "../../lib/server/clusters.server";
 
 export type Act = <T extends { ok: boolean; error?: string }>(
@@ -25,10 +29,12 @@ function SuggestionCard({
   s,
   busy,
   onCreate,
+  onNotOffer,
 }: {
   s: SuggestedCluster;
   busy: boolean;
   onCreate: (v: { name: string; posts: Kept[] }) => void;
+  onNotOffer: () => void;
 }) {
   const [name, setName] = useState(s.name);
   const [posts, setPosts] = useState(s.posts.map((p) => ({ ...p, keep: !p.inCluster })));
@@ -118,7 +124,17 @@ function SuggestionCard({
           Missing post types: {s.missing.join(", ")}.
         </p>
       )}
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        {!s.existing && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onNotOffer}
+            className="order-2 text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            This is a blog post, not an offer
+          </button>
+        )}
         {s.existing ? (
           <p className="text-sm font-semibold">Already a cluster: "{s.existing}"</p>
         ) : (
@@ -214,6 +230,13 @@ export function ClusterSuggestions({
                     }),
                   );
                   if (r) setCreated([...created, s.destination]);
+                }}
+                onNotOffer={async () => {
+                  const r = await act(`accept-${s.destination}`, () =>
+                    markNotOffer({ data: { url: s.destination } }),
+                  );
+                  // Its articles may belong to another offer now, so rebuild the suggestions.
+                  if (r) await load();
                 }}
               />
             ))}

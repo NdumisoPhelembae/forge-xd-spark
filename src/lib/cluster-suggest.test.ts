@@ -34,6 +34,20 @@ describe("cluster suggestions", () => {
     );
     assert.equal(isDestination(P("/seo-services/", "SEO services that grow traffic")), true);
     assert.equal(cleanTitle("Prop firms – Ghost"), "Prop firms");
+    // Posts about offers are articles, and LMS pages are never content.
+    assert.equal(
+      isDestination(
+        P("/free-trading-course-with-certificate/", "Free Trading Course with Certificate"),
+      ),
+      false,
+    );
+    assert.equal(isDestination(P("/certificates/9536/", "")), false);
+    assert.equal(isDestination(P("/mentorship/", "Forex Mentorship")), true);
+    assert.equal(
+      isDestination(P("/mentorship/", "Forex Mentorship"), new Set(["ghost.test/mentorship"])),
+      false,
+      "marked as not an offer",
+    );
   });
 
   it("groups articles around the offer they belong to", () => {

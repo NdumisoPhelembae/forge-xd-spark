@@ -40,7 +40,7 @@ const COMMERCIAL_PATH =
 const COMMERCIAL_TITLE =
   /\b(services?|course|courses|pricing|plans?|packages?|membership|mentorship|coaching|consultation|consulting|programme|program|academy|bootcamp|masterclass|book a call|enrol|enroll|agency|hire us|work with (me|us)|shop)\b/i;
 const NOT_CONTENT =
-  /\/(category|tag|author|page|feed|cart|checkout|my-account|account|login|register|wp-login|search|privacy|privacy-policy|terms|terms-and-conditions|cookie|cookies|disclaimer|refund|contact|contact-us|about|about-us|sitemap)(\/|$)/i;
+  /\/(category|tag|author|page|feed|cart|checkout|my-account|account|login|register|wp-login|search|privacy|privacy-policy|terms|terms-and-conditions|cookie|cookies|disclaimer|refund|contact|contact-us|about|about-us|sitemap|certificates?|lessons?|topics?|quiz(zes)?|groups?|members?|forums?|product-category|product-tag|wishlist)(\/|$)/i;
 
 const STOP = new Set(
   (
@@ -87,35 +87,44 @@ function isHome(url: string): boolean {
   }
 }
 
-export function isDestination(p: InventoryPage): boolean {
+export function pageKey(u: string): string {
+  try {
+    const x = new URL(u);
+    return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return u;
+  }
+}
+
+export function isDestination(p: InventoryPage, notOffers: Set<string> = new Set()): boolean {
   if (isHome(p.u) || NOT_CONTENT.test(new URL(p.u).pathname)) return false;
+  if (notOffers.has(pageKey(p.u))) return false;
   const title = cleanTitle(p.t);
   if (title.endsWith("?")) return false;
+  // An offer in its own folder (/courses/x/, /services/x/, /product/x/) or a top level offer page.
   if (COMMERCIAL_PATH.test(new URL(p.u).pathname)) return true;
   if (!COMMERCIAL_TITLE.test(title)) return false;
-  // A title like "How much does it cost to hire..." is a cost post, not an offer.
-  const t = guessType(title);
-  return t === "Other article";
+  // Posts about offers ("Free trading course with certificate", "How much does it cost
+  // to hire...") are articles: an offer's title names the offer, not a deal or a question.
+  return (
+    guessType(title) === "Question" &&
+    !/^(how|what|why|when|which|should|is|are|can|do|does)\b/i.test(title)
+  );
 }
 
 export function suggestClusters(
   pages: InventoryPage[],
   existing: Array<{ name: string; destination: string; posts: string[] }> = [],
   siteHost = "",
+  notOffers: string[] = [],
 ): Suggestions {
-  const key = (u: string) => {
-    try {
-      const x = new URL(u);
-      return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}`;
-    } catch {
-      return u;
-    }
-  };
+  const key = pageKey;
+  const ignored = new Set(notOffers.map(pageKey));
   const brand = new Set(words(siteHost.split(".")[0] ?? ""));
   const termsOf = (p: InventoryPage) =>
     new Set([...words(cleanTitle(p.t)), ...words(slugText(p.u))].filter((w) => !brand.has(w)));
 
-  const destIdx = pages.map((p, i) => (isDestination(p) ? i : -1)).filter((i) => i >= 0);
+  const destIdx = pages.map((p, i) => (isDestination(p, ignored) ? i : -1)).filter((i) => i >= 0);
   const destSet = new Set(destIdx);
   const articleIdx = pages
     .map((p, i) => i)

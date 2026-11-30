@@ -236,11 +236,18 @@ Priority:
   when the article already links to it, up to 12 per cluster. Each suggestion shows post
   types, which posts already link to the destination, posts already in another cluster, and
   missing types; the user unticks posts, fixes types, renames, then creates it. Also listed:
-  offer pages with no articles, and topics with 3 or more articles but no offer page. Posts that are not one of the six decision types
-  (guides, explainers, news) are typed "Other article": they can sit in a cluster and link
-  into it, but do not count towards the six. A question post must be a real question (starts
-  with a question word or ends with a question mark). Pages with no title are named from
-  their address. AI
+  offer pages with no articles, and topics with 3 or more articles but no offer page. Type guessing (Ndumiso, 30 November 2026):
+  educational posts default to Question, because they answer a question the reader has;
+  titles with "free", "cheap" or "affordable" are Cost posts (on sites selling free and paid
+  options, "best free X" is the cost post). "Other article" can be set by hand and does not
+  count towards the six. Offer pages: an offer folder or top level offer address, or a title
+  naming the offer; posts about offers ("Free trading course with certificate", questions,
+  cost style titles) are articles. LMS and shop utility pages (certificates, lessons, topics,
+  quizzes, groups, forums, product categories) are ignored. "This is a blog post, not an
+  offer" on a suggestion remembers the page for that site and rebuilds the suggestions.
+  Every suggested post shows its address, and pages whose title the crawl could not read are
+  flagged and named from their address. Rules cannot tell a post about a course from the
+  course itself every time; AI is the planned improvement. AI
   grouping by meaning can be added on top later. Code: `src/lib/cluster-suggest.ts`.
 
 ### 2.11 GEO (GEO Framework and GEO Playbook)

@@ -54,7 +54,7 @@ export const TYPE_HELP: Record<PostType, { question: string; formula: string }> 
   "Other article": {
     question: "Supports the topic but is not one of the six decision posts.",
     formula:
-      "Guides, explainers and news. They can link into the cluster but do not count towards the six.",
+      "Set by hand for news or pages that answer no buyer question. They link into the cluster but do not count towards the six.",
   },
   Brandjacking: {
     question: "What does a well known book, framework or figure get right or wrong?",
@@ -68,7 +68,12 @@ export const MAX_CLUSTERS = 20;
 /** Guesses the post type from its title, using the playbook's title formulas. */
 export function guessType(title: string): PostType {
   const t = title.toLowerCase();
-  if (/\b(cost|costs|price|prices|pricing|how much|fees?|rates?|budget)\b/.test(t)) return "Cost";
+  if (
+    /\b(cost|costs|price|prices|pricing|how much|fees?|rates?|budget|free|cheap|cheapest|affordable)\b/.test(
+      t,
+    )
+  )
+    return "Cost";
   if (/\bvs\.?\b|\bversus\b|difference between|compared to|\bor\b.*\?$/.test(t))
     return "Comparison";
   if (
@@ -79,12 +84,8 @@ export function guessType(title: string): PostType {
     return "Template";
   if (/\bexamples?\b|\bsamples?\b|\bcase stud(y|ies)\b/.test(t)) return "Examples";
   if (/^\s*\d+\s|\bbest\b|\btop \d+\b/.test(t)) return "Listicle";
-  // Only a real question is a question post; guides and explainers are not one of the six.
-  if (
-    !t.trim().endsWith("?") &&
-    !/^\s*(should|is|are|can|do|does|did|will|would|which|what|why|how|when|where|who)\b/.test(t)
-  )
-    return "Other article";
+  // Educational posts answer a question the reader has, so they default to Question
+  // (Ndumiso, 30 November 2026). "Other article" stays available to set by hand.
   return "Question";
 }
 

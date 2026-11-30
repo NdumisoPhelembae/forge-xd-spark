@@ -139,3 +139,12 @@ export const acceptClusterSuggestion = createServerFn({ method: "POST" })
       return {};
     }),
   );
+
+export const markNotOffer = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ url: obj(d)["url"] }))
+  .handler(async ({ data }): Promise<Result> =>
+    run(async (user, mod) => {
+      await mod.markNotOffer(user, data.url);
+      return {};
+    }),
+  );

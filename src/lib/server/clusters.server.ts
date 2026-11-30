@@ -313,6 +313,10 @@ export async function suggest(user: User): Promise<SuggestState> {
     };
   }
   const { suggestClusters } = await import("../cluster-suggest");
+  const notOffers = await rows<{ url: string }>(
+    "SELECT url FROM cluster_not_offers WHERE site_id = ?",
+    [site.id],
+  );
   const pages = JSON.parse(row.data) as import("../cluster-suggest").InventoryPage[];
   const existing = (await listClusters(user)).map((c) => ({
     name: c.name,
@@ -322,7 +326,12 @@ export async function suggest(user: User): Promise<SuggestState> {
   return {
     ready: true,
     crawledAt: new Date(row.crawled_at).toISOString(),
-    suggestions: suggestClusters(pages, existing, site.host),
+    suggestions: suggestClusters(
+      pages,
+      existing,
+      site.host,
+      notOffers.map((n) => `https://${n.url}`),
+    ),
   };
 }
 
@@ -355,4 +364,15 @@ export async function acceptSuggestion(
     ]);
   }
   return id;
+}
+
+/** Marks a suggested destination as a blog post, so it is never suggested as an offer again. */
+export async function markNotOffer(user: User, rawUrl: unknown): Promise<void> {
+  const site = await siteFor(user);
+  const { pageKey } = await import("../cluster-suggest");
+  const url = siteAddress(String(rawUrl ?? ""), site.host);
+  await exec("INSERT IGNORE INTO cluster_not_offers (site_id, url) VALUES (?, ?)", [
+    site.id,
+    pageKey(url).slice(0, 700),
+  ]);
 }
