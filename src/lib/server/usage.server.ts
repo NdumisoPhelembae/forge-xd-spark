@@ -7,7 +7,6 @@ export type Metric =
   | "geo_check"
   | "competitor_keyword"
   | "crawl"
-  | "pagespeed_recheck"
   | "live_pull"
   | "ctr_test"
   | "citation";
