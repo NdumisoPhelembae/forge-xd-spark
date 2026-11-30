@@ -265,7 +265,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   in your top 20 (default), shared by 2 or more competitors, a word. "Track selected" adds them to
   the matrix within the plan's keyword limit.
 - Global sites: Google results are always for a place, so there is no worldwide SERP. A site picks
-  its main market; tracking several countries per site is a possible addition. Code: `src/lib/matrix.ts`, `src/lib/server/matrix.server.ts`,
+  its main market and can add more countries (see Several countries above). Code: `src/lib/matrix.ts`, `src/lib/server/matrix.server.ts`,
   `src/lib/server/dataforseo.server.ts`.
 
 ### 2.9 Content gaps from social listening
@@ -490,7 +490,7 @@ Caps that protect margin (counted on the server):
 | Refresh | Weekly automatic | Weekly automatic, 1 manual refresh per keyword per week |
 | SERP depth | Top 20 | Top 20 |
 | Competitors | 3 per site, swap any time | 3 per site, swap any time |
-| Countries and devices | 1 country, 1 device per site | Same; extra combinations count against the pool |
+| Countries and devices | Main country plus up to 2 more, 1 device per site; each country counts each keyword again | Main country plus up to 4 more; same counting against the pool |
 | Competitor data (Labs) | 500 rows per competitor per monthly pull | Same; competitor discovery once per site per month |
 | Crawl | 500 pages, 4 crawls a month, no JavaScript rendering | Same, per site |
 | Page speed | 10 sampled pages per site, every 28 days | Same |
