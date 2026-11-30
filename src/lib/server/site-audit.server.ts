@@ -1,0 +1,554 @@
+// Site audit (SEO Audit SOP): crawls a site in the background, checks page
+// speed on a sample, and stores the SEO Audit Action Memo. Pro and above,
+// per site. Server only.
+import { exec, first, rows } from "./db.server";
+import { fetchOnce, fetchPublicPage } from "../page-fetch.server";
+import {
+  analyseCrawl,
+  crawlable,
+  parsePage,
+  parseRobots,
+  robotsAllows,
+  sameSite,
+  type AuditResult,
+  type CrawledPage,
+  type RobotsRules,
+  type SpeedResult,
+} from "../site-audit";
+import { planFor, type PlanId } from "../plans";
+import { activeSiteId } from "./sites.server";
+
+export class AuditError extends Error {}
+
+const CONCURRENCY = 4;
+const DELAY_MS = 150;
+const TIME_BUDGET_MS = 12 * 60 * 1000;
+const STALE_MINUTES = 15;
+const MAX_LINKED_FROM = 10;
+const SPEED_DAYS = 28;
+const SPEED_PAGES = 10;
+const MAX_PARALLEL_CRAWLS = 2;
+
+type User = { id: number; plan: PlanId };
+export type Deps = {
+  fetchOnce: typeof fetchOnce;
+  fetchPage: typeof fetchPublicPage;
+  fetch: typeof fetch;
+};
+const defaultDeps: Deps = { fetchOnce, fetchPage: fetchPublicPage, fetch };
+
+export type CrawlStatus = "queued" | "running" | "done" | "failed";
+
+export type CrawlSummary = {
+  id: number;
+  status: CrawlStatus;
+  pagesDone: number;
+  pageLimit: number;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type StoredAudit = CrawlSummary & { siteUrl: string; result: AuditResult };
+
+export function auditAvailable(plan: PlanId): boolean {
+  return planFor(plan).limits.siteAudit;
+}
+
+async function siteFor(user: User): Promise<{ id: number; url: string }> {
+  if (!auditAvailable(user.plan)) throw new AuditError("The site audit is on Pro and above.");
+  const id = await activeSiteId(user.id);
+  const site = id
+    ? await first<{ id: number; url: string }>("SELECT id, url FROM sites WHERE id = ?", [id])
+    : null;
+  if (!site) throw new AuditError("Add a site first.");
+  return { id: Number(site.id), url: site.url };
+}
+
+/** Crawls started this calendar month (UTC) for a site; failed ones do not count. */
+export async function crawlsThisMonth(siteId: number): Promise<number> {
+  const row = await first<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM site_crawls WHERE site_id = ? AND status <> 'failed'
+       AND created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')`,
+    [siteId],
+  );
+  return Number(row?.n ?? 0);
+}
+
+export async function startCrawl(user: User, deps: Deps = defaultDeps): Promise<number> {
+  const site = await siteFor(user);
+  const limits = planFor(user.plan).limits;
+  const busy = await first(
+    "SELECT id FROM site_crawls WHERE site_id = ? AND status IN ('queued', 'running')",
+    [site.id],
+  );
+  if (busy) throw new AuditError("A crawl of this site is already running.");
+  if ((await crawlsThisMonth(site.id)) >= limits.crawlsPerMonth) {
+    throw new AuditError(
+      `You have used all ${limits.crawlsPerMonth} crawls for this site this month. They reset on the 1st.`,
+    );
+  }
+  const result = await exec(
+    "INSERT INTO site_crawls (user_id, site_id, page_limit) VALUES (?, ?, ?)",
+    [user.id, site.id, limits.crawlPagesPerCrawl],
+  );
+  void runQueue(deps);
+  return Number(result.insertId);
+}
+
+// ---------- queue ----------
+
+let active = 0;
+
+/** Picks up queued crawls; a few run at a time inside this process. */
+export async function runQueue(deps: Deps = defaultDeps): Promise<void> {
+  while (active < MAX_PARALLEL_CRAWLS) {
+    const next = await first<{ id: number }>(
+      "SELECT id FROM site_crawls WHERE status = 'queued' ORDER BY id LIMIT 1",
+    );
+    if (!next) return;
+    const claimed = await exec(
+      "UPDATE site_crawls SET status = 'running', started_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'queued'",
+      [next.id],
+    );
+    if (claimed.affectedRows === 0) continue;
+    active += 1;
+    void crawlSite(Number(next.id), deps)
+      .catch(async (error: unknown) => {
+        console.error(`Crawl ${next.id} failed:`, error);
+        await exec(
+          "UPDATE site_crawls SET status = 'failed', error = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
+          [
+            "The crawl stopped unexpectedly. It does not count towards your monthly crawls.",
+            next.id,
+          ],
+        ).catch(() => undefined);
+      })
+      .finally(() => {
+        active -= 1;
+        void runQueue(deps);
+      });
+  }
+}
+
+/** Crawls cut off by a restart go back in the queue. */
+export async function recoverCrawls(): Promise<void> {
+  await exec(
+    `UPDATE site_crawls SET status = 'queued', pages_done = 0
+      WHERE status = 'running' AND started_at < UTC_TIMESTAMP() - INTERVAL ? MINUTE`,
+    [STALE_MINUTES],
+  );
+}
+
+// ---------- crawling ----------
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Promise<void> {
+  const crawl = await first<{ user_id: number; site_id: number; page_limit: number }>(
+    "SELECT user_id, site_id, page_limit FROM site_crawls WHERE id = ?",
+    [crawlId],
+  );
+  if (!crawl) return;
+  const site = await first<{ id: number; url: string }>("SELECT id, url FROM sites WHERE id = ?", [
+    crawl.site_id,
+  ]);
+  if (!site) return;
+  const userId = Number(crawl.user_id);
+  const limit = Number(crawl.page_limit);
+  const host = site.url
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]!
+    .toLowerCase()
+    .replace(/^www\./, "");
+  const started = Date.now();
+
+  // The address the site actually answers on (https, with or without www).
+  let homeUrl = `https://${host}/`;
+  for (let hop = 0; hop < 3; hop++) {
+    const res = await deps.fetchOnce(homeUrl);
+    if (
+      res.ok &&
+      res.status >= 300 &&
+      res.status < 400 &&
+      res.location &&
+      sameSite(res.location, host)
+    ) {
+      homeUrl = res.location;
+      continue;
+    }
+    break;
+  }
+  const origin = new URL(homeUrl).origin;
+
+  let rules: RobotsRules = { allow: [], disallow: [] };
+  let robotsNote = "No robots.txt found, so every page may be crawled.";
+  const robots = await deps.fetchOnce(`${origin}/robots.txt`);
+  if (robots.ok && robots.status >= 200 && robots.status < 300) {
+    rules = parseRobots(robots.body);
+    robotsNote = `robots.txt read: ${rules.disallow.length} blocked path${rules.disallow.length === 1 ? "" : "s"} for all crawlers. Blocked pages are not crawled.`;
+  }
+  const homeBlocked = !robotsAllows(rules, homeUrl);
+
+  const { readSitemaps } = await import("./gaps.server");
+  const sitemap = await readSitemaps(host, deps.fetchPage).catch(() => ({
+    pages: [] as string[],
+    note: "",
+  }));
+  const inSitemap = new Set(
+    sitemap.pages.filter((p) => sameSite(p, host)).map((p) => p.split("#")[0]!),
+  );
+
+  const pages = new Map<string, CrawledPage>();
+  const queue: string[] = [];
+  const record = (url: string, depth: number): CrawledPage => {
+    let p = pages.get(url);
+    if (!p) {
+      p = { url, status: -1, depth, inSitemap: inSitemap.has(url), linkedFrom: [], inlinks: 0 };
+      pages.set(url, p);
+      queue.push(url);
+    } else if (depth < p.depth) p.depth = depth;
+    return p;
+  };
+  record(homeUrl, 0);
+  for (const u of inSitemap) if (crawlable(u)) record(u, 99);
+
+  let fetched = 0;
+  let inFlight = 0;
+  let stoppedEarly = false;
+  const worker = async () => {
+    while (queue.length || inFlight > 0) {
+      if (!queue.length) {
+        // Another worker may still add links from the page it is reading.
+        await sleep(50);
+        continue;
+      }
+      if (fetched >= limit || Date.now() - started > TIME_BUDGET_MS) {
+        stoppedEarly = true;
+        return;
+      }
+      const url = queue.shift()!;
+      const page = pages.get(url)!;
+      if (!robotsAllows(rules, url) && url !== homeUrl) {
+        pages.delete(url);
+        continue;
+      }
+      fetched += 1;
+      inFlight += 1;
+      try {
+        await visit(url, page);
+      } finally {
+        inFlight -= 1;
+      }
+      if (fetched % 10 === 0) {
+        await exec("UPDATE site_crawls SET pages_done = ? WHERE id = ?", [fetched, crawlId]);
+      }
+      await sleep(DELAY_MS);
+    }
+  };
+  const visit = async (url: string, page: CrawledPage) => {
+    const res = await deps.fetchOnce(url);
+    if (!res.ok) {
+      page.status = 0;
+      page.error = res.error;
+    } else {
+      page.status = res.status;
+      if (res.status >= 300 && res.status < 400 && res.location) {
+        page.redirectTo = res.location.split("#")[0]!;
+        if (sameSite(page.redirectTo, host) && crawlable(page.redirectTo))
+          record(page.redirectTo, page.depth);
+      } else if (res.status >= 200 && res.status < 300 && /html/i.test(res.contentType)) {
+        const parsed = parsePage(res.body, url);
+        page.html = true;
+        page.title = parsed.title;
+        page.meta = parsed.meta;
+        page.noindex = parsed.noindex;
+        if (parsed.canonical) page.canonical = parsed.canonical;
+        for (const link of parsed.links) {
+          if (!sameSite(link, host) || !crawlable(link) || link === url) continue;
+          // Query string addresses are only checked when the sitemap lists them.
+          if (new URL(link).search && !inSitemap.has(link)) continue;
+          const target = record(link, page.depth + 1);
+          target.inlinks += 1;
+          if (target.linkedFrom.length < MAX_LINKED_FROM && !target.linkedFrom.includes(url))
+            target.linkedFrom.push(url);
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  const crawled = [...pages.values()].filter((p) => p.status !== -1);
+  const limitReached = stoppedEarly && queue.length > 0;
+
+  await exec("UPDATE site_crawls SET pages_done = ? WHERE id = ?", [crawled.length, crawlId]);
+
+  const speed = await speedFor(userId, Number(site.id), homeUrl, crawled, deps);
+  const { latestCannibalisation } = await import("./cannibal.server");
+  const cannibal = await latestCannibalisation(userId, Number(site.id)).catch(() => null);
+
+  const result = analyseCrawl({
+    pages: crawled,
+    homeUrl,
+    homeBlocked,
+    limitReached,
+    robotsNote,
+    sitemapPages: inSitemap.size,
+    speed: speed.results,
+    speedCheckedAt: speed.checkedAt,
+    speedNote: speed.note,
+    cannibalisation: cannibal ? { count: cannibal.total, checkedAt: cannibal.createdAt } : null,
+  });
+  await exec(
+    "UPDATE site_crawls SET status = 'done', result = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
+    [JSON.stringify(result), crawlId],
+  );
+}
+
+// ---------- page speed (Chrome UX Report first, PageSpeed Insights second) ----------
+
+const secs = (ms: unknown) =>
+  typeof ms === "number" && Number.isFinite(ms) ? Math.round(ms / 100) / 10 : null;
+const num = (v: unknown) => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+
+async function fieldData(url: string, key: string, f: typeof fetch): Promise<SpeedResult | null> {
+  const res = await f(
+    `https://chromeuxreport.googleapis.com/v1/records:queryRecord?key=${encodeURIComponent(key)}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url, formFactor: "PHONE" }),
+      signal: AbortSignal.timeout(20_000),
+    },
+  );
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    record?: { metrics?: Record<string, { percentiles?: { p75?: number | string } }> };
+  };
+  const m = data.record?.metrics ?? {};
+  const p75 = (k: string) => num(m[k]?.percentiles?.p75);
+  const lcp = p75("largest_contentful_paint");
+  if (lcp === null) return null;
+  return {
+    url,
+    source: "field",
+    lcp: secs(lcp),
+    fcp: secs(p75("first_contentful_paint")),
+    cls: p75("cumulative_layout_shift"),
+    inp: p75("interaction_to_next_paint"),
+  };
+}
+
+async function labData(url: string, key: string, f: typeof fetch): Promise<SpeedResult | null> {
+  const params = new URLSearchParams({ url, strategy: "mobile", category: "performance", key });
+  const res = await f(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    lighthouseResult?: { audits?: Record<string, { numericValue?: number }> };
+  };
+  const a = data.lighthouseResult?.audits ?? {};
+  return {
+    url,
+    source: "lab",
+    lcp: secs(a["largest-contentful-paint"]?.numericValue),
+    fcp: secs(a["first-contentful-paint"]?.numericValue),
+    cls: num(a["cumulative-layout-shift"]?.numericValue),
+  };
+}
+
+/** Homepage plus the top pages by clicks (or by internal links without Search Console). */
+async function samplePages(
+  userId: number,
+  siteId: number,
+  homeUrl: string,
+  crawled: CrawledPage[],
+  f: typeof fetch,
+): Promise<string[]> {
+  const live = crawled.filter((p) => p.html && p.status >= 200 && p.status < 300 && !p.noindex);
+  const liveSet = new Set(live.map((p) => p.url));
+  const picks = [homeUrl];
+  try {
+    const sc = await import("./search-console.server");
+    const site = await sc.liveSite(userId, siteId);
+    if (site?.gsc_property) {
+      const data = await sc.gsc(
+        userId,
+        `/sites/${encodeURIComponent(site.gsc_property)}/searchAnalytics/query`,
+        {
+          startDate: sc.day(sc.LAG_DAYS + 27),
+          endDate: sc.day(sc.LAG_DAYS),
+          dimensions: ["page"],
+          type: "web",
+          rowLimit: 50,
+        },
+        f,
+      );
+      for (const r of (data["rows"] ?? []) as Array<{ keys?: string[] }>) {
+        const u = r.keys?.[0];
+        if (u && liveSet.has(u) && !picks.includes(u)) picks.push(u);
+        if (picks.length >= SPEED_PAGES) break;
+      }
+    }
+  } catch {
+    /* fall back to internal links */
+  }
+  for (const p of [...live].sort((a, b) => b.inlinks - a.inlinks)) {
+    if (picks.length >= SPEED_PAGES) break;
+    if (!picks.includes(p.url)) picks.push(p.url);
+  }
+  return picks;
+}
+
+async function speedFor(
+  userId: number,
+  siteId: number,
+  homeUrl: string,
+  crawled: CrawledPage[],
+  deps: Deps,
+): Promise<{ results: SpeedResult[]; checkedAt: string | null; note: string }> {
+  const cached = await first<{ data: string; note: string; checked_at: Date | string }>(
+    "SELECT data, note, checked_at FROM site_speed WHERE site_id = ?",
+    [siteId],
+  );
+  if (cached && Date.now() - new Date(cached.checked_at).getTime() < SPEED_DAYS * 86_400_000) {
+    return {
+      results: JSON.parse(cached.data) as SpeedResult[],
+      checkedAt: new Date(cached.checked_at).toISOString(),
+      note: cached.note,
+    };
+  }
+  const key = process.env["GOOGLE_API_KEY"]?.trim();
+  if (!key) return { results: [], checkedAt: null, note: "Page speed checks are not set up yet." };
+  const sample = await samplePages(userId, siteId, homeUrl, crawled, deps.fetch);
+  const results: SpeedResult[] = [];
+  for (const url of sample) {
+    try {
+      const r = (await fieldData(url, key, deps.fetch)) ?? (await labData(url, key, deps.fetch));
+      if (r) results.push(r);
+    } catch (error) {
+      console.error(`Page speed check failed for ${url}:`, error);
+    }
+  }
+  const field = results.filter((r) => r.source === "field").length;
+  const note = `${results.length} page${results.length === 1 ? "" : "s"} checked on mobile: ${field} with real visitor data (last 28 days), ${results.length - field} with a lab test. Rechecked every 28 days, because real visitor data is a 28 day average.`;
+  await exec(
+    `INSERT INTO site_speed (site_id, data, note, checked_at) VALUES (?, ?, ?, UTC_TIMESTAMP())
+      ON DUPLICATE KEY UPDATE data = VALUES(data), note = VALUES(note), checked_at = VALUES(checked_at)`,
+    [siteId, JSON.stringify(results), note.slice(0, 300)],
+  );
+  return { results, checkedAt: new Date().toISOString(), note };
+}
+
+// ---------- reading results ----------
+
+type CrawlRow = {
+  id: number;
+  status: string;
+  pages_done: number;
+  page_limit: number;
+  error: string | null;
+  result: string | null;
+  created_at: Date | string;
+  finished_at: Date | string | null;
+};
+
+function summary(r: CrawlRow): CrawlSummary {
+  return {
+    id: Number(r.id),
+    status: r.status as CrawlStatus,
+    pagesDone: Number(r.pages_done),
+    pageLimit: Number(r.page_limit),
+    error: r.error,
+    createdAt: new Date(r.created_at).toISOString(),
+    finishedAt: r.finished_at ? new Date(r.finished_at).toISOString() : null,
+  };
+}
+
+export type AuditState = {
+  available: boolean;
+  siteUrl: string | null;
+  used: number;
+  limit: number;
+  pageLimit: number;
+  current: CrawlSummary | null;
+  latest: StoredAudit | null;
+  history: Array<CrawlSummary & { counts: AuditResult["summary"]["counts"] | null }>;
+};
+
+export async function auditState(user: User): Promise<AuditState> {
+  const limits = planFor(user.plan).limits;
+  const base = {
+    available: auditAvailable(user.plan),
+    used: 0,
+    limit: limits.crawlsPerMonth,
+    pageLimit: limits.crawlPagesPerCrawl,
+    current: null,
+    latest: null,
+    history: [],
+  };
+  const id = await activeSiteId(user.id);
+  const site = id
+    ? await first<{ id: number; url: string }>("SELECT id, url FROM sites WHERE id = ?", [id])
+    : null;
+  if (!site || !base.available) return { ...base, siteUrl: site?.url ?? null };
+  const list = await rows<CrawlRow>(
+    `SELECT id, status, pages_done, page_limit, error, created_at, finished_at,
+            CASE WHEN id = (SELECT MAX(id) FROM site_crawls WHERE site_id = ? AND status = 'done') THEN result ELSE NULL END AS result
+       FROM site_crawls WHERE site_id = ? ORDER BY id DESC LIMIT 24`,
+    [site.id, site.id],
+  );
+  const current = list.find((r) => r.status === "queued" || r.status === "running");
+  const latestRow = list.find((r) => r.status === "done" && r.result);
+  let latest: StoredAudit | null = null;
+  if (latestRow?.result) {
+    try {
+      latest = {
+        ...summary(latestRow),
+        siteUrl: site.url,
+        result: JSON.parse(latestRow.result) as AuditResult,
+      };
+    } catch {
+      latest = null;
+    }
+  }
+  const history = await rows<{ id: number; result_counts: string | null } & CrawlRow>(
+    `SELECT id, status, pages_done, page_limit, error, created_at, finished_at, NULL AS result,
+            JSON_EXTRACT(result, '$.summary.counts') AS result_counts
+       FROM site_crawls WHERE site_id = ? AND status = 'done' ORDER BY id DESC LIMIT 12`,
+    [site.id],
+  );
+  return {
+    ...base,
+    siteUrl: site.url,
+    used: await crawlsThisMonth(Number(site.id)),
+    current: current ? summary(current) : null,
+    latest,
+    history: history.map((h) => {
+      let counts = null;
+      try {
+        counts = h.result_counts
+          ? typeof h.result_counts === "string"
+            ? JSON.parse(h.result_counts)
+            : h.result_counts
+          : null;
+      } catch {
+        counts = null;
+      }
+      return { ...summary(h), counts };
+    }),
+  };
+}
+
+/** Progress of the site's running crawl, for polling. */
+export async function crawlProgress(user: User): Promise<CrawlSummary | null> {
+  const site = await siteFor(user);
+  const row = await first<CrawlRow>(
+    "SELECT id, status, pages_done, page_limit, error, NULL AS result, created_at, finished_at FROM site_crawls WHERE site_id = ? ORDER BY id DESC LIMIT 1",
+    [site.id],
+  );
+  return row ? summary(row) : null;
+}

@@ -1061,3 +1061,94 @@ describe("gap tracker and content calendar", { skip: !hasDb }, () => {
     assert.equal((await gaps.listCalendar(pro))[0]?.gapScore, 12, "the calendar item stays");
   });
 });
+
+describe("site audit", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("crawls in the background, follows the SOP checks and keeps to the monthly limit", async () => {
+    const audit = await import("./site-audit.server");
+    const sites = await import("./sites.server");
+    delete process.env["GOOGLE_API_KEY"];
+    const html = (title: string, meta: string, links: string[]) =>
+      `<html><head><title>${title}</title>${meta ? `<meta name="description" content="${meta}">` : ""}</head><body>${links.map((l) => `<a href="${l}">x</a>`).join("")}</body></html>`;
+    const good = "G".repeat(130);
+    const site: Record<
+      string,
+      { status: number; body?: string; location?: string; type?: string }
+    > = {
+      "https://audit.test/": { status: 301, location: "https://www.audit.test/" },
+      "https://www.audit.test/": {
+        status: 200,
+        body: html("Home", good, ["/a", "/old", "/missing", "https://other.test/x", "/file.pdf"]),
+      },
+      "https://www.audit.test/robots.txt": {
+        status: 200,
+        body: "User-agent: *\nDisallow: /private/",
+        type: "text/plain",
+      },
+      "https://www.audit.test/a": { status: 200, body: html("", "", ["/private/x", "/"]) },
+      "https://www.audit.test/old": { status: 301, location: "https://www.audit.test/a" },
+      "https://www.audit.test/missing": { status: 404 },
+    };
+    const fakeOnce = (async (url: string) => {
+      const r = site[url];
+      if (!r) return { ok: true, status: 404, location: null, contentType: "text/html", body: "" };
+      return {
+        ok: true,
+        status: r.status,
+        location: r.location ?? null,
+        contentType: r.type ?? "text/html",
+        body: r.body ?? "",
+      };
+    }) as typeof import("../page-fetch.server").fetchOnce;
+    const fakePage = (async () => ({
+      ok: false,
+      error: "none",
+    })) as unknown as typeof import("../page-fetch.server").fetchPublicPage;
+    const deps = { fetchOnce: fakeOnce, fetchPage: fakePage, fetch };
+
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "A" });
+    const pro = { id: userId, plan: "pro" as const };
+    await assert.rejects(audit.startCrawl({ id: userId, plan: "starter" }, deps), /Pro and above/);
+    await sites.addSite(userId, "pro", "audit.test");
+    await audit.startCrawl(pro, deps);
+    await assert.rejects(audit.startCrawl(pro, deps), /already running/);
+    let progress = await audit.crawlProgress(pro);
+    for (let i = 0; i < 100 && progress?.status !== "done" && progress?.status !== "failed"; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      progress = await audit.crawlProgress(pro);
+    }
+    assert.equal(progress?.status, "done", progress?.error ?? "");
+    const state = await audit.auditState(pro);
+    const groups = Object.fromEntries(state.latest!.result.groups.map((g) => [g.type, g]));
+    assert.deepEqual(
+      groups["broken_page"]?.issues.map((i) => [i.url, i.linkedFrom]),
+      [["https://www.audit.test/missing", ["https://www.audit.test/"]]],
+    );
+    assert.equal(groups["redirected_link"]?.issues[0]?.url, "https://www.audit.test/old");
+    assert.equal(groups["missing_title"]?.issues[0]?.url, "https://www.audit.test/a");
+    assert.equal(groups["missing_meta"]?.issues.length, 1);
+    assert.equal(
+      state.latest!.result.summary.pagesCrawled,
+      4,
+      "robots blocked, other site and files skipped",
+    );
+    assert.equal(state.used, 1);
+    assert.match(state.latest!.result.speedNote, /not set up/);
+
+    await database.exec(
+      "UPDATE site_crawls SET created_at = UTC_TIMESTAMP() WHERE site_id = (SELECT id FROM sites WHERE user_id = ? LIMIT 1)",
+      [userId],
+    );
+    for (let i = 0; i < 3; i++) {
+      await database.exec(
+        "INSERT INTO site_crawls (user_id, site_id, status, page_limit) SELECT user_id, id, 'done', 500 FROM sites WHERE user_id = ?",
+        [userId],
+      );
+    }
+    await assert.rejects(audit.startCrawl(pro, deps), /all 4 crawls/);
+  });
+});

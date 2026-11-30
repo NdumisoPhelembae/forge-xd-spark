@@ -46,6 +46,18 @@ export function ensureScheduler(): void {
       .then((billing) => billing.clearTestBilling())
       .catch((error) => console.error("Clearing test billing failed:", error));
   }
+  // Site crawls: pick up queued ones and any cut off by a restart.
+  const crawlTick = () => {
+    if (!isDatabaseConfigured()) return;
+    void import("./site-audit.server")
+      .then(async (audit) => {
+        await audit.recoverCrawls();
+        await audit.runQueue();
+      })
+      .catch((error) => console.error("Site crawl queue failed:", error));
+  };
+  setTimeout(crawlTick, 60 * 1000).unref?.();
+  setInterval(crawlTick, 5 * 60 * 1000).unref?.();
   // First run a few minutes after start, then hourly.
   setTimeout(() => void runJobs(), 5 * 60 * 1000).unref?.();
   setInterval(() => void runJobs(), HOUR).unref?.();

@@ -344,3 +344,45 @@ export async function fetchPublicPage(
     };
   }
 }
+
+export type CrawlResponse =
+  | {
+      ok: true;
+      status: number;
+      location: string | null;
+      contentType: string;
+      /** Text of a 2xx response (HTML, robots.txt or a sitemap); empty otherwise. */
+      body: string;
+    }
+  | { ok: false; error: string };
+
+/**
+ * One request with no redirects followed, for the site crawler: the crawler
+ * needs to see each 301 and 404 itself. Same safety checks as page fetches.
+ */
+export async function fetchOnce(raw: string): Promise<CrawlResponse> {
+  try {
+    const url = validateTarget(raw);
+    const res = await requestOnce(url);
+    const location = res.location ? new URL(res.location, url).href : null;
+    const textual = /(text\/|html|xml)/i.test(res.contentType);
+    return {
+      ok: true,
+      status: res.status,
+      location,
+      contentType: res.contentType,
+      body:
+        res.status >= 200 && res.status < 300 && textual
+          ? decode(res.body ?? Buffer.alloc(0), res.contentType)
+          : "",
+    };
+  } catch (error) {
+    if (error instanceof FetchError) return { ok: false, error: error.message };
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === "ENOTFOUND" || code === "EAI_AGAIN")
+      return { ok: false, error: "not found (DNS)" };
+    if (code === "ECONNREFUSED") return { ok: false, error: "connection refused" };
+    if (code === "ECONNRESET") return { ok: false, error: "connection reset" };
+    return { ok: false, error: "could not be loaded" };
+  }
+}

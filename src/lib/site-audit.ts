@@ -1,0 +1,592 @@
+// Site audit and SEO Audit Action Memo (ForgeXD SEO Audit SOP, Phases 2 to 4).
+// Pure functions: HTML reading for the crawler, robots.txt rules, and the
+// analysis that turns crawled pages into the error log and the memo.
+// Rules: docs/seo-tool-build-guide.md, section 2.12.
+
+export type Severity = "Critical" | "High" | "Medium";
+
+export type IssueType =
+  | "robots_blocked"
+  | "broken_page"
+  | "missing_title"
+  | "redirected_link"
+  | "missing_meta"
+  | "noindex_in_sitemap"
+  | "slow_lcp"
+  | "duplicate_meta"
+  | "duplicate_title"
+  | "title_length"
+  | "meta_length";
+
+export type CrawledPage = {
+  url: string;
+  status: number; // 0 when the request failed
+  error?: string;
+  redirectTo?: string;
+  title?: string;
+  meta?: string;
+  noindex?: boolean;
+  canonical?: string;
+  html?: boolean;
+  depth: number;
+  inSitemap: boolean;
+  /** Pages that link here (capped). */
+  linkedFrom: string[];
+  inlinks: number;
+};
+
+export type SpeedResult = {
+  url: string;
+  source: "field" | "lab";
+  lcp: number | null; // seconds
+  fcp: number | null; // seconds
+  cls: number | null;
+  inp?: number | null; // milliseconds, field only
+};
+
+export type Issue = {
+  type: IssueType;
+  severity: Severity;
+  url: string;
+  detail: string;
+  linkedFrom?: string[];
+};
+
+export type IssueGroup = {
+  type: IssueType;
+  severity: Severity;
+  title: string;
+  impact: string;
+  steps: string[];
+  week: 1 | 2 | 3;
+  issues: Issue[];
+};
+
+export type AuditSummary = {
+  pagesCrawled: number;
+  htmlPages: number;
+  limitReached: boolean;
+  robotsNote: string;
+  sitemapPages: number;
+  counts: Record<Severity, number>;
+};
+
+export type AuditResult = {
+  summary: AuditSummary;
+  groups: IssueGroup[];
+  speed: SpeedResult[];
+  speedCheckedAt: string | null;
+  speedNote: string;
+  cannibalisation: { count: number; checkedAt: string } | null;
+};
+
+// ---------- HTML reading (server side, no DOM) ----------
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function attr(tag: string, name: string): string | null {
+  const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "") : null;
+}
+
+export type ParsedPage = {
+  title: string;
+  meta: string;
+  noindex: boolean;
+  canonical: string | null;
+  links: string[];
+};
+
+const SKIP_FILES =
+  /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|mp4|mov|webm|mp3|wav|zip|rar|gz|docx?|xlsx?|pptx?|csv|txt|xml|json|js|css|woff2?|ttf|eot)$/i;
+
+/** Reads the parts of a page the audit needs. Links come back absolute, without #. */
+export function parsePage(html: string, pageUrl: string): ParsedPage {
+  const head = html.slice(0, 300_000);
+  const title = decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? "");
+  let meta = "";
+  let noindex = false;
+  let canonical: string | null = null;
+  for (const tag of head.match(/<meta\b[^>]*>/gi) ?? []) {
+    const name = (attr(tag, "name") ?? "").toLowerCase();
+    if (name === "description" && !meta) meta = decodeEntities(attr(tag, "content") ?? "");
+    if ((name === "robots" || name === "googlebot") && /noindex/i.test(attr(tag, "content") ?? ""))
+      noindex = true;
+  }
+  for (const tag of head.match(/<link\b[^>]*>/gi) ?? []) {
+    if (/^canonical$/i.test(attr(tag, "rel") ?? "")) {
+      const href = attr(tag, "href");
+      if (href) {
+        try {
+          canonical = new URL(decodeEntities(href), pageUrl).href;
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }
+  const body = html.replace(/<(script|style|noscript|template)[\s\S]*?<\/\1>/gi, " ");
+  const links = new Set<string>();
+  for (const tag of body.match(/<a\b[^>]*>/gi) ?? []) {
+    const href = attr(tag, "href");
+    if (!href || /^(#|mailto:|tel:|javascript:|data:)/i.test(href.trim())) continue;
+    try {
+      const u = new URL(decodeEntities(href), pageUrl);
+      if (u.protocol !== "http:" && u.protocol !== "https:") continue;
+      u.hash = "";
+      links.add(u.href);
+    } catch {
+      /* ignore */
+    }
+  }
+  return { title, meta, noindex, canonical, links: [...links] };
+}
+
+/** The same site: one host, with or without www. */
+export function sameSite(url: string, host: string): boolean {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "") === host;
+  } catch {
+    return false;
+  }
+}
+
+export function crawlable(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return !SKIP_FILES.test(u.pathname) && !/\/(wp-admin|wp-json|feed)(\/|$)/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+// ---------- robots.txt ----------
+
+export type RobotsRules = { allow: string[]; disallow: string[] };
+
+/** Rules for all crawlers (User-agent: *). */
+export function parseRobots(text: string): RobotsRules {
+  const rules: RobotsRules = { allow: [], disallow: [] };
+  let applies = false;
+  let lastWasAgent = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, "").trim();
+    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
+    if (!m) continue;
+    const key = m[1]!.toLowerCase();
+    const value = m[2]!.trim();
+    if (key === "user-agent") {
+      if (!lastWasAgent) applies = false;
+      if (value === "*") applies = true;
+      lastWasAgent = true;
+      continue;
+    }
+    lastWasAgent = false;
+    if (!applies) continue;
+    if (key === "disallow" && value) rules.disallow.push(value);
+    if (key === "allow" && value) rules.allow.push(value);
+  }
+  return rules;
+}
+
+function matches(rule: string, path: string): boolean {
+  const anchored = rule.endsWith("$");
+  const body = (anchored ? rule.slice(0, -1) : rule)
+    .split("*")
+    .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${body}${anchored ? "$" : ""}`).test(path);
+}
+
+/** Longest matching rule wins; Allow wins a tie. */
+export function robotsAllows(rules: RobotsRules, url: string): boolean {
+  let path: string;
+  try {
+    const u = new URL(url);
+    path = u.pathname + u.search;
+  } catch {
+    return false;
+  }
+  let best = -1;
+  let allowed = true;
+  for (const r of rules.disallow)
+    if (matches(r, path) && r.length > best) {
+      best = r.length;
+      allowed = false;
+    }
+  for (const r of rules.allow)
+    if (matches(r, path) && r.length >= best) {
+      best = r.length;
+      allowed = true;
+    }
+  return allowed;
+}
+
+// ---------- analysis (SOP Phase 2 and 3) ----------
+
+export const LCP_LIMIT = 2.5;
+
+const GROUPS: Record<
+  IssueType,
+  { severity: Severity; title: string; impact: string; steps: string[]; week: 1 | 2 | 3 }
+> = {
+  robots_blocked: {
+    severity: "Critical",
+    title: "robots.txt blocks the homepage",
+    week: 1,
+    impact:
+      "Search engines are told not to crawl the site, so pages drop out of results and new pages are never found.",
+    steps: [
+      "Open robots.txt and remove the Disallow rule that covers the homepage (often Disallow: /).",
+      "Keep blocks only for areas that should stay private, such as admin pages.",
+      "Test the homepage in the URL Inspection tool in Search Console and request indexing.",
+    ],
+  },
+  broken_page: {
+    severity: "Critical",
+    title: "Broken pages (404 and server errors)",
+    week: 1,
+    impact:
+      "Visitors land on an error, the link equity pointing at these addresses is wasted, and crawl budget goes on dead ends.",
+    steps: [
+      "Set up a 301 redirect from each broken address to the most relevant live page.",
+      "Do not remove any page without first redirecting it.",
+      'Update every internal link listed under "Linked from" to point straight at the live page, with descriptive anchor text.',
+      "Check the Pages report in Search Console for any other not found addresses.",
+    ],
+  },
+  missing_title: {
+    severity: "High",
+    title: "Missing or empty title tags",
+    week: 1,
+    impact:
+      "Without a title Google writes its own, usually a weak one, and the page loses its strongest ranking and click signal.",
+    steps: [
+      "Write an SEO title that starts with or near the focus keyphrase.",
+      "Keep it under 60 characters so it is not cut off in results.",
+      "Make each title unique to its page.",
+    ],
+  },
+  redirected_link: {
+    severity: "High",
+    title: "Internal links pointing at redirects",
+    week: 2,
+    impact:
+      "Every redirect adds a hop that slows crawling and leaks a little link equity on the way to the page you want to rank.",
+    steps: [
+      'Update each internal link listed under "Linked from" to point at the final address shown.',
+      "Use descriptive anchor text when you edit the link.",
+      "Keep the redirect itself in place for visitors and outside links.",
+    ],
+  },
+  missing_meta: {
+    severity: "High",
+    title: "Missing meta descriptions",
+    week: 2,
+    impact:
+      "Google picks a random sentence from the page instead, which usually earns fewer clicks than a written description.",
+    steps: [
+      "Write a 120 to 156 character description for each page.",
+      "Use the focus keyphrase once, state the value of the page, and close with a call to action matched to its search intent.",
+      "Make every description unique.",
+    ],
+  },
+  noindex_in_sitemap: {
+    severity: "High",
+    title: "Noindex pages listed in the sitemap",
+    week: 2,
+    impact:
+      "The sitemap asks Google to index pages that also tell it not to. Either the page is wrongly hidden, or the sitemap is sending mixed signals.",
+    steps: [
+      "Decide for each page whether it should be in search results.",
+      "If yes, remove the noindex setting. If no, remove it from the sitemap.",
+      "Resubmit the sitemap in Search Console.",
+    ],
+  },
+  slow_lcp: {
+    severity: "High",
+    title: "Largest Contentful Paint above 2.5 seconds",
+    week: 3,
+    impact:
+      "LCP above 2.5 seconds is a confirmed ranking factor. Slow pages lose positions even when the content is strong, and more visitors leave before the page loads.",
+    steps: [
+      "Compress and optimise images, using WebP and the right size for each slot.",
+      "Enable browser caching and serve the site through a cache or CDN.",
+      "Reduce render blocking resources: defer scripts and inline only the critical CSS.",
+      "Lazy load images below the fold, but never the main image at the top.",
+    ],
+  },
+  duplicate_meta: {
+    severity: "Medium",
+    title: "Duplicate meta descriptions",
+    week: 2,
+    impact:
+      "The same description on several pages lowers click through rate and signals low content quality.",
+    steps: [
+      "Rewrite each description so it matches that page's own search intent.",
+      "Keep 120 to 156 characters, with the keyphrase used once.",
+    ],
+  },
+  duplicate_title: {
+    severity: "Medium",
+    title: "Duplicate title tags",
+    week: 2,
+    impact:
+      "Pages with the same title look like the same page to Google and can compete for the same keyphrase (cannibalisation).",
+    steps: [
+      "Give each page a unique title built around its own focus keyphrase.",
+      "If two pages really cover the same topic, merge them and 301 redirect the weaker one.",
+    ],
+  },
+  title_length: {
+    severity: "Medium",
+    title: "Titles longer than 60 characters",
+    week: 2,
+    impact: "Long titles are cut off in results, which can hide the reason to click.",
+    steps: ["Shorten each title to under 60 characters, keeping the keyphrase near the start."],
+  },
+  meta_length: {
+    severity: "Medium",
+    title: "Meta descriptions outside 120 to 156 characters",
+    week: 2,
+    impact:
+      "Short descriptions waste space in results; long ones are cut off before the call to action.",
+    steps: ["Rewrite each description to 120 to 156 characters, ending with a call to action."],
+  },
+};
+
+export const ISSUE_ORDER: IssueType[] = [
+  "robots_blocked",
+  "broken_page",
+  "missing_title",
+  "redirected_link",
+  "missing_meta",
+  "noindex_in_sitemap",
+  "slow_lcp",
+  "duplicate_meta",
+  "duplicate_title",
+  "title_length",
+  "meta_length",
+];
+
+const SEVERITY_RANK: Record<Severity, number> = { Critical: 0, High: 1, Medium: 2 };
+
+function statusText(p: CrawledPage): string {
+  if (!p.status) return `Could not be loaded (${p.error ?? "no response"})`;
+  if (p.status === 404) return "404 Not Found";
+  if (p.status === 410) return "410 Gone";
+  return `HTTP ${p.status}`;
+}
+
+export function analyseCrawl(input: {
+  pages: CrawledPage[];
+  homeUrl: string;
+  homeBlocked: boolean;
+  limitReached: boolean;
+  robotsNote: string;
+  sitemapPages: number;
+  speed: SpeedResult[];
+  speedCheckedAt: string | null;
+  speedNote: string;
+  cannibalisation: AuditResult["cannibalisation"];
+}): AuditResult {
+  const issues: Issue[] = [];
+  const byUrl = new Map(input.pages.map((p) => [p.url, p]));
+  const live = input.pages.filter((p) => p.status >= 200 && p.status < 300 && p.html && !p.noindex);
+  const add = (type: IssueType, url: string, detail: string, linkedFrom?: string[]) => {
+    const severity =
+      type === "missing_title" && url === input.homeUrl ? "Critical" : GROUPS[type].severity;
+    issues.push({ type, severity, url, detail, ...(linkedFrom?.length ? { linkedFrom } : {}) });
+  };
+
+  if (input.homeBlocked)
+    add("robots_blocked", input.homeUrl, "Disallowed for all crawlers in robots.txt.");
+
+  for (const p of input.pages) {
+    const broken = p.status === 0 || p.status >= 400;
+    if (broken && (p.inlinks > 0 || p.inSitemap)) {
+      const where = [
+        p.inSitemap ? "Listed in the sitemap." : "",
+        p.inlinks ? `${p.inlinks} internal link${p.inlinks === 1 ? "" : "s"} point here.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      add("broken_page", p.url, `${statusText(p)}. ${where}`, p.linkedFrom);
+    }
+    if (p.status >= 300 && p.status < 400 && p.inlinks > 0) {
+      let final = p.redirectTo ?? "";
+      // Follow the chain through pages we crawled.
+      for (let hops = 0; hops < 5; hops++) {
+        const next = byUrl.get(final);
+        if (!next?.redirectTo) break;
+        final = next.redirectTo;
+      }
+      add("redirected_link", p.url, `Redirects (${p.status}) to ${final}`, p.linkedFrom);
+    }
+    if (p.noindex && p.inSitemap && p.status >= 200 && p.status < 300)
+      add("noindex_in_sitemap", p.url, "Has a noindex setting but is listed in the sitemap.");
+  }
+
+  const titles = new Map<string, string[]>();
+  const metas = new Map<string, string[]>();
+  for (const p of live) {
+    // A page whose canonical points elsewhere is a copy; the original is checked instead.
+    if (p.canonical && p.canonical !== p.url && byUrl.has(p.canonical)) continue;
+    const title = p.title ?? "";
+    const meta = p.meta ?? "";
+    if (!title) add("missing_title", p.url, "No title tag, or it is empty.");
+    else {
+      if (title.length > 60) add("title_length", p.url, `${title.length} characters: "${title}"`);
+      titles.set(title.toLowerCase(), [...(titles.get(title.toLowerCase()) ?? []), p.url]);
+    }
+    if (!meta) add("missing_meta", p.url, "No meta description, or it is empty.");
+    else {
+      if (meta.length < 120 || meta.length > 156)
+        add("meta_length", p.url, `${meta.length} characters.`);
+      metas.set(meta.toLowerCase(), [...(metas.get(meta.toLowerCase()) ?? []), p.url]);
+    }
+  }
+  for (const [title, urls] of titles)
+    if (urls.length > 1)
+      for (const u of urls)
+        add(
+          "duplicate_title",
+          u,
+          `Same title on ${urls.length} pages: "${byUrl.get(u)?.title ?? title}"`,
+          urls.filter((x) => x !== u),
+        );
+  for (const [, urls] of metas)
+    if (urls.length > 1)
+      for (const u of urls)
+        add(
+          "duplicate_meta",
+          u,
+          `Same description on ${urls.length} pages.`,
+          urls.filter((x) => x !== u),
+        );
+
+  for (const s of input.speed)
+    if (s.lcp !== null && s.lcp > LCP_LIMIT)
+      add(
+        "slow_lcp",
+        s.url,
+        `LCP ${s.lcp.toFixed(1)} s (${s.source === "field" ? "real visitors, last 28 days" : "lab test"}).`,
+      );
+
+  const groups: IssueGroup[] = ISSUE_ORDER.map((type) => {
+    const list = issues.filter((i) => i.type === type);
+    const g = GROUPS[type];
+    const severity = list.some((i) => i.severity === "Critical") ? "Critical" : g.severity;
+    return {
+      type,
+      severity,
+      title: g.title,
+      impact: g.impact,
+      steps: g.steps,
+      week: severity === "Critical" ? 1 : g.week,
+      issues: list,
+    };
+  })
+    .filter((g) => g.issues.length > 0)
+    .sort(
+      (a, b) =>
+        SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+        ISSUE_ORDER.indexOf(a.type) - ISSUE_ORDER.indexOf(b.type),
+    );
+
+  const counts: Record<Severity, number> = { Critical: 0, High: 0, Medium: 0 };
+  for (const i of issues) counts[i.severity] += 1;
+
+  return {
+    summary: {
+      pagesCrawled: input.pages.length,
+      htmlPages: input.pages.filter((p) => p.html).length,
+      limitReached: input.limitReached,
+      robotsNote: input.robotsNote,
+      sitemapPages: input.sitemapPages,
+      counts,
+    },
+    groups,
+    speed: input.speed,
+    speedCheckedAt: input.speedCheckedAt,
+    speedNote: input.speedNote,
+    cannibalisation: input.cannibalisation,
+  };
+}
+
+/** SOP Phase 4: the weekly fix schedule. */
+export function actionPlan(
+  result: AuditResult,
+): Array<{ week: string; action: string; addresses: string }> {
+  const label = (g: IssueGroup) => `${g.title} (${g.issues.length})`;
+  const w1 = result.groups.filter((g) => g.week === 1);
+  const w2 = result.groups.filter((g) => g.week === 2);
+  const w3 = result.groups.filter((g) => g.week === 3);
+  return [
+    {
+      week: "Week 1",
+      action: w1.length ? "Resolve all Critical errors first." : "No Critical errors found.",
+      addresses: w1.map(label).join(", "),
+    },
+    {
+      week: "Week 2",
+      action: w2.length
+        ? "Resolve the High priority errors, then the Medium ones."
+        : "No High or Medium errors to fix.",
+      addresses: [
+        ...w2.map(label),
+        ...(result.cannibalisation?.count
+          ? [
+              `Keyphrase cannibalisation (${result.cannibalisation.count}), see the Cannibalisation tab`,
+            ]
+          : []),
+      ].join(", "),
+    },
+    {
+      week: "Week 3",
+      action: w3.length
+        ? "Address Core Web Vitals and page speed."
+        : "Page speed is within the limits on the pages checked.",
+      addresses: w3.map(label).join(", "),
+    },
+    {
+      week: "Week 4",
+      action:
+        "Run a new crawl to confirm every error is fixed, then resubmit the sitemap in Search Console.",
+      addresses: "All",
+    },
+  ];
+}
+
+export const ERROR_LOG_COLUMNS = [
+  "Error type",
+  "URL",
+  "Severity",
+  "Finding",
+  "Linked from",
+  "Recommended fix",
+];
+
+export function errorLogRows(result: AuditResult): string[][] {
+  return result.groups.flatMap((g) =>
+    g.issues.map((i) => [
+      g.title,
+      i.url,
+      i.severity,
+      i.detail,
+      (i.linkedFrom ?? []).join(" "),
+      g.steps[0] ?? "",
+    ]),
+  );
+}

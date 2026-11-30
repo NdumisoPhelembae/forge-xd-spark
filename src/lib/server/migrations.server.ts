@@ -253,6 +253,35 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "011_site_audit",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS site_crawls (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'queued',
+        pages_done INT UNSIGNED NOT NULL DEFAULT 0,
+        page_limit INT UNSIGNED NOT NULL,
+        error VARCHAR(500) NULL,
+        result MEDIUMTEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        started_at DATETIME NULL,
+        finished_at DATETIME NULL,
+        KEY site_crawls_site (site_id, created_at),
+        KEY site_crawls_status (status),
+        CONSTRAINT site_crawls_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT site_crawls_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      `CREATE TABLE IF NOT EXISTS site_speed (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        data MEDIUMTEXT NOT NULL,
+        note VARCHAR(300) NOT NULL DEFAULT '',
+        checked_at DATETIME NOT NULL,
+        CONSTRAINT site_speed_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

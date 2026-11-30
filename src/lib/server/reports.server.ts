@@ -90,6 +90,8 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
         "calendar_items",
         "listening_log",
         "site_inventory",
+        "site_crawls",
+        "site_speed",
       ]) {
         await exec(`DELETE FROM ${table} WHERE site_id = ?`, [site.id]);
       }

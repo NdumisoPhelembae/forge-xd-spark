@@ -21,6 +21,9 @@ import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
 import { getCitationState, type CitationState } from "../lib/citation-api";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
+import { getAuditState } from "../lib/site-audit-api";
+import type { AuditState } from "../lib/server/site-audit.server";
+import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
 import { CitationPanel } from "../components/seo-intelligence/CitationPanel";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
@@ -58,20 +61,23 @@ export const Route = createFileRoute("/app")({
         sites: null as SitesState | null,
         citation: null as CitationState | null,
         gaps: null as GapsState | null,
+        audit: null as AuditState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps] = await Promise.all([
-      getGapReport(),
-      getGeoState(),
-      getBillingState(),
-      getGscState(),
-      getCtrState(),
-      getCannibalState(),
-      getSitesState(),
-      getCitationState(),
-      getGapsState(),
-    ]);
-    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps };
+    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit] =
+      await Promise.all([
+        getGapReport(),
+        getGeoState(),
+        getBillingState(),
+        getGscState(),
+        getCtrState(),
+        getCannibalState(),
+        getSitesState(),
+        getCitationState(),
+        getGapsState(),
+        getAuditState(),
+      ]);
+    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit };
   },
   component: AppPage,
 });
@@ -87,7 +93,7 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps } =
+  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit } =
     Route.useLoaderData() as {
       session: AppSession;
       report: StoredGapReport | null;
@@ -99,6 +105,7 @@ function AppPage() {
       sites: SitesState | null;
       citation: CitationState | null;
       gaps: GapsState | null;
+      audit: AuditState | null;
     };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -115,6 +122,7 @@ function AppPage() {
         sites={sites}
         citation={citation}
         gaps={gaps}
+        audit={audit}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -254,7 +262,7 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "citation" | "gaps" | "ctr" | "cannibal" | "billing";
+type Tab = "gap" | "geo" | "citation" | "gaps" | "audit" | "ctr" | "cannibal" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -264,6 +272,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "geo", label: "GEO page check" },
   { id: "citation", label: "Citation Readiness" },
   { id: "gaps", label: "Gaps and calendar" },
+  { id: "audit", label: "Site audit" },
 ];
 
 function Dashboard({
@@ -278,6 +287,7 @@ function Dashboard({
   sites,
   citation,
   gaps,
+  audit,
   appError,
   connectedNotice,
 }: {
@@ -292,6 +302,7 @@ function Dashboard({
   sites: SitesState | null;
   citation: CitationState | null;
   gaps: GapsState | null;
+  audit: AuditState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -385,6 +396,13 @@ function Dashboard({
             </button>
           ))}
         </div>
+        {tab === "audit" && audit && (
+          <SiteAuditPanel
+            key={audit.siteUrl ?? "none"}
+            state={audit}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
         {tab === "gaps" && gaps && (
           <GapsPanel
             key={gaps.siteUrl ?? "none"}

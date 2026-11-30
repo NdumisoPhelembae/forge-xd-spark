@@ -331,4 +331,9 @@ export async function pruneHistory(): Promise<void> {
          OR (u.plan IN ('free', 'starter', 'pro') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 12 MONTH)
          OR (u.plan IN ('agency', 'enterprise') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH)`,
   );
+  await exec(
+    `DELETE c FROM site_crawls c JOIN users u ON u.id = c.user_id
+      WHERE (u.plan IN ('free', 'starter', 'pro') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 12 MONTH)
+         OR (u.plan IN ('agency', 'enterprise') AND c.created_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH)`,
+  );
 }

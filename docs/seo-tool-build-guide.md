@@ -255,6 +255,27 @@ Priority:
   the sitemap.
 - Never recommend removing a page without a 301 redirect.
 - Output: the SEO Audit Action Memo.
+- How the tool applies this (built in Phase 5, Site audit tab, Pro and above, per site):
+  a background crawl inside the app process (2 at a time, 4 requests at once, 150 ms apart,
+  12 minute budget; a crawl cut off by a restart is requeued after 15 minutes). It starts at
+  the address the homepage settles on and the sitemap's pages, follows internal links on the
+  same host (with or without www), obeys robots.txt rules for all crawlers, and skips files,
+  /wp-admin, feeds and query string links the sitemap does not list. Every request is a single
+  hop so each 301 and 404 is seen. Checks and severities: robots.txt blocking the homepage
+  (Critical), broken pages that are linked or in the sitemap, with up to 10 linking pages
+  (Critical), missing titles (High, Critical on the homepage), internal links to redirects with
+  the final address (High), missing meta descriptions (High, as Phase 4 schedules them in Week 2),
+  noindex pages in the sitemap (High), LCP above 2.5 s (High, Week 3), duplicate descriptions
+  and titles, titles over 60 characters and descriptions outside 120 to 156 (Medium). Pages
+  whose canonical points to another crawled page are skipped for title and description checks.
+  Page speed: homepage plus the top pages by clicks (or by internal links), 10 pages, mobile,
+  Chrome UX Report field data first and PageSpeed Insights lab data when a page has none, cached
+  28 days per site. The memo shows the headline counts, the four week Priority Action Plan, each
+  error group with its impact, fix steps and affected addresses, the Core Web Vitals table and the
+  latest cannibalisation count; exports the Error Log as CSV and prints to PDF. Crawls that fail
+  do not count towards the 4 a month. Phase 1 (keyword research) stays with the Competitor Keyword
+  Matrix. Not built yet: manual lab rechecks and the 20,000 a day PageSpeed alert. Code:
+  `src/lib/site-audit.ts`, `src/lib/server/site-audit.server.ts`.
 
 ### 2.13 Dashboards
 
@@ -414,7 +435,7 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 5 order (multi site support, Citation Readiness and the gap tracker done): multi site support, full Citation Readiness with the Level 3
+Phase 5 order (multi site support, Citation Readiness, the gap tracker and the site audit done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.
 
