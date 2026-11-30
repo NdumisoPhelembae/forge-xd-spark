@@ -236,7 +236,11 @@ Priority:
   when the article already links to it, up to 12 per cluster. Each suggestion shows post
   types, which posts already link to the destination, posts already in another cluster, and
   missing types; the user unticks posts, fixes types, renames, then creates it. Also listed:
-  offer pages with no articles, and topics with 3 or more articles but no offer page. AI
+  offer pages with no articles, and topics with 3 or more articles but no offer page. Posts that are not one of the six decision types
+  (guides, explainers, news) are typed "Other article": they can sit in a cluster and link
+  into it, but do not count towards the six. A question post must be a real question (starts
+  with a question word or ends with a question mark). Pages with no title are named from
+  their address. AI
   grouping by meaning can be added on top later. Code: `src/lib/cluster-suggest.ts`.
 
 ### 2.11 GEO (GEO Framework and GEO Playbook)

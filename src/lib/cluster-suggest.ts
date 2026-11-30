@@ -71,6 +71,12 @@ export function cleanTitle(title: string): string {
   return (parts[0] ?? title).trim() || title.trim();
 }
 
+/** A readable name from the address, for pages with no title. */
+function fromAddress(url: string): string {
+  const words = slugText(url).trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : url;
+}
+
 function isHome(url: string): boolean {
   try {
     return new URL(url).pathname.replace(/\/+$/, "") === "";
@@ -87,7 +93,7 @@ export function isDestination(p: InventoryPage): boolean {
   if (!COMMERCIAL_TITLE.test(title)) return false;
   // A title like "How much does it cost to hire..." is a cost post, not an offer.
   const t = guessType(title);
-  return t === "Question" && !/^(how|what|why|when|which|should|is|are|can|do|does)\b/i.test(title);
+  return t === "Other article";
 }
 
 export function suggestClusters(
@@ -174,12 +180,12 @@ export function suggestClusters(
     const list = (assigned.get(d) ?? []).sort((x, y) => y.score - x.score).slice(0, 12);
     const dest = pages[d]!;
     if (!list.length) {
-      offersWithoutPosts.push({ url: dest.u, title: cleanTitle(dest.t) || dest.u });
+      offersWithoutPosts.push({ url: dest.u, title: cleanTitle(dest.t) || fromAddress(dest.u) });
       continue;
     }
     const posts = list.map((x) => {
       const p = pages[x.i]!;
-      const title = cleanTitle(p.t) || p.t;
+      const title = cleanTitle(p.t) || fromAddress(p.u);
       return {
         url: p.u,
         title,
@@ -191,7 +197,7 @@ export function suggestClusters(
     });
     const have = new Set(posts.map((p) => p.type));
     clusters.push({
-      name: cleanTitle(dest.t) || dest.u,
+      name: cleanTitle(dest.t) || fromAddress(dest.u),
       destination: dest.u,
       destinationTitle: dest.t,
       posts,
@@ -220,9 +226,10 @@ export function suggestClusters(
     .slice(0, 8)
     .map(([topic, list]) => ({
       topic,
-      posts: list
-        .slice(0, 12)
-        .map((i) => ({ url: pages[i]!.u, title: cleanTitle(pages[i]!.t) || pages[i]!.u })),
+      posts: list.slice(0, 12).map((i) => ({
+        url: pages[i]!.u,
+        title: cleanTitle(pages[i]!.t) || fromAddress(pages[i]!.u),
+      })),
     }));
 
   return {

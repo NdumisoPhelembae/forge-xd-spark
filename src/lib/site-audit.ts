@@ -116,7 +116,12 @@ export function parsePage(html: string, pageUrl: string): ParsedPage {
   // Read the whole head, however long: some themes put large inline styles first.
   const headEnd = html.search(/<\/head\s*>|<body[\s>]/i);
   const head = headEnd > 0 ? html.slice(0, headEnd) : html.slice(0, 500_000);
-  const title = decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? "");
+  // The head is cut at </head> or <body; a script mentioning "<body" can cut it short,
+  // so look in the whole page (outside SVG icons) when the head has no title.
+  const titleIn = (text: string) => /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text)?.[1];
+  const title = decodeEntities(
+    titleIn(head) ?? titleIn(html.replace(/<svg[\s\S]*?<\/svg>/gi, " ")) ?? "",
+  );
   let meta = "";
   let noindex = false;
   let canonical: string | null = null;

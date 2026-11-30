@@ -12,6 +12,7 @@ export const POST_TYPES = [
   "Template",
   "Listicle",
   "Brandjacking",
+  "Other article",
 ] as const;
 export type PostType = (typeof POST_TYPES)[number];
 
@@ -50,6 +51,11 @@ export const TYPE_HELP: Record<PostType, { question: string; formula: string }> 
     question: "Who or what are the best options available?",
     formula: "Best [specific options] for [specific audience] in [year]",
   },
+  "Other article": {
+    question: "Supports the topic but is not one of the six decision posts.",
+    formula:
+      "Guides, explainers and news. They can link into the cluster but do not count towards the six.",
+  },
   Brandjacking: {
     question: "What does a well known book, framework or figure get right or wrong?",
     formula: "Your critique or application of [book, framework or name]",
@@ -73,6 +79,12 @@ export function guessType(title: string): PostType {
     return "Template";
   if (/\bexamples?\b|\bsamples?\b|\bcase stud(y|ies)\b/.test(t)) return "Examples";
   if (/^\s*\d+\s|\bbest\b|\btop \d+\b/.test(t)) return "Listicle";
+  // Only a real question is a question post; guides and explainers are not one of the six.
+  if (
+    !t.trim().endsWith("?") &&
+    !/^\s*(should|is|are|can|do|does|did|will|would|which|what|why|how|when|where|who)\b/.test(t)
+  )
+    return "Other article";
   return "Question";
 }
 
@@ -193,7 +205,7 @@ export function analyseCluster(input: {
       items: broken.map((m) => m.url),
     });
 
-  const core = posts.filter((p) => p.type !== "Brandjacking");
+  const core = posts.filter((p) => p.type !== "Brandjacking" && p.type !== "Other article");
   const have = new Set(core.map((p) => p.type));
   const missing = CORE_TYPES.filter((t) => !have.has(t));
   const doubled = CORE_TYPES.filter((t) => core.filter((p) => p.type === t).length > 1);
