@@ -113,7 +113,9 @@ const SKIP_FILES =
 
 /** Reads the parts of a page the audit needs. Links come back absolute, without #. */
 export function parsePage(html: string, pageUrl: string): ParsedPage {
-  const head = html.slice(0, 300_000);
+  // Read the whole head, however long: some themes put large inline styles first.
+  const headEnd = html.search(/<\/head\s*>|<body[\s>]/i);
+  const head = headEnd > 0 ? html.slice(0, headEnd) : html.slice(0, 500_000);
   const title = decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? "");
   let meta = "";
   let noindex = false;

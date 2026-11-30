@@ -344,7 +344,7 @@ async function fieldData(url: string, key: string, f: typeof fetch): Promise<Spe
 async function labData(url: string, key: string, f: typeof fetch): Promise<SpeedResult | null> {
   const params = new URLSearchParams({ url, strategy: "mobile", category: "performance", key });
   const res = await f(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(150_000),
   });
   if (!res.ok) return null;
   const data = (await res.json()) as {
@@ -427,7 +427,11 @@ async function speedFor(
   const results: SpeedResult[] = [];
   for (const url of sample) {
     try {
-      const r = (await fieldData(url, key, deps.fetch)) ?? (await labData(url, key, deps.fetch));
+      // Lab tests can take two minutes and sometimes fail once, so they get a second try.
+      const r =
+        (await fieldData(url, key, deps.fetch).catch(() => null)) ??
+        (await labData(url, key, deps.fetch).catch(() => null)) ??
+        (await labData(url, key, deps.fetch));
       if (r) results.push(r);
     } catch (error) {
       console.error(`Page speed check failed for ${url}:`, error);

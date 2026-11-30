@@ -114,3 +114,10 @@ describe("site audit", () => {
     assert.equal(errorLogRows(result).length, 10);
   });
 });
+
+describe("site audit head reading", () => {
+  it("finds the title after a very long inline style block", () => {
+    const html = `<html><head><style>${"a{}".repeat(150_000)}</style><title>Late title</title></head><body><svg><title>Icon</title></svg></body></html>`;
+    assert.equal(parsePage(html, "https://a.com/").title, "Late title");
+  });
+});
