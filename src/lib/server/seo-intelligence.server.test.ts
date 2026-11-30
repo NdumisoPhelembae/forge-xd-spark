@@ -1152,3 +1152,90 @@ describe("site audit", { skip: !hasDb }, () => {
     await assert.rejects(audit.startCrawl(pro, deps), /all 4 crawls/);
   });
 });
+
+describe("cluster architecture audit", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("adds posts with guessed types, checks links and stays on the site", async () => {
+    const clusters = await import("./clusters.server");
+    const sites = await import("./sites.server");
+    const page = (title: string, links: string[]) =>
+      `<html><head><title>${title}</title></head><body>${links.map((l) => `<a href="${l}">x</a>`).join("")}</body></html>`;
+    const served: Record<string, string> = {
+      "https://c.test/services/": page("Main offer", ["/contact/"]),
+      "https://c.test/cost/": page("How much does it cost to hire a plumber?", [
+        "/services/",
+        "/vs/",
+        "/should/",
+      ]),
+      "https://c.test/vs/": page("Copper vs plastic pipes: the actual difference", ["/cost/"]),
+      "https://c.test/should/": page("Should I fix a leak myself?", [
+        "/services/",
+        "/cost/",
+        "/vs/",
+      ]),
+    };
+    const fake = (async (url: string) =>
+      served[url]
+        ? { ok: true, html: served[url], url, redirects: [] }
+        : {
+            ok: false,
+            error: "404",
+          }) as unknown as typeof import("../page-fetch.server").fetchPublicPage;
+
+    const userId = await accounts.upsertGoogleUser({
+      sub: unique(),
+      email: `k${unique()}@example.com`,
+      name: "K",
+    });
+    const pro = { id: userId, plan: "pro" as const };
+    await assert.rejects(clusters.listClusters({ id: userId, plan: "starter" }), /Pro and above/);
+    await sites.addSite(userId, "pro", "c.test");
+    await assert.rejects(
+      clusters.createCluster(pro, { name: "Plumbing", destination: "https://other.test/x" }),
+      /not part of c\.test/,
+    );
+    const id = await clusters.createCluster(pro, {
+      name: "Plumbing",
+      destination: "c.test/services/",
+    });
+    const added = await clusters.addPosts(
+      pro,
+      id,
+      ["https://c.test/cost/", "c.test/vs/", "https://c.test/should/", "https://c.test/cost"],
+      fake,
+    );
+    assert.equal(added.added, 3, "the same page is not added twice");
+    let [view] = await clusters.listClusters(pro);
+    assert.deepEqual(
+      view!.posts.map((p) => p.type),
+      ["Cost", "Comparison", "Question"],
+    );
+
+    const result = await clusters.checkCluster(pro, id, fake);
+    const by = Object.fromEntries(result.checks.map((c) => [c.id, c]));
+    assert.equal(by["destination"]?.status, "pass");
+    assert.deepEqual(by["to-destination"]?.items, [
+      "Copper vs plastic pipes: the actual difference",
+    ]);
+    assert.deepEqual(result.nextToPublish, ["Examples", "Template", "Listicle"]);
+    await assert.rejects(clusters.checkCluster(pro, id, fake), /a moment ago/);
+    [view] = await clusters.listClusters(pro);
+    assert.equal(view!.result?.passed, result.passed);
+
+    const otherId = await accounts.upsertGoogleUser({
+      sub: unique(),
+      email: `o${unique()}@example.com`,
+      name: "O",
+    });
+    const other = { id: otherId, plan: "pro" as const };
+    await sites.addSite(other.id, "pro", "z.test");
+    await assert.rejects(clusters.deleteCluster(other, id), /not found/);
+    await clusters.setPostType(pro, id, view!.posts[2]!.id, "Brandjacking");
+    [view] = await clusters.listClusters(pro);
+    assert.equal(view!.posts[2]!.type, "Brandjacking");
+    assert.equal(view!.result, null, "a change clears the old result");
+  });
+});

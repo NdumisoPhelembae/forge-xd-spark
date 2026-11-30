@@ -210,6 +210,22 @@ Priority:
 - The destination page converts. It does not link back into the cluster.
 - Publishing order: cost and comparison first, then question, then examples and templates.
 - Brandjacking: 10% to 20% of output at most, one per cluster at most.
+- How the tool applies this (built in Phase 5, Clusters tab, Pro and above, per site): the user
+  names each cluster after its offer, gives its destination page and adds posts by address
+  (pages on the site only, up to 12 per cluster, 20 clusters per site). Each post's type is
+  guessed from its title using the playbook's title formulas (cost, comparison, template,
+  examples, listicle, otherwise question) and can be changed; brandjacking is set by hand.
+  "Check this cluster" reads the destination and every post (at most once every 2 minutes)
+  and checks: destination page live (fix first, Execution step 2), every post live, all six
+  types covered, cost and comparison in place before later stage posts, every post links to
+  the destination, every post links to at least 2 other cluster posts, posts no other cluster
+  post links to, the destination not linking back into the cluster, at most one brandjacking
+  post, cost titles using "hire" (for services), question titles ending in a question mark,
+  and templates with an email form (may be gated). A link map shows each post's links, and
+  "Write next" lists the missing types in publishing order with their title formulas. The
+  brandjacking share across all clusters is flagged above 20%. Links match with or without
+  www, a trailing slash, query or #. Code: `src/lib/clusters.ts`,
+  `src/lib/server/clusters.server.ts`.
 
 ### 2.11 GEO (GEO Framework and GEO Playbook)
 
@@ -435,7 +451,7 @@ from Stripe. Card updates and cancelling stay in the Stripe customer portal, so 
 details never touch our server. Google app verification and live Stripe keys are done.
 PayPal is queued for later, through Stripe's own PayPal option.
 
-Phase 5 order (multi site support, Citation Readiness, the gap tracker and the site audit done): multi site support, full Citation Readiness with the Level 3
+Phase 5 order (multi site support, Citation Readiness, the gap tracker, the site audit and the cluster audit done): multi site support, full Citation Readiness with the Level 3
 questionnaire, gap tracker and content calendar (SOP-002), site audit, cluster audit,
 Competitor Keyword Matrix.
 

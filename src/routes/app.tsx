@@ -22,6 +22,8 @@ import { getSitesState, type SitesState } from "../lib/sites";
 import { getCitationState, type CitationState } from "../lib/citation-api";
 import { getGapsState, type GapsState } from "../lib/gaps-api";
 import { getAuditState } from "../lib/site-audit-api";
+import { getClustersState, type ClustersState } from "../lib/clusters-api";
+import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
 import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
@@ -62,9 +64,10 @@ export const Route = createFileRoute("/app")({
         citation: null as CitationState | null,
         gaps: null as GapsState | null,
         audit: null as AuditState | null,
+        clusters: null as ClustersState | null,
       };
     }
-    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit] =
+    const [report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit, clusters] =
       await Promise.all([
         getGapReport(),
         getGeoState(),
@@ -76,8 +79,22 @@ export const Route = createFileRoute("/app")({
         getCitationState(),
         getGapsState(),
         getAuditState(),
+        getClustersState(),
       ]);
-    return { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit };
+    return {
+      session,
+      report,
+      geo,
+      billing,
+      gsc,
+      ctr,
+      cannibal,
+      sites,
+      citation,
+      gaps,
+      audit,
+      clusters,
+    };
   },
   component: AppPage,
 });
@@ -93,20 +110,33 @@ const ERRORS: Record<string, string> = {
 };
 
 function AppPage() {
-  const { session, report, geo, billing, gsc, ctr, cannibal, sites, citation, gaps, audit } =
-    Route.useLoaderData() as {
-      session: AppSession;
-      report: StoredGapReport | null;
-      geo: GeoState | null;
-      billing: BillingState | null;
-      gsc: GscState | null;
-      ctr: CtrState | null;
-      cannibal: CannibalState | null;
-      sites: SitesState | null;
-      citation: CitationState | null;
-      gaps: GapsState | null;
-      audit: AuditState | null;
-    };
+  const {
+    session,
+    report,
+    geo,
+    billing,
+    gsc,
+    ctr,
+    cannibal,
+    sites,
+    citation,
+    gaps,
+    audit,
+    clusters,
+  } = Route.useLoaderData() as {
+    session: AppSession;
+    report: StoredGapReport | null;
+    geo: GeoState | null;
+    billing: BillingState | null;
+    gsc: GscState | null;
+    ctr: CtrState | null;
+    cannibal: CannibalState | null;
+    sites: SitesState | null;
+    citation: CitationState | null;
+    gaps: GapsState | null;
+    audit: AuditState | null;
+    clusters: ClustersState | null;
+  };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
     return (
@@ -123,6 +153,7 @@ function AppPage() {
         citation={citation}
         gaps={gaps}
         audit={audit}
+        clusters={clusters}
         appError={error && ERRORS[error] ? ERRORS[error] : null}
         connectedNotice={
           connected === "search-console"
@@ -262,7 +293,8 @@ const KPIS = [
 ];
 
 type GeoState = { latest: StoredGeoCheck | null; usage: GeoUsage };
-type Tab = "gap" | "geo" | "citation" | "gaps" | "audit" | "ctr" | "cannibal" | "billing";
+type Tab =
+  "gap" | "geo" | "citation" | "gaps" | "audit" | "clusters" | "ctr" | "cannibal" | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -273,6 +305,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "citation", label: "Citation Readiness" },
   { id: "gaps", label: "Gaps and calendar" },
   { id: "audit", label: "Site audit" },
+  { id: "clusters", label: "Clusters" },
 ];
 
 function Dashboard({
@@ -288,6 +321,7 @@ function Dashboard({
   citation,
   gaps,
   audit,
+  clusters,
   appError,
   connectedNotice,
 }: {
@@ -303,6 +337,7 @@ function Dashboard({
   citation: CitationState | null;
   gaps: GapsState | null;
   audit: AuditState | null;
+  clusters: ClustersState | null;
   appError: string | null;
   connectedNotice: string | null;
 }) {
@@ -396,6 +431,13 @@ function Dashboard({
             </button>
           ))}
         </div>
+        {tab === "clusters" && clusters && (
+          <ClustersPanel
+            key={clusters.siteUrl ?? "none"}
+            state={clusters}
+            onUpgrade={() => openTab("billing")}
+          />
+        )}
         {tab === "audit" && audit && (
           <SiteAuditPanel
             key={audit.siteUrl ?? "none"}
