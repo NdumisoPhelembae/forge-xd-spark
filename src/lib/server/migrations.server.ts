@@ -760,6 +760,27 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "035_serp_features",
     statements: ["ALTER TABLE dfs_serp ADD COLUMN features TEXT NULL"],
   },
+  {
+    id: "036_content_briefs",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS content_briefs (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        keyword VARCHAR(200) NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        device VARCHAR(10) NOT NULL,
+        status VARCHAR(10) NOT NULL,
+        data MEDIUMTEXT NULL,
+        error VARCHAR(300) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY content_briefs_keyword (site_id, keyword),
+        KEY content_briefs_status (status),
+        CONSTRAINT content_briefs_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

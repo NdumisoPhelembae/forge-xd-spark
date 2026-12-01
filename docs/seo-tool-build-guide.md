@@ -601,6 +601,19 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   cite you, or someone else's snippet, explains a low CTR that no title rewrite fixes. The
   connector's visibility_gap tool returns `searchFeatures` per keyword.
 
+- Content briefs (1 December 2026): a Brief button on each quick win and rising search. The brief
+  reads the top 5 ranking pages (from a search check within 14 days, otherwise one is queued on the
+  standard queue, never live; the brief builds when it arrives, on the next read or the hourly job,
+  and gives up after a day) and gives: intent, market, your page that already ranks (update it, one
+  keyphrase per page), length (median of the ranking pages, at least 800 words), topics at least
+  half the pages cover, People also ask questions no ranking heading answers, angles only one page
+  covers, the AI Overview and who it cites, internal links from the quick win, the Content
+  Production rules, and the pages read. Copy as Markdown, or ask Claude through the ForgeXD MCP
+  Connector (`content_brief` tool, read only; briefs are created in the app). Allowance a month:
+  Starter 10, Pro 30, Agency and Enterprise 100 (usage `brief`). Search features now keep the People
+  also ask questions. Code: `src/lib/content-brief.ts`, `src/lib/server/brief.server.ts`, migration
+  036.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.

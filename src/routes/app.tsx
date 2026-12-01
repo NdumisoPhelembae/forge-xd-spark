@@ -50,6 +50,7 @@ import { SiteSummaryRow } from "../components/seo-intelligence/SiteSummaryRow";
 import { FirstSteps } from "../components/seo-intelligence/FirstSteps";
 import { getOpportunities, getSiteSummary, type OpportunitiesState } from "../lib/insights-api";
 import type { SiteSummary } from "../lib/server/site-summary.server";
+import { getBriefs, type BriefsState } from "../lib/brief-api";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -95,6 +96,7 @@ export const Route = createFileRoute("/app")({
         connector: null as ConnectorState | null,
         summary: null as SiteSummary | null,
         opps: null as OpportunitiesState | null,
+        briefs: null as BriefsState | null,
       };
     }
     const [
@@ -117,6 +119,7 @@ export const Route = createFileRoute("/app")({
       connector,
       summary,
       opps,
+      briefs,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -137,6 +140,7 @@ export const Route = createFileRoute("/app")({
       getConnectorState(),
       getSiteSummary(),
       getOpportunities(),
+      getBriefs(),
     ]);
     return {
       session,
@@ -159,6 +163,7 @@ export const Route = createFileRoute("/app")({
       connector,
       summary,
       opps,
+      briefs,
     };
   },
   component: AppPage,
@@ -200,6 +205,7 @@ function AppPage() {
     connector,
     summary,
     opps,
+    briefs,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -221,6 +227,7 @@ function AppPage() {
     connector: ConnectorState | null;
     summary: SiteSummary | null;
     opps: OpportunitiesState | null;
+    briefs: BriefsState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -247,6 +254,7 @@ function AppPage() {
         connector={connector}
         summary={summary}
         opps={opps}
+        briefs={briefs}
         analyticsNotice={
           connected === "analytics"
             ? "Google Analytics is connected. Choose the property for this site."
@@ -437,6 +445,7 @@ function Dashboard({
   connector,
   summary,
   opps,
+  briefs,
   analyticsNotice,
   appError,
   connectedNotice,
@@ -462,6 +471,7 @@ function Dashboard({
   connector: ConnectorState | null;
   summary: SiteSummary | null;
   opps: OpportunitiesState | null;
+  briefs: BriefsState | null;
   analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
@@ -601,6 +611,7 @@ function Dashboard({
           {tab === "opportunities" && opps && (
             <OpportunitiesPanel
               state={opps}
+              briefs={briefs}
               onUpgrade={() => openTab("billing")}
               onConnect={() => openTab("gap")}
               onAssistants={connector ? () => openTab("assistants") : null}

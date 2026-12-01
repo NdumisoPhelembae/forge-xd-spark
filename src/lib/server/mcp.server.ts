@@ -250,6 +250,32 @@ async function siteAudit(user: AppUser, args: Json) {
   };
 }
 
+async function contentBrief(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const keyword = String(args["keyword"] ?? "")
+    .trim()
+    .toLowerCase();
+  const { briefsFor } = await import("./brief.server");
+  const list = await briefsFor(site.id);
+  const ready = list.filter((b) => b.status === "ready" && b.brief);
+  const hit = keyword ? ready.find((b) => b.keyword === keyword) : ready[0];
+  if (!hit)
+    return {
+      site: site.url,
+      brief: null,
+      available: ready.map((b) => b.keyword),
+      note: keyword
+        ? `No brief for "${keyword}" yet. Click Brief next to it on the Opportunities tab in the app; it is ready in a few minutes.`
+        : "No briefs yet. Click Brief on a quick win or rising search on the Opportunities tab.",
+    };
+  return {
+    site: site.url,
+    brief: hit.brief,
+    instructions:
+      "Write to the brief: cover the mustCover topics, answer the unanswered questions, aim for the word target, follow every rule in rules, and add the internal links listed. If yourPage is set, rewrite that page rather than creating a new one. Write without hyphens or em dashes.",
+  };
+}
+
 async function indexing(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const { indexingFor } = await import("./url-inspection.server");
@@ -753,6 +779,21 @@ const TOOLS: Tool[] = [
       "The latest crawl's problems by severity, with the fix steps, example addresses and Core Web Vitals, per the SEO Audit SOP.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: siteAudit,
+  },
+  {
+    name: "content_brief",
+    title: "Content brief",
+    description:
+      "A content brief for a search, built from the pages ranking now: search intent, length to aim for, topics the ranking pages all cover, People also ask questions they leave out, angles few cover, the AI Overview and who it cites, internal links to add, the ForgeXD writing rules, and the page of yours that already ranks (update it rather than writing a new one). Briefs are created in the app; with no keyword, returns the latest.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        keyword: { type: "string", description: "The search the brief is for." },
+      },
+      additionalProperties: false,
+    },
+    run: contentBrief,
   },
   {
     name: "indexing",

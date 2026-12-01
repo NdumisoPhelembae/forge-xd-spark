@@ -87,6 +87,8 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("gsc_trends", "Search Console trends failed", error),
       );
+    // Content briefs whose search check has arrived.
+    await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.
     await (
       await import("./url-inspection.server")

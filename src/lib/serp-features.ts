@@ -14,11 +14,14 @@ export type SerpFeatures = {
   ads: boolean;
   video: boolean;
   localPack: boolean;
+  /** The People also ask questions, for content briefs (results from 1 December 2026). */
+  questions?: string[];
 };
 
 type Item = {
   type?: string;
   domain?: string;
+  title?: string;
   references?: Array<{ domain?: string }> | null;
   items?: Array<{ references?: Array<{ domain?: string }> | null }> | null;
 };
@@ -40,6 +43,11 @@ export function parseFeatures(result: unknown): SerpFeatures {
     for (const el of ai.items ?? []) add(el?.references);
   }
   const snippet = items.find((i) => i?.type === "featured_snippet");
+  const paa = items.find((i) => i?.type === "people_also_ask");
+  const questions = ((paa?.items ?? []) as Array<{ title?: string }>)
+    .map((q) => String(q?.title ?? "").trim())
+    .filter(Boolean)
+    .slice(0, 8);
   const has = (t: string) => items.some((i) => i?.type === t);
   return {
     aiOverview: Boolean(ai),
@@ -49,6 +57,7 @@ export function parseFeatures(result: unknown): SerpFeatures {
     ads: has("paid"),
     video: has("video"),
     localPack: has("local_pack") || has("map"),
+    questions,
   };
 }
 

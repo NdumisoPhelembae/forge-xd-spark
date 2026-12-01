@@ -8,6 +8,8 @@ import { Fragment, useState, type ReactNode } from "react";
 import { refreshOpportunities, type OpportunitiesState } from "../../lib/insights-api";
 import { QUICK_WIN_MIN_IMPRESSIONS } from "../../lib/seo-insights";
 import { AskAssistant } from "./AskAssistant";
+import { BriefButton, BriefsSection } from "./BriefsSection";
+import type { BriefsState } from "../../lib/brief-api";
 
 const num = (n: number) => n.toLocaleString("en-GB");
 const shortDate = (iso: string) =>
@@ -54,11 +56,13 @@ function Empty({ children }: { children: ReactNode }) {
 
 export function OpportunitiesPanel({
   state,
+  briefs,
   onUpgrade,
   onConnect,
   onAssistants,
 }: {
   state: OpportunitiesState;
+  briefs: BriefsState | null;
   onUpgrade: () => void;
   onConnect: () => void;
   onAssistants: (() => void) | null;
@@ -135,6 +139,8 @@ export function OpportunitiesPanel({
             )}
           </div>
 
+          <BriefsSection state={briefs} site={site} />
+
           <Section
             eyebrow="Quick ranking wins"
             title="Searches just below the top three"
@@ -153,6 +159,7 @@ export function OpportunitiesPanel({
                       <th className={`${TH} text-right`}>Clicks</th>
                       <th className={`${TH} text-right`}>Extra clicks at 3</th>
                       <th className={TH}>Internal links</th>
+                      <th className={TH}>Brief</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
@@ -194,10 +201,13 @@ export function OpportunitiesPanel({
                               </button>
                             )}
                           </td>
+                          <td className="px-4 py-3">
+                            <BriefButton keyword={q.query} state={briefs} onError={setError} />
+                          </td>
                         </tr>
                         {open === q.query && q.links && q.links.length > 0 && (
                           <tr>
-                            <td colSpan={6} className="bg-card px-4 py-4">
+                            <td colSpan={7} className="bg-card px-4 py-4">
                               <p className="text-sm">
                                 Add a link to{" "}
                                 <strong>{q.page ? pathOf(q.page) : "this page"}</strong> with the
@@ -314,6 +324,7 @@ export function OpportunitiesPanel({
                       <th className={`${TH} text-right`}>Impressions</th>
                       <th className={`${TH} text-right`}>Before</th>
                       <th className={`${TH} text-right`}>Position</th>
+                      <th className={TH}>Brief</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
@@ -332,6 +343,9 @@ export function OpportunitiesPanel({
                         </td>
                         <td className={`${TD} text-right`}>{num(r.impressionsBefore)}</td>
                         <td className={`${TD} text-right`}>{r.position}</td>
+                        <td className="px-4 py-3">
+                          <BriefButton keyword={r.query} state={briefs} onError={setError} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
