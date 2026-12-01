@@ -7,7 +7,6 @@ import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import {
   addLinkSuggestions,
-  buildKeywordMap,
   computeTrends,
   pagesToInspect,
   type GscRow,
@@ -148,7 +147,6 @@ export async function refreshTrends(
     ...base,
     quickWins,
     inspect: pagesToInspect(inventory, pagesNow, quickWins),
-    keywordMap: buildKeywordMap(queryPages, inventory, brandTerms),
   };
   await exec(
     `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())

@@ -564,7 +564,6 @@ function Dashboard({
             <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
               Welcome, {firstName}
             </h1>
-            <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
           </div>
           {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
           {summary && <FirstSteps steps={summary.checklist} onOpen={(t) => openTab(t)} />}

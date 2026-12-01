@@ -323,20 +323,6 @@ async function opportunities(user: AppUser, args: Json) {
     quickWins: t.quickWins.slice(0, 25),
     pagesLosingClicks: t.losingPages.slice(0, 25),
     risingSearches: t.rising.slice(0, 25),
-    keywordMap: t.keywordMap
-      ? {
-          pagesSharingAMainKeyword: t.keywordMap.rows
-            .filter((r) => r.flag === "split")
-            .slice(0, 25)
-            .map((r) => ({ page: r.page, keyword: r.keyword, sharedWith: r.sharedWith })),
-          pagesWithNoClearKeyword: t.keywordMap.rows
-            .filter((r) => r.flag === "scattered")
-            .slice(0, 25)
-            .map((r) => r.page),
-          pagesRankingForNothing: t.keywordMap.rows.filter((r) => r.flag === "none").length,
-          searchesWithNoPageInTop20: t.keywordMap.unserved.slice(0, 20),
-        }
-      : null,
     note: "Quick wins are positions 4 to 20 (a ranking job, not a title rewrite); extra clicks are at position 3. Pages losing clicks lost 10 or more clicks and a fifth or more against the previous 28 days.",
   };
 }

@@ -614,15 +614,12 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   also ask questions. Code: `src/lib/content-brief.ts`, `src/lib/server/brief.server.ts`, migration
   036.
 
-- Keyword map (1 December 2026, Keyword Research and Mapping Playbook made automatic): from the
-  trends pull's query and page pairs (28 days), each page's main keyword is the non brand search it
-  wins most clicks for (then impressions). Flags: shared keyword (a page whose main keyword is
-  another page's with more clicks: one keyphrase per page), no clear keyword (5+ searches and the
-  main one under 10% of the page's impressions), ranks for nothing (crawled pages with no
-  impressions). Also searches with 50+ impressions where no page reaches the top 20. On the
-  Opportunities tab with filters and a CSV (Page, Main keyword, Intent, Position, Clicks,
-  Impressions, Focus, Other keywords, Note, Shared with); the connector's opportunities tool
-  includes it. Pulls without the map may update again the same day.
+- Keyword map: built and removed the same day (Ndumiso, 1 December 2026: "i really dont see the
+  value"). It repeated the Cannibalisation tab (shared main keyword), the Indexing check (pages
+  ranking for nothing) and the quick wins and rising searches (searches with no page in the top
+  20), so it added length without new decisions. Do not bring it back in that form.
+- The dashboard no longer shows the signed in email under the welcome line, so screens can be
+  recorded or shared (Ndumiso, 1 December 2026). It stays in the account menu.
 
 ### 2.13 Dashboards
 

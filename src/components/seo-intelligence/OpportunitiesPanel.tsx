@@ -9,7 +9,6 @@ import { refreshOpportunities, type OpportunitiesState } from "../../lib/insight
 import { QUICK_WIN_MIN_IMPRESSIONS } from "../../lib/seo-insights";
 import { AskAssistant } from "./AskAssistant";
 import { BriefButton, BriefsSection } from "./BriefsSection";
-import { KeywordMapSection } from "./KeywordMapSection";
 import type { BriefsState } from "../../lib/brief-api";
 
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -354,8 +353,6 @@ export function OpportunitiesPanel({
               </div>
             )}
           </Section>
-
-          {t.keywordMap && <KeywordMapSection map={t.keywordMap} site={site} />}
 
           <section className="mt-10">
             <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>

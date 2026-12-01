@@ -219,9 +219,8 @@ export async function opportunitiesFor(user: {
     stored,
     canRefresh:
       !stored ||
-      // Pulls from before 1 December 2026 lack ranking pages, link ideas, the indexing list
-      // and the keyword map.
-      !stored.trends.keywordMap ||
+      // Pulls from before 1 December 2026 lack ranking pages, link ideas and the indexing list.
+      !stored.trends.inspect ||
       Date.now() - new Date(stored.fetchedAt).getTime() >= 24 * 3_600_000,
   };
 }
