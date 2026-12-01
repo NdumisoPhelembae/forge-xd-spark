@@ -145,5 +145,28 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     assert.equal(s.visibility, null);
     assert.equal(s.available.trends, true);
     assert.equal(s.available.matrix, false);
+    // First steps: site, Search Console and audit done; the CTR test not yet; no competitor
+    // step on Starter; the connector step when the person is known.
+    assert.deepEqual(
+      s.checklist.map((c) => [c.id, c.done]),
+      [
+        ["site", true],
+        ["gsc", true],
+        ["audit", true],
+        ["ctr", false],
+      ],
+    );
+    const withPerson = await summary.siteSummary({
+      id: userId,
+      email,
+      plan: "starter",
+      role: "owner",
+      personId: userId,
+    });
+    assert.deepEqual(withPerson.checklist.at(-1), {
+      ...withPerson.checklist.at(-1)!,
+      id: "connector",
+      done: false,
+    });
   });
 });

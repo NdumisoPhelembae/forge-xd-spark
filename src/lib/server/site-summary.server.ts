@@ -9,7 +9,7 @@ import { matrixVisibility, siteHealth, visibilityPct, type Trends } from "../seo
 import type { AuditResult } from "../site-audit";
 import type { OpportunitiesState } from "../insights-api";
 
-type User = { id: number; email: string; plan: PlanId; role: string };
+type User = { id: number; email: string; plan: PlanId; role: string; personId?: number };
 
 export type Metric = { value: number; before: number | null; unit: "%" | "" } | null;
 
@@ -24,7 +24,97 @@ export type SiteSummary = {
   aiVisits: Metric;
   /** Which tab each card opens. */
   available: { audit: boolean; matrix: boolean; trends: boolean; analytics: boolean };
+  /** First steps for a new account, in order; empty when there is no site. */
+  checklist: ChecklistStep[];
 };
+
+export type ChecklistStep = {
+  id: "site" | "gsc" | "audit" | "ctr" | "competitors" | "analytics" | "connector";
+  label: string;
+  why: string;
+  done: boolean;
+  /** Where the step is done: a tab of the app, or a link. */
+  tab: "gap" | "audit" | "ctr" | "matrix" | "analytics" | "assistants" | null;
+};
+
+/** The steps that get a new account to its first useful numbers. Only steps the plan includes. */
+async function checklistFor(user: User, siteId: number | null): Promise<ChecklistStep[]> {
+  const limits = planFor(user.plan).limits;
+  const site = siteId
+    ? await first<{ gsc_property: string | null }>("SELECT gsc_property FROM sites WHERE id = ?", [
+        siteId,
+      ])
+    : null;
+  const has = async (sql: string, params: unknown[]) => Boolean(await first(sql, params));
+  const steps: ChecklistStep[] = [
+    {
+      id: "site",
+      label: "Add your site",
+      why: "Everything in the tool works on one site at a time.",
+      done: Boolean(siteId),
+      tab: null,
+    },
+    {
+      id: "gsc",
+      label: "Connect Search Console",
+      why: "Your real clicks, positions and missed clicks, updated every week.",
+      done: Boolean(site?.gsc_property),
+      tab: "gap",
+    },
+    {
+      id: "audit",
+      label: "Run your first site audit",
+      why: "Finds broken pages and missing titles, and gives you a Site Health score.",
+      done: siteId
+        ? await has("SELECT 1 AS ok FROM site_crawls WHERE site_id = ? AND status = 'done'", [
+            siteId,
+          ])
+        : false,
+      tab: "audit",
+    },
+    {
+      id: "ctr",
+      label: "Rewrite your first title",
+      why: "Fix the keyword missing the most clicks and measure the result after 28 days.",
+      done: siteId ? await has("SELECT 1 AS ok FROM ctr_tests WHERE site_id = ?", [siteId]) : false,
+      tab: "ctr",
+    },
+  ];
+  if (limits.competitorKeywords > 0)
+    steps.push({
+      id: "competitors",
+      label: "Add your competitors",
+      why: "See who holds the searches you want, and your visibility against theirs.",
+      done: siteId
+        ? await has(
+            "SELECT 1 AS ok FROM matrix_settings WHERE site_id = ? AND competitors <> '[]' AND competitors <> ''",
+            [siteId],
+          )
+        : false,
+      tab: "matrix",
+    });
+  const ga4 = await import("./analytics.server");
+  if (ga4.analyticsOpen(user.email, user.plan))
+    steps.push({
+      id: "analytics",
+      label: "Connect Google Analytics",
+      why: "Visits from AI assistants, and which landing pages bring leads.",
+      done: siteId
+        ? await has("SELECT 1 AS ok FROM sites WHERE id = ? AND ga4_property IS NOT NULL", [siteId])
+        : false,
+      tab: "analytics",
+    });
+  // Same rule as connectorAllowed in mcp-auth.server.ts.
+  if (user.plan !== "free" && user.role !== "client" && user.personId)
+    steps.push({
+      id: "connector",
+      label: "Add the ForgeXD MCP Connector",
+      why: "Ask Claude about your SEO in plain words and get answers from your own data.",
+      done: await has("SELECT 1 AS ok FROM mcp_tokens WHERE person_id = ?", [user.personId]),
+      tab: "assistants",
+    });
+  return steps;
+}
 
 async function healthFor(siteId: number): Promise<SiteSummary["health"]> {
   const list = await first<{
@@ -80,6 +170,7 @@ export async function siteSummary(user: User): Promise<SiteSummary> {
     keywords: null,
     aiVisits: null,
     available,
+    checklist: await checklistFor(user, siteId).catch(() => []),
   };
   if (!siteId) return out;
   if (available.audit || limits.crawlsPerMonth > 0) out.health = await healthFor(siteId);

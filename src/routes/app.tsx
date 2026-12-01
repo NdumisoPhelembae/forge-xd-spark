@@ -47,6 +47,7 @@ import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
 import { AiVisitsPanel } from "../components/seo-intelligence/AiVisitsPanel";
 import { OpportunitiesPanel } from "../components/seo-intelligence/OpportunitiesPanel";
 import { SiteSummaryRow } from "../components/seo-intelligence/SiteSummaryRow";
+import { FirstSteps } from "../components/seo-intelligence/FirstSteps";
 import { getOpportunities, getSiteSummary, type OpportunitiesState } from "../lib/insights-api";
 import type { SiteSummary } from "../lib/server/site-summary.server";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
@@ -556,6 +557,7 @@ function Dashboard({
             <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
           </div>
           {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
+          {summary && <FirstSteps steps={summary.checklist} onOpen={(t) => openTab(t)} />}
           {summary && <SiteSummaryRow summary={summary} onOpen={(t) => openTab(t)} />}
           <div
             role="tablist"

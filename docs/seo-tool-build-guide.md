@@ -579,6 +579,16 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   with extra clicks, pages losing clicks with the biggest loss, and pages not indexed with last
   week's count (when checked that week).
 
+- First steps checklist (1 December 2026): above the summary row, the steps that get a new account
+  to useful numbers, each ticked off from real data and linking to its tab: add your site, connect
+  Search Console (property chosen), run your first site audit (a finished crawl), rewrite your first
+  title (a CTR test), add competitors (Pro and above: competitors saved), connect Google Analytics
+  (when Analytics is open to the account: property chosen), add the ForgeXD MCP Connector (paid
+  plans, not clients: any token for the person). Hidden when every step is done or closed (closing
+  is remembered in that browser). Code: `checklistFor` in `site-summary.server.ts`, `FirstSteps.tsx`.
+- Client report for Agency stays paused (see the client view notes below) until Ndumiso settles the
+  four open questions.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.
