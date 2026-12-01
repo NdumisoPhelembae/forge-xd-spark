@@ -621,6 +621,13 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
 - The dashboard no longer shows the signed in email under the welcome line, so screens can be
   recorded or shared (Ndumiso, 1 December 2026). It stays in the account menu.
 
+- Social channels in Google Search (checked 1 December 2026): Search Console's platform properties
+  (Instagram, TikTok, X, YouTube; globally available since 29 July 2026) show clicks, impressions
+  and searches for social accounts. Ndumiso added his Instagram, YouTube and TikTok, but the
+  Search Console API's site list returned only his websites, so the data is not reachable by the
+  API yet. Recheck when Google says platform properties work with the API (property list in
+  `listProperties`); then build a "Social in Google Search" section per channel.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.
