@@ -699,11 +699,58 @@ function GapReportBody({
               className={`shrink-0 transition-transform ${brandedOpen ? "rotate-180" : ""}`}
             />
           </button>
-          {brandedOpen && branded.length > 0 && <GapTable rows={branded} months={months} />}
+          {brandedOpen && <BrandTable rows={analysis.branded.scored} months={months} />}
         </div>
       )}
       <PrintFooter />
     </section>
+  );
+}
+
+/** Every brand keyword in positions 1 to 5, with its status, most impressions first. */
+function BrandTable({ rows, months }: { rows: ScoredRow[]; months: number }) {
+  const sorted = [...rows].sort((a, b) => b.impressions - a.impressions);
+  if (!sorted.length) return null;
+  return (
+    <div className="mt-5 overflow-x-auto border border-foreground/15 bg-background">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+          <tr>
+            <th className="px-4 py-3 font-semibold">Keyword</th>
+            <th className="px-4 py-3 text-right font-semibold">Position</th>
+            <th className="px-4 py-3 text-right font-semibold">Impressions</th>
+            <th className="px-4 py-3 text-right font-semibold">Clicks</th>
+            <th className="px-4 py-3 text-right font-semibold">CTR</th>
+            <th className="px-4 py-3 text-right font-semibold">Expected</th>
+            <th className="px-4 py-3 font-semibold">Status</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-foreground/10">
+          {sorted.map((r) => (
+            <tr key={r.query}>
+              <td className="px-4 py-3 font-medium">{r.query}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{r.position.toFixed(1)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">
+                {r.impressions.toLocaleString()}
+              </td>
+              <td className="px-4 py-3 text-right tabular-nums">{r.clicks.toLocaleString()}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{pct(r.ctr)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{pct(r.expectedCtr)}</td>
+              <td className="px-4 py-3">
+                {r.status === "on-track" ? (
+                  <span className="text-brand-olive">On track</span>
+                ) : (
+                  <span className="text-brand-orange">
+                    Below benchmark, {Math.round(r.missedClicks / Math.max(1, months))} missed
+                    clicks a month
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
