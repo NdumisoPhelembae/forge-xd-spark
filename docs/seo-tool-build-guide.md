@@ -446,6 +446,14 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   - Connector: citation_readiness is replaced by ai_visibility (seen, mentioned, visited, scan,
     joined pages). Code: `src/lib/server/geo-overview.server.ts`, `src/lib/geo-overview-api.ts`,
     `src/components/seo-intelligence/AiVisibilityPanel.tsx`. Migration 031.
+- Cut back the same night (Ndumiso, 1 December 2026: "JUST LEAVE THIS \"GEO page check\" AND THIS
+  \"Visited / Visits from AI assistants\" THAN REMOVE THE REST"). The GEO tab now shows only the AI
+  assistant visits card (`AiVisitsPanel.tsx`, from Google Analytics) and the GEO page check. Seen
+  (Search Console export upload), Mentioned, the site scan, the page table, the Off your site guide
+  and the Level 3 note under the page check are gone from the app; the connector's ai_visibility
+  tool is removed (the analytics tool already returns AI visits) and the monthly mention refresh no
+  longer runs. Plan text no longer lists site scans. The server code and tables from migration 031
+  stay in the repo unused, so the parts can come back without a migration.
 - How the Citation Readiness Assessment applies this (built in Phase 5, Citation Readiness
   tab, Pro and above, per site): step 1 reads the homepage and 1 to 5 articles from the same
   site (10 runs per site a day); step 2 asks seven questions. Questionnaire options use the

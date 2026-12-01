@@ -79,14 +79,6 @@ export async function runJobs(): Promise<void> {
           error,
         ),
       );
-    // Monthly AI mention checks for sites that have checked before.
-    await (
-      await import("./ai-mentions.server")
-    )
-      .refreshDue()
-      .catch(async (error) =>
-        (await import("./mail.server")).alert("ai_mentions", "AI mention refresh failed", error),
-      );
     // Weekly digest emails (Monday from 06:00 in South Africa).
     const digest = await import("./digest.server");
     await digest

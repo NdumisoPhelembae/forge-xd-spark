@@ -541,62 +541,6 @@ async function saveCtrDraft(user: AppUser, args: Json) {
   }
 }
 
-async function aiVisibility(user: AppUser, args: Json) {
-  const site = await needSite(user, args);
-  // needSite has set this request's site, so the overview reads it.
-  const { overviewFor } = await import("./geo-overview.server");
-  const o = await overviewFor(user);
-  const imp = o.impressions;
-  const { impressionsTrend } = await import("../ai-visibility");
-  const m = o.mentions.stored?.current ?? null;
-  return {
-    site: site.url,
-    seen: imp
-      ? {
-          source: "Search Console Generative AI report (AI Overviews and AI Mode), uploaded export",
-          uploadedOn: imp.uploadedAt,
-          period: imp.current.start ? `${imp.current.start} to ${imp.current.end}` : null,
-          impressions: impressionsTrend(imp.current),
-        }
-      : `Not uploaded yet. In Search Console open Generative AI under Performance, Export, Download CSV, and upload the zip in the GEO tab at ${BASE_URL}/app#geo.`,
-    mentioned: !o.mentions.available
-      ? "AI mentions are on Pro and above."
-      : m
-        ? {
-            checkedOn: m.checkedOn,
-            country: m.country,
-            googleAiAnswersCitingSite: m.googleSite?.mentions ?? null,
-            chatgptAnswersCitingSiteUS: m.chatgptSite?.mentions ?? null,
-            answersNamingBrand: m.googleBrand
-              ? { brand: m.brand, mentions: m.googleBrand.mentions }
-              : null,
-            sitesCitedWithBrand: m.googleBrand?.sources.slice(0, 10) ?? [],
-          }
-        : `Not checked yet. Click Check mentions in the GEO tab at ${BASE_URL}/app#geo.`,
-    visited:
-      o.visits.status === "ready"
-        ? o.visits
-        : "Google Analytics is not connected for this site yet.",
-    siteScan: o.scan
-      ? {
-          scannedOn: o.scan.createdAt,
-          averageGeoScore: o.scan.scan.score,
-          accessChecks: [o.scan.scan.gates.crawlers, o.scan.scan.gates.javascript]
-            .filter(Boolean)
-            .map((g) => ({ check: g!.label, rating: g!.rating, found: g!.found, fix: g!.fix })),
-          pages: o.scan.scan.pages.map((p) => ({
-            url: p.url,
-            score: p.score,
-            rating: p.rating,
-            weakestChecks: p.weakest,
-          })),
-        }
-      : `Not scanned yet. Click Scan my site in the GEO tab at ${BASE_URL}/app#geo.`,
-    pages: o.pages,
-    note: "Seen is impressions in Google's AI features, mentioned is answers that cite or name the site, visited is clicks from AI assistants. Pages seen but rarely visited, and important pages with low GEO scores, are where to start.",
-  };
-}
-
 async function listSitesTool(user: AppUser) {
   const list = await rows<{
     id: number;
@@ -739,14 +683,6 @@ const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     run: saveCtrDraft,
-  },
-  {
-    name: "ai_visibility",
-    title: "AI visibility (GEO)",
-    description:
-      "How AI search treats the site: impressions in Google's AI Overviews and AI Mode (seen), AI answers that cite or name the site (mentioned), visits from AI assistants (visited), and the latest GEO site scan with AI crawler access, JavaScript readability and each page's GEO score and weakest checks, joined page by page.",
-    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
-    run: aiVisibility,
   },
   {
     name: "page_changes",

@@ -356,8 +356,7 @@ export function AnalyticsPanel({
                     No visits from AI assistants in these 56 days
                   </p>
                   <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
-                    The GEO tab scans your pages and shows what makes them easier for assistants to
-                    cite.
+                    The GEO page check shows what makes a page easier for assistants to cite.
                   </p>
                 </div>
               ) : (

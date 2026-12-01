@@ -104,12 +104,6 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
           </ul>
         </section>
       ))}
-
-      <p className="mt-8 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7">
-        Level 3, Earned Presence, covers what others say about the brand off the site. A page cannot
-        show it, so it is not part of this score. Track it with the Mentioned card above, and see
-        the Off your site guide for what moves it.
-      </p>
     </div>
   );
 }

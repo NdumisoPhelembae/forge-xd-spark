@@ -44,7 +44,7 @@ import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
 import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
-import { AiVisibilityPanel } from "../components/seo-intelligence/AiVisibilityPanel";
+import { AiVisitsPanel } from "../components/seo-intelligence/AiVisitsPanel";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -467,7 +467,6 @@ function Dashboard({
     else if (analyticsNotice) window.history.replaceState(null, "", "/app#analytics");
     else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
   }, [billingNotice, appError, connectedNotice, analyticsNotice]);
-  const [pageToCheck, setPageToCheck] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(
@@ -595,32 +594,13 @@ function Dashboard({
             />
           )}
           {(tab === "geo" || tab === "citation") && citation && (
-            <AiVisibilityPanel
-              key={citation.siteUrl ?? "none"}
-              state={citation}
-              onUpgrade={() => openTab("billing")}
-              onCheckPage={
-                geo
-                  ? (url) => {
-                      setPageToCheck(url);
-                      setTimeout(
-                        () =>
-                          document
-                            .getElementById("geo-page-check")
-                            ?.scrollIntoView({ behavior: "smooth" }),
-                        50,
-                      );
-                    }
-                  : null
-              }
-            />
+            <AiVisitsPanel key={citation.siteUrl ?? "none"} visits={citation.visits} />
           )}
           {(tab === "geo" || tab === "citation") && geo && (
             <GeoCheckPanel
               latest={geo.latest}
               usage={geo.usage}
               onUpgrade={() => openTab("billing")}
-              pageToCheck={pageToCheck}
             />
           )}
           {tab === "ctr" && ctr && (
@@ -793,7 +773,7 @@ function Dashboard({
                       `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
                       "Visibility Gap from CSV uploads, no limit",
                       plan.limits.geoChecksPerMonth === "full"
-                        ? "AI visibility and unlimited GEO site scans"
+                        ? "Unlimited GEO page checks"
                         : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
                       user.searchConsoleConnected
                         ? "Search Console connected"

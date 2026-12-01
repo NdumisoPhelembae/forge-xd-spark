@@ -122,7 +122,7 @@ const STAGES = [
     points: [
       "Site audit and SEO Audit Action Memo",
       "Cannibalisation finder and cluster audit",
-      "AI visibility, GEO site scan and Competitor Keyword Matrix",
+      "GEO page check and Competitor Keyword Matrix",
     ],
   },
   {
@@ -155,8 +155,8 @@ const METHODS = [
     copy: "Checks that each offer has a connected cluster of supporting pages that all point to one page that converts.",
   },
   {
-    name: "GEO AI visibility",
-    copy: "Shows how often AI search shows, names and sends visitors to your site, then scans your top pages for what stops AI tools from citing them.",
+    name: "GEO page check",
+    copy: "Checks whether a page is easy for AI search tools to read and cite, and shows what to fix first.",
   },
   {
     name: "Competitor Keyword Matrix",
