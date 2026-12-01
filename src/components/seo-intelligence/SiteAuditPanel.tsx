@@ -345,6 +345,116 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
   );
 }
 
+/** Google's index status for the site's important pages, from Search Console. */
+function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
+  const [showAll, setShowAll] = useState(false);
+  const groups = new Map<string, { label: string; fix: string; serious: boolean; n: number }>();
+  for (const p of data.problems) {
+    const g = groups.get(p.issue.key) ?? { ...p.issue, n: 0 };
+    g.n += 1;
+    groups.set(p.issue.key, g);
+  }
+  const list = showAll ? data.problems : data.problems.slice(0, 15);
+  const change =
+    data.previousNotIndexed === null ? null : data.notIndexed - data.previousNotIndexed;
+  return (
+    <div className="mt-10 border-t border-foreground/10 pt-8 print:hidden">
+      <p className="text-xs font-bold uppercase text-brand-orange">Indexing</p>
+      <h3 className="mt-2 font-display text-2xl font-medium">Is Google indexing your pages?</h3>
+      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+        Google's own answer from Search Console, checked weekly for your most important pages: pages
+        with no impressions in 28 days first, then your top pages and quick win pages. A page Google
+        has not indexed cannot rank. Checked {longDate(data.checkedOn)}.
+      </p>
+      <div className="mt-5 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
+        <div className="bg-card p-5">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Pages checked</p>
+          <p className="mt-2 font-display text-3xl font-medium">{data.checked}</p>
+        </div>
+        <div className="bg-card p-5">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Indexed</p>
+          <p className="mt-2 font-display text-3xl font-medium text-brand-olive">{data.indexed}</p>
+        </div>
+        <div className="bg-card p-5">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Not indexed</p>
+          <p
+            className={`mt-2 font-display text-3xl font-medium ${data.notIndexed ? "text-brand-orange" : ""}`}
+          >
+            {data.notIndexed}
+          </p>
+          {change !== null && change !== 0 && (
+            <p className={`mt-1 text-sm ${change > 0 ? "text-brand-orange" : "text-brand-olive"}`}>
+              {change > 0 ? "+" : ""}
+              {change} since last week
+            </p>
+          )}
+        </div>
+      </div>
+      {groups.size > 0 && (
+        <ul className="mt-6 space-y-3">
+          {[...groups.values()]
+            .sort((a, b) => Number(b.serious) - Number(a.serious) || b.n - a.n)
+            .map((g) => (
+              <li key={g.label} className="border-l-2 border-brand-orange bg-background px-4 py-3">
+                <p className="font-semibold">
+                  {g.label}: {g.n} page{g.n === 1 ? "" : "s"}
+                </p>
+                <p className="mt-1 text-base leading-7 text-muted-foreground">{g.fix}</p>
+              </li>
+            ))}
+        </ul>
+      )}
+      {data.problems.length > 0 && (
+        <div className="mt-6 overflow-x-auto border border-foreground/15">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">Page</th>
+                <th className="px-4 py-3">Google says</th>
+                <th className="px-4 py-3">Last crawled</th>
+                <th className="px-4 py-3">Google's chosen page</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-foreground/10">
+              {list.map((p) => (
+                <tr key={p.url} className="align-top">
+                  <td className="max-w-[320px] break-all px-4 py-3">
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-brand-orange"
+                    >
+                      {p.url}
+                    </a>
+                  </td>
+                  <td className="px-4 py-3">{p.coverage || p.issue.label}</td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    {p.lastCrawl ? longDate(p.lastCrawl) : "Never"}
+                  </td>
+                  <td className="max-w-[240px] break-all px-4 py-3 text-muted-foreground">
+                    {p.googleCanonical && p.googleCanonical !== p.url ? p.googleCanonical : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data.problems.length > 15 && !showAll && (
+        <button type="button" onClick={() => setShowAll(true)} className="mt-3 text-sm underline">
+          Show all {data.problems.length}
+        </button>
+      )}
+      {data.problems.length === 0 && (
+        <p className="mt-6 border border-foreground/15 bg-background px-4 py-3 text-base">
+          Every page checked is in Google's index.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgrade: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -476,6 +586,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         )}
       </div>
 
+      {state.indexing && <Indexing data={state.indexing} />}
       {state.latest && <Memo audit={state.latest} history={state.history} />}
     </section>
   );

@@ -115,3 +115,78 @@ test("Trends: quick wins, losing pages and rising searches", () => {
   assert.equal(t.before.clicks, 165);
   assert.equal(t.now.keywords, 4);
 });
+
+test("Link suggestions: pages on topic that do not link to the ranking page yet", async () => {
+  const { addLinkSuggestions, pagesToInspect } = await import("./seo-insights");
+  const inventory = [
+    { u: "https://x.co/order-blocks", t: "What are order blocks", l: [] },
+    { u: "https://x.co/breaker-blocks", t: "Breaker block vs mitigation block", l: [] },
+    { u: "https://x.co/smc", t: "Smart money concepts guide", l: [0] },
+    { u: "https://x.co/about", t: "About us", l: [] },
+  ];
+  const wins = [
+    { query: "order block trading", position: 8, impressions: 400, clicks: 2, gain: 42 },
+    { query: "unseen", position: 9, impressions: 100, clicks: 0, gain: 11 },
+  ];
+  const out = addLinkSuggestions(
+    wins,
+    [
+      { query: "order block trading", page: "https://x.co/order-blocks/", impressions: 400 },
+      { query: "breaker block trading", page: "https://x.co/breaker-blocks", impressions: 300 },
+      { query: "order flow", page: "https://x.co/about", impressions: 5 },
+    ],
+    inventory,
+  );
+  assert.equal(out[0]!.page, "https://x.co/order-blocks/");
+  assert.equal(out[0]!.inlinks, 1);
+  // Breaker blocks ranks for related searches; smc already links; about only shares "order".
+  assert.deepEqual(
+    out[0]!.links!.map((l) => l.from),
+    ["https://x.co/breaker-blocks", "https://x.co/about"],
+  );
+  assert.match(out[0]!.links![0]!.reason, /Ranks for related searches/);
+  assert.deepEqual(out[1]!.links, []);
+  // Without a crawl: the ranking page is known, links wait.
+  const noCrawl = addLinkSuggestions(
+    wins,
+    [{ query: "order block trading", page: "https://x.co/a", impressions: 1 }],
+    [],
+  );
+  assert.equal(noCrawl[0]!.links, undefined);
+  assert.equal(noCrawl[0]!.page, "https://x.co/a");
+
+  const pages = pagesToInspect(
+    inventory,
+    [{ key: "https://x.co/smc", clicks: 50, impressions: 900, position: 3 }],
+    out,
+    4,
+  );
+  assert.deepEqual(pages, [
+    "https://x.co/order-blocks",
+    "https://x.co/breaker-blocks",
+    "https://x.co/smc",
+  ]);
+});
+
+test("Indexing reasons map Google's coverage to a fix", async () => {
+  const { indexIssue } = await import("./seo-insights");
+  assert.equal(indexIssue({ verdict: "PASS", coverage: "Submitted and indexed" }), null);
+  assert.equal(
+    indexIssue({ verdict: "NEUTRAL", coverage: "Crawled - currently not indexed" })!.key,
+    "crawled",
+  );
+  assert.equal(
+    indexIssue({ verdict: "NEUTRAL", coverage: "Discovered - currently not indexed" })!.key,
+    "discovered",
+  );
+  assert.equal(indexIssue({ verdict: "FAIL", coverage: "Soft 404" })!.key, "soft404");
+  assert.equal(indexIssue({ verdict: "FAIL", coverage: "Not found (404)" })!.key, "notfound");
+  assert.equal(
+    indexIssue({
+      verdict: "NEUTRAL",
+      coverage: "Duplicate, Google chose different canonical than user",
+    })!.key,
+    "canonical",
+  );
+  assert.equal(indexIssue({ verdict: "NEUTRAL", coverage: "Something new" })!.key, "other");
+});

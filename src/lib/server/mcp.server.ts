@@ -247,6 +247,34 @@ async function siteAudit(user: AppUser, args: Json) {
   };
 }
 
+async function indexing(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { indexingFor } = await import("./url-inspection.server");
+  const data = await indexingFor(site.id);
+  if (!data)
+    return {
+      site: site.url,
+      result: null,
+      note: "Not checked yet. It runs weekly once Search Console is connected and the Opportunities tab has been opened.",
+    };
+  return {
+    site: site.url,
+    checkedOn: data.checkedOn,
+    pagesChecked: data.checked,
+    indexed: data.indexed,
+    notIndexed: data.notIndexed,
+    notIndexedLastWeek: data.previousNotIndexed,
+    problems: data.problems.slice(0, 50).map((p) => ({
+      url: p.url,
+      googleSays: p.coverage,
+      reason: p.issue.label,
+      fix: p.issue.fix,
+      lastCrawled: p.lastCrawl,
+      googleChosePage: p.googleCanonical && p.googleCanonical !== p.url ? p.googleCanonical : null,
+    })),
+  };
+}
+
 async function opportunities(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const { latestTrends } = await import("./gsc-trends.server");
@@ -724,10 +752,18 @@ const TOOLS: Tool[] = [
     run: siteAudit,
   },
   {
+    name: "indexing",
+    title: "Indexing (Google URL Inspection)",
+    description:
+      "Google's own index status for the site's important pages, checked weekly: how many are indexed, and each page that is not, with Google's reason (crawled not indexed, discovered not indexed, noindex, duplicate canonical, blocked, not found), the fix, last crawl date and the page Google chose instead.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: indexing,
+  },
+  {
     name: "opportunities",
     title: "Opportunities (quick wins, pages losing clicks, rising searches)",
     description:
-      "From Search Console, the last 28 days against the 28 before: searches in positions 4 to 20 worth pushing into the top 3, pages that lost the most clicks with their position and impressions before and after, and searches growing fastest, plus site click and keyword totals.",
+      "From Search Console, the last 28 days against the 28 before: searches in positions 4 to 20 worth pushing into the top 3 (with the ranking page, its internal link count and up to five pages that should link to it), pages that lost the most clicks with their position and impressions before and after, and searches growing fastest, plus site click and keyword totals.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: opportunities,
   },

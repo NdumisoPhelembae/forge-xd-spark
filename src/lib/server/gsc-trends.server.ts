@@ -5,7 +5,15 @@
 // hand once a day. Only the latest result per site is kept. Server only.
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
-import { computeTrends, type GscRow, type Trends } from "../seo-insights";
+import {
+  addLinkSuggestions,
+  computeTrends,
+  pagesToInspect,
+  type GscRow,
+  type InventoryPage,
+  type QueryPage,
+  type Trends,
+} from "../seo-insights";
 import { brandFromUrl, parseBrandTerms } from "../visibility-gap";
 import { latestGapReport } from "./reports.server";
 import { day, gsc, GscError, LAG_DAYS, liveSite } from "./search-console.server";
@@ -19,6 +27,40 @@ export function trendsAvailable(plan: PlanId): boolean {
 }
 
 export type StoredTrends = { trends: Trends; fetchedAt: string };
+
+/** Query and page pairs for the current window, to know which page ranks for each search. */
+async function pairs(
+  userId: number,
+  property: string,
+  startDate: string,
+  endDate: string,
+  fetcher: typeof fetch,
+): Promise<QueryPage[]> {
+  const result = await gsc(
+    userId,
+    `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+    { startDate, endDate, type: "web", dimensions: ["query", "page"], rowLimit: ROWS },
+    fetcher,
+  );
+  return ((result["rows"] ?? []) as Array<{ keys?: string[]; impressions?: number }>)
+    .filter((r) => r.keys?.[0] && r.keys[1])
+    .map((r) => ({
+      query: String(r.keys![0]).slice(0, 300),
+      page: String(r.keys![1]).slice(0, 2048),
+      impressions: Math.round(r.impressions ?? 0),
+    }));
+}
+
+async function inventoryFor(siteId: number): Promise<InventoryPage[]> {
+  const row = await first<{ data: string }>("SELECT data FROM site_pages WHERE site_id = ?", [
+    siteId,
+  ]);
+  try {
+    return row ? (JSON.parse(row.data) as InventoryPage[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 async function pull(
   userId: number,
@@ -75,13 +117,14 @@ export async function refreshTrends(
       ? report.settings.brandTerms
       : parseBrandTerms(brandFromUrl(site.url));
   const p = site.gsc_property;
-  const [queriesNow, queriesBefore, pagesNow, pagesBefore] = await Promise.all([
+  const [queriesNow, queriesBefore, pagesNow, pagesBefore, queryPages] = await Promise.all([
     pull(userId, p, "query", window.start, window.end, fetcher),
     pull(userId, p, "query", window.previousStart, window.previousEnd, fetcher),
     pull(userId, p, "page", window.start, window.end, fetcher),
     pull(userId, p, "page", window.previousStart, window.previousEnd, fetcher),
+    pairs(userId, p, window.start, window.end, fetcher),
   ]);
-  const trends = computeTrends({
+  const base = computeTrends({
     window,
     queriesNow,
     queriesBefore,
@@ -89,6 +132,13 @@ export async function refreshTrends(
     pagesBefore,
     brandTerms,
   });
+  const inventory = await inventoryFor(Number(site.id));
+  const quickWins = addLinkSuggestions(base.quickWins, queryPages, inventory);
+  const trends: Trends = {
+    ...base,
+    quickWins,
+    inspect: pagesToInspect(inventory, pagesNow, quickWins),
+  };
   await exec(
     `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())
      ON DUPLICATE KEY UPDATE data = VALUES(data), fetched_at = VALUES(fetched_at)`,

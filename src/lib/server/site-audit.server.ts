@@ -655,6 +655,8 @@ export type AuditState = {
   current: CrawlSummary | null;
   latest: StoredAudit | null;
   history: Array<CrawlSummary & { counts: AuditResult["summary"]["counts"] | null }>;
+  /** Google's own index status for the site's important pages (weekly, with Search Console). */
+  indexing?: import("./url-inspection.server").IndexingState | null;
 };
 
 export async function auditState(user: User): Promise<AuditState> {
@@ -699,9 +701,11 @@ export async function auditState(user: User): Promise<AuditState> {
        FROM site_crawls WHERE site_id = ? AND status = 'done' ORDER BY id DESC LIMIT 12`,
     [site.id],
   );
+  const { indexingFor } = await import("./url-inspection.server");
   return {
     ...base,
     siteUrl: site.url,
+    indexing: await indexingFor(Number(site.id)).catch(() => null),
     used: await crawlsThisMonth(Number(site.id)),
     current: current ? summary(current) : null,
     latest,

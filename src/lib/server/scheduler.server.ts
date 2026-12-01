@@ -87,6 +87,14 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("gsc_trends", "Search Console trends failed", error),
       );
+    // Weekly indexing check (Search Console URL Inspection), a few sites an hour.
+    await (
+      await import("./url-inspection.server")
+    )
+      .inspectDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("url_inspection", "Indexing check failed", error),
+      );
     // Weekly digest emails (Monday from 06:00 in South Africa).
     const digest = await import("./digest.server");
     await digest

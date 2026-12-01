@@ -728,6 +728,34 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "034_url_inspections",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS url_inspections (
+        site_id BIGINT UNSIGNED NOT NULL,
+        url_hash CHAR(64) NOT NULL,
+        url TEXT NOT NULL,
+        verdict VARCHAR(20) NOT NULL,
+        coverage VARCHAR(200) NOT NULL,
+        robots VARCHAR(40) NULL,
+        last_crawl DATETIME NULL,
+        google_canonical TEXT NULL,
+        user_canonical TEXT NULL,
+        checked_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, url_hash),
+        KEY url_inspections_checked (site_id, checked_at),
+        CONSTRAINT url_inspections_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS inspection_runs (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        checked INT UNSIGNED NOT NULL DEFAULT 0,
+        not_indexed INT UNSIGNED NOT NULL DEFAULT 0,
+        previous_not_indexed INT UNSIGNED NULL,
+        finished_at DATETIME NOT NULL,
+        CONSTRAINT inspection_runs_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

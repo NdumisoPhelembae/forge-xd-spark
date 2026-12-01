@@ -558,6 +558,27 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   assistant alone (`AiPage.byAssistant`, stored with reports pulled from 1 December 2026). A report
   pulled before that has no split, so Update now is allowed again for it the same day.
 
+- Internal link suggestions (Ndumiso approved, 1 December 2026): the trends pull adds a fifth
+  Search Console request, query and page pairs for the current window, so each quick win shows the
+  page Google ranks for it. With the latest crawl inventory (`site_pages`) each quick win also gets
+  that page's internal link count and up to five pages that should link to it: pages that rank for
+  searches sharing the quick win's words (scored by those impressions) or whose title and address
+  share at least half its words (50 points a word), leaving out pages that already link there.
+  Anchor text: the search itself. No crawl yet: the page shows, the links wait for a site audit.
+  Code: `addLinkSuggestions` in `src/lib/seo-insights.ts`.
+- Indexing check (Search Console URL Inspection API: free, same read only permission, 2,000
+  inspections a day per property): weekly, 3 sites an hour, up to 150 pages a site, chosen at each
+  trends pull (`pagesToInspect`): crawled pages with no impressions in 28 days first (half the
+  list), then the top 50 pages by clicks, then quick win pages. Results in `url_inspections` and a
+  run summary with last week's count in `inspection_runs` (migration 034). Google's coverage state
+  is mapped to a plain reason and fix (crawled not indexed, discovered not indexed, unknown to
+  Google, noindex, Google chose another page, blocked by robots.txt, soft 404, not found,
+  redirects). Shown as the Indexing section of the Site audit tab; the connector has an `indexing`
+  tool. Stops on lost access or Google's daily limit. Code: `src/lib/server/url-inspection.server.ts`.
+- Weekly digest additions: Site Health with last crawl's, AI crawlers blocked, the top 3 quick wins
+  with extra clicks, pages losing clicks with the biggest loss, and pages not indexed with last
+  week's count (when checked that week).
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.

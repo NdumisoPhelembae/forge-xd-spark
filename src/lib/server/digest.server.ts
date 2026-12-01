@@ -1,7 +1,8 @@
 // The weekly digest: one email per account on Monday morning, with only what
 // Search Console does not tell you itself: missed clicks in clicks and dollars
-// and how they moved, the biggest gap, CTR verdicts, site audit issues and
-// competitor moves. Accounts with nothing to report get nothing. Server only.
+// and how they moved, the biggest gap, CTR verdicts, Site Health and site audit
+// issues, AI crawlers blocked, quick wins, pages losing clicks, pages Google
+// has not indexed and competitor moves. Accounts with nothing to report get nothing. Server only.
 import { exec, first, rows } from "./db.server";
 import { analyse } from "../visibility-gap";
 import type { PlanId } from "../plans";
@@ -92,12 +93,50 @@ export async function buildDigest(
       const p = crawls[1]
         ? (JSON.parse(crawls[1].result).summary.counts as Record<string, number>)
         : null;
+      const { siteHealth } = await import("../seo-insights");
+      const latestAudit = JSON.parse(crawls[0].result);
+      const before = crawls[1] ? JSON.parse(crawls[1].result) : null;
+      const h = siteHealth(latestAudit).score;
+      const hb = before ? siteHealth(before).score : null;
       lines.push(
-        `Site audit: ${c["Critical"]} critical, ${c["High"]} high, ${c["Medium"]} medium issues${
+        `Site audit: Site Health ${h}%${hb !== null ? ` (was ${hb}%)` : ""}, with ${c["Critical"]} critical, ${c["High"]} high, ${c["Medium"]} medium issues${
           p ? ` (was ${p["Critical"]}, ${p["High"]}, ${p["Medium"]})` : ""
         }.`,
       );
+      const blocked = latestAudit.summary?.ai?.blocked as string[] | undefined;
+      if (blocked?.length)
+        lines.push(
+          `AI search: robots.txt blocks ${blocked.join(", ")}, so those assistants cannot read or cite the site.`,
+        );
     }
+    // Opportunities from Search Console (the last 28 days against the 28 before).
+    const { latestTrends } = await import("./gsc-trends.server");
+    const trends = (await latestTrends(Number(site.id)))?.trends;
+    if (trends) {
+      const wins = trends.quickWins.slice(0, 3);
+      if (wins.length)
+        lines.push(
+          `Quick wins: ${wins
+            .map((w) => `"${w.query}" at position ${w.position} (+${w.gain} clicks at 3)`)
+            .join(", ")}. Internal links to add are in the Opportunities tab.`,
+        );
+      const losing = trends.losingPages;
+      if (losing.length) {
+        const top = losing[0]!;
+        lines.push(
+          `Losing clicks: ${losing.length} page${losing.length === 1 ? "" : "s"}, most on ${top.page} (${top.clicksNow} clicks, was ${top.clicksBefore}).`,
+        );
+      }
+    }
+    // Google's index status for important pages.
+    const { indexingFor } = await import("./url-inspection.server");
+    const idx = await indexingFor(Number(site.id)).catch(() => null);
+    if (idx && new Date(idx.checkedOn) >= weekAgo && idx.notIndexed > 0)
+      lines.push(
+        `Indexing: ${idx.notIndexed} of ${idx.checked} important pages are not in Google's index${
+          idx.previousNotIndexed !== null ? ` (was ${idx.previousNotIndexed})` : ""
+        }. The reasons and fixes are in the Site audit tab.`,
+      );
     // Page changes noticed this week (Search Console cannot see these).
     const changes = await rows<{ field: string; url: string; n: number }>(
       `SELECT field, url, COUNT(*) AS n FROM page_changes WHERE site_id = ? AND detected_on >= ?

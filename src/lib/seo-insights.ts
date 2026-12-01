@@ -89,7 +89,20 @@ export function matrixVisibility(
 
 export type GscRow = { key: string; clicks: number; impressions: number; position: number };
 
+export type LinkSuggestion = {
+  from: string;
+  title: string;
+  /** Why this page: it ranks for related searches, or its title shares the words. */
+  reason: string;
+};
+
 export type QuickWin = {
+  /** The page Google shows most for this search (from query and page data). */
+  page?: string;
+  /** Internal links pointing to that page in the latest crawl. */
+  inlinks?: number;
+  /** Your pages that should link to it with the search as anchor text. */
+  links?: LinkSuggestion[];
   query: string;
   position: number;
   impressions: number;
@@ -119,6 +132,8 @@ export type RisingSearch = {
 export type Totals = { clicks: number; impressions: number; keywords: number };
 
 export type Trends = {
+  /** Pages to ask Google about in the weekly indexing check, most likely problems first. */
+  inspect?: string[];
   window: { start: string; end: string; previousStart: string; previousEnd: string };
   now: Totals;
   before: Totals;
@@ -222,4 +237,238 @@ export function computeTrends(input: {
     losingPages,
     rising,
   };
+}
+
+// ---------- Internal link suggestions ----------
+
+const STOP = new Set(
+  "a an and are as at be best by can do does for from how i in is it of on or the to what when where which who why with you your vs".split(
+    " ",
+  ),
+);
+
+export function words(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .split(" ")
+        .filter((w) => w.length > 1 && !STOP.has(w)),
+    ),
+  ];
+}
+
+const norm = (u: string) => u.replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();
+
+export type InventoryPage = { u: string; t: string; l: number[] };
+export type QueryPage = { query: string; page: string; impressions: number };
+
+/**
+ * For each quick win: the page that ranks, how many internal links point to
+ * it, and up to five of your pages that should link to it. A good source page
+ * already ranks for searches sharing the quick win's words (Google sees it as
+ * on topic) or has those words in its title, and does not link there yet.
+ */
+export function addLinkSuggestions(
+  wins: QuickWin[],
+  pairs: QueryPage[],
+  inventory: InventoryPage[],
+): QuickWin[] {
+  const index = new Map(inventory.map((p, i) => [norm(p.u), i]));
+  const inbound = new Map<number, number>();
+  for (const p of inventory) for (const t of p.l) inbound.set(t, (inbound.get(t) ?? 0) + 1);
+  const pageWords = inventory.map((p) => {
+    let path = p.u;
+    try {
+      path = new URL(p.u).pathname;
+    } catch {
+      // Keep the address.
+    }
+    return new Set(words(`${p.t} ${path}`));
+  });
+  // Pages Google shows for each search word, with impressions.
+  const topical = new Map<string, Map<number, number>>();
+  for (const pr of pairs) {
+    const i = index.get(norm(pr.page));
+    if (i === undefined) continue;
+    for (const w of words(pr.query)) {
+      const m = topical.get(w) ?? new Map<number, number>();
+      m.set(i, (m.get(i) ?? 0) + pr.impressions);
+      topical.set(w, m);
+    }
+  }
+  const best = new Map<string, QueryPage>();
+  for (const pr of pairs) {
+    const key = pr.query.toLowerCase();
+    if ((best.get(key)?.impressions ?? -1) < pr.impressions) best.set(key, pr);
+  }
+  return wins.map((w) => {
+    const ranking = best.get(w.query.toLowerCase());
+    // No crawl yet: say which page ranks, leave the links to the next site audit.
+    if (!inventory.length) return ranking ? { ...w, page: ranking.page } : w;
+    if (!ranking) return { ...w, links: [] };
+    const target = index.get(norm(ranking.page));
+    const qw = words(w.query);
+    if (target === undefined || !qw.length) return { ...w, page: ranking.page, links: [] };
+    const need = Math.max(1, Math.ceil(qw.length / 2));
+    const scored: Array<{ i: number; score: number; reason: string }> = [];
+    inventory.forEach((p, i) => {
+      if (i === target || p.l.includes(target)) return;
+      const shared = qw.filter((x) => pageWords[i]!.has(x)).length;
+      const reach = qw.reduce((s, x) => s + (topical.get(x)?.get(i) ?? 0), 0);
+      if (shared < need && reach === 0) return;
+      const reason =
+        reach > 0
+          ? `Ranks for related searches (${reach.toLocaleString("en-GB")} impressions)`
+          : "Its title covers the same topic";
+      scored.push({ i, score: reach + shared * 50, reason });
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return {
+      ...w,
+      page: ranking.page,
+      inlinks: inbound.get(target) ?? 0,
+      links: scored.slice(0, 5).map((c) => ({
+        from: inventory[c.i]!.u,
+        title: inventory[c.i]!.t,
+        reason: c.reason,
+      })),
+    };
+  });
+}
+
+/**
+ * Pages for the weekly indexing check, at most `limit`: crawled pages with no
+ * impressions in 28 days first (the likeliest to be missing from Google), then
+ * the pages that earn the most clicks, then quick win pages.
+ */
+export function pagesToInspect(
+  inventory: InventoryPage[],
+  pagesNow: GscRow[],
+  wins: QuickWin[],
+  limit = 150,
+): string[] {
+  const seen = new Set(pagesNow.filter((p) => p.impressions > 0).map((p) => norm(p.key)));
+  const out: string[] = [];
+  const add = (u: string) => {
+    if (out.length < limit && !out.some((x) => norm(x) === norm(u))) out.push(u);
+  };
+  for (const p of inventory) if (!seen.has(norm(p.u)) && out.length < limit * 0.5) add(p.u);
+  for (const p of [...pagesNow].sort((a, b) => b.clicks - a.clicks).slice(0, 50)) add(p.key);
+  for (const w of wins) if (w.page) add(w.page);
+  return out;
+}
+
+// ---------- Indexing (Search Console URL Inspection) ----------
+
+export type Inspection = {
+  url: string;
+  verdict: string;
+  coverage: string;
+  robots: string | null;
+  lastCrawl: string | null;
+  googleCanonical: string | null;
+  userCanonical: string | null;
+  checkedAt: string;
+};
+
+export type IndexIssue = { key: string; label: string; fix: string; serious: boolean };
+
+const ISSUES: Array<{ test: RegExp; issue: IndexIssue }> = [
+  {
+    test: /crawled.*not indexed/i,
+    issue: {
+      key: "crawled",
+      label: "Crawled, not indexed",
+      serious: true,
+      fix: "Google read the page and chose not to index it. Make it clearly better than what already ranks (depth, examples, original detail), link to it from related pages, then ask for indexing in Search Console.",
+    },
+  },
+  {
+    test: /discovered.*not indexed/i,
+    issue: {
+      key: "discovered",
+      label: "Discovered, not indexed",
+      serious: true,
+      fix: "Google knows the address but has not crawled it yet. Link to it from strong pages and the sitemap, and check the server is fast and not refusing Googlebot.",
+    },
+  },
+  {
+    test: /unknown to google/i,
+    issue: {
+      key: "unknown",
+      label: "Unknown to Google",
+      serious: true,
+      fix: "Google has never seen this page. Add it to your sitemap and link to it from pages that are indexed.",
+    },
+  },
+  {
+    test: /noindex/i,
+    issue: {
+      key: "noindex",
+      label: "Excluded by noindex",
+      serious: false,
+      fix: "The page tells Google not to index it. If it should rank, remove the noindex tag (often a setting in your SEO plugin).",
+    },
+  },
+  {
+    test: /canonical/i,
+    issue: {
+      key: "canonical",
+      label: "Google chose another page",
+      serious: false,
+      fix: "Google treats this page as a duplicate and indexes another one. If this page should rank, make its content distinct and point its canonical to itself; otherwise redirect it with a 301.",
+    },
+  },
+  {
+    test: /robots/i,
+    issue: {
+      key: "robots",
+      label: "Blocked by robots.txt",
+      serious: true,
+      fix: "robots.txt stops Google from crawling this page. Remove the Disallow rule that covers it.",
+    },
+  },
+  {
+    test: /soft 404/i,
+    issue: {
+      key: "soft404",
+      label: "Soft 404",
+      serious: true,
+      fix: "Google thinks the page is empty or an error. Add real content, or return a 404 or a 301 redirect.",
+    },
+  },
+  {
+    test: /404|not found/i,
+    issue: {
+      key: "notfound",
+      label: "Not found",
+      serious: true,
+      fix: "The page returns an error. Restore it, or 301 redirect it to the closest live page and update links to it.",
+    },
+  },
+  {
+    test: /redirect/i,
+    issue: {
+      key: "redirect",
+      label: "Redirects",
+      serious: false,
+      fix: "The address redirects, so the target is indexed instead. Update internal links to point at the final address.",
+    },
+  },
+];
+
+/** Indexed pages pass; anything else is matched to a plain reason and fix. */
+export function indexIssue(i: Pick<Inspection, "verdict" | "coverage">): IndexIssue | null {
+  if (i.verdict === "PASS") return null;
+  const hit = ISSUES.find((x) => x.test.test(i.coverage));
+  return (
+    hit?.issue ?? {
+      key: "other",
+      label: i.coverage || "Not indexed",
+      serious: false,
+      fix: "Open the page in Search Console's URL Inspection to see Google's full reason.",
+    }
+  );
 }

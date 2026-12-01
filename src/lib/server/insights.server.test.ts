@@ -14,6 +14,7 @@ const accounts = await import("./accounts.server");
 const sites = await import("./sites.server");
 const trends = await import("./gsc-trends.server");
 const summary = await import("./site-summary.server");
+const inspection = await import("./url-inspection.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
 
@@ -38,8 +39,26 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     await database.exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [`${siteUrl}/`, siteId]);
 
     const calls: Array<{ dimension: string; start: string }> = [];
-    const f = (async (_u: string, init?: RequestInit) => {
+    const f = (async (u: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body ?? "{}"));
+      if (String(u).includes("urlInspection")) {
+        const notIndexed = String(body.inspectionUrl).endsWith("/b");
+        return Response.json({
+          inspectionResult: {
+            indexStatusResult: notIndexed
+              ? {
+                  verdict: "NEUTRAL",
+                  coverageState: "Crawled - currently not indexed",
+                  lastCrawlTime: "2026-11-20T10:00:00Z",
+                }
+              : { verdict: "PASS", coverageState: "Submitted and indexed" },
+          },
+        });
+      }
+      if (body.dimensions.length === 2)
+        return Response.json({
+          rows: [{ keys: ["order block trading", `${siteUrl}/a`], impressions: 500 }],
+        });
       calls.push({ dimension: body.dimensions[0], start: body.startDate });
       // The current window starts within the last 40 days; the previous one before that.
       const recent = Date.parse(body.startDate) > Date.now() - 40 * 86_400_000;
@@ -57,12 +76,34 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     assert.equal(trends.trendsAvailable("free"), false);
     await assert.rejects(trends.refreshTrends(userId, "free", siteId, f));
     const stored = await trends.refreshTrends(userId, "starter", siteId, f);
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 4); // plus one query and page request, answered before logging
     assert.ok(calls.some((c) => c.start === stored.trends.window.previousStart));
     assert.equal(stored.trends.quickWins[0]?.query, "order block trading");
     assert.equal(stored.trends.losingPages[0]?.clicksBefore, 60);
     assert.equal(stored.trends.rising[0]?.impressionsBefore, 200);
     assert.equal((await trends.latestTrends(siteId))?.trends.now.clicks, 10);
+
+    assert.equal(stored.trends.quickWins[0]?.page, `${siteUrl}/a`);
+
+    // The indexing check: pages from the crawl inventory with no impressions come first.
+    await database.exec(
+      "INSERT INTO site_pages (site_id, data, crawled_at) VALUES (?, ?, UTC_TIMESTAMP())",
+      [
+        siteId,
+        JSON.stringify([
+          { u: `${siteUrl}/a`, t: "A", l: [] },
+          { u: `${siteUrl}/b`, t: "B", l: [0] },
+        ]),
+      ],
+    );
+    const again = await trends.refreshTrends(userId, "starter", siteId, f);
+    assert.deepEqual(again.trends.inspect, [`${siteUrl}/b`, `${siteUrl}/a`]);
+    assert.equal(await inspection.inspectSite(userId, siteId, f), 2);
+    const idx = await inspection.indexingFor(siteId);
+    assert.equal(idx?.checked, 2);
+    assert.equal(idx?.notIndexed, 1);
+    assert.equal(idx?.problems[0]?.url, `${siteUrl}/b`);
+    assert.equal(idx?.problems[0]?.issue.key, "crawled");
 
     // A finished audit with one High issue on its only page.
     await database.exec(
