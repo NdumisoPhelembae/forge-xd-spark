@@ -126,6 +126,10 @@ export async function opportunitiesFor(user: {
     connected: Boolean(site),
     siteUrl: site?.url ?? null,
     stored,
-    canRefresh: !stored || Date.now() - new Date(stored.fetchedAt).getTime() >= 24 * 3_600_000,
+    canRefresh:
+      !stored ||
+      // Pulls from before 1 December 2026 lack ranking pages, link ideas and the indexing list.
+      !stored.trends.inspect ||
+      Date.now() - new Date(stored.fetchedAt).getTime() >= 24 * 3_600_000,
   };
 }
