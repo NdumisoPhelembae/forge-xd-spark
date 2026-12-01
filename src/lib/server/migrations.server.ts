@@ -672,6 +672,36 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "031_ai_visibility",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS geo_scans (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        result MEDIUMTEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY geo_scans_site (site_id, created_at),
+        CONSTRAINT geo_scans_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_impressions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        uploaded_at DATETIME NOT NULL,
+        KEY ai_impressions_site (site_id, uploaded_at),
+        CONSTRAINT ai_impressions_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_mentions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        KEY ai_mentions_site (site_id, fetched_at),
+        CONSTRAINT ai_mentions_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

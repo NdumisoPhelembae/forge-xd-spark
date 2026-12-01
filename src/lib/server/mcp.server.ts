@@ -541,64 +541,59 @@ async function saveCtrDraft(user: AppUser, args: Json) {
   }
 }
 
-async function citationReadiness(user: AppUser, args: Json) {
+async function aiVisibility(user: AppUser, args: Json) {
   const site = await needSite(user, args);
-  const { latestCitation, citationAvailable } = await import("./citation.server");
-  if (!citationAvailable(user.plan))
-    return { site: site.url, available: false, note: "Citation Readiness is not on this plan." };
-  const latest = await latestCitation(user.id, site.id);
-  if (!latest)
-    return {
-      site: site.url,
-      assessment: null,
-      note: `Not assessed yet. Run it from the GEO tab at ${BASE_URL}/app#geo: it reads the homepage and top pages automatically and asks a few questions about what happens off the site.`,
-    };
-  const r = latest.result;
-  const all = r.levels.flatMap((l) => l.components);
-  let aiVisits: unknown = "Google Analytics is not connected for this site yet.";
-  const ga4 = await import("./analytics.server");
-  if (ga4.analyticsOpen(user.email, user.plan)) {
-    const state = await ga4.analyticsState(user, site.id).catch(() => null);
-    if (state?.report)
-      aiVisits = {
-        period: `${state.report.start} to ${state.report.end}`,
-        visits: state.report.ai.sessions,
-        visitsThe28DaysBefore: state.report.ai.prevSessions,
-        byAssistant: state.report.ai.byAssistant,
-      };
-  }
+  // needSite has set this request's site, so the overview reads it.
+  const { overviewFor } = await import("./geo-overview.server");
+  const o = await overviewFor(user);
+  const imp = o.impressions;
+  const { impressionsTrend } = await import("../ai-visibility");
+  const m = o.mentions.stored?.current ?? null;
   return {
     site: site.url,
-    assessedOn: latest.createdAt,
-    score: r.score,
-    rating: r.rating,
-    diagnosis: r.diagnosis,
-    accessChecks: r.gates
-      ? [r.gates.crawlers, r.gates.javascript].filter(Boolean).map((g) => ({
-          check: g!.label,
-          rating: g!.rating,
-          found: g!.found,
-          fix: g!.fix,
-          details: g!.examples?.items,
-        }))
-      : "Run a new assessment to include the AI crawler and JavaScript checks.",
-    levels: r.levels.map((l) => ({
-      level: l.label,
-      rating: l.rating,
-      components: l.components.map((c) => ({
-        component: c.label,
-        rating: c.rating,
-        source: c.source ?? "answers",
-        found: c.found,
-        nextStep: c.action,
-        evidence: c.evidence?.slice(0, 5),
-      })),
-    })),
-    doTheseNext: r.priorities.map((id) => all.find((c) => c.id === id)?.label),
-    pagesChecked: r.pages,
-    aiAssistantVisits: aiVisits,
-    method:
-      "ForgeXD GEO Framework, Citation Readiness Model: nine components across Level 1 AI Identity and Clarity, Level 2 Topical Authority and Level 3 Earned Presence. Fix Level 1 first; Level 3 is built alongside Level 2. Access checks come before everything.",
+    seen: imp
+      ? {
+          source: "Search Console Generative AI report (AI Overviews and AI Mode), uploaded export",
+          uploadedOn: imp.uploadedAt,
+          period: imp.current.start ? `${imp.current.start} to ${imp.current.end}` : null,
+          impressions: impressionsTrend(imp.current),
+        }
+      : `Not uploaded yet. In Search Console open Generative AI under Performance, Export, Download CSV, and upload the zip in the GEO tab at ${BASE_URL}/app#geo.`,
+    mentioned: !o.mentions.available
+      ? "AI mentions are on Pro and above."
+      : m
+        ? {
+            checkedOn: m.checkedOn,
+            country: m.country,
+            googleAiAnswersCitingSite: m.googleSite?.mentions ?? null,
+            chatgptAnswersCitingSiteUS: m.chatgptSite?.mentions ?? null,
+            answersNamingBrand: m.googleBrand
+              ? { brand: m.brand, mentions: m.googleBrand.mentions }
+              : null,
+            sitesCitedWithBrand: m.googleBrand?.sources.slice(0, 10) ?? [],
+          }
+        : `Not checked yet. Click Check mentions in the GEO tab at ${BASE_URL}/app#geo.`,
+    visited:
+      o.visits.status === "ready"
+        ? o.visits
+        : "Google Analytics is not connected for this site yet.",
+    siteScan: o.scan
+      ? {
+          scannedOn: o.scan.createdAt,
+          averageGeoScore: o.scan.scan.score,
+          accessChecks: [o.scan.scan.gates.crawlers, o.scan.scan.gates.javascript]
+            .filter(Boolean)
+            .map((g) => ({ check: g!.label, rating: g!.rating, found: g!.found, fix: g!.fix })),
+          pages: o.scan.scan.pages.map((p) => ({
+            url: p.url,
+            score: p.score,
+            rating: p.rating,
+            weakestChecks: p.weakest,
+          })),
+        }
+      : `Not scanned yet. Click Scan my site in the GEO tab at ${BASE_URL}/app#geo.`,
+    pages: o.pages,
+    note: "Seen is impressions in Google's AI features, mentioned is answers that cite or name the site, visited is clicks from AI assistants. Pages seen but rarely visited, and important pages with low GEO scores, are where to start.",
   };
 }
 
@@ -746,12 +741,12 @@ const TOOLS: Tool[] = [
     run: saveCtrDraft,
   },
   {
-    name: "citation_readiness",
-    title: "Citation Readiness (GEO)",
+    name: "ai_visibility",
+    title: "AI visibility (GEO)",
     description:
-      "How ready the site is to be cited by AI assistants, from the latest assessment: AI crawler access and JavaScript checks, the nine ForgeXD GEO Framework components with what was found and what to do next, each page's GEO score, and visits from AI assistants when Google Analytics is connected.",
+      "How AI search treats the site: impressions in Google's AI Overviews and AI Mode (seen), AI answers that cite or name the site (mentioned), visits from AI assistants (visited), and the latest GEO site scan with AI crawler access, JavaScript readability and each page's GEO score and weakest checks, joined page by page.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
-    run: citationReadiness,
+    run: aiVisibility,
   },
   {
     name: "page_changes",

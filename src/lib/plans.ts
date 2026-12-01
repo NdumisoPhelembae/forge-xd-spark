@@ -26,7 +26,7 @@ export type PlanLimits = {
   livePullsPerMonth: number | null;
   /** CTR Optimization rewrites a month; null means no monthly cap. */
   ctrPerMonth: number | null;
-  /** Citation Readiness assessments a month; 0 means not included, null no monthly cap. */
+  /** GEO site scans a month; 0 means not included, null no monthly cap. */
   citationPerMonth: number | null;
   /** Visibility Gap report as a PDF (Free has this; CSV comes with exports). */
   gapPdf: boolean;
@@ -65,7 +65,7 @@ export const PLANS: Record<PlanId, Plan> = {
       ...NONE,
       sites: 1,
       // Free (Ndumiso, 30 November 2026): live Search Console once a month, 2 CTR rewrites,
-      // 1 GEO check, 1 Citation Readiness and 1 site audit of 20 pages a month, PDF report.
+      // 1 GEO check, 1 GEO site scan and 1 site audit of 20 pages a month, PDF report.
       geoChecksPerMonth: 1,
       crawlPagesPerCrawl: 20,
       crawlsPerMonth: 1,
@@ -271,7 +271,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Visibility Gap from Search Console (1 live update a month) or CSV, with PDF",
     "Branded split and missed clicks as ad spend",
     "2 CTR Optimization rewrites a month",
-    "1 GEO page check and 1 Citation Readiness score a month",
+    "1 GEO page check and 1 GEO site scan a month",
     "Site audit: 1 crawl a month of up to 20 pages",
     "Latest report kept",
   ],
@@ -282,7 +282,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "CTR Optimization log with 28 day check",
     "Cannibalisation finder",
     "Weekly change tracking on your top 10 pages",
-    "20 GEO page checks and 4 Citation Readiness scores a month",
+    "20 GEO page checks and 4 GEO site scans a month",
     "Site audit: 2 crawls a month of up to 100 pages",
     "12 months history, PDF and CSV export",
   ],
@@ -290,7 +290,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Up to 3 sites",
     "Everything in Starter",
     "Site audit: 500 pages per crawl, 4 crawls a month",
-    "Cluster audit and unlimited Citation Readiness",
+    "Cluster audit and unlimited GEO site scans",
     "Content gap tracker and calendar",
     "Change tracking on your top 25 pages per site",
     "Competitor Keyword Matrix: 50 keywords, in up to 3 countries",

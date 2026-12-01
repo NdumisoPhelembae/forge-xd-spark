@@ -80,7 +80,7 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function record(userId: number, cost: number): Promise<void> {
+export async function recordSpend(userId: number, cost: number): Promise<void> {
   if (!(cost > 0)) return;
   for (const id of [userId, 0]) {
     await exec(
@@ -220,7 +220,7 @@ export async function requestSerps(
       })),
       f,
     );
-    await record(userId, cost);
+    await recordSpend(userId, cost);
     for (const t of tasks) {
       if (t.status_code !== 20100 || !t.data?.tag) continue;
       await exec(
@@ -448,7 +448,7 @@ export async function discoverCompetitors(
     [{ target, location_code: location, language_code: "en", limit: 20 }],
     f,
   );
-  await record(userId, cost);
+  await recordSpend(userId, cost);
   const items = ((tasks[0]?.result?.[0] as { items?: Array<Record<string, unknown>> } | undefined)
     ?.items ?? []) as Array<{
     domain?: string;
@@ -500,7 +500,7 @@ export async function rankedKeywords(
     ],
     f,
   );
-  await record(userId, cost);
+  await recordSpend(userId, cost);
   const items = ((tasks[0]?.result?.[0] as { items?: unknown[] } | undefined)?.items ??
     []) as Array<{
     keyword_data?: {

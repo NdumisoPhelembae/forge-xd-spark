@@ -1,6 +1,6 @@
 // Can AI assistants reach the site? robots.txt rules per AI crawler, and
 // whether the server refuses requests that identify as one. Shared by the
-// GEO page check and Citation Readiness; pure, so it runs anywhere.
+// GEO page check and the GEO site scan; pure, so it runs anywhere.
 //
 // Crawlers are grouped by what they do. Search crawlers build the indexes
 // assistants cite from; user crawlers fetch a page when someone asks about it;

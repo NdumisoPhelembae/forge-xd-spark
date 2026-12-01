@@ -107,8 +107,8 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
 
       <p className="mt-8 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7">
         Level 3, Earned Presence, covers what others say about the brand off the site. A page cannot
-        show it, so it is not part of this score. The Citation Readiness tab on Pro and Agency
-        scores all nine components, including a guided Level 3 assessment.
+        show it, so it is not part of this score. Track it with the Mentioned card above, and see
+        the Off your site guide for what moves it.
       </p>
     </div>
   );
@@ -123,7 +123,7 @@ export function GeoCheckPanel({
   latest: StoredGeoCheck | null;
   usage: GeoUsage;
   onUpgrade: () => void;
-  /** A page picked from Citation Readiness, filled in ready to check. */
+  /** A page picked from the site scan, filled in ready to check. */
   pageToCheck?: string | null;
 }) {
   const router = useRouter();

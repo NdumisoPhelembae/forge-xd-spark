@@ -122,7 +122,7 @@ const STAGES = [
     points: [
       "Site audit and SEO Audit Action Memo",
       "Cannibalisation finder and cluster audit",
-      "Citation Readiness score and Competitor Keyword Matrix",
+      "AI visibility, GEO site scan and Competitor Keyword Matrix",
     ],
   },
   {
@@ -155,8 +155,8 @@ const METHODS = [
     copy: "Checks that each offer has a connected cluster of supporting pages that all point to one page that converts.",
   },
   {
-    name: "GEO Citation Readiness",
-    copy: "Scores how ready your brand and pages are to be cited by AI search tools, across nine components.",
+    name: "GEO AI visibility",
+    copy: "Shows how often AI search shows, names and sends visitors to your site, then scans your top pages for what stops AI tools from citing them.",
   },
   {
     name: "Competitor Keyword Matrix",

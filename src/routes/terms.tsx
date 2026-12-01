@@ -186,9 +186,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         The services, software, design and the ForgeXD methods built into them (including SOP001
-        Visibility Gap Analysis, the CTR Optimization Process and the Citation Readiness model)
-        belong to ForgeXD. You may use the reports the services produce for your own business and
-        your clients, but you may not copy or resell the services themselves.
+        Visibility Gap Analysis, the CTR Optimization Process and the ForgeXD GEO Framework) belong
+        to ForgeXD. You may use the reports the services produce for your own business and your
+        clients, but you may not copy or resell the services themselves.
       </p>
     ),
   },

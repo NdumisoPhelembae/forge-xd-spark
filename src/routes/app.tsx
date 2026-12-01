@@ -19,7 +19,7 @@ import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
-import { getCitationState, type CitationState } from "../lib/citation-api";
+import { getGeoOverview, type GeoOverview } from "../lib/geo-overview-api";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
 import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
@@ -44,7 +44,7 @@ import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
 import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
-import { CitationPanel } from "../components/seo-intelligence/CitationPanel";
+import { AiVisibilityPanel } from "../components/seo-intelligence/AiVisibilityPanel";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/app")({
         ctr: null,
         cannibal: null,
         sites: null as SitesState | null,
-        citation: null as CitationState | null,
+        citation: null as GeoOverview | null,
         gaps: null as GapsState | null,
         audit: null as AuditState | null,
         clusters: null as ClustersState | null,
@@ -116,7 +116,7 @@ export const Route = createFileRoute("/app")({
       getCtrState(),
       getCannibalState(),
       getSitesState(),
-      getCitationState(),
+      getGeoOverview(),
       getGapsState(),
       getAuditState(),
       getClustersState(),
@@ -194,7 +194,7 @@ function AppPage() {
     ctr: CtrState | null;
     cannibal: CannibalState | null;
     sites: SitesState | null;
-    citation: CitationState | null;
+    citation: GeoOverview | null;
     gaps: GapsState | null;
     audit: AuditState | null;
     clusters: ClustersState | null;
@@ -427,7 +427,7 @@ function Dashboard({
   ctr: CtrState | null;
   cannibal: CannibalState | null;
   sites: SitesState | null;
-  citation: CitationState | null;
+  citation: GeoOverview | null;
   gaps: GapsState | null;
   audit: AuditState | null;
   clusters: ClustersState | null;
@@ -595,7 +595,7 @@ function Dashboard({
             />
           )}
           {(tab === "geo" || tab === "citation") && citation && (
-            <CitationPanel
+            <AiVisibilityPanel
               key={citation.siteUrl ?? "none"}
               state={citation}
               onUpgrade={() => openTab("billing")}
@@ -793,7 +793,7 @@ function Dashboard({
                       `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
                       "Visibility Gap from CSV uploads, no limit",
                       plan.limits.geoChecksPerMonth === "full"
-                        ? "Full Citation Readiness score"
+                        ? "AI visibility and unlimited GEO site scans"
                         : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
                       user.searchConsoleConnected
                         ? "Search Console connected"
