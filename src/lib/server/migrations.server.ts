@@ -756,6 +756,10 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "035_serp_features",
+    statements: ["ALTER TABLE dfs_serp ADD COLUMN features TEXT NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

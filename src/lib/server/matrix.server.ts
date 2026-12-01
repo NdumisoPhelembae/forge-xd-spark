@@ -3,6 +3,7 @@
 // check is saved as a snapshot so positions can be compared over time.
 // Server only.
 import { keywordPool } from "./addons.server";
+import type { SerpFeatures } from "../serp-features";
 import { exec, first, rows } from "./db.server";
 import {
   classifyGap,
@@ -525,6 +526,25 @@ export async function matrixState(
       )
     : [];
   const volumeOf = new Map(volumes.map((v) => [v.keyword, v]));
+  // The latest search features per keyword (AI Overview, snippet, ads), newest first.
+  const featureRows =
+    settings && keywords.length
+      ? await rows<{ keyword: string; features: string }>(
+          `SELECT keyword, features FROM dfs_serp
+            WHERE location = ? AND device = ? AND features IS NOT NULL
+              AND keyword IN (${keywords.map(() => "?").join(",")})
+            ORDER BY id DESC`,
+          [viewing, settings.device, ...keywords.map((k) => k.keyword)],
+        )
+      : [];
+  const featuresOf = new Map<string, SerpFeatures>();
+  for (const r of featureRows)
+    if (!featuresOf.has(r.keyword))
+      try {
+        featuresOf.set(r.keyword, JSON.parse(r.features) as SerpFeatures);
+      } catch {
+        // Skip a broken row.
+      }
   const cutoff = new Date();
   cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
   const cutoffDay = cutoff.toISOString().slice(0, 10);
@@ -558,6 +578,7 @@ export async function matrixState(
         : null,
       yourUrl: latest?.your_url ?? null,
       checkedTop: latest?.checked ?? null,
+      features: featuresOf.get(k.keyword) ?? null,
     };
   });
   const waiting = settings

@@ -2,6 +2,7 @@
 // positions for you and up to 3 competitors, gap type, priority and strategy,
 // with saved history so any week can be compared with months before.
 import { useRouter } from "@tanstack/react-router";
+import { FeatureTags } from "./FeatureTags";
 import {
   ArrowDown,
   ArrowRight,
@@ -851,6 +852,11 @@ export function MatrixPanel({
                     <tr className="align-top">
                       <td className="px-3 py-3">
                         <p className="font-semibold">{r.keyword}</p>
+                        <FeatureTags
+                          features={r.features}
+                          site={state.siteUrl ?? ""}
+                          competitors={comps}
+                        />
                         {r.gap && (
                           <p className="mt-1 max-w-xs text-xs text-muted-foreground">
                             {gapExplained(r, comps)?.detail}

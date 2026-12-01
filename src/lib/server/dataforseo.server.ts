@@ -4,6 +4,7 @@
 // SERPs build up history. Spending is capped per account each month and for
 // the whole service each day. Server only.
 import { exec, first, rows } from "./db.server";
+import { parseFeatures, type SerpFeatures } from "../serp-features";
 import type { Device, SerpItem } from "../matrix";
 
 const API = "https://api.dataforseo.com/v3";
@@ -20,7 +21,8 @@ export const SERP_DEPTH = 20;
 export const SERP_REQUEST_DEPTH = 40;
 
 /** Estimated cost of one SERP task (four pages of 10 at $0.0006). */
-export const SERP_TASK_COST = 0.0024;
+/** Four pages of 10 results at $0.0006, plus $0.0006 to load AI Overviews Google builds after the page. */
+export const SERP_TASK_COST = 0.003;
 export const VOLUME_TASK_COST = 0.06;
 export const LABS_TASK_COST = 0.02;
 
@@ -140,9 +142,19 @@ export async function freshSerp(
   location: number,
   device: Device,
   days = SERP_FRESH_DAYS,
-): Promise<{ items: SerpItem[]; fetchedAt: string; info: SerpInfo | null } | null> {
-  const row = await first<{ items: string; info: string | null; fetched_at: Date | string }>(
-    `SELECT items, info, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
+): Promise<{
+  items: SerpItem[];
+  fetchedAt: string;
+  info: SerpInfo | null;
+  features: SerpFeatures | null;
+} | null> {
+  const row = await first<{
+    items: string;
+    info: string | null;
+    features: string | null;
+    fetched_at: Date | string;
+  }>(
+    `SELECT items, info, features, fetched_at FROM dfs_serp WHERE keyword = ? AND location = ? AND device = ?
        AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY AND info LIKE '%"depth":%' 
      ORDER BY id DESC LIMIT 1`,
     [keyword, location, device, days],
@@ -154,10 +166,17 @@ export async function freshSerp(
   } catch {
     info = null;
   }
+  let features: SerpFeatures | null = null;
+  try {
+    features = row.features ? (JSON.parse(row.features) as SerpFeatures) : null;
+  } catch {
+    features = null;
+  }
   return {
     items: JSON.parse(row.items) as SerpItem[],
     fetchedAt: new Date(row.fetched_at).toISOString(),
     info,
+    features,
   };
 }
 
@@ -216,6 +235,7 @@ export async function requestSerps(
         language_code: "en",
         device,
         depth: SERP_REQUEST_DEPTH,
+        load_async_ai_overview: true,
         tag: serpTag(keyword, location, device),
       })),
       f,
@@ -271,7 +291,8 @@ export async function collectReady(
     for (const r of (ready.tasks[0]?.result ?? []) as Array<{ id: string }>) {
       const task = byId.get(r.id);
       if (!task) continue;
-      const got = await dfs(`/serp/google/organic/task_get/regular/${r.id}`, undefined, f);
+      // The advanced format carries the AI Overview with the sites it cites.
+      const got = await dfs(`/serp/google/organic/task_get/advanced/${r.id}`, undefined, f);
       const t = got.tasks[0];
       if (t && t.status_code === 20000) {
         const [loc, device, ...rest] = task.tag.split("|");
@@ -297,13 +318,14 @@ export async function collectReady(
             JSON.stringify(info),
           );
         await exec(
-          "INSERT INTO dfs_serp (keyword, location, device, items, info, fetched_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+          "INSERT INTO dfs_serp (keyword, location, device, items, info, features, fetched_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())",
           [
             rest.join("|"),
             Number(loc),
             device,
             JSON.stringify(items),
             JSON.stringify(info).slice(0, 600),
+            JSON.stringify(parseFeatures(result)),
           ],
         );
         out.serps.push(task.tag);

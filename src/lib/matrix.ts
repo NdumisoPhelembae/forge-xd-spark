@@ -127,6 +127,8 @@ export type MatrixRow = {
   yourUrl: string | null;
   /** How many organic positions the latest check covered (up to 20). */
   checkedTop: number | null;
+  /** What else Google showed on the latest check: AI Overview and its sources, snippet, ads. */
+  features?: import("./serp-features").SerpFeatures | null;
 };
 
 /**

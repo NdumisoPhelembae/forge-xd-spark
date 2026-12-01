@@ -1375,7 +1375,7 @@ describe("competitor keyword matrix", { skip: !hasDb }, () => {
         const list = ready.splice(0).map((id) => ({ id, tag: tags.get(id) }));
         return reply([{ id: "r", status_code: 20000, status_message: "ok", result: list }]);
       }
-      if (url.includes("/serp/google/organic/task_get/regular/")) {
+      if (url.includes("/serp/google/organic/task_get/advanced/")) {
         return reply([
           {
             id: "g",

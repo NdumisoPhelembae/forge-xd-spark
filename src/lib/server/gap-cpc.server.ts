@@ -5,6 +5,7 @@
 // Ads cost per click. Results are shared across accounts and kept 30 days, so a
 // keyword and country is paid for at most once a month. Server only.
 import { exec, first, rows } from "./db.server";
+import type { SerpFeatures } from "../serp-features";
 import { COUNTRIES } from "../matrix";
 import { planFor, type PlanId } from "../plans";
 import { analyse, ESTIMATE_KEY, isBranded, typicalCpc, type CpcMap } from "../visibility-gap";
@@ -128,7 +129,16 @@ export async function queueAll(): Promise<void> {
     const location = await cpcLocation(siteId);
     if (location === null) continue;
     const report = await latestGapReport(Number(s.user_id), siteId);
-    if (report) await queueKeywords(siteId, location, report);
+    if (report) {
+      await queueKeywords(siteId, location, report);
+      // What Google shows on the top keywords (AI Overview, snippet, ads), weekly and shared.
+      await requestGapSerps(Number(s.user_id), planFor(s.plan).id, siteId, location, report).catch(
+        (error) => {
+          if (!(error instanceof Error && error.constructor.name === "DfsError"))
+            console.error("Visibility Gap search check failed:", error);
+        },
+      );
+    }
     await ensureEstimate(siteId, location).catch((error) => {
       if (!(error instanceof Error && error.constructor.name === "DfsError"))
         console.error("Cost per click estimate failed:", error);
@@ -320,6 +330,67 @@ export async function cpcBefore(
 export async function withCpcFor(report: StoredGapReport, plan: PlanId): Promise<StoredGapReport> {
   const cpcs = await cpcMap(report, plan);
   return cpcs ? { ...report, cpcs } : report;
+}
+
+async function deviceFor(siteId: number): Promise<"mobile" | "desktop"> {
+  const row = await first<{ device: string }>(
+    "SELECT device FROM matrix_settings WHERE site_id = ?",
+    [siteId],
+  );
+  return row?.device === "desktop" ? "desktop" : "mobile";
+}
+
+/** Queues the weekly search check for the report's top keywords (about $0.03 a week a site). */
+export async function requestGapSerps(
+  userId: number,
+  plan: PlanId,
+  siteId: number,
+  location: number,
+  report: StoredGapReport,
+  f: typeof fetch = fetch,
+): Promise<number> {
+  const dfs = await import("./dataforseo.server");
+  if (!dfs.dfsConfigured()) return 0;
+  const { monthlyBudget } = await import("./matrix.server");
+  return dfs.requestSerps(
+    userId,
+    monthlyBudget(plan),
+    topKeywords(report),
+    location,
+    await deviceFor(siteId),
+    f,
+  );
+}
+
+/** Search features for the report's top keywords, by lower case keyword. */
+export async function gapSerpFeatures(
+  report: StoredGapReport,
+  plan: PlanId,
+): Promise<Record<string, SerpFeatures> | undefined> {
+  if (!planFor(plan).limits.autoCpc) return undefined;
+  const location = await cpcLocation(report.site.id);
+  if (location === null) return undefined;
+  const keywords = topKeywords(report);
+  if (!keywords.length) return undefined;
+  const list = await rows<{ keyword: string; features: string }>(
+    `SELECT keyword, features FROM dfs_serp
+      WHERE location = ? AND device = ? AND features IS NOT NULL
+        AND fetched_at > UTC_TIMESTAMP() - INTERVAL 30 DAY
+        AND keyword IN (${keywords.map(() => "?").join(",")})
+      ORDER BY id DESC`,
+    [location, await deviceFor(report.site.id), ...keywords],
+  );
+  const out: Record<string, SerpFeatures> = {};
+  for (const r of list) {
+    const k = r.keyword.toLowerCase();
+    if (out[k]) continue;
+    try {
+      out[k] = JSON.parse(r.features) as SerpFeatures;
+    } catch {
+      // Skip a broken row.
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export async function cpcState(report: StoredGapReport | null, plan: PlanId): Promise<CpcState> {

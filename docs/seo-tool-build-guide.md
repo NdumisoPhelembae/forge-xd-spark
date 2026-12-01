@@ -589,6 +589,18 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
 - Client report for Agency stays paused (see the client view notes below) until Ndumiso settles the
   four open questions.
 
+- Search features per keyword (Ndumiso approved, 1 December 2026): SERP tasks now ask for
+  asynchronous AI Overviews (`load_async_ai_overview`, $0.0006 extra, so a 40 result task is
+  $0.003) and are read in the advanced format, which carries the AI Overview with the domains it
+  cites. Each stored SERP keeps `features` (migration 035): AI Overview and cited domains, featured
+  snippet domain, People also ask, ads, videos, map pack (`src/lib/serp-features.ts`). Shown as
+  tags under each keyword in the Competitors table (from that week's SERP, naming a tracked
+  competitor the AI Overview cites) and in the Visibility Gap table for the top 10 keywords, which
+  the hourly job now also checks weekly through the shared SERP queue (about $0.03 a week a site,
+  same device as the matrix or mobile, from the monthly data budget). An AI Overview that does not
+  cite you, or someone else's snippet, explains a low CTR that no title rewrite fixes. The
+  connector's visibility_gap tool returns `searchFeatures` per keyword.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.

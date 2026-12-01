@@ -32,6 +32,8 @@ export type StoredGapReport = {
   cpc?: CpcState;
   /** The previous Google Ads price for top keywords whose price changed at the last check. */
   cpcsBefore?: Record<string, { cpc: number; on: string }>;
+  /** What Google shows on the top keywords (paid plans): AI Overview and sources, snippet, ads. */
+  serp?: Record<string, import("../serp-features").SerpFeatures>;
 };
 
 export class ReportError extends Error {}

@@ -120,6 +120,8 @@ async function visibilityGap(user: AppUser, args: Json) {
   const report = await withCpcFor(latest, user.plan);
   const a = analyse(report.rows, report.settings, report.cpcs);
   const months = report.settings.months || 1;
+  const { gapSerpFeatures } = await import("./gap-cpc.server");
+  const serp = await gapSerpFeatures(report, user.plan).catch(() => undefined);
   const keyword = (r: (typeof a.nonBranded.underperforming)[number]) => ({
     keyword: r.query,
     position: round(r.position),
@@ -130,6 +132,7 @@ async function visibilityGap(user: AppUser, args: Json) {
     missedClicksPerMonth: Math.round(r.missedClicks / months),
     googleAdsCpcUsd: report.cpcs?.[r.query.toLowerCase()] ?? null,
     placeholderCtr: r.placeholder,
+    searchFeatures: serp?.[r.query.toLowerCase()] ?? null,
   });
   return {
     site: site.url,
@@ -144,7 +147,7 @@ async function visibilityGap(user: AppUser, args: Json) {
     brandedMissedClicks: Math.round(a.branded.missedClicks / months),
     keywords: a.nonBranded.underperforming.slice(0, limit).map(keyword),
     method:
-      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder.",
+      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes.",
   };
 }
 

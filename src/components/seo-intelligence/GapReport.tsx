@@ -1,4 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
+import type { SerpFeatures } from "../../lib/serp-features";
+import { FeatureTags } from "./FeatureTags";
 import {
   AlertTriangle,
   ArrowDown,
@@ -102,7 +104,12 @@ function GapTable({
   months,
   onRewrite,
   restLabel = "avg",
+  serp,
+  site = "",
 }: {
+  /** Search features for top keywords, by lower case keyword. */
+  serp?: Record<string, SerpFeatures> | undefined;
+  site?: string;
   /** Label for prices that are not the keyword's own: avg (typed) or est (estimated). */
   restLabel?: string;
   rows: ScoredRow[];
@@ -201,6 +208,7 @@ function GapTable({
                         2.5% placeholder
                       </span>
                     )}
+                    <FeatureTags features={serp?.[row.query.toLowerCase()]} site={site} />
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>{row.position.toFixed(1)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{num(row.impressions)}</td>
@@ -675,6 +683,8 @@ function GapReportBody({
           months={months}
           onRewrite={onRewrite}
           restLabel={report.settings.cpc > 0 ? "avg" : "est"}
+          serp={report.serp}
+          site={report.site.url}
         />
       )}
 
