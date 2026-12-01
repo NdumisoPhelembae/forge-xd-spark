@@ -717,6 +717,17 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "033_gsc_trends",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS gsc_trends (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        data MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        CONSTRAINT gsc_trends_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

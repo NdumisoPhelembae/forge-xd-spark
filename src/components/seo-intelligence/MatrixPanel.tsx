@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { matrixVisibility } from "../../lib/seo-insights";
 import {
   COUNTRIES,
   GAP_TYPES,
@@ -747,6 +748,44 @@ export function MatrixPanel({
               ))}
             </div>
           )}
+          {(() => {
+            const vis = matrixVisibility(state.rows, comps);
+            if (!vis) return null;
+            const bars = [
+              { name: `${state.siteUrl ?? "You"} (you)`, pct: vis.you, you: true },
+              ...vis.competitors.map((c) => ({ name: c.domain, pct: c.pct, you: false })),
+            ].sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
+            return (
+              <div className="mt-8 border border-foreground/15 bg-card p-5">
+                <p className="text-xs font-bold uppercase text-muted-foreground">Visibility</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  The share of clicks each site's positions earn on these keywords, using the
+                  SOP-001 click rate by position. 100% means first for every keyword.
+                </p>
+                <ul className="mt-4 space-y-3">
+                  {bars.map((b) => (
+                    <li
+                      key={b.name}
+                      className="grid grid-cols-[minmax(0,220px)_1fr_64px] items-center gap-3"
+                    >
+                      <span className={`truncate text-sm ${b.you ? "font-semibold" : ""}`}>
+                        {b.name}
+                      </span>
+                      <span className="h-2 bg-foreground/10">
+                        <span
+                          className={`block h-2 ${b.you ? "bg-brand-orange" : "bg-foreground/40"}`}
+                          style={{ width: `${Math.min(100, b.pct ?? 0)}%` }}
+                        />
+                      </span>
+                      <span className="text-right text-sm tabular-nums">
+                        {b.pct === null ? "–" : `${b.pct}%`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
           <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 lg:grid-cols-4">
             {GAP_TYPES.map((g) => (
               <button

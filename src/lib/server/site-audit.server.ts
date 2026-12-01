@@ -191,6 +191,21 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     robotsNote = `robots.txt read: ${rules.disallow.length} blocked path${rules.disallow.length === 1 ? "" : "s"} for all crawlers. Blocked pages are not crawled.`;
   }
   const homeBlocked = !robotsAllows(rules, homeUrl);
+  // AI search readiness: search and user crawlers blocked from the homepage, and llms.txt.
+  const { AI_AGENTS, agentAllowed, robotsGroups } = await import("../ai-access");
+  const aiGroups =
+    robots.ok && robots.status >= 200 && robots.status < 300 ? robotsGroups(robots.body) : [];
+  const homePath = new URL(homeUrl).pathname || "/";
+  const aiBlocked = AI_AGENTS.filter(
+    (a) => a.kind !== "training" && !agentAllowed(aiGroups, a.token, homePath),
+  ).map((a) => a.token);
+  const llms = await deps.fetchOnce(`${origin}/llms.txt`);
+  const llmsTxt = llms.ok
+    ? llms.status >= 200 &&
+      llms.status < 300 &&
+      !/^\s*</.test(llms.body) &&
+      !/html/i.test(llms.contentType)
+    : null;
 
   const { readSitemaps } = await import("./gaps.server");
   const sitemap = await readSitemaps(host, deps.fetchPage).catch(() => ({
@@ -305,6 +320,7 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     speedCheckedAt: speed.checkedAt,
     speedNote: speed.note,
     cannibalisation: cannibal ? { count: cannibal.total, checkedAt: cannibal.createdAt } : null,
+    ai: { blocked: aiBlocked, llmsTxt },
   });
   await exec(
     "UPDATE site_crawls SET status = 'done', result = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",

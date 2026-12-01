@@ -7,6 +7,7 @@ export type Severity = "Critical" | "High" | "Medium";
 
 export type IssueType =
   | "robots_blocked"
+  | "ai_search_blocked"
   | "broken_page"
   | "missing_title"
   | "redirected_link"
@@ -69,6 +70,11 @@ export type AuditSummary = {
   robotsNote: string;
   sitemapPages: number;
   counts: Record<Severity, number>;
+  /**
+   * AI search readiness (audits from 1 December 2026): AI crawlers blocked in
+   * robots.txt, and whether the site publishes an llms.txt file.
+   */
+  ai?: { blocked: string[]; llmsTxt: boolean | null };
 };
 
 export type AuditResult = {
@@ -260,6 +266,18 @@ const GROUPS: Record<
       "Test the homepage in the URL Inspection tool in Search Console and request indexing.",
     ],
   },
+  ai_search_blocked: {
+    severity: "High",
+    title: "robots.txt blocks AI search crawlers",
+    week: 2,
+    impact:
+      "AI search tools such as ChatGPT search, Perplexity and Claude cannot read the site, so they cannot cite it or send visitors from their answers.",
+    steps: [
+      "Open robots.txt and find the User-agent groups named below.",
+      "Remove the Disallow rules for the search and user crawlers you want to be cited by. Blocking training crawlers such as GPTBot is your choice and does not stop citations.",
+      "Check the site again with the GEO page check.",
+    ],
+  },
   broken_page: {
     severity: "Critical",
     title: "Broken pages (404 and server errors)",
@@ -375,6 +393,7 @@ const GROUPS: Record<
 
 export const ISSUE_ORDER: IssueType[] = [
   "robots_blocked",
+  "ai_search_blocked",
   "broken_page",
   "missing_title",
   "redirected_link",
@@ -407,6 +426,8 @@ export function analyseCrawl(input: {
   speedCheckedAt: string | null;
   speedNote: string;
   cannibalisation: AuditResult["cannibalisation"];
+  /** AI search and user crawlers blocked from the homepage, and whether llms.txt exists. */
+  ai?: { blocked: string[]; llmsTxt: boolean | null };
 }): AuditResult {
   const issues: Issue[] = [];
   const byUrl = new Map(input.pages.map((p) => [p.url, p]));
@@ -419,6 +440,12 @@ export function analyseCrawl(input: {
 
   if (input.homeBlocked)
     add("robots_blocked", input.homeUrl, "Disallowed for all crawlers in robots.txt.");
+  else if (input.ai?.blocked.length)
+    add(
+      "ai_search_blocked",
+      input.homeUrl,
+      `Blocked in robots.txt: ${input.ai.blocked.join(", ")}.`,
+    );
 
   for (const p of input.pages) {
     const broken = p.status === 0 || p.status >= 400;
@@ -497,6 +524,7 @@ export function analyseCrawl(input: {
       robotsNote: input.robotsNote,
       sitemapPages: input.sitemapPages,
       counts,
+      ...(input.ai ? { ai: input.ai } : {}),
     },
     groups,
     speed: input.speed,

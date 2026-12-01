@@ -1,0 +1,135 @@
+// Search Console trends for a site: the last 28 settled days against the 28
+// before, by query and by page, turned into quick ranking wins, pages losing
+// clicks and rising searches (src/lib/seo-insights.ts). Starter and above
+// with Search Console connected. Refreshed weekly by the hourly job, and by
+// hand once a day. Only the latest result per site is kept. Server only.
+import { exec, first, rows } from "./db.server";
+import { planFor, type PlanId } from "../plans";
+import { computeTrends, type GscRow, type Trends } from "../seo-insights";
+import { brandFromUrl, parseBrandTerms } from "../visibility-gap";
+import { latestGapReport } from "./reports.server";
+import { day, gsc, GscError, LAG_DAYS, liveSite } from "./search-console.server";
+
+export const TRENDS_DAYS = 28;
+export const TRENDS_REFRESH_DAYS = 7;
+const ROWS = 25000;
+
+export function trendsAvailable(plan: PlanId): boolean {
+  return planFor(plan).limits.cannibalisation;
+}
+
+export type StoredTrends = { trends: Trends; fetchedAt: string };
+
+async function pull(
+  userId: number,
+  property: string,
+  dimension: "query" | "page",
+  startDate: string,
+  endDate: string,
+  fetcher: typeof fetch,
+): Promise<GscRow[]> {
+  const result = await gsc(
+    userId,
+    `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+    { startDate, endDate, type: "web", dimensions: [dimension], rowLimit: ROWS },
+    fetcher,
+  );
+  return (
+    (result["rows"] ?? []) as Array<{
+      keys?: string[];
+      clicks?: number;
+      impressions?: number;
+      position?: number;
+    }>
+  )
+    .filter((r) => r.keys?.[0])
+    .map((r) => ({
+      key: String(r.keys![0]).slice(0, 2048),
+      clicks: Math.round(r.clicks ?? 0),
+      impressions: Math.round(r.impressions ?? 0),
+      position: Number(r.position ?? 0),
+    }));
+}
+
+export async function refreshTrends(
+  userId: number,
+  plan: PlanId,
+  siteId?: number | null,
+  fetcher: typeof fetch = fetch,
+): Promise<StoredTrends> {
+  if (!trendsAvailable(plan))
+    throw new GscError("Opportunities are on Starter and above.", "limit");
+  const site = await liveSite(userId, siteId);
+  if (!site?.gsc_property)
+    throw new GscError("Connect Search Console and choose your property first.", "not_connected");
+  const end = LAG_DAYS;
+  const window = {
+    start: day(end + TRENDS_DAYS - 1),
+    end: day(end),
+    previousStart: day(end + TRENDS_DAYS * 2 - 1),
+    previousEnd: day(end + TRENDS_DAYS),
+  };
+  const report = await latestGapReport(userId, Number(site.id));
+  const brandTerms =
+    report && report.site.id === Number(site.id)
+      ? report.settings.brandTerms
+      : parseBrandTerms(brandFromUrl(site.url));
+  const p = site.gsc_property;
+  const [queriesNow, queriesBefore, pagesNow, pagesBefore] = await Promise.all([
+    pull(userId, p, "query", window.start, window.end, fetcher),
+    pull(userId, p, "query", window.previousStart, window.previousEnd, fetcher),
+    pull(userId, p, "page", window.start, window.end, fetcher),
+    pull(userId, p, "page", window.previousStart, window.previousEnd, fetcher),
+  ]);
+  const trends = computeTrends({
+    window,
+    queriesNow,
+    queriesBefore,
+    pagesNow,
+    pagesBefore,
+    brandTerms,
+  });
+  await exec(
+    `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE data = VALUES(data), fetched_at = VALUES(fetched_at)`,
+    [site.id, JSON.stringify(trends)],
+  );
+  return { trends, fetchedAt: new Date().toISOString() };
+}
+
+export async function latestTrends(siteId: number): Promise<StoredTrends | null> {
+  const row = await first<{ data: string; fetched_at: Date | string }>(
+    "SELECT data, fetched_at FROM gsc_trends WHERE site_id = ?",
+    [siteId],
+  );
+  if (!row) return null;
+  try {
+    return {
+      trends: JSON.parse(row.data) as Trends,
+      fetchedAt: new Date(row.fetched_at).toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Weekly refresh for connected sites on plans that include it, oldest first. */
+export async function refreshDueTrends(batch = 20, fetcher: typeof fetch = fetch): Promise<void> {
+  const due = await rows<{ id: number; user_id: number; plan: string }>(
+    `SELECT s.id, s.user_id, u.plan FROM sites s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN gsc_trends t ON t.site_id = s.id
+      WHERE s.gsc_property IS NOT NULL
+        AND (t.fetched_at IS NULL OR t.fetched_at < UTC_TIMESTAMP() - INTERVAL ? DAY)
+      ORDER BY t.fetched_at IS NOT NULL, t.fetched_at
+      LIMIT ?`,
+    [TRENDS_REFRESH_DAYS, batch],
+  );
+  for (const d of due) {
+    const plan = planFor(d.plan).id;
+    if (!trendsAvailable(plan)) continue;
+    await refreshTrends(Number(d.user_id), plan, Number(d.id), fetcher).catch((error) => {
+      if (!(error instanceof GscError)) console.error("Search Console trends failed:", error);
+    });
+  }
+}

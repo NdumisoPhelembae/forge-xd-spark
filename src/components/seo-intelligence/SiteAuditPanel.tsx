@@ -14,6 +14,7 @@ import {
 import { getCrawlProgress, startSiteCrawl } from "../../lib/site-audit-api";
 import type { AuditState, CrawlSummary, StoredAudit } from "../../lib/server/site-audit.server";
 import { downloadCsv, fileSafe } from "../../lib/csv";
+import { siteHealth } from "../../lib/seo-insights";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 
 const PRIMARY =
@@ -123,6 +124,8 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
   const plan = actionPlan(r);
   const total = r.summary.counts.Critical + r.summary.counts.High + r.summary.counts.Medium;
   const earlier = history.filter((h) => h.id !== audit.id);
+  const health = siteHealth(r);
+  const ai = r.summary.ai;
   return (
     <div className="mt-10 border-t border-foreground/10 pt-8 print:mt-0 print:border-0 print:pt-0">
       <PrintHeader title="SEO Audit Action Memo" subtitle={audit.siteUrl} />
@@ -173,7 +176,21 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
         </ul>
       )}
 
-      <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
+      <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-4">
+        <div className="bg-card p-5">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Site Health</p>
+          <p
+            className={`mt-3 font-display text-4xl font-medium ${
+              health.score >= 80
+                ? "text-brand-olive"
+                : health.score >= 60
+                  ? ""
+                  : "text-brand-orange"
+            }`}
+          >
+            {health.score}%
+          </p>
+        </div>
         {(["Critical", "High", "Medium"] as const).map((s) => (
           <div key={s} className="bg-card p-5">
             <SeverityTag severity={s} />
@@ -181,6 +198,36 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
           </div>
         ))}
       </div>
+
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+        Site Health is 100% minus points for each failing check: up to 20 for a Critical one, 8 for
+        High and 3 for Medium. A check found on one page costs 40% of its points and one found on a
+        fifth of your pages or more costs all of them, so fixing every page of a check gives back
+        its whole cost.
+        {health.costs.length > 0 &&
+          ` Biggest costs: ${health.costs
+            .slice(0, 3)
+            .map((c) => `${c.title} (${c.points} points)`)
+            .join(", ")}.`}
+      </p>
+      {ai && (
+        <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+          <li>
+            AI search crawlers:{" "}
+            {ai.blocked.length
+              ? `blocked in robots.txt: ${ai.blocked.join(", ")}.`
+              : "none of the AI search crawlers are blocked in robots.txt."}
+          </li>
+          <li>
+            llms.txt:{" "}
+            {ai.llmsTxt === null
+              ? "could not be checked."
+              : ai.llmsTxt
+                ? "found."
+                : "not found. Google does not use it; some AI tools read it as a short guide to your site. Optional."}
+          </li>
+        </ul>
+      )}
 
       <section className="mt-10 break-inside-avoid-page">
         <h4 className="text-xs font-bold uppercase text-brand-orange">Priority action plan</h4>

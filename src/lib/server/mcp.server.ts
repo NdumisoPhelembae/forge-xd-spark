@@ -247,6 +247,29 @@ async function siteAudit(user: AppUser, args: Json) {
   };
 }
 
+async function opportunities(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { latestTrends } = await import("./gsc-trends.server");
+  const stored = await latestTrends(site.id);
+  if (!stored)
+    return {
+      site: site.url,
+      result: null,
+      note: "Not pulled yet. Open the Opportunities tab, or connect Search Console.",
+    };
+  const t = stored.trends;
+  return {
+    site: site.url,
+    updatedOn: stored.fetchedAt,
+    window: t.window,
+    totals: { now: t.now, before: t.before },
+    quickWins: t.quickWins.slice(0, 25),
+    pagesLosingClicks: t.losingPages.slice(0, 25),
+    risingSearches: t.rising.slice(0, 25),
+    note: "Quick wins are positions 4 to 20 (a ranking job, not a title rewrite); extra clicks are at position 3. Pages losing clicks lost 10 or more clicks and a fifth or more against the previous 28 days.",
+  };
+}
+
 async function cannibalisation(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const { latestCannibalisation } = await import("./cannibal.server");
@@ -699,6 +722,14 @@ const TOOLS: Tool[] = [
       "The latest crawl's problems by severity, with the fix steps, example addresses and Core Web Vitals, per the SEO Audit SOP.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: siteAudit,
+  },
+  {
+    name: "opportunities",
+    title: "Opportunities (quick wins, pages losing clicks, rising searches)",
+    description:
+      "From Search Console, the last 28 days against the 28 before: searches in positions 4 to 20 worth pushing into the top 3, pages that lost the most clicks with their position and impressions before and after, and searches growing fastest, plus site click and keyword totals.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: opportunities,
   },
   {
     name: "cannibalisation",

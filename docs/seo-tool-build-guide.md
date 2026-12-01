@@ -511,6 +511,44 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
   PageSpeed Insights already does that free, and it does not change the field data Google ranks on. Code:
   `src/lib/site-audit.ts`, `src/lib/server/site-audit.server.ts`.
 
+### 2.12a At a glance and opportunities (built 1 December 2026)
+
+Ndumiso asked for a study of Semrush (public help pages and his own account's home page only; no
+reverse engineering of their code, which their terms forbid) and approved the affordable features
+it pointed to: "ok lets do it". Each is rebuilt on ForgeXD's own methods and uses data the tool
+already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
+
+- Site Health (site audit memo and summary row): 100 minus points for each failing check type, up
+  to 20 for Critical, 8 for High, 3 for Medium (SEO Audit SOP severities). A check on one page costs
+  40% of its points, on a fifth of the HTML pages or more all of them, so fixing every page of one
+  check gives back its whole cost. The memo explains the rule and names the three biggest costs.
+  Semrush keeps its own formula private; it says errors weigh more than warnings, the score depends
+  on unique failing checks and their occurrences, not on pages crawled. Ours follows that idea only.
+- Visibility (Competitors tab bars, summary row): the clicks each site's positions earn on the
+  tracked keywords against first place everywhere. Click rate by position: SOP-001 for 1 to 5, then
+  a ForgeXD tail (6: 5%, 7: 4%, 8: 3%, 9: 2.5%, 10: 2%, 11 to 15: 1%, 16 to 20: 0.5%, beyond 20:
+  nothing). Unweighted by volume, so 100% means first for every keyword. Computed for you and each
+  competitor from the matrix's main country; the change uses the comparison snapshot.
+- Opportunities tab (Starter and above with Search Console): the last 28 settled days against the
+  28 before (Search Console, query and page dimensions, 25,000 rows each, four requests), weekly by
+  the hourly job (20 sites an hour), pulled on first visit, Update now once a day; latest result per
+  site in `gsc_trends` (migration 033). Quick ranking wins: non brand searches in positions 3.5 to
+  20 with 50+ impressions, ranked by extra clicks at position 3 (impressions times 11% minus current
+  clicks); these sit outside SOP-001's top five, so the advice is ranking work, not a title rewrite.
+  Pages losing clicks: 20+ clicks before, down 10 or more and a fifth or more (pages that vanished
+  included), with position and impressions before and after. Rising searches: non brand, 100+
+  impressions, up half or more (new ones marked). Code: `src/lib/server/gsc-trends.server.ts`.
+- Summary row above the tabs: Site Health, Visibility, organic clicks (28 days, page totals),
+  keywords with impressions, AI assistant visits (GA4), each with its change; each card opens its
+  tab. Code: `src/lib/server/site-summary.server.ts`, `SiteSummaryRow.tsx`.
+- Ask your assistant: ready-made questions on the Opportunities tab that open Claude with the text
+  filled in (claude.ai/new?q=) or copy it, answered through the ForgeXD connector. The connector
+  gained an `opportunities` tool returning the three lists and totals.
+- Site audit AI checks: AI search and user crawlers (not training ones) blocked from the homepage in
+  robots.txt become a High issue "robots.txt blocks AI search crawlers" (skipped when robots.txt
+  already blocks the homepage for everyone); llms.txt is reported in the memo but never scored,
+  because Google does not use it.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.

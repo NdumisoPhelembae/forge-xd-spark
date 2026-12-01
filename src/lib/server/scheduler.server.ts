@@ -79,6 +79,14 @@ export async function runJobs(): Promise<void> {
           error,
         ),
       );
+    // Weekly Search Console trends (quick wins, pages losing clicks, rising searches).
+    await (
+      await import("./gsc-trends.server")
+    )
+      .refreshDueTrends()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("gsc_trends", "Search Console trends failed", error),
+      );
     // Weekly digest emails (Monday from 06:00 in South Africa).
     const digest = await import("./digest.server");
     await digest

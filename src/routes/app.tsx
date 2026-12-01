@@ -45,6 +45,10 @@ import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
 import { AiVisitsPanel } from "../components/seo-intelligence/AiVisitsPanel";
+import { OpportunitiesPanel } from "../components/seo-intelligence/OpportunitiesPanel";
+import { SiteSummaryRow } from "../components/seo-intelligence/SiteSummaryRow";
+import { getOpportunities, getSiteSummary, type OpportunitiesState } from "../lib/insights-api";
+import type { SiteSummary } from "../lib/server/site-summary.server";
 import { SiteSwitcher } from "../components/seo-intelligence/SiteSwitcher";
 import { planFor } from "../lib/plans";
 import type { AppUser } from "../lib/server/accounts.server";
@@ -88,6 +92,8 @@ export const Route = createFileRoute("/app")({
         changes: null as ChangesState | null,
         analytics: null as AnalyticsState | null,
         connector: null as ConnectorState | null,
+        summary: null as SiteSummary | null,
+        opps: null as OpportunitiesState | null,
       };
     }
     const [
@@ -108,6 +114,8 @@ export const Route = createFileRoute("/app")({
       changes,
       analytics,
       connector,
+      summary,
+      opps,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -126,6 +134,8 @@ export const Route = createFileRoute("/app")({
       getChangesState(),
       getAnalyticsState(),
       getConnectorState(),
+      getSiteSummary(),
+      getOpportunities(),
     ]);
     return {
       session,
@@ -146,6 +156,8 @@ export const Route = createFileRoute("/app")({
       changes,
       analytics,
       connector,
+      summary,
+      opps,
     };
   },
   component: AppPage,
@@ -185,6 +197,8 @@ function AppPage() {
     changes,
     analytics,
     connector,
+    summary,
+    opps,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -204,6 +218,8 @@ function AppPage() {
     changes: ChangesState | null;
     analytics: AnalyticsState | null;
     connector: ConnectorState | null;
+    summary: SiteSummary | null;
+    opps: OpportunitiesState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -228,6 +244,8 @@ function AppPage() {
         changes={changes}
         analytics={analytics}
         connector={connector}
+        summary={summary}
+        opps={opps}
         analyticsNotice={
           connected === "analytics"
             ? "Google Analytics is connected. Choose the property for this site."
@@ -377,6 +395,7 @@ type Tab =
   | "assistants"
   | "ctr"
   | "changes"
+  | "opportunities"
   | "analytics"
   | "cannibal"
   | "billing";
@@ -384,6 +403,7 @@ type Tab =
 // Tools only. Plan and billing opens from the account menu.
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
+  { id: "opportunities", label: "Opportunities" },
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
@@ -414,6 +434,8 @@ function Dashboard({
   changes,
   analytics,
   connector,
+  summary,
+  opps,
   analyticsNotice,
   appError,
   connectedNotice,
@@ -437,6 +459,8 @@ function Dashboard({
   changes: ChangesState | null;
   analytics: AnalyticsState | null;
   connector: ConnectorState | null;
+  summary: SiteSummary | null;
+  opps: OpportunitiesState | null;
   analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
@@ -449,6 +473,9 @@ function Dashboard({
     if (hash === "citation") return "geo";
     return hash === "geo" ||
       hash === "ctr" ||
+      hash === "opportunities" ||
+      hash === "audit" ||
+      hash === "matrix" ||
       hash === "cannibal" ||
       hash === "billing" ||
       (hash === "assistants" && connector) ||
@@ -529,6 +556,7 @@ function Dashboard({
             <p className="mt-3 text-lg text-muted-foreground">{user.email}</p>
           </div>
           {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
+          {summary && <SiteSummaryRow summary={summary} onOpen={(t) => openTab(t)} />}
           <div
             role="tablist"
             aria-label="Tools"
@@ -536,7 +564,7 @@ function Dashboard({
           >
             {(analytics?.open
               ? [
-                  ...TABS.slice(0, 3),
+                  ...TABS.slice(0, 4),
                   { id: "analytics" as Tab, label: "Analytics" },
                   ...TABS.slice(3),
                 ]
@@ -567,6 +595,14 @@ function Dashboard({
           )}
           {tab === "analytics" && analytics?.open && (
             <AnalyticsPanel state={analytics} notice={analyticsNotice} />
+          )}
+          {tab === "opportunities" && opps && (
+            <OpportunitiesPanel
+              state={opps}
+              onUpgrade={() => openTab("billing")}
+              onConnect={() => openTab("gap")}
+              onAssistants={connector ? () => openTab("assistants") : null}
+            />
           )}
           {tab === "changes" && changes && (
             <ChangesPanel state={changes} onUpgrade={() => openTab("billing")} />
