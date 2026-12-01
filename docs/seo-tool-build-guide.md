@@ -86,6 +86,19 @@ These are the values the tool uses. Each one names its source and where it appli
   adds a CPC column ("avg" marks the average), the CSV adds "Google Ads CPC", and the report
   says how many keywords are priced and how many are still on their way (usually within a
   day). Code: `src/lib/server/gap-cpc.server.ts`, `cpcFor` in `src/lib/visibility-gap.ts`.
+- Estimated cost per click (Ndumiso, 1 December 2026: "STILL NO AUTOMATED CPC"): ghosttraders.co's
+  top 10 keywords had no Google Ads price in South Africa, so the ad value waited for a typed
+  average. Now every paid site also gets an estimate per country: the volume weighted median Google
+  Ads cost per click of the searches the site ranks for in the top 20 (Labs ranked keywords, 500
+  rows, about $0.07, from the account's data budget), counting only searches with a price and
+  leaving out brand searches (domain name and brand terms); at least 3 priced searches are needed.
+  Order for each keyword: its own Google Ads price, then a typed average, then the estimate. The
+  table marks estimated prices "est", the note under the settings names the price, how many
+  searches it came from and three examples, and the average field shows it as its placeholder.
+  Worked out right away when a country is chosen or a report is opened without one, kept in
+  `cpc_estimates` and rechecked every 90 days by the hourly job. If the site ranks for nothing
+  advertisers bid on, the note says so and asks for an average. Code: `estimateCpc`,
+  `ensureEstimate` in `gap-cpc.server.ts`, `typicalCpc` in `visibility-gap.ts`. Migration 032.
 - Minimum impressions (Ndumiso's rule, 29 November 2026, added on top of SOP-001): only
   underperforming keywords with at least 100 impressions in the window are listed and
   counted in "Keywords to fix". Smaller ones stay in the missed clicks and ad value totals,

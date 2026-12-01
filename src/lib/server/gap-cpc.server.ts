@@ -7,7 +7,7 @@
 import { exec, first, rows } from "./db.server";
 import { COUNTRIES } from "../matrix";
 import { planFor, type PlanId } from "../plans";
-import { analyse, type CpcMap } from "../visibility-gap";
+import { analyse, ESTIMATE_KEY, isBranded, typicalCpc, type CpcMap } from "../visibility-gap";
 import type { StoredGapReport } from "./reports.server";
 
 /** Keywords priced per site: the ones with the most missed clicks (Ndumiso, 30 November 2026). */
@@ -21,7 +21,27 @@ export type CpcState = {
   location: number | null;
   /** Listed keywords still waiting for a price. */
   waiting: number;
+  /**
+   * The site's estimated cost per click in that country, used for keywords with
+   * no Google Ads price when no average is typed. null until it has been worked out.
+   */
+  estimate?: CpcEstimate | null;
 };
+
+export type CpcEstimate = {
+  /** null when the site ranks for nothing advertisers bid on in that country. */
+  cpc: number | null;
+  /** Priced searches the estimate is based on. */
+  sample: number;
+  /** A few of those searches with their price, for the explanation. */
+  examples: Array<{ keyword: string; cpc: number }>;
+  on: string;
+};
+
+/** Estimates are rechecked every 90 days, like keyword prices. */
+export const ESTIMATE_DAYS = 90;
+/** Searches read per estimate: about $0.07 of Labs data. */
+const ESTIMATE_ROWS = 500;
 
 /**
  * Google Ads accepts keywords of up to 80 characters and 10 words, without
@@ -66,6 +86,7 @@ export async function setCpcLocation(
     if (dfs.dfsConfigured())
       void dfs.requestVolumes().catch((error) => console.error("Price request failed:", error));
   }
+  void ensureEstimate(siteId, code).catch(() => undefined);
 }
 
 /** The report's non brand keywords with the most missed clicks that Google Ads can price. */
@@ -108,6 +129,10 @@ export async function queueAll(): Promise<void> {
     if (location === null) continue;
     const report = await latestGapReport(Number(s.user_id), siteId);
     if (report) await queueKeywords(siteId, location, report);
+    await ensureEstimate(siteId, location).catch((error) => {
+      if (!(error instanceof Error && error.constructor.name === "DfsError"))
+        console.error("Cost per click estimate failed:", error);
+    });
   }
   // Sites that moved to Free stop asking for prices.
   await exec(
@@ -134,7 +159,123 @@ export async function cpcMap(report: StoredGapReport, plan: PlanId): Promise<Cpc
     );
     for (const f of found) if (Number(f.cpc) > 0) map[f.keyword] = Number(f.cpc);
   }
+  const estimate = await cpcEstimate(report.site.id, location);
+  if (estimate?.cpc) map[ESTIMATE_KEY] = estimate.cpc;
   return map;
+}
+
+export async function cpcEstimate(siteId: number, location: number): Promise<CpcEstimate | null> {
+  const row = await first<{
+    cpc: number | null;
+    sample: number;
+    examples: string | null;
+    fetched_at: Date | string;
+  }>(
+    "SELECT cpc, sample, examples, fetched_at FROM cpc_estimates WHERE site_id = ? AND location = ?",
+    [siteId, location],
+  );
+  if (!row) return null;
+  let examples: CpcEstimate["examples"] = [];
+  try {
+    examples = row.examples ? (JSON.parse(row.examples) as CpcEstimate["examples"]) : [];
+  } catch {
+    examples = [];
+  }
+  return {
+    cpc: row.cpc === null ? null : Number(row.cpc),
+    sample: Number(row.sample),
+    examples,
+    on: new Date(row.fetched_at).toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * Works out a site's typical cost per click in a country from the searches it
+ * ranks for (top 20) that advertisers bid on, leaving out brand searches.
+ */
+export async function estimateCpc(
+  site: { id: number; url: string; brandTerms: string; userId: number; plan: PlanId },
+  location: number,
+  f: typeof fetch = fetch,
+): Promise<CpcEstimate> {
+  const dfs = await import("./dataforseo.server");
+  const { monthlyBudget } = await import("./matrix.server");
+  const host = site.url
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split("/")[0]!;
+  const brand = [
+    host.split(".")[0]!,
+    ...site.brandTerms
+      .split(/[,\n]/)
+      .map((t) => t.trim())
+      .filter(Boolean),
+  ];
+  const ranked = await dfs.rankedKeywords(
+    site.userId,
+    monthlyBudget(site.plan),
+    host,
+    location,
+    ESTIMATE_ROWS,
+    f,
+  );
+  const priced = ranked.filter((k) => (k.cpc ?? 0) > 0 && !isBranded(k.keyword, brand));
+  const cpc = typicalCpc(priced);
+  const examples = [...priced]
+    .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))
+    .slice(0, 5)
+    .map((k) => ({ keyword: k.keyword, cpc: Math.round((k.cpc ?? 0) * 100) / 100 }));
+  await exec(
+    `INSERT INTO cpc_estimates (site_id, location, cpc, sample, examples, fetched_at)
+     VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE cpc = VALUES(cpc), sample = VALUES(sample), examples = VALUES(examples), fetched_at = VALUES(fetched_at)`,
+    [site.id, location, cpc, priced.length, JSON.stringify(examples)],
+  );
+  return { cpc, sample: priced.length, examples, on: new Date().toISOString().slice(0, 10) };
+}
+
+const estimating = new Set<number>();
+
+/** Starts an estimate in the background when the site has none for its country (or it is old). */
+export async function ensureEstimate(siteId: number, location: number): Promise<void> {
+  if (estimating.has(siteId)) return;
+  const dfs = await import("./dataforseo.server");
+  if (!dfs.dfsConfigured()) return;
+  const fresh = await first(
+    `SELECT 1 AS ok FROM cpc_estimates WHERE site_id = ? AND location = ?
+       AND fetched_at > UTC_TIMESTAMP() - INTERVAL ? DAY`,
+    [siteId, location, ESTIMATE_DAYS],
+  );
+  if (fresh) return;
+  const site = await first<{
+    id: number;
+    url: string;
+    brand_terms: string | null;
+    user_id: number;
+    plan: string;
+  }>(
+    `SELECT s.id, s.url, s.brand_terms, s.user_id, u.plan FROM sites s JOIN users u ON u.id = s.user_id
+      WHERE s.id = ?`,
+    [siteId],
+  );
+  if (!site) return;
+  const plan = planFor(site.plan).id;
+  if (!planFor(plan).limits.autoCpc) return;
+  estimating.add(siteId);
+  try {
+    await estimateCpc(
+      {
+        id: Number(site.id),
+        url: site.url,
+        brandTerms: site.brand_terms ?? "",
+        userId: Number(site.user_id),
+        plan,
+      },
+      location,
+    );
+  } finally {
+    estimating.delete(siteId);
+  }
 }
 
 /** The price each top keyword had at the check before the current one, when it differs. */
@@ -193,5 +334,7 @@ export async function cpcState(report: StoredGapReport | null, plan: PlanId): Pr
       WHERE c.site_id = ? AND c.location = ? AND v.keyword IS NULL`,
     [report.site.id, location],
   );
-  return { available, location, waiting: Number(row?.n ?? 0) };
+  const estimate = await cpcEstimate(report.site.id, location);
+  if (!estimate) void ensureEstimate(report.site.id, location).catch(() => undefined);
+  return { available, location, waiting: Number(row?.n ?? 0), estimate };
 }

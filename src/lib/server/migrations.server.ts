@@ -702,6 +702,21 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "032_cpc_estimates",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS cpc_estimates (
+        site_id BIGINT UNSIGNED NOT NULL,
+        location INT UNSIGNED NOT NULL,
+        cpc DOUBLE NULL,
+        sample INT UNSIGNED NOT NULL DEFAULT 0,
+        examples TEXT NULL,
+        fetched_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, location),
+        CONSTRAINT cpc_estimates_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

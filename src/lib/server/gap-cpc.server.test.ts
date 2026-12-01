@@ -67,7 +67,7 @@ describe("automatic cost per click", { skip: !hasDb }, () => {
       [`${word} agency`, `${word} audit tool`],
     );
     let state = await cpc.cpcState(report, "agency");
-    assert.deepEqual(state, { available: true, location: 2710, waiting: 2 });
+    assert.deepEqual(state, { available: true, location: 2710, waiting: 2, estimate: null });
 
     // The volume task returns: one keyword has a price, the other none.
     await database.exec(

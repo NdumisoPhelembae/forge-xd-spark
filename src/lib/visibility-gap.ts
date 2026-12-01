@@ -147,11 +147,40 @@ function group(rows: ScoredRow[], minImpressions: number): GapGroup {
 /** Google Ads cost per click by lower case keyword, in USD (paid plans, from search volume data). */
 export type CpcMap = Record<string, number>;
 
-/** A keyword's own cost per click when known, otherwise the typed average. */
+/**
+ * Key in a CpcMap holding the site's estimated cost per click: the typical
+ * Google Ads price of the searches the site ranks for that advertisers bid on.
+ */
+export const ESTIMATE_KEY = "*";
+
+/** A keyword's own cost per click when known, then the typed average, then the site estimate. */
 export function cpcFor(query: string, settings: GapSettings, cpcs?: CpcMap): number {
   const own = cpcs?.[query.toLowerCase()];
   if (typeof own === "number" && Number.isFinite(own) && own > 0) return own;
-  return Number.isFinite(settings.cpc) && settings.cpc > 0 ? settings.cpc : 0;
+  if (Number.isFinite(settings.cpc) && settings.cpc > 0) return settings.cpc;
+  const estimate = cpcs?.[ESTIMATE_KEY];
+  return typeof estimate === "number" && Number.isFinite(estimate) && estimate > 0 ? estimate : 0;
+}
+
+/**
+ * The volume weighted median cost per click of searches with a price: half the
+ * search volume sits at or below it, so a few expensive terms cannot inflate it.
+ */
+export function typicalCpc(
+  list: Array<{ cpc: number | null; volume: number | null }>,
+): number | null {
+  const priced = list
+    .filter((k) => typeof k.cpc === "number" && k.cpc > 0)
+    .map((k) => ({ cpc: k.cpc as number, w: Math.max(10, k.volume ?? 0) }))
+    .sort((a, b) => a.cpc - b.cpc);
+  if (priced.length < 3) return null;
+  const total = priced.reduce((s, k) => s + k.w, 0);
+  let run = 0;
+  for (const k of priced) {
+    run += k.w;
+    if (run >= total / 2) return Math.round(k.cpc * 100) / 100;
+  }
+  return null;
 }
 
 export function analyse(rows: QueryRow[], settings: GapSettings, cpcs?: CpcMap): GapAnalysis {

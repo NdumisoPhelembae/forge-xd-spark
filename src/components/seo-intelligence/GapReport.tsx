@@ -101,7 +101,10 @@ function GapTable({
   before,
   months,
   onRewrite,
+  restLabel = "avg",
 }: {
+  /** Label for prices that are not the keyword's own: avg (typed) or est (estimated). */
+  restLabel?: string;
   rows: ScoredRow[];
   /** Cost per click for a keyword, or nothing when no price is known. */
   price?: ((query: string) => number) | undefined;
@@ -229,7 +232,7 @@ function GapTable({
                           )}
                         </>
                       ) : price && price(row.query) > 0 ? (
-                        `${usd(price(row.query))} avg`
+                        `${usd(price(row.query))} ${restLabel}`
                       ) : (
                         ""
                       )}
@@ -326,7 +329,9 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
           step="0.01"
           inputMode="decimal"
           defaultValue={report.settings.cpc || ""}
-          placeholder="1.50"
+          placeholder={
+            report.cpc?.estimate?.cpc ? `${report.cpc.estimate.cpc.toFixed(2)} (estimated)` : "1.50"
+          }
           className={field}
         />
       </div>
@@ -391,8 +396,34 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
 const countryName = (code: number | null) =>
   COUNTRIES.find((c) => c.code === code)?.name ?? "your country";
 
+function EstimateLine({
+  estimate,
+  country,
+  rest = false,
+}: {
+  estimate: NonNullable<NonNullable<StoredGapReport["cpc"]>["estimate"]>;
+  country: string;
+  rest?: boolean;
+}) {
+  return (
+    <>
+      {rest ? "The rest are" : "So the ad value is"} priced at{" "}
+      <strong>${estimate.cpc!.toFixed(2)}</strong>, estimated automatically: the typical Google Ads
+      cost per click across {estimate.sample} searches your site ranks for in {country} that
+      advertisers do bid on
+      {estimate.examples.length > 0 &&
+        ` (for example ${estimate.examples
+          .slice(0, 3)
+          .map((e) => `${e.keyword} $${e.cpc.toFixed(2)}`)
+          .join(", ")})`}
+      . Type your own average above to replace it.{" "}
+    </>
+  );
+}
+
 /** Paid plans: which country prices come from, and how many keywords have one. */
 function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: GapAnalysis }) {
+  const estimate = report.cpc?.estimate ?? null;
   const router = useRouter();
   const state = report.cpc!;
   const [location, setLocation] = useState<number>(state.location ?? COUNTRIES[0].code);
@@ -467,9 +498,15 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
               bidding on {Math.min(10, listed) === 1 ? "it" : "them"} there. This is common for
               informational searches and in niches where Google restricts ads, such as financial
               trading.{" "}
-              {report.settings.cpc > 0
-                ? "Your average cost per click is used instead. "
-                : "Add an average cost per click above to see the ad value. "}
+              {report.settings.cpc > 0 ? (
+                "Your average cost per click is used instead. "
+              ) : estimate?.cpc ? (
+                <EstimateLine estimate={estimate} country={countryName(state.location)} />
+              ) : estimate ? (
+                `Your site does not rank for searches advertisers bid on in ${countryName(state.location)} either, so there is no price to estimate from. Add an average cost per click above to see the ad value. `
+              ) : (
+                "We are estimating a price from the searches your site ranks for that advertisers do bid on. It usually appears within a minute; refresh the page. "
+              )}
             </>
           ) : (
             <>
@@ -483,11 +520,17 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
               {state.waiting > 0
                 ? `Prices for ${state.waiting} are on their way from Google Ads data and usually arrive within a few hours. `
                 : "Cost per click is rechecked every 3 months. "}
-              {listed > analysis.cpcFromAds
-                ? report.settings.cpc > 0
-                  ? "The rest use your average cost per click. "
-                  : "Add an average cost per click above to price the rest. "
-                : ""}
+              {listed > analysis.cpcFromAds ? (
+                report.settings.cpc > 0 ? (
+                  "The rest use your average cost per click. "
+                ) : estimate?.cpc ? (
+                  <EstimateLine estimate={estimate} country={countryName(state.location)} rest />
+                ) : (
+                  "Add an average cost per click above to price the rest. "
+                )
+              ) : (
+                ""
+              )}
             </>
           )}
           <button
@@ -625,7 +668,14 @@ function GapReportBody({
       </ul>
 
       {rows.length > 0 && (
-        <GapTable rows={rows} price={price} adsCpc={adsCpc} months={months} onRewrite={onRewrite} />
+        <GapTable
+          rows={rows}
+          price={price}
+          adsCpc={adsCpc}
+          months={months}
+          onRewrite={onRewrite}
+          restLabel={report.settings.cpc > 0 ? "avg" : "est"}
+        />
       )}
 
       {analysis.branded.scored.length > 0 && (
