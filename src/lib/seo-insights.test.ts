@@ -190,3 +190,40 @@ test("Indexing reasons map Google's coverage to a fix", async () => {
   );
   assert.equal(indexIssue({ verdict: "NEUTRAL", coverage: "Something new" })!.key, "other");
 });
+
+test("Keyword map: main keyword per page, shared keywords, pages ranking for nothing", async () => {
+  const { buildKeywordMap } = await import("./seo-insights");
+  const map = buildKeywordMap(
+    [
+      { query: "order blocks", page: "https://x.co/a", impressions: 900, clicks: 40, position: 3 },
+      {
+        query: "order block forex",
+        page: "https://x.co/a",
+        impressions: 200,
+        clicks: 5,
+        position: 5,
+      },
+      { query: "order blocks", page: "https://x.co/b", impressions: 300, clicks: 2, position: 9 },
+      { query: "ghost trading", page: "https://x.co/b", impressions: 100, clicks: 30, position: 1 },
+      { query: "fvg indicator", page: "https://x.co/a", impressions: 120, clicks: 0, position: 34 },
+    ],
+    [
+      { u: "https://x.co/a", t: "A", l: [] },
+      { u: "https://x.co/c", t: "C", l: [] },
+    ],
+    ["ghost"],
+  );
+  const a = map.rows.find((r) => r.page === "https://x.co/a")!;
+  const b = map.rows.find((r) => r.page === "https://x.co/b")!;
+  const c = map.rows.find((r) => r.page === "https://x.co/c")!;
+  assert.equal(a.keyword, "order blocks");
+  assert.equal(a.flag, null);
+  assert.equal(b.keyword, "order blocks");
+  assert.equal(b.flag, "split");
+  assert.equal(b.sharedWith, "https://x.co/a");
+  assert.equal(c.flag, "none");
+  assert.deepEqual(
+    map.unserved.map((u) => u.query),
+    ["fvg indicator"],
+  );
+});

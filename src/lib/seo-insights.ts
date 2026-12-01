@@ -131,7 +131,31 @@ export type RisingSearch = {
 
 export type Totals = { clicks: number; impressions: number; keywords: number };
 
+export type MapRow = {
+  page: string;
+  /** The search this page wins most clicks for (then impressions), brand searches left out. */
+  keyword: string | null;
+  position: number | null;
+  clicks: number;
+  impressions: number;
+  /** Other searches the page shows for. */
+  others: number;
+  /** Share of the page's impressions the main keyword holds. */
+  focus: number;
+  flag: "split" | "scattered" | "none" | null;
+  /** For split: the other page with the same main keyword. */
+  sharedWith?: string;
+};
+
+export type KeywordMap = {
+  rows: MapRow[];
+  /** Searches with real demand where none of your pages reaches the top 20. */
+  unserved: Array<{ query: string; impressions: number; position: number }>;
+};
+
 export type Trends = {
+  /** One main keyword per page (Keyword Research and Mapping Playbook), from the current window. */
+  keywordMap?: KeywordMap;
   /** Pages to ask Google about in the weekly indexing check, most likely problems first. */
   inspect?: string[];
   window: { start: string; end: string; previousStart: string; previousEnd: string };
@@ -471,4 +495,94 @@ export function indexIssue(i: Pick<Inspection, "verdict" | "coverage">): IndexIs
       fix: "Open the page in Search Console's URL Inspection to see Google's full reason.",
     }
   );
+}
+
+// ---------- Keyword map ----------
+
+/**
+ * The site's keyword map from Search Console: each page's main keyword, how
+ * focused the page is, pages that share a main keyword (one keyphrase per page),
+ * crawled pages that rank for nothing, and searches with no page in the top 20.
+ */
+export function buildKeywordMap(
+  pairs: Array<QueryPage & { clicks?: number; position?: number }>,
+  inventory: InventoryPage[],
+  brandTerms: string[],
+): KeywordMap {
+  const byPage = new Map<
+    string,
+    { page: string; total: number; list: Array<QueryPage & { clicks: number; position: number }> }
+  >();
+  for (const p of pairs) {
+    if (isBranded(p.query, brandTerms)) continue;
+    const key = norm(p.page);
+    const e = byPage.get(key) ?? { page: p.page, total: 0, list: [] };
+    e.total += p.impressions;
+    e.list.push({ ...p, clicks: p.clicks ?? 0, position: p.position ?? 0 });
+    byPage.set(key, e);
+  }
+  const rows: MapRow[] = [...byPage.values()].map((e) => {
+    const main = [...e.list].sort(
+      (a, b) => b.clicks - a.clicks || b.impressions - a.impressions,
+    )[0]!;
+    const focus = e.total ? main.impressions / e.total : 0;
+    return {
+      page: e.page,
+      keyword: main.query,
+      position: Math.round(main.position * 10) / 10,
+      clicks: e.list.reduce((s, x) => s + x.clicks, 0),
+      impressions: e.total,
+      others: e.list.length - 1,
+      focus: Math.round(focus * 100) / 100,
+      flag: e.list.length >= 5 && focus < 0.1 ? "scattered" : null,
+    };
+  });
+  // Pages that share a main keyword: the one with fewer clicks is flagged.
+  const owner = new Map<string, MapRow>();
+  for (const r of [...rows].sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)) {
+    const k = r.keyword!.toLowerCase();
+    const first = owner.get(k);
+    if (first) {
+      r.flag = "split";
+      r.sharedWith = first.page;
+    } else owner.set(k, r);
+  }
+  // Crawled pages Google shows for nothing at all.
+  for (const p of inventory)
+    if (!byPage.has(norm(p.u)))
+      rows.push({
+        page: p.u,
+        keyword: null,
+        position: null,
+        clicks: 0,
+        impressions: 0,
+        others: 0,
+        focus: 0,
+        flag: "none",
+      });
+  const bestPos = new Map<string, { impressions: number; position: number }>();
+  for (const p of pairs) {
+    if (isBranded(p.query, brandTerms)) continue;
+    const k = p.query.toLowerCase();
+    const cur = bestPos.get(k) ?? { impressions: 0, position: Number.POSITIVE_INFINITY };
+    cur.impressions += p.impressions;
+    cur.position = Math.min(cur.position, p.position ?? Number.POSITIVE_INFINITY);
+    bestPos.set(k, cur);
+  }
+  const unserved = [...bestPos.entries()]
+    .filter(([, v]) => v.position > 20 && v.impressions >= 50)
+    .map(([query, v]) => ({
+      query,
+      impressions: v.impressions,
+      position: Math.round(v.position * 10) / 10,
+    }))
+    .sort((a, b) => b.impressions - a.impressions)
+    .slice(0, 30);
+  rows.sort(
+    (a, b) =>
+      Number(Boolean(b.flag)) - Number(Boolean(a.flag)) ||
+      b.clicks - a.clicks ||
+      b.impressions - a.impressions,
+  );
+  return { rows: rows.slice(0, 2000), unserved };
 }

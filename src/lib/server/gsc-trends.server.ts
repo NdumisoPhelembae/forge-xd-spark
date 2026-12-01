@@ -7,6 +7,7 @@ import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import {
   addLinkSuggestions,
+  buildKeywordMap,
   computeTrends,
   pagesToInspect,
   type GscRow,
@@ -35,19 +36,28 @@ async function pairs(
   startDate: string,
   endDate: string,
   fetcher: typeof fetch,
-): Promise<QueryPage[]> {
+): Promise<Array<QueryPage & { clicks: number; position: number }>> {
   const result = await gsc(
     userId,
     `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
     { startDate, endDate, type: "web", dimensions: ["query", "page"], rowLimit: ROWS },
     fetcher,
   );
-  return ((result["rows"] ?? []) as Array<{ keys?: string[]; impressions?: number }>)
+  return (
+    (result["rows"] ?? []) as Array<{
+      keys?: string[];
+      impressions?: number;
+      clicks?: number;
+      position?: number;
+    }>
+  )
     .filter((r) => r.keys?.[0] && r.keys[1])
     .map((r) => ({
       query: String(r.keys![0]).slice(0, 300),
       page: String(r.keys![1]).slice(0, 2048),
       impressions: Math.round(r.impressions ?? 0),
+      clicks: Math.round(r.clicks ?? 0),
+      position: Number(r.position ?? 0),
     }));
 }
 
@@ -138,6 +148,7 @@ export async function refreshTrends(
     ...base,
     quickWins,
     inspect: pagesToInspect(inventory, pagesNow, quickWins),
+    keywordMap: buildKeywordMap(queryPages, inventory, brandTerms),
   };
   await exec(
     `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())

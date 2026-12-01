@@ -614,6 +614,16 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   also ask questions. Code: `src/lib/content-brief.ts`, `src/lib/server/brief.server.ts`, migration
   036.
 
+- Keyword map (1 December 2026, Keyword Research and Mapping Playbook made automatic): from the
+  trends pull's query and page pairs (28 days), each page's main keyword is the non brand search it
+  wins most clicks for (then impressions). Flags: shared keyword (a page whose main keyword is
+  another page's with more clicks: one keyphrase per page), no clear keyword (5+ searches and the
+  main one under 10% of the page's impressions), ranks for nothing (crawled pages with no
+  impressions). Also searches with 50+ impressions where no page reaches the top 20. On the
+  Opportunities tab with filters and a CSV (Page, Main keyword, Intent, Position, Clicks,
+  Impressions, Focus, Other keywords, Note, Shared with); the connector's opportunities tool
+  includes it. Pulls without the map may update again the same day.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.
