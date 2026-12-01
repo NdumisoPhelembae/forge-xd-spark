@@ -244,7 +244,14 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 - Gap type rules as in the table above, made exact: Defend when you are in 1 to 3 and no
   competitor is above you (a competitor above you is Contest); Dominated when a competitor is in
   1 to 3 and you are absent or below 5; Untapped when nobody tracked is in the top 10; Contest
-  otherwise. Priority: High above 5,000 searches, Transactional and a competitor in the picture
+  otherwise. Wording (Ndumiso, 1 December 2026, reading "Dominated" as "I dominate"): the rules
+  stay as the framework sets them, but the table names who holds the search. The badge reads
+  "Dominated by B" (the best placed competitor), Defend reads "You lead: defend", the line under
+  each keyword says who is where ("fluxcharts.com dominates at position 1; you are at 12") before
+  the strategy, an Untapped keyword you already rank for in 11 to 20 says to strengthen that page
+  rather than publish a new one, and each summary card states what the type means for you
+  (`MEANING`, `gapExplained` in `src/lib/matrix.ts`). The CSV keeps the framework names.
+  Priority: High above 5,000 searches, Transactional and a competitor in the picture
   (any type but Untapped); Mid from 1,000; Low under 1,000 or no volume yet.
 - Search volume and CPC: one grouped task per country a day for keywords with no volume or
   volume older than 30 days (volume is monthly data).

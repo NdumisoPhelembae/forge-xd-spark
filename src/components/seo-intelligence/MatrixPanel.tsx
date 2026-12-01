@@ -19,6 +19,8 @@ import {
   GAP_TYPES,
   INTENTS,
   STRATEGY,
+  MEANING,
+  gapExplained,
   matrixCsv,
   movement,
   type Device,
@@ -755,6 +757,7 @@ export function MatrixPanel({
               >
                 <Tag style={GAP_STYLE[g]}>{g}</Tag>
                 <p className="mt-3 font-display text-3xl font-medium">{counts[g]}</p>
+                <p className="mt-1 text-sm font-semibold">{MEANING[g]}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{STRATEGY[g].strategy}</p>
               </button>
             ))}
@@ -811,7 +814,7 @@ export function MatrixPanel({
                         <p className="font-semibold">{r.keyword}</p>
                         {r.gap && (
                           <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                            {STRATEGY[r.gap].strategy}
+                            {gapExplained(r, comps)?.detail}
                           </p>
                         )}
                         {r.yourUrl && (
@@ -868,7 +871,11 @@ export function MatrixPanel({
                         </select>
                       </td>
                       <td className="px-3 py-3">
-                        {r.gap && <Tag style={GAP_STYLE[r.gap]}>{r.gap}</Tag>}
+                        {r.gap && (
+                          <span title={MEANING[r.gap]} className="whitespace-nowrap">
+                            <Tag style={GAP_STYLE[r.gap]}>{gapExplained(r, comps)?.badge}</Tag>
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-3 font-semibold">{r.priority ?? ""}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">

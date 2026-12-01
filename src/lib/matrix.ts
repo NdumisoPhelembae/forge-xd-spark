@@ -25,6 +25,14 @@ export const COUNTRIES = [
 ] as const;
 export type Device = "mobile" | "desktop";
 
+/** What each gap type means for you, in plain words (the framework names read both ways). */
+export const MEANING: Record<GapType, string> = {
+  Dominated: "A competitor holds the top 3 and you do not. They dominate this search.",
+  Untapped: "Nobody you track is in the top 10 yet.",
+  Defend: "You hold the top 3 and no competitor is above you.",
+  Contest: "You and your competitors share the page, with no clear leader.",
+};
+
 export const STRATEGY: Record<GapType, { strategy: string; outcome: string }> = {
   Dominated: {
     strategy: "Close the gap with deeper, more specific content than the pages in the top 3.",
@@ -120,6 +128,57 @@ export type MatrixRow = {
   /** How many organic positions the latest check covered (up to 20). */
   checkedTop: number | null;
 };
+
+/**
+ * The gap explained for one keyword: who holds it and what to do, naming the
+ * competitor for Dominated and your own page when you already rank.
+ */
+export function gapExplained(
+  row: Pick<MatrixRow, "gap" | "you" | "competitors">,
+  domains: string[],
+): { badge: string; detail: string } | null {
+  if (!row.gap) return null;
+  const ranked = row.competitors
+    .map((rank, i) => ({
+      rank,
+      domain: domains[i] ?? `Competitor ${String.fromCharCode(65 + i)}`,
+      letter: String.fromCharCode(65 + i),
+    }))
+    .filter((c): c is { rank: number; domain: string; letter: string } => c.rank !== null)
+    .sort((a, b) => a.rank - b.rank);
+  const best = ranked[0];
+  const you = row.you === null ? "you are not in the top 20" : `you are at ${row.you}`;
+  switch (row.gap) {
+    case "Dominated":
+      return {
+        badge: best ? `Dominated by ${best.letter}` : "Dominated",
+        detail: best
+          ? `${best.domain} dominates at position ${best.rank}; ${you}. ${STRATEGY.Dominated.strategy}`
+          : STRATEGY.Dominated.strategy,
+      };
+    case "Defend":
+      return {
+        badge: "You lead: defend",
+        detail: `You hold position ${row.you}. ${STRATEGY.Defend.strategy}`,
+      };
+    case "Untapped":
+      return {
+        badge: "Untapped",
+        detail:
+          row.you !== null
+            ? `Nobody you track is in the top 10. Your page is at ${row.you}: strengthen it to get there first.`
+            : STRATEGY.Untapped.strategy,
+      };
+    default:
+      return {
+        badge: "Contest",
+        detail:
+          best && row.you !== null && best.rank < row.you
+            ? `${best.domain} is at ${best.rank}, ${you}. ${STRATEGY.Contest.strategy}`
+            : STRATEGY.Contest.strategy,
+      };
+  }
+}
 
 /** Positive when you moved up (a smaller position number), null when it cannot be compared. */
 export function movement(now: number | null, before: number | null): number | null {
