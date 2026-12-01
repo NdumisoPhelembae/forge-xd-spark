@@ -394,6 +394,38 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
     their source, page scores and AI assistant visits.
   - Not done yet: the two rule tweaks from the review (question headings rewarding past 40%, and
     years and prices counting as specific figures).
+- Replaced by AI visibility (Ndumiso, 1 December 2026: "THE CITATION REDINESS IS THE WEAKEST PART
+  ... NOW ITS MORE LIKE A GUIDE NOT A TOOL ... SINCE GOOGLE ANALYTICS MEASURE VISITS AND DATAFORSEO
+  MEASURE MENTION I WILL BE GREAT TO ADD IT THERE AND ALSO IF POSSIBLE ADD OVERALL SITE AI FEATURE
+  WHICH COMES FROM GOOGLE CONSOLE ... MAKE SURE THIS DOESNT FEEL DISCONNECTED"). The questionnaire
+  and nine component score are gone from the app; past assessments stay in the database, hidden.
+  The GEO tab now tells one story, Seen, Mentioned, Visited, Fix, with the GEO page check below:
+  - Seen: impressions in Google's AI Overviews and AI Mode from the Search Console Generative AI
+    report. Google has not put it in the API, so the user uploads the export (Performance,
+    Generative AI, Export, Download CSV; the zip or Pages.csv). The browser reads it (pages, and the
+    dates file for the daily line), the server keeps every upload so the next one shows the change.
+    Shows the last 28 days against the 28 before, or against the previous upload. If Google adds
+    the report to the API, switch to reading it automatically. Code: `readGenAiExport` in
+    `src/lib/ai-visibility.ts`, `src/lib/server/ai-impressions.server.ts`.
+  - Mentioned (Pro and above): LLM Mentions aggregated metrics, three requests a check (about
+    $0.30, from the account's monthly data budget): Google AI answers citing the site's domain in
+    the site's country (falls back to the United States), ChatGPT answers citing it (United States,
+    English only, the only market the data covers), and Google AI answers naming the brand (first
+    brand term, or the domain name) with the sites cited most in those answers, shown as the places
+    worth earning a mention. Manual check once a week, then refreshed monthly by the scheduler.
+    Code: `src/lib/server/ai-mentions.server.ts`.
+  - Visited: AI assistant visits from Google Analytics (section on GA4), unchanged.
+  - Fix, the site scan: the full GEO page check on the homepage and top 5 pages (picked as above,
+    or chosen), then the two access checks for the whole site, stored per scan. Uses the monthly
+    allowance Citation Readiness had (Free 1, Starter 4, Pro and above unlimited; 10 a day per
+    site). Code: `src/lib/server/geo-scan.server.ts`, `buildScan` in `src/lib/ai-visibility.ts`.
+  - The page table joins all of it by path (trailing slash and query ignored): AI impressions, AI
+    visits, GEO score and weakest check, most seen first; each row opens the GEO page check.
+  - Off your site: a static guide to Level 3 (consistent descriptions, mentions on the sites
+    assistants cite, reviews and case studies, communities, active profiles). Not scored.
+  - Connector: citation_readiness is replaced by ai_visibility (seen, mentioned, visited, scan,
+    joined pages). Code: `src/lib/server/geo-overview.server.ts`, `src/lib/geo-overview-api.ts`,
+    `src/components/seo-intelligence/AiVisibilityPanel.tsx`. Migration 031.
 - How the Citation Readiness Assessment applies this (built in Phase 5, Citation Readiness
   tab, Pro and above, per site): step 1 reads the homepage and 1 to 5 articles from the same
   site (10 runs per site a day); step 2 asks seven questions. Questionnaire options use the
@@ -500,7 +532,7 @@ How the tool applies this (built in Phase 5, Competitors tab, Pro and above, per
 | Branded split, missed clicks as ad spend | Yes (own CPC) | Yes, Google Ads CPC on the top 10 keywords | Same | Same | Same |
 | CTR Optimization log, 28-day check (SOP-003) | 2 rewrites a month | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
-| GEO page checks | 1 per month, plus 1 Citation Readiness score | 20 per month, plus 4 Citation Readiness scores | Full Citation Readiness score with Level 3 questionnaire, unlimited | Full | Full |
+| GEO page checks | 1 per month, plus 1 GEO site scan | 20 per month, plus 4 GEO site scans | Unlimited site scans, plus AI mentions | Full | Full |
 | Site audit and SEO Audit Action Memo | 20 pages, 1 crawl a month | 100 pages, 2 crawls a month | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
@@ -695,7 +727,7 @@ thinking, so a question costs ForgeXD nothing.
 | Keyword Mapping Playbook | Cannibalisation finder | Search Console | Free |
 | SEO Audit SOP | Site crawl + SEO Audit Action Memo | Crawler + PageSpeed API | Server load |
 | Topical Authority Playbook | Cluster architecture audit | Crawler | Server load |
-| GEO Framework | Citation Readiness score | Fetcher + questionnaire | None |
+| GEO Framework | AI visibility and GEO site scan | Fetcher, Search Console export, LLM Mentions, GA4 | None |
 | Competitor Keyword Matrix | Gap type classification | DataForSEO | Paid per lookup |
 | SOP-002 | Gap tracker feeding the content calendar | Manual entry first | None |
 
