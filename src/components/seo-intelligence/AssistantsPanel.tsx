@@ -43,17 +43,18 @@ export function AssistantsPanel({
 
   return (
     <section className="mt-6 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">AI assistants</p>
+      <p className="text-xs font-bold uppercase text-brand-orange">ForgeXD MCP Connector</p>
       <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
         Ask your AI assistant about your SEO
       </h2>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
-        Connect SEO Intelligence to Claude, or any assistant that supports MCP connectors. Then ask
-        in your own words. The assistant reads your Visibility Gap, CTR tests, page changes, site
-        audit, cannibalisation, competitors and Google Analytics, and answers with ForgeXD's
-        methods. It can also write title and meta description rewrites to the SOP-003 rules and save
-        them as drafts in your CTR Optimization tab. You review each draft, publish it on your site
-        and start the test yourself: the assistant never publishes or changes anything else.
+        Connect SEO Intelligence to Claude, or any assistant that supports MCP connectors, with the
+        ForgeXD MCP Connector. Then ask in your own words. The assistant reads your Visibility Gap,
+        CTR tests, page changes, site audit, cannibalisation, competitors and Google Analytics, and
+        answers with ForgeXD's methods. It can also write title and meta description rewrites to the
+        CTR Optimization rules and save them as drafts in your CTR Optimization tab. You review each
+        draft, publish it on your site and start the test yourself: the assistant never publishes or
+        changes anything else.
       </p>
 
       {state.isClient ? (
@@ -63,7 +64,7 @@ export function AssistantsPanel({
         </p>
       ) : !state.allowed ? (
         <div className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4">
-          <p className="text-base">The AI assistant connector comes with every paid plan.</p>
+          <p className="text-base">The ForgeXD MCP Connector comes with every paid plan.</p>
           <button
             type="button"
             onClick={onUpgrade}
@@ -96,13 +97,15 @@ export function AssistantsPanel({
                 </li>
                 <li>
                   Click <strong>Add custom connector</strong>. Name it{" "}
-                  <strong>ForgeXD SEO Intelligence</strong> and paste the address above.
+                  <strong>ForgeXD MCP Connector</strong> and paste the address above.
                 </li>
                 <li>
                   Click <strong>Connect</strong>. Sign in with the Google account you use here and
                   click <strong>Allow</strong>.
                 </li>
-                <li>In a new chat, turn the connector on from the tools menu and ask away.</li>
+                <li>
+                  In a new chat, turn the ForgeXD MCP Connector on from the tools menu and ask away.
+                </li>
               </ol>
               <h3 className="mt-6 font-display text-xl font-medium">Other assistants</h3>
               <p className="mt-2 text-base leading-7 text-muted-foreground">

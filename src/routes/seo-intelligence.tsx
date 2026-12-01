@@ -147,7 +147,7 @@ const METHODS = [
     copy: "Rewrites titles and meta descriptions to clear rules, logs every change and measures the result after 28 days.",
   },
   {
-    name: "SEO Audit SOP",
+    name: "SEO Audit",
     copy: "Sorts every technical issue into Critical, High or Medium and turns it into a four week fix plan.",
   },
   {

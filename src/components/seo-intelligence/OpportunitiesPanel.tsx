@@ -277,13 +277,13 @@ export function OpportunitiesPanel({
           <section className="mt-10">
             <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>
             <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
-              With the ForgeXD connector added to your assistant, these questions are answered from
-              your own data.
+              With the ForgeXD MCP Connector added to your assistant, these questions are answered
+              from your own data.
               {onAssistants && (
                 <>
                   {" "}
                   <button type="button" onClick={onAssistants} className="underline">
-                    Set up the connector
+                    Set up the ForgeXD MCP Connector
                   </button>
                   .
                 </>

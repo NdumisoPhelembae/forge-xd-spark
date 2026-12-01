@@ -163,7 +163,7 @@ export function AccountMenu({
                 onAssistants();
               }}
             >
-              <Bot size={16} className="text-brand-orange" /> AI assistants
+              <Bot size={16} className="text-brand-orange" /> ForgeXD MCP Connector
             </button>
           )}
           {onBilling && (

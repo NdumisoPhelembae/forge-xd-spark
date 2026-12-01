@@ -73,6 +73,10 @@ export type AiPage = {
   engaged: number;
   keyEvents: number;
   assistants: Assistant[];
+  /** Visits per assistant, so the page list can be filtered (reports from 1 December 2026). */
+  byAssistant?: Partial<
+    Record<Assistant, { sessions: number; prevSessions: number; keyEvents: number }>
+  >;
 };
 
 export type AiSummary = {
@@ -121,13 +125,16 @@ export function summariseAi(rows: Ga4Row[]): AiSummary {
         engaged: 0,
         keyEvents: 0,
         assistants: [],
+        byAssistant: {},
         seen: new Set<Assistant>(),
       } as AiPage & { seen: Set<Assistant> });
     pages.set(key, p);
+    const pa = (p.byAssistant![assistant] ??= { sessions: 0, prevSessions: 0, keyEvents: 0 });
     if (r.range === 1) {
       out.prevSessions += r.sessions;
       a.prevSessions += r.sessions;
       p.prevSessions += r.sessions;
+      pa.prevSessions += r.sessions;
       continue;
     }
     out.sessions += r.sessions;
@@ -138,6 +145,8 @@ export function summariseAi(rows: Ga4Row[]): AiSummary {
     p.sessions += r.sessions;
     p.engaged += r.engaged;
     p.keyEvents += r.keyEvents;
+    pa.sessions += r.sessions;
+    pa.keyEvents += r.keyEvents;
     p.seen.add(assistant);
   }
   out.byAssistant = [...byAssistant.values()]

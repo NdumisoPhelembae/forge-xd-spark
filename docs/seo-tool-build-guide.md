@@ -549,6 +549,15 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
   already blocks the homepage for everyone); llms.txt is reported in the memo but never scored,
   because Google does not use it.
 
+- Clean up (Ndumiso, 1 December 2026): SOP numbers (SOP-001, SOP-002, SOP-003, "SEO Audit SOP")
+  are no longer shown anywhere a user reads them, including the landing page method names and
+  terms; they stay in code comments, this guide and the connector's instructions. The connector is
+  called "ForgeXD MCP Connector" everywhere in the app ("that's what people are familiar with").
+- Analytics tab: the assistant chips (ChatGPT, Claude, Gemini, Perplexity) filter the "Pages AI
+  assistants send visitors to" table, with each page's visits, change and key events for that
+  assistant alone (`AiPage.byAssistant`, stored with reports pulled from 1 December 2026). A report
+  pulled before that has no split, so Update now is allowed again for it the same day.
+
 ### 2.13 Dashboards
 
 - Built for leaders making decisions, not analysts reading tables.

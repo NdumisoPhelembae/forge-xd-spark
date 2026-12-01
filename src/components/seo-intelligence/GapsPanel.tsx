@@ -545,9 +545,9 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
           Turn what your audience asks into what you publish
         </h2>
         <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-          The ForgeXD social listening process (SOP-002): log brand mentions, competitor moves and
-          audience questions, check each one against your existing content, score the gaps and move
-          the best ones straight into your content calendar.
+          The ForgeXD social listening process: log brand mentions, competitor moves and audience
+          questions, check each one against your existing content, score the gaps and move the best
+          ones straight into your content calendar.
         </p>
         <button type="button" onClick={onUpgrade} className={`mt-6 ${PRIMARY} py-4`}>
           See Pro <ArrowRight size={16} />
@@ -605,8 +605,8 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
             ))}
           </ul>
           <p className="mt-2">
-            SOP-002: if a page already covers it, skip it. Delete the entry, or keep it if your
-            angle is genuinely different.
+            If a page already covers it, skip it. Delete the entry, or keep it if your angle is
+            genuinely different.
           </p>
         </Notice>,
       );
@@ -644,7 +644,7 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">
-        Gap tracker and content calendar · SOP-002
+        Gap tracker and content calendar
       </p>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         What your audience asks, turned into what {state.siteUrl} publishes

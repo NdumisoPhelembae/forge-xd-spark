@@ -566,7 +566,7 @@ function Dashboard({
               ? [
                   ...TABS.slice(0, 4),
                   { id: "analytics" as Tab, label: "Analytics" },
-                  ...TABS.slice(3),
+                  ...TABS.slice(4),
                 ]
               : TABS
             ).map((t) => (

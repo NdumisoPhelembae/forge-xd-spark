@@ -126,7 +126,7 @@ export function checkRewrite(input: {
         meta.length > 0 &&
         !same(title, input.oldTitle) &&
         !same(meta, input.oldMeta),
-      detail: "SOP-003 always changes them together",
+      detail: "Always change them together",
     },
   ];
 }

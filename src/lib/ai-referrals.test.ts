@@ -55,5 +55,17 @@ describe("AI assistant sources", () => {
     assert.deepEqual(s.pages[0]?.assistants, ["ChatGPT", "Perplexity"]);
     assert.equal(s.pages[1]?.page, "/pricing");
     assert.equal(s.pages[1]?.sessions, 0);
+    // Per assistant visits per page, for the assistant filter.
+    assert.deepEqual(s.pages[0]?.byAssistant?.ChatGPT, {
+      sessions: 6,
+      prevSessions: 0,
+      keyEvents: 1,
+    });
+    assert.deepEqual(s.pages[0]?.byAssistant?.Perplexity, {
+      sessions: 3,
+      prevSessions: 0,
+      keyEvents: 0,
+    });
+    assert.equal(s.pages[1]?.byAssistant?.ChatGPT?.prevSessions, 2);
   });
 });

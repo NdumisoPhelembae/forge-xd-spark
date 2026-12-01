@@ -405,7 +405,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:border-0 print:p-0">
       <div className="print:hidden">
-        <p className="text-xs font-bold uppercase text-brand-orange">Site audit · SEO Audit SOP</p>
+        <p className="text-xs font-bold uppercase text-brand-orange">Site audit</p>
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Technical audit of {state.siteUrl}
         </h2>

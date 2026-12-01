@@ -449,13 +449,13 @@ export function CtrPanel({
   return (
     <section className="mt-10 space-y-6">
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">CTR Optimization · SOP-003</p>
+        <p className="text-xs font-bold uppercase text-brand-orange">CTR Optimization</p>
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Rewrite the titles losing clicks, then measure what changed
         </h2>
         <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
           Pick a keyword from your Visibility Gap list, rewrite its title and meta description to
-          the SOP-003 rules, and the tool compares the {TEST_DAYS} days after the change with the{" "}
+          the CTR rules, and the tool compares the {TEST_DAYS} days after the change with the{" "}
           {TEST_DAYS} days before.
         </p>
 
@@ -487,8 +487,8 @@ export function CtrPanel({
             {draft && draft.keyword === start.keyword && draft.pageUrl === start.pageUrl && (
               <p className="mt-8 flex items-start gap-2 border-l-2 border-brand-orange bg-background px-5 py-4 text-base leading-7">
                 <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />
-                Drafted by your AI assistant and checked against SOP-003. Edit anything you like,
-                publish it on your site, then start the test.
+                Drafted by your AI assistant and checked against the CTR rules. Edit anything you
+                like, publish it on your site, then start the test.
               </p>
             )}
             <Editor

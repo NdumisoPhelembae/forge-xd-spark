@@ -419,13 +419,31 @@ export async function updateNow(
   siteId: number,
   f: typeof fetch = fetch,
 ): Promise<void> {
-  const last = await first<{ fetched_at: Date | string }>(
-    "SELECT fetched_at FROM ga4_reports WHERE site_id = ? ORDER BY id DESC LIMIT 1",
+  const last = await first<{ fetched_at: Date | string; data: unknown }>(
+    "SELECT fetched_at, data FROM ga4_reports WHERE site_id = ? ORDER BY id DESC LIMIT 1",
     [siteId],
   );
-  if (last && Date.now() - new Date(last.fetched_at).getTime() < MANUAL_REFRESH_HOURS * 3_600_000)
+  if (
+    last &&
+    !olderFormat(last.data) &&
+    Date.now() - new Date(last.fetched_at).getTime() < MANUAL_REFRESH_HOURS * 3_600_000
+  )
     throw new AnalyticsError("Analytics was updated in the last 24 hours. Try again tomorrow.");
   await pullReport(userId, siteId, f);
+}
+
+/**
+ * Reports pulled before 1 December 2026 have no per assistant visits per page,
+ * so the page filter needs a fresh pull; those may update again the same day.
+ */
+function olderFormat(data: unknown): boolean {
+  try {
+    const report = (typeof data === "string" ? JSON.parse(data) : data) as Ga4Report | null;
+    const pages = report?.ai?.pages ?? [];
+    return pages.length > 0 && !pages.some((p) => p.byAssistant);
+  } catch {
+    return false;
+  }
 }
 
 /** Weekly refresh, a few sites an hour, oldest first. */
@@ -502,6 +520,7 @@ export async function analyticsState(
   }
   base.canUpdate =
     !latest ||
+    olderFormat(latest.data) ||
     Date.now() - new Date(latest.fetched_at).getTime() >= MANUAL_REFRESH_HOURS * 3_600_000;
   const changed = await rows<{ url: string; field: string; detected_on: Date | string }>(
     `SELECT url, field, detected_on FROM page_changes

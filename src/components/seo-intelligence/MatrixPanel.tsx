@@ -759,8 +759,8 @@ export function MatrixPanel({
               <div className="mt-8 border border-foreground/15 bg-card p-5">
                 <p className="text-xs font-bold uppercase text-muted-foreground">Visibility</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  The share of clicks each site's positions earn on these keywords, using the
-                  SOP-001 click rate by position. 100% means first for every keyword.
+                  The share of clicks each site's positions earn on these keywords, based on the
+                  click rate at each position. 100% means first for every keyword.
                 </p>
                 <ul className="mt-4 space-y-3">
                   {bars.map((b) => (

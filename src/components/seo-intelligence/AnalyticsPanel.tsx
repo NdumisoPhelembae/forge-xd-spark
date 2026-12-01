@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
-import { conversionRate } from "../../lib/ai-referrals";
+import { conversionRate, type Assistant } from "../../lib/ai-referrals";
 import type { AnalyticsState } from "../../lib/server/analytics.server";
 import {
   chooseAnalyticsProperty,
@@ -99,6 +99,28 @@ export function AnalyticsPanel({
   };
 
   const r = state.report;
+  const [assistant, setAssistant] = useState<Assistant | null>(null);
+  // Per assistant visits come with reports pulled from 1 December 2026.
+  const exact = Boolean(r?.ai.pages.some((p) => p.byAssistant));
+  const aiPages = !r
+    ? []
+    : !assistant
+      ? r.ai.pages
+      : r.ai.pages
+          .filter((p) => p.assistants.includes(assistant) || p.byAssistant?.[assistant])
+          .map((p) => {
+            const own = p.byAssistant?.[assistant];
+            return own
+              ? {
+                  ...p,
+                  sessions: own.sessions,
+                  prevSessions: own.prevSessions,
+                  keyEvents: own.keyEvents,
+                }
+              : p;
+          })
+          .filter((p) => p.sessions || p.prevSessions)
+          .sort((x, y) => y.sessions - x.sessions || y.prevSessions - x.prevSessions);
   const pageUrl = (page: string) =>
     state.siteUrl && page.startsWith("/") ? `${state.siteUrl.replace(/\/+$/, "")}${page}` : null;
   const organicRate = r ? conversionRate(r.organic.sessions, r.organic.keyEvents) : null;
@@ -336,21 +358,50 @@ export function AnalyticsPanel({
                 count as Google organic.
               </p>
               {r.ai.byAssistant.length > 0 && (
-                <p className="mt-4 flex flex-wrap gap-2">
-                  {r.ai.byAssistant.map((a) => (
-                    <span
-                      key={a.assistant}
-                      className="border border-foreground/15 px-3 py-1.5 text-sm"
+                <div
+                  className="mt-4 flex flex-wrap gap-2"
+                  role="group"
+                  aria-label="Filter by assistant"
+                >
+                  {r.ai.byAssistant.map((a) => {
+                    const on = assistant === a.assistant;
+                    return (
+                      <button
+                        key={a.assistant}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setAssistant(on ? null : a.assistant)}
+                        className={`border px-3 py-1.5 text-sm transition-colors ${
+                          on
+                            ? "border-brand-orange bg-brand-orange/10"
+                            : "border-foreground/15 hover:border-brand-orange"
+                        }`}
+                      >
+                        <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
+                        <span className="text-xs">
+                          <Change now={a.sessions} before={a.prevSessions} />
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {assistant && (
+                    <button
+                      type="button"
+                      onClick={() => setAssistant(null)}
+                      className="px-2 py-1.5 text-sm underline underline-offset-4"
                     >
-                      <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
-                      <span className="text-xs">
-                        <Change now={a.sessions} before={a.prevSessions} />
-                      </span>
-                    </span>
-                  ))}
+                      Show all
+                    </button>
+                  )}
+                </div>
+              )}
+              {assistant && !exact && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Showing pages {assistant} sent visitors to. Visits are for all assistants until
+                  the next update, which splits them by assistant.
                 </p>
               )}
-              {r.ai.pages.length === 0 ? (
+              {aiPages.length === 0 ? (
                 <div className="mt-6 border border-dashed border-foreground/20 px-6 py-8 text-center">
                   <p className="font-display text-lg">
                     No visits from AI assistants in these 56 days
@@ -372,7 +423,7 @@ export function AnalyticsPanel({
                       </tr>
                     </thead>
                     <tbody>
-                      {r.ai.pages.slice(0, 50).map((p) => {
+                      {aiPages.slice(0, 50).map((p) => {
                         const c = state.changes[p.page];
                         const url = pageUrl(p.page);
                         return (
