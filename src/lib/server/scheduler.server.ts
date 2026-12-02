@@ -87,6 +87,18 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("gsc_trends", "Search Console trends failed", error),
       );
+    // Keep our own copy of Search Console data (Google keeps only 16 months).
+    await (
+      await import("./gsc-archive.server")
+    )
+      .archiveDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "gsc_archive",
+          "Search Console archive failed",
+          error,
+        ),
+      );
     // Google's ranking update list, and each site's before and after (a few an hour).
     await (
       await import("./google-updates.server")

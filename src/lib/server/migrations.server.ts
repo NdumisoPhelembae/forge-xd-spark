@@ -826,6 +826,51 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "040_gsc_archive",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS gsc_archive_state (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        property VARCHAR(300) NOT NULL,
+        backfilled_at DATETIME NULL,
+        daily_at DATETIME NULL,
+        CONSTRAINT gsc_archive_state_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS gsc_daily (
+        site_id BIGINT UNSIGNED NOT NULL,
+        day DATE NOT NULL,
+        clicks INT UNSIGNED NOT NULL,
+        impressions INT UNSIGNED NOT NULL,
+        ctr DOUBLE NOT NULL,
+        position DOUBLE NOT NULL,
+        PRIMARY KEY (site_id, day),
+        CONSTRAINT gsc_daily_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS gsc_daily_split (
+        site_id BIGINT UNSIGNED NOT NULL,
+        day DATE NOT NULL,
+        dim VARCHAR(8) NOT NULL,
+        item VARCHAR(40) NOT NULL,
+        clicks INT UNSIGNED NOT NULL,
+        impressions INT UNSIGNED NOT NULL,
+        position DOUBLE NOT NULL,
+        PRIMARY KEY (site_id, day, dim, item),
+        CONSTRAINT gsc_daily_split_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS gsc_weekly_rows (
+        site_id BIGINT UNSIGNED NOT NULL,
+        week DATE NOT NULL,
+        dim VARCHAR(6) NOT NULL,
+        item_hash CHAR(40) NOT NULL,
+        item VARCHAR(2048) NOT NULL,
+        clicks INT UNSIGNED NOT NULL,
+        impressions INT UNSIGNED NOT NULL,
+        position DOUBLE NOT NULL,
+        PRIMARY KEY (site_id, week, dim, item_hash),
+        CONSTRAINT gsc_weekly_rows_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
