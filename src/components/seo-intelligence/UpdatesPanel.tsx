@@ -490,7 +490,6 @@ function Profile({
   months: number;
 }) {
   const card = "border border-foreground/15 bg-background p-5";
-  const [riskOpen, setRiskOpen] = useState(false);
   return (
     <div className="mt-6 space-y-4">
       <div className={card}>
@@ -588,44 +587,55 @@ function Profile({
           question={`Using my ForgeXD MCP Connector, call google_updates for ${site} and analyse how Google updates have affected the site over the last ${months} months: which kinds hurt or helped, which sections and pages, whether it looks like content quality or spam signals, and what to fix first.`}
         />
       </div>
-      {profile.atRisk.length > 0 && (
-        <div className={card}>
-          <p className="text-xs font-bold uppercase text-brand-orange">
-            Pages at risk: lost clicks in two or more updates
-          </p>
-          <ul className="mt-3 divide-y divide-foreground/10 text-sm">
-            {profile.atRisk.slice(0, riskOpen ? 25 : 3).map((p) => (
-              <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0">
-                  <a
-                    href={p.page}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all font-semibold hover:text-brand-orange"
-                  >
-                    {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}
-                  </a>
-                  <span className="block text-xs text-muted-foreground">
-                    Lost in {p.times} updates: {p.updates.join(", ")}
-                  </span>
+    </div>
+  );
+}
+
+/** Pages that lost clicks in two or more updates: the last section of the tab. */
+function PagesAtRisk({ profile, site }: { profile: UpdateProfile; site: string }) {
+  const [riskOpen, setRiskOpen] = useState(false);
+  const card = "border border-foreground/15 bg-background p-5";
+  if (!profile.atRisk.length)
+    return (
+      <p className="mt-6 border border-foreground/15 bg-background px-4 py-3 text-base">
+        No page lost clicks in two or more updates in this period.
+      </p>
+    );
+  return (
+    <div className="mt-6">
+      <div className={card}>
+        <ul className="divide-y divide-foreground/10 text-sm">
+          {profile.atRisk.slice(0, riskOpen ? 25 : 3).map((p) => (
+            <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="min-w-0">
+                <a
+                  href={p.page}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all font-semibold hover:text-brand-orange"
+                >
+                  {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}
+                </a>
+                <span className="block text-xs text-muted-foreground">
+                  Lost in {p.times} updates: {p.updates.join(", ")}
                 </span>
-                <AskAssistant
-                  label="Plan a refresh"
-                  question={`Using my ForgeXD MCP Connector for ${site}: the page ${p.page} lost clicks in ${p.times} Google updates (${p.updates.join(", ")}). Look at its searches, its title and meta, and what moved in those updates, and give me a refresh plan for it.`}
-                />
-              </li>
-            ))}
-          </ul>
-          {profile.atRisk.length > 3 && (
-            <ShowMore
-              open={riskOpen}
-              onToggle={() => setRiskOpen((v) => !v)}
-              more={Math.min(25, profile.atRisk.length) - 3}
-              noun="page"
-            />
-          )}
-        </div>
-      )}
+              </span>
+              <AskAssistant
+                label="Plan a refresh"
+                question={`Using my ForgeXD MCP Connector for ${site}: the page ${p.page} lost clicks in ${p.times} Google updates (${p.updates.join(", ")}). Look at its searches, its title and meta, and what moved in those updates, and give me a refresh plan for it.`}
+              />
+            </li>
+          ))}
+        </ul>
+        {profile.atRisk.length > 3 && (
+          <ShowMore
+            open={riskOpen}
+            onToggle={() => setRiskOpen((v) => !v)}
+            more={Math.min(25, profile.atRisk.length) - 3}
+            noun="page"
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -1323,6 +1333,17 @@ export function UpdatesPanel({
               />
             )}
           </Section>
+
+          {/* ---------- pages at risk ---------- */}
+          {full && (
+            <Section
+              eyebrow="Pages at risk"
+              title="Pages that lost clicks in two or more updates"
+              intro={`In the last ${months} months. Pages Google keeps marking down are the ones to refresh first; each has a ready question for your assistant.`}
+            >
+              <PagesAtRisk profile={profile} site={site} />
+            </Section>
+          )}
         </>
       )}
       <PrintFooter />
