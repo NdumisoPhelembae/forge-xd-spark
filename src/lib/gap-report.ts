@@ -28,16 +28,23 @@ async function run(task: () => Promise<void>): Promise<GapResult> {
 /** Adds Google Ads cost per click (paid plans) to a report before it is served. */
 async function withCpc(
   report: StoredGapReport | null,
-  plan: PlanId,
+  user: { id: number; email: string; plan: PlanId },
 ): Promise<StoredGapReport | null> {
   if (!report) return null;
+  const { plan } = user;
   const { cpcBefore, cpcMap, cpcState, gapSerpFeatures } = await import("./server/gap-cpc.server");
   const cpcs = await cpcMap(report, plan);
   const before = await cpcBefore(report, plan);
   const serp = await gapSerpFeatures(report, plan).catch(() => undefined);
+  const { leadsFor } = await import("./server/missed-leads.server");
+  const leads = await leadsFor(user, { ...report, ...(cpcs ? { cpcs } : {}) }).catch((error) => {
+    console.error("Missed leads failed:", error);
+    return undefined;
+  });
   return {
     ...report,
     ...(serp ? { serp } : {}),
+    ...(leads ? { leads } : {}),
     ...(cpcs ? { cpcs } : {}),
     ...(before && Object.keys(before).length ? { cpcsBefore: before } : {}),
     cpc: await cpcState(report, plan),
@@ -49,7 +56,7 @@ export const getGapReport = createServerFn({ method: "GET" }).handler(
     const user = await currentUser();
     if (!user) return null;
     const { latestGapReport } = await import("./server/reports.server");
-    return withCpc(await latestGapReport(user.id), user.plan);
+    return withCpc(await latestGapReport(user.id), user);
   },
 );
 
@@ -91,7 +98,7 @@ export const getGapReportById = createServerFn({ method: "POST" })
     const user = await currentUser();
     if (!user || !Number.isInteger(data.id)) return null;
     const { gapReportById } = await import("./server/reports.server");
-    return withCpc(await gapReportById(user.id, data.id), user.plan);
+    return withCpc(await gapReportById(user.id, data.id), user);
   });
 
 export const setGapCpcCountry = createServerFn({ method: "POST" })

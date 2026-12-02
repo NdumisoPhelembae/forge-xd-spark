@@ -20,6 +20,7 @@ import {
   type Ga4Row,
 } from "../ai-referrals";
 import type { PlanId } from "../plans";
+import type { Visits } from "../visitor-quality";
 
 export { ANALYTICS_SCOPE } from "./google-auth.server";
 import { ANALYTICS_SCOPE } from "./google-auth.server";
@@ -466,6 +467,74 @@ export async function refreshDue(batch = 20, f: typeof fetch = fetch): Promise<v
     }
   }
   await exec("DELETE FROM ga4_reports WHERE fetched_at < UTC_TIMESTAMP() - INTERVAL 16 MONTH");
+}
+
+/** The latest stored report for a site's current property, or null. */
+export async function latestReportFor(siteId: number): Promise<Ga4Report | null> {
+  const site = await first<{ ga4_property: string | null }>(
+    "SELECT ga4_property FROM sites WHERE id = ?",
+    [siteId],
+  );
+  if (!site?.ga4_property) return null;
+  const row = await first<{ data: string | Ga4Report }>(
+    "SELECT data FROM ga4_reports WHERE site_id = ? AND property = ? ORDER BY id DESC LIMIT 1",
+    [siteId, site.ga4_property],
+  );
+  if (!row) return null;
+  try {
+    return typeof row.data === "string" ? (JSON.parse(row.data) as Ga4Report) : row.data;
+  } catch {
+    return null;
+  }
+}
+
+export type DateRange = { start: string; end: string };
+
+/**
+ * Visits from Google search that landed on one page, for each date range
+ * (CTR tests: the 28 days before the change and the 28 after).
+ */
+export async function pageVisits(
+  userId: number,
+  property: string,
+  path: string,
+  ranges: DateRange[],
+  f: typeof fetch = fetch,
+): Promise<Visits[]> {
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  const variants = trimmed === "/" ? ["/"] : [trimmed, `${trimmed}/`];
+  const report = await call(
+    userId,
+    `${DATA_API}/${property}:runReport`,
+    {
+      dateRanges: ranges.map((r, i) => ({ startDate: r.start, endDate: r.end, name: `r${i}` })),
+      metrics: METRICS,
+      dimensionFilter: {
+        andGroup: {
+          expressions: [
+            {
+              filter: {
+                fieldName: "sessionDefaultChannelGroup",
+                stringFilter: { matchType: "EXACT", value: "Organic Search" },
+              },
+            },
+            { filter: { fieldName: "landingPage", inListFilter: { values: variants } } },
+          ],
+        },
+      },
+    },
+    f,
+  );
+  const out: Visits[] = ranges.map(() => ({ sessions: 0, engaged: 0, keyEvents: 0 }));
+  for (const r of (report["rows"] ?? []) as ReportRow[]) {
+    // With several date ranges and no dimensions, the range name is the only dimension.
+    const name = r.dimensionValues?.[r.dimensionValues.length - 1]?.value ?? "r0";
+    const v = out[Number(name.slice(1))] ?? out[0]!;
+    v.sessions += num(r.metricValues?.[0]?.value);
+    v.engaged += num(r.metricValues?.[1]?.value);
+    v.keyEvents += num(r.metricValues?.[2]?.value);
+  }
+  return out;
 }
 
 export type AnalyticsChange = { field: string; on: string };

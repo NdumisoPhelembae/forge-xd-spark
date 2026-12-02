@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeTrends, ctrAt, matrixVisibility, siteHealth, visibilityPct } from "./seo-insights";
+import {
+  computeTrends,
+  ctrAt,
+  landingPages,
+  matrixVisibility,
+  siteHealth,
+  visibilityPct,
+} from "./seo-insights";
 import type { AuditResult } from "./site-audit";
 
 const audit = (
@@ -189,4 +196,20 @@ test("Indexing reasons map Google's coverage to a fix", async () => {
     "canonical",
   );
   assert.equal(indexIssue({ verdict: "NEUTRAL", coverage: "Something new" })!.key, "other");
+});
+
+test("landing pages keep the most clicked page, then impressions, for wanted keywords", () => {
+  {
+    const pages = landingPages(
+      [
+        { query: "Forex Course", page: "/a", impressions: 900, clicks: 2 },
+        { query: "forex course", page: "/b", impressions: 100, clicks: 5 },
+        { query: "tips", page: "/c", impressions: 50, clicks: 0 },
+        { query: "tips", page: "/d", impressions: 80, clicks: 0 },
+        { query: "other", page: "/e", impressions: 999, clicks: 99 },
+      ],
+      ["forex course", "Tips"],
+    );
+    assert.deepEqual(pages, { "forex course": "/b", tips: "/d" });
+  }
 });

@@ -814,8 +814,28 @@ Ndumiso chose to start Google verification now, before clients arrive.
 - Privacy policy updated the same day (Google user data section, collected data, sharing,
   retention). Code: `src/lib/server/analytics.server.ts`, `src/lib/analytics-api.ts`,
   `src/components/seo-intelligence/AnalyticsPanel.tsx`.
-- Next, once approved: missed leads in the Visibility Gap (missed clicks times the landing page's
-  organic conversion rate) and engagement before and after in the CTR verdict.
+- Approved by Google on 2 December 2026 (analytics.readonly, project forgexd-seo-intelligence).
+  `GA4_PUBLIC=1` opens it to paid plans. Do not change the OAuth consent screen without a reason:
+  any change sends the app back into review.
+- Missed leads in the Visibility Gap (built 2 December 2026; Ndumiso: "cool build them"). Each
+  non brand keyword's missed clicks times the organic conversion rate (key events per visit from
+  Google search, last 28 days, capped at 1) of the page Google shows most for it. Pages with fewer
+  than 30 such visits, or keywords with no known page, use the site's organic rate and show
+  "site". The ranking page comes from `Trends.landing` (query and page pairs at the weekly trends
+  pull, for the gap report's top five keywords); trends pulled before this may refresh early.
+  Shown as a notice line, a "Missed leads a month" column, the printed summary and the CSV; the
+  connector's visibility_gap returns them too. No key events on the property, or under 30 visits
+  from Google search, says so instead. Code: `src/lib/missed-leads.ts`,
+  `src/lib/server/missed-leads.server.ts`.
+- Visitor quality in the CTR verdict (built the same day). At measurement, visits from Google
+  search landing on the tested page (path with and without the trailing slash) in the 28 days
+  before the change and the 28 after: visits, engaged visits, key events. Needs 20 visits in each
+  window. Better when the engaged share rises 5 points or key events per visit rise 20% (with 5
+  key events in all), worse when they fall as much, otherwise the same. It informs; it does not
+  change the click verdict. Shown on the test card and in the result email; the connector's
+  ctr_tests returns it. Tests measured in the last 180 days without it are filled in (5 at a
+  time, retried weekly). Stored in `ctr_tests.quality` (migration 037). Code:
+  `src/lib/visitor-quality.ts`, `testQuality` in `ctr.server.ts`.
 
 ### 3.4 AI assistant connector (MCP, built 1 December 2026)
 

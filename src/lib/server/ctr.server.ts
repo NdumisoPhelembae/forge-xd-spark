@@ -18,6 +18,7 @@ import {
   type QueryRow,
 } from "../ctr-verdict";
 import { day, gsc, GscError, LAG_DAYS, liveSite, reportWindow } from "./search-console.server";
+import { judgeQuality, qualitySentence, type Quality } from "../visitor-quality";
 
 export class CtrError extends Error {}
 
@@ -438,6 +439,7 @@ type TestRow = {
   lift?: number | null;
   impressions_change?: number | null;
   control_keywords?: number | null;
+  quality?: string | null;
 };
 
 const isoDate = (value: Date | string) =>
@@ -463,6 +465,62 @@ async function queryRows(
     impressions: Number(r.impressions ?? 0),
     position: Number(r.position ?? 0),
   }));
+}
+
+/**
+ * Visitor quality for a test, from Google Analytics: visits from Google search
+ * landing on the page in the 28 days before the change and the 28 after.
+ * Null when Analytics is not open, connected or set up for the site.
+ */
+export async function testQuality(
+  test: Pick<TestRow, "user_id" | "site_id" | "page_url" | "started_on" | "measure_on">,
+  f: typeof fetch = fetch,
+): Promise<Quality | null> {
+  const owner = await first<{ email: string; plan: string; ga4_property: string | null }>(
+    `SELECT u.email, u.plan, s.ga4_property FROM users u JOIN sites s ON s.user_id = u.id
+      WHERE u.id = ? AND s.id = ?`,
+    [test.user_id, test.site_id],
+  );
+  if (!owner?.ga4_property) return null;
+  const analytics = await import("./analytics.server");
+  if (!analytics.analyticsOpen(owner.email, planFor(owner.plan).id)) return null;
+  if (!(await analytics.analyticsConnected(Number(test.user_id)))) return null;
+  let path: string;
+  try {
+    path = new URL(test.page_url).pathname || "/";
+  } catch {
+    return null;
+  }
+  const startedOn = isoDate(test.started_on);
+  const [before, after] = await analytics.pageVisits(
+    Number(test.user_id),
+    owner.ga4_property,
+    path,
+    [
+      { start: addDays(startedOn, -TEST_DAYS), end: addDays(startedOn, -1) },
+      { start: addDays(startedOn, 1), end: isoDate(test.measure_on) },
+    ],
+    f,
+  );
+  return judgeQuality(before!, after!);
+}
+
+/** Stores a test's visitor quality; a failed read is tried again a week later. */
+async function saveQuality(
+  test: Pick<TestRow, "id" | "user_id" | "site_id" | "page_url" | "started_on" | "measure_on">,
+  f: typeof fetch,
+): Promise<Quality | null> {
+  let quality: Quality | null = null;
+  try {
+    quality = await testQuality(test, f);
+  } catch (error) {
+    console.error(`Visitor quality for CTR test ${test.id} failed:`, error);
+  }
+  await exec(
+    "UPDATE ctr_tests SET quality = ?, quality_checked_at = UTC_TIMESTAMP() WHERE id = ?",
+    [quality ? JSON.stringify(quality) : null, test.id],
+  );
+  return quality;
 }
 
 /**
@@ -544,6 +602,7 @@ export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch):
     ],
   );
   if (updated.affectedRows === 1) {
+    const quality = await saveQuality(test, fetcher);
     const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
     const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%`;
     const { emailUser, appUrl } = await import("./mail.server");
@@ -570,6 +629,7 @@ export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch):
         `Page: ${test.page_url}`,
         `Click through rate went from ${pct(Number(test.baseline_ctr ?? 0))} to ${pct(after.ctr)} at position ${after.position.toFixed(1)}${benchmark !== null ? `, against ${pct(benchmark)} expected for that position` : ""}. Impressions ${signed(result.impressionsChange)}.`,
         comparison,
+        ...(quality ? [qualitySentence(quality)] : []),
         result.status === "on_track"
           ? "The keyword now earns the clicks it should. It moves to On Track."
           : result.status === "visibility_up"
@@ -608,7 +668,27 @@ export async function measureDue(
       await alert("ctr_measure", "Measuring a 28 day CTR result failed", error);
     }
   }
+  await fillQuality(userId, 5, fetcher).catch(() => undefined);
   return measured;
+}
+
+/**
+ * Visitor quality for tests measured before Analytics was connected (or before
+ * this was built), from the last 180 days. Sites without a property are skipped;
+ * a read that found nothing waits a week before trying again.
+ */
+async function fillQuality(userId: number | null, limit: number, f: typeof fetch): Promise<void> {
+  const due = await rows<TestRow>(
+    `SELECT t.* FROM ctr_tests t JOIN sites s ON s.id = t.site_id
+      WHERE t.measured_at IS NOT NULL AND t.quality IS NULL AND s.ga4_property IS NOT NULL
+        AND t.status IN ('on_track', 'rewrite', 'visibility_up')
+        AND t.measured_at > UTC_TIMESTAMP() - INTERVAL 180 DAY
+        AND (t.quality_checked_at IS NULL OR t.quality_checked_at < UTC_TIMESTAMP() - INTERVAL 7 DAY)
+        ${userId ? "AND t.user_id = ?" : ""}
+      ORDER BY t.measured_at DESC LIMIT ?`,
+    userId ? [userId, limit] : [limit],
+  );
+  for (const test of due) await saveQuality(test, f);
 }
 
 export type CtrTest = {
@@ -631,7 +711,18 @@ export type CtrTest = {
   controlKeywords: number | null;
   before: Metrics | null;
   after: Metrics | null;
+  /** Visits from Google search before and after, from Google Analytics. */
+  quality: Quality | null;
 };
+
+function parseQuality(raw: string | null | undefined): Quality | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Quality;
+  } catch {
+    return null;
+  }
+}
 
 function metrics(
   c: number | null,
@@ -679,6 +770,7 @@ export async function listTests(userId: number): Promise<CtrTest[]> {
         : Number(t.control_keywords),
     before: metrics(t.baseline_clicks, t.baseline_impressions, t.baseline_ctr, t.baseline_position),
     after: metrics(t.after_clicks, t.after_impressions, t.after_ctr, t.after_position),
+    quality: parseQuality(t.quality),
   }));
 }
 

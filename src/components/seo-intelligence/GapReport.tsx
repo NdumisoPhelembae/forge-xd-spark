@@ -10,6 +10,7 @@ import {
   Download,
   Loader2,
   Printer,
+  Target,
 } from "lucide-react";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -32,6 +33,12 @@ import {
   type ScoredRow,
 } from "../../lib/visibility-gap";
 import { PERIODS, usd } from "../../lib/gap-format";
+import {
+  formatLeads,
+  MIN_PAGE_SESSIONS,
+  type KeywordLeads,
+  type MissedLeads,
+} from "../../lib/missed-leads";
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 const num = (n: number) => n.toLocaleString("en-US");
@@ -106,7 +113,10 @@ function GapTable({
   restLabel = "avg",
   serp,
   site = "",
+  leads,
 }: {
+  /** Missed leads a month by lower case keyword, when Google Analytics is connected. */
+  leads?: Record<string, KeywordLeads> | undefined;
   /** Search features for top keywords, by lower case keyword. */
   serp?: Record<string, SerpFeatures> | undefined;
   site?: string;
@@ -166,6 +176,14 @@ function GapTable({
               <SortHeader label="CTR" column="ctr" {...header} />
               <SortHeader label="Expected" column="expectedCtr" {...header} />
               <SortHeader label="Missed clicks a month" column="missedClicks" {...header} />
+              {leads && (
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-background px-4 py-3 text-right border-b border-foreground/15"
+                >
+                  Missed leads a month
+                </th>
+              )}
               {adsCpc && (
                 <th
                   scope="col"
@@ -219,6 +237,7 @@ function GapTable({
                   <td className={`${cell} text-right font-semibold tabular-nums`}>
                     {num(monthly)}
                   </td>
+                  {leads && <LeadsCell value={leads[row.query.toLowerCase()]} className={cell} />}
                   {adsCpc && (
                     <td
                       className={`${cell} text-right tabular-nums ${
@@ -279,6 +298,68 @@ function GapTable({
       )}
     </>
   );
+}
+
+function LeadsCell({ value, className }: { value: KeywordLeads | undefined; className: string }) {
+  if (!value) return <td className={className} />;
+  const rate = `${(value.rate * 100).toFixed(1)}%`;
+  return (
+    <td
+      className={`${className} text-right tabular-nums`}
+      title={
+        value.page
+          ? `${value.page} turns ${rate} of its Google search visits into key events`
+          : `Your site turns ${rate} of Google search visits into key events (the ranking page has too few visits for its own rate)`
+      }
+    >
+      {formatLeads(value.leads)}
+      {!value.page && <span className="ml-1 text-xs text-muted-foreground">site</span>}
+    </td>
+  );
+}
+
+/** What the missed clicks are worth in leads, from Google Analytics. */
+function LeadsNotice({ leads }: { leads: MissedLeads }) {
+  const window = `${shortDate(leads.start)} to ${shortDate(leads.end)}`;
+  if (leads.status === "no_key_events")
+    return (
+      <li className="text-muted-foreground">
+        Google Analytics is connected, but the property has no key events yet, so missed clicks
+        cannot be turned into missed leads. Mark your form submissions or purchases as key events in
+        Analytics (Admin, then Key events) and the next update fills this in.
+      </li>
+    );
+  if (leads.status === "few_visits")
+    return (
+      <li className="text-muted-foreground">
+        Google Analytics shows {num(leads.sessions)} visits from Google search ({window}), too few
+        to work out a reliable conversion rate for missed leads.
+      </li>
+    );
+  return (
+    <li className="flex gap-3">
+      <Target size={18} className="mt-1 shrink-0 text-brand-olive" />
+      <span>
+        The missed clicks are worth about{" "}
+        <span className="font-semibold">
+          {formatLeads(leads.perMonth)} missed lead{leads.perMonth === 1 ? "" : "s"} a month
+        </span>
+        . Each keyword uses the conversion rate of the page that ranks for it, from Google Analytics
+        key events on visits from Google search ({window}).{" "}
+        {leads.fromPage
+          ? `Pages with fewer than ${MIN_PAGE_SESSIONS} visits use your site rate of ${(leads.siteRate * 100).toFixed(1)}%, marked "site".`
+          : `No ranking page has ${MIN_PAGE_SESSIONS} visits yet, so every keyword uses your site rate of ${(leads.siteRate * 100).toFixed(1)}%.`}
+      </span>
+    </li>
+  );
+}
+
+function shortDate(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 }
 
 function SettingsForm({ report }: { report: StoredGapReport }) {
@@ -610,11 +691,14 @@ function GapReportBody({
         })}
       </p>
 
-      <dl className="mt-6 hidden grid-cols-3 gap-px border border-foreground/20 bg-foreground/20 print:grid">
+      <dl className="mt-6 hidden grid-cols-4 gap-px border border-foreground/20 bg-foreground/20 print:grid">
         {[
           ["Missed clicks a month", num(analysis.missedClicksPerMonth)],
           ["Ad value a month", analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add a CPC"],
           ["Keywords to fix", num(analysis.nonBranded.underperforming.length)],
+          ...(report.leads?.status === "ok"
+            ? [["Missed leads a month", formatLeads(report.leads.perMonth)]]
+            : []),
         ].map(([label, value]) => (
           <div key={label} className="bg-white p-4">
             <dt className="text-xs font-bold uppercase text-muted-foreground">{label}</dt>
@@ -662,6 +746,7 @@ function GapReportBody({
             </li>
           )
         )}
+        {report.leads && <LeadsNotice leads={report.leads} />}
         {analysis.nonBranded.belowMinimum > 0 && (
           <li className="text-muted-foreground">
             {num(analysis.nonBranded.belowMinimum)} smaller keyword
@@ -685,6 +770,7 @@ function GapReportBody({
           restLabel={report.settings.cpc > 0 ? "avg" : "est"}
           serp={report.serp}
           site={report.site.url}
+          leads={report.leads?.status === "ok" ? report.leads.byKeyword : undefined}
         />
       )}
 
@@ -880,6 +966,7 @@ export function GapReport({
     const priced = shownAnalysis.hasCpc;
     const ads = shown.cpcs && Object.keys(shown.cpcs).length ? shown.cpcs : null;
     const day = shown.createdAt.slice(0, 10);
+    const leads = shown.leads?.status === "ok" ? shown.leads.byKeyword : null;
     downloadCsv(
       `visibility-gap-${fileSafe(shown.site.url)}-${day}.csv`,
       [
@@ -892,6 +979,7 @@ export function GapReport({
         "Missed clicks a month",
         ...(ads ? ["Google Ads CPC (USD)"] : []),
         ...(priced ? ["Ad value a month (USD)"] : []),
+        ...(leads ? ["Missed leads a month"] : []),
         "2.5% placeholder",
       ],
       shownAnalysis.nonBranded.underperforming.map((row) => {
@@ -906,6 +994,7 @@ export function GapReport({
           monthly,
           ...(ads ? [ads[row.query.toLowerCase()]?.toFixed(2) ?? ""] : []),
           ...(priced ? [(monthly * cpcFor(row.query, shown.settings, shown.cpcs)).toFixed(2)] : []),
+          ...(leads ? [leads[row.query.toLowerCase()]?.leads.toFixed(1) ?? ""] : []),
           row.placeholder ? "Yes" : "",
         ];
       }),

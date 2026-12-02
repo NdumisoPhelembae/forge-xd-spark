@@ -122,6 +122,9 @@ async function visibilityGap(user: AppUser, args: Json) {
   const months = report.settings.months || 1;
   const { gapSerpFeatures } = await import("./gap-cpc.server");
   const serp = await gapSerpFeatures(report, user.plan).catch(() => undefined);
+  const { leadsFor } = await import("./missed-leads.server");
+  const leads = await leadsFor(user, report).catch(() => undefined);
+  const byLead = leads?.status === "ok" ? leads.byKeyword : null;
   const keyword = (r: (typeof a.nonBranded.underperforming)[number]) => ({
     keyword: r.query,
     position: round(r.position),
@@ -133,6 +136,13 @@ async function visibilityGap(user: AppUser, args: Json) {
     googleAdsCpcUsd: report.cpcs?.[r.query.toLowerCase()] ?? null,
     placeholderCtr: r.placeholder,
     searchFeatures: serp?.[r.query.toLowerCase()] ?? null,
+    ...(byLead
+      ? {
+          missedLeadsPerMonth: byLead[r.query.toLowerCase()]?.leads ?? 0,
+          conversionRatePercent: pct(byLead[r.query.toLowerCase()]?.rate ?? 0),
+          conversionRateFrom: byLead[r.query.toLowerCase()]?.page ?? "site average",
+        }
+      : {}),
   });
   return {
     site: site.url,
@@ -141,13 +151,24 @@ async function visibilityGap(user: AppUser, args: Json) {
     monthsCovered: months,
     missedClicksPerMonth: a.missedClicksPerMonth,
     adValuePerMonthUsd: a.hasCpc ? Math.round(a.adValuePerMonth) : null,
+    missedLeads: !leads
+      ? "Connect Google Analytics in the app to price missed clicks in leads."
+      : leads.status === "ok"
+        ? {
+            perMonth: leads.perMonth,
+            siteConversionRatePercent: pct(leads.siteRate),
+            window: `${leads.start} to ${leads.end}`,
+          }
+        : leads.status === "no_key_events"
+          ? "Google Analytics has no key events set up, so leads cannot be counted."
+          : "Too few visits from Google search in Google Analytics to work out a conversion rate.",
     keywordsToFix: a.nonBranded.underperforming.length,
     minimumImpressions: report.settings.minImpressions ?? 100,
     leftOutForFewImpressions: a.nonBranded.belowMinimum,
     brandedMissedClicks: Math.round(a.branded.missedClicks / months),
     keywords: a.nonBranded.underperforming.slice(0, limit).map(keyword),
     method:
-      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes.",
+      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes. Missed leads are missed clicks times the ranking page's Google Analytics key events per visit from Google search (last 28 days); pages with fewer than 30 such visits use the site rate.",
   };
 }
 
@@ -178,9 +199,20 @@ async function ctrTests(user: AppUser, args: Json) {
       liftPercent: t.lift === null ? null : pct(t.lift),
       confidence: t.confidence,
       serpLayoutWarning: t.serpWarning,
+      visitorQuality: t.quality
+        ? {
+            verdict: t.quality.verdict,
+            visitsFromGoogleSearch: {
+              before: t.quality.before.sessions,
+              after: t.quality.after.sessions,
+            },
+            engagedVisits: { before: t.quality.before.engaged, after: t.quality.after.engaged },
+            keyEvents: { before: t.quality.before.keyEvents, after: t.quality.after.keyEvents },
+          }
+        : null,
     })),
     method:
-      "SOP-003: title and meta rewritten together, nothing else on the page changed, judged 28 days later against similar keywords at the same position.",
+      "SOP-003: title and meta rewritten together, nothing else on the page changed, judged 28 days later against similar keywords at the same position. visitorQuality (when Google Analytics is connected) compares visits from Google search landing on the page in the 28 days before and after: better when the engaged share rises 5 points or key events per visit rise 20%, worse when they fall as much.",
   };
 }
 

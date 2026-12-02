@@ -134,6 +134,8 @@ export type Totals = { clicks: number; impressions: number; keywords: number };
 export type Trends = {
   /** Pages to ask Google about in the weekly indexing check, most likely problems first. */
   inspect?: string[];
+  /** The page Google shows most for each top five search, by lower case keyword (missed leads). */
+  landing?: Record<string, string>;
   window: { start: string; end: string; previousStart: string; previousEnd: string };
   now: Totals;
   before: Totals;
@@ -471,4 +473,26 @@ export function indexIssue(i: Pick<Inspection, "verdict" | "coverage">): IndexIs
       fix: "Open the page in Search Console's URL Inspection to see Google's full reason.",
     }
   );
+}
+
+/** The page Google shows most for each search (most clicks, then impressions), for the given keywords. */
+export function landingPages(
+  pairs: Array<QueryPage & { clicks?: number }>,
+  keywords: Iterable<string>,
+): Record<string, string> {
+  const wanted = new Set([...keywords].map((k) => k.toLowerCase()));
+  const best = new Map<string, { page: string; clicks: number; impressions: number }>();
+  for (const p of pairs) {
+    const key = p.query.toLowerCase();
+    if (!wanted.has(key)) continue;
+    const clicks = p.clicks ?? 0;
+    const seen = best.get(key);
+    if (
+      !seen ||
+      clicks > seen.clicks ||
+      (clicks === seen.clicks && p.impressions > seen.impressions)
+    )
+      best.set(key, { page: p.page, clicks, impressions: p.impressions });
+  }
+  return Object.fromEntries([...best].map(([k, v]) => [k, v.page]));
 }

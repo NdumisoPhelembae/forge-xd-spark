@@ -188,4 +188,118 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
     );
     assert.equal(site?.ga4_property, null);
   });
+
+  it("prices missed clicks in leads and judges CTR test visitors", { skip: !hasDb }, async () => {
+    const sub = `ga${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "G" });
+    await database.exec("UPDATE users SET plan = 'pro' WHERE id = ?", [userId]);
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: `openid https://www.googleapis.com/auth/webmasters.readonly ${ga4.ANALYTICS_SCOPE}`,
+      expiresIn: 3600,
+    });
+    const host = `ga${unique()}.example.com`;
+    const siteId = await sites.addSite(userId, "pro", `https://${host}`);
+    await database.exec("UPDATE sites SET ga4_property = 'properties/77' WHERE id = ?", [siteId]);
+    const report = {
+      start: "2026-11-01",
+      end: "2026-11-28",
+      ai: { sessions: 0, prevSessions: 0, engaged: 0, keyEvents: 0, assistants: [], pages: [] },
+      organic: {
+        sessions: 1000,
+        prevSessions: 900,
+        keyEvents: 20,
+        pages: [
+          { page: "/course/", sessions: 200, prevSessions: 150, engaged: 120, keyEvents: 10 },
+        ],
+      },
+      propertyKeyEvents: 40,
+      propertySessions: 2000,
+    };
+    await database.exec(
+      "INSERT INTO ga4_reports (site_id, property, end_on, data, fetched_at) VALUES (?, 'properties/77', '2026-11-28', ?, UTC_TIMESTAMP())",
+      [siteId, JSON.stringify(report)],
+    );
+    await database.exec(
+      "INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())",
+      [
+        siteId,
+        JSON.stringify({
+          window: { start: "", end: "", previousStart: "", previousEnd: "" },
+          now: {},
+          before: {},
+          quickWins: [],
+          losingPages: [],
+          rising: [],
+          landing: { "forex course": `https://${host}/course` },
+        }),
+      ],
+    );
+    const gap = {
+      id: 1,
+      site: { id: siteId, url: host },
+      source: "search_console" as const,
+      settings: { brandTerms: [], cpc: 0, months: 1, minImpressions: 0 },
+      createdAt: new Date().toISOString(),
+      rows: [
+        { query: "forex course", clicks: 10, impressions: 1000, ctr: 0.01, position: 2 },
+        { query: "trading tips", clicks: 5, impressions: 1000, ctr: 0.005, position: 3 },
+      ],
+    } as unknown as import("./reports.server").StoredGapReport;
+    const user = { id: userId, email: `${sub}@example.com`, plan: "pro" as const };
+    const { leadsFor } = await import("./missed-leads.server");
+    assert.equal(await leadsFor(user, gap), undefined, "closed until GA4_PUBLIC");
+    process.env["GA4_PUBLIC"] = "1";
+    try {
+      const leads = await leadsFor(user, gap);
+      assert.equal(leads?.status, "ok");
+      if (leads?.status !== "ok") return;
+      // forex course: 140 missed clicks at the page's 5%; trading tips: 105 at the site's 2%.
+      assert.equal(leads.byKeyword["forex course"]?.leads, 7);
+      assert.equal(leads.byKeyword["forex course"]?.page, "/course");
+      assert.equal(leads.byKeyword["trading tips"]?.leads, 2.1);
+      assert.equal(leads.perMonth, 9.1);
+
+      const bodies: unknown[] = [];
+      const f = (async (_url: string | URL | Request, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return Response.json({
+          rows: [row(["r0"], [100, 50, 2]), row(["r1"], [150, 90, 6])],
+        });
+      }) as typeof fetch;
+      const { testQuality } = await import("./ctr.server");
+      const quality = await testQuality(
+        {
+          user_id: userId,
+          site_id: siteId,
+          page_url: `https://${host}/course/`,
+          started_on: "2026-10-01",
+          measure_on: "2026-10-29",
+        },
+        f,
+      );
+      assert.equal(quality?.verdict, "better");
+      assert.equal(quality?.after.sessions, 150);
+      const sent = bodies[0] as {
+        dateRanges: Array<{ startDate: string; endDate: string }>;
+        dimensionFilter: {
+          andGroup: { expressions: Array<{ filter: { inListFilter?: { values: string[] } } }> };
+        };
+      };
+      assert.deepEqual(
+        sent.dateRanges.map((r) => [r.startDate, r.endDate]),
+        [
+          ["2026-09-03", "2026-09-30"],
+          ["2026-10-02", "2026-10-29"],
+        ],
+      );
+      assert.deepEqual(sent.dimensionFilter.andGroup.expressions[1]?.filter.inListFilter?.values, [
+        "/course",
+        "/course/",
+      ]);
+    } finally {
+      delete process.env["GA4_PUBLIC"];
+    }
+  });
 });

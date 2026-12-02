@@ -8,6 +8,7 @@ import { planFor, type PlanId } from "../plans";
 import {
   addLinkSuggestions,
   computeTrends,
+  landingPages,
   pagesToInspect,
   type GscRow,
   type InventoryPage,
@@ -147,6 +148,13 @@ export async function refreshTrends(
     ...base,
     quickWins,
     inspect: pagesToInspect(inventory, pagesNow, quickWins),
+    // Pages for the gap report's top five keywords, so missed clicks can be priced in leads.
+    landing: landingPages(
+      queryPages,
+      (report && report.site.id === Number(site.id) ? report.rows : [])
+        .filter((r) => r.position <= 5.5)
+        .map((r) => r.query),
+    ),
   };
   await exec(
     `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())

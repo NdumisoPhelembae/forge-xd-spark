@@ -6,8 +6,10 @@ import {
   Eye,
   Loader2,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
+import { qualitySentence } from "../../lib/visitor-quality";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   deleteCtrDraft,
@@ -323,6 +325,24 @@ function TestCard({
                 {CONFIDENCE_LABEL[test.confidence]}
               </span>
               .
+            </p>
+          )}
+          {test.status !== "testing" && test.quality && (
+            <p className="mt-2 flex items-start gap-2 text-sm leading-6">
+              <Users
+                size={16}
+                className={`mt-1 shrink-0 ${
+                  test.quality.verdict === "better"
+                    ? "text-brand-olive"
+                    : test.quality.verdict === "worse"
+                      ? "text-brand-orange"
+                      : "text-muted-foreground"
+                }`}
+              />
+              <span>
+                <span className="font-semibold">Visitor quality: </span>
+                {qualitySentence(test.quality)}
+              </span>
             </p>
           )}
           {test.status === "visibility_up" && (

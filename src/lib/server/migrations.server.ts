@@ -781,6 +781,14 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    id: "037_ctr_quality",
+    statements: [
+      `ALTER TABLE ctr_tests
+        ADD COLUMN quality TEXT NULL,
+        ADD COLUMN quality_checked_at DATETIME NULL`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
