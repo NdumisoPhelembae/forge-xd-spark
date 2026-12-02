@@ -455,6 +455,31 @@ function Notes({ notes }: { notes: UpdatesTabState["notes"] }) {
 
 // ---------- profile ----------
 
+/** "Show N more" under a list cut to its first three. */
+function ShowMore({
+  open,
+  onToggle,
+  more,
+  noun,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  more: number;
+  noun: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-orange hover:text-brand-ember print:hidden"
+    >
+      {open ? "Show fewer" : `Show ${more} more ${noun}${more === 1 ? "" : "s"}`}
+      <ChevronDown size={15} className={open ? "rotate-180" : ""} />
+    </button>
+  );
+}
+
 function Profile({
   profile,
   site,
@@ -465,6 +490,7 @@ function Profile({
   months: number;
 }) {
   const card = "border border-foreground/15 bg-background p-5";
+  const [riskOpen, setRiskOpen] = useState(false);
   return (
     <div className="mt-6 space-y-4">
       <div className={card}>
@@ -538,36 +564,6 @@ function Profile({
           </div>
         )}
       </div>
-      {profile.atRisk.length > 0 && (
-        <div className={card}>
-          <p className="text-xs font-bold uppercase text-brand-orange">
-            Pages at risk: lost clicks in two or more updates
-          </p>
-          <ul className="mt-3 divide-y divide-foreground/10 text-sm">
-            {profile.atRisk.slice(0, 12).map((p) => (
-              <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0">
-                  <a
-                    href={p.page}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all font-semibold hover:text-brand-orange"
-                  >
-                    {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}
-                  </a>
-                  <span className="block text-xs text-muted-foreground">
-                    Lost in {p.times} updates: {p.updates.join(", ")}
-                  </span>
-                </span>
-                <AskAssistant
-                  label="Plan a refresh"
-                  question={`Using my ForgeXD MCP Connector for ${site}: the page ${p.page} lost clicks in ${p.times} Google updates (${p.updates.join(", ")}). Look at its searches, its title and meta, and what moved in those updates, and give me a refresh plan for it.`}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {profile.boosted.length > 0 && (
         <div className={card}>
           <p className="text-xs font-bold uppercase text-brand-olive">
@@ -592,6 +588,44 @@ function Profile({
           question={`Using my ForgeXD MCP Connector, call google_updates for ${site} and analyse how Google updates have affected the site over the last ${months} months: which kinds hurt or helped, which sections and pages, whether it looks like content quality or spam signals, and what to fix first.`}
         />
       </div>
+      {profile.atRisk.length > 0 && (
+        <div className={card}>
+          <p className="text-xs font-bold uppercase text-brand-orange">
+            Pages at risk: lost clicks in two or more updates
+          </p>
+          <ul className="mt-3 divide-y divide-foreground/10 text-sm">
+            {profile.atRisk.slice(0, riskOpen ? 25 : 3).map((p) => (
+              <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  <a
+                    href={p.page}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="break-all font-semibold hover:text-brand-orange"
+                  >
+                    {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}
+                  </a>
+                  <span className="block text-xs text-muted-foreground">
+                    Lost in {p.times} updates: {p.updates.join(", ")}
+                  </span>
+                </span>
+                <AskAssistant
+                  label="Plan a refresh"
+                  question={`Using my ForgeXD MCP Connector for ${site}: the page ${p.page} lost clicks in ${p.times} Google updates (${p.updates.join(", ")}). Look at its searches, its title and meta, and what moved in those updates, and give me a refresh plan for it.`}
+                />
+              </li>
+            ))}
+          </ul>
+          {profile.atRisk.length > 3 && (
+            <ShowMore
+              open={riskOpen}
+              onToggle={() => setRiskOpen((v) => !v)}
+              more={Math.min(25, profile.atRisk.length) - 3}
+              noun="page"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -1007,6 +1041,7 @@ export function UpdatesPanel({
   const [kinds, setKinds] = useState<Set<UpdateKind>>(new Set());
   const [year, setYear] = useState<string>("all");
   const [print, setPrint] = useState(false);
+  const [cardsOpen, setCardsOpen] = useState(false);
   const all = state.updates?.updates ?? [];
   const lastDay = state.days[state.days.length - 1]?.date ?? new Date().toISOString().slice(0, 10);
   const from = useMemo(() => {
@@ -1040,6 +1075,7 @@ export function UpdatesPanel({
 
   function jump(id: string) {
     setYear("all");
+    setCardsOpen(true);
     requestAnimationFrame(() =>
       document
         .getElementById(`update-${id}`)
@@ -1262,7 +1298,7 @@ export function UpdatesPanel({
               </p>
             ) : (
               <ul className="mt-6 space-y-3">
-                {cards.map((u) => (
+                {cards.slice(0, cardsOpen || print ? cards.length : 3).map((u) => (
                   <UpdateCard
                     key={u.id}
                     u={u}
@@ -1277,6 +1313,14 @@ export function UpdatesPanel({
                   />
                 ))}
               </ul>
+            )}
+            {cards.length > 3 && (
+              <ShowMore
+                open={cardsOpen}
+                onToggle={() => setCardsOpen((v) => !v)}
+                more={cards.length - 3}
+                noun="update"
+              />
             )}
           </Section>
         </>
