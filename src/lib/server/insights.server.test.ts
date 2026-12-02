@@ -39,6 +39,7 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     await database.exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [`${siteUrl}/`, siteId]);
 
     const calls: Array<{ dimension: string; start: string }> = [];
+    const dateCalls: Array<string | null> = [];
     const f = (async (u: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body ?? "{}"));
       if (String(u).includes("urlInspection")) {
@@ -59,6 +60,19 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
         return Response.json({
           rows: [{ keys: ["order block trading", `${siteUrl}/a`], impressions: 500 }],
         });
+      if (body.dimensions[0] === "date") {
+        // 16 months by day; the brand pull (with a query filter) gets a fifth of the clicks.
+        dateCalls.push(body.dimensionFilterGroups?.[0]?.filters?.[0]?.expression ?? null);
+        const branded = Boolean(body.dimensionFilterGroups);
+        const out = [];
+        for (let t = Date.parse(body.startDate); t <= Date.parse(body.endDate); t += 86_400_000)
+          out.push({
+            keys: [new Date(t).toISOString().slice(0, 10)],
+            clicks: branded ? 2 : 10,
+            impressions: 100,
+          });
+        return Response.json({ rows: out });
+      }
       calls.push({ dimension: body.dimensions[0], start: body.startDate });
       // The current window starts within the last 40 days; the previous one before that.
       const recent = Date.parse(body.startDate) > Date.now() - 40 * 86_400_000;
@@ -84,6 +98,18 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     assert.equal((await trends.latestTrends(siteId))?.trends.now.clicks, 10);
 
     assert.equal(stored.trends.quickWins[0]?.page, `${siteUrl}/a`);
+
+    // Progress: weekly clicks over 16 months and brand searches with the brand pattern.
+    assert.equal(dateCalls.length, 2);
+    assert.ok(dateCalls.some((e) => e !== null && e.startsWith("(?i)(")));
+    const weekly = stored.trends.weekly ?? [];
+    assert.ok(weekly.length >= 66 && weekly.length <= 69, `weeks: ${weekly.length}`);
+    assert.equal(weekly[0]?.clicks, 70);
+    assert.ok((stored.trends.brand?.months.length ?? 0) >= 16);
+    assert.equal(
+      stored.trends.brand?.months.at(-2)?.clicks,
+      2 * (stored.trends.brand?.months.at(-2)?.days ?? 0),
+    );
 
     // The indexing check: pages from the crawl inventory with no impressions come first.
     await database.exec(

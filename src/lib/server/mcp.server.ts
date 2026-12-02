@@ -336,6 +336,56 @@ async function indexing(user: AppUser, args: Json) {
   };
 }
 
+async function progressTool(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { progressFor } = await import("./progress.server");
+  const p = await progressFor(user);
+  if (!p.available) return { site: site.url, note: "Progress is on Starter and above." };
+  const g = p.goal;
+  return {
+    site: site.url,
+    goal: g
+      ? {
+          metric: g.metric,
+          baseline: g.baseline,
+          target: g.target,
+          targetDate: g.targetDate,
+          current28Days: g.status.current,
+          progressPercent: Math.round(g.status.progress * 100),
+          state: g.status.state,
+          daysLeft: g.status.daysLeft,
+          forecastAtTargetDate: g.status.forecast?.projected ?? null,
+          trendPerWeek: g.status.forecast?.perWeek ?? null,
+        }
+      : null,
+    weeklyClicks: p.weekly.slice(-26).map((w) => ({ week: w.start, clicks: w.clicks })),
+    actions: p.events.slice(0, 40).map((e) => ({
+      on: e.on,
+      kind: e.kind,
+      what: e.title,
+      detail: e.detail || null,
+      siteClicks4WeeksBefore: e.effect?.before ?? null,
+      siteClicks4WeeksAfter: e.effect?.after ?? null,
+    })),
+    brand: p.brand
+      ? {
+          terms: p.brand.terms,
+          clicksLast28Days: p.brand.now.clicks,
+          clicks28DaysBefore: p.brand.before.clicks,
+          shareOfAllClicksPercent: p.brand.share === null ? null : pct(p.brand.share),
+          byMonth: p.brand.months.map((m) => ({
+            month: m.start.slice(0, 7),
+            clicks: m.clicks,
+            days: m.days,
+          })),
+          topSearches: p.brand.top,
+        }
+      : null,
+    method:
+      "Weekly clicks are whole weeks from Search Console (16 months). Each action's effect compares the whole site's clicks in the 4 weeks before its week with the 4 after: a pointer, not proof, since several things change at once. The goal forecast is a straight line through the last 12 weeks. Brand searches are queries containing the brand terms; Google hides rare searches, so they are a floor.",
+  };
+}
+
 async function opportunities(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const { latestTrends } = await import("./gsc-trends.server");
@@ -842,6 +892,14 @@ const TOOLS: Tool[] = [
       "From Search Console, the last 28 days against the 28 before: searches in positions 4 to 20 worth pushing into the top 3 (with the ranking page, its internal link count and up to five pages that should link to it), pages that lost the most clicks with their position and impressions before and after, and searches growing fastest, plus site click and keyword totals.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: opportunities,
+  },
+  {
+    name: "progress",
+    title: "Progress: goal, what I did and what happened, brand searches",
+    description:
+      "The site's click or impression goal with progress and forecast, weekly clicks for 26 weeks, recent actions (page changes, CTR rewrites and results, content briefs, published posts) with site clicks 4 weeks before and after each, and the brand search trend by month.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: progressTool,
   },
   {
     name: "cannibalisation",

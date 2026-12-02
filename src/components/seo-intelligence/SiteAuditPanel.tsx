@@ -226,6 +226,19 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
                 ? "found."
                 : "not found. Google does not use it; some AI tools read it as a short guide to your site. Optional."}
           </li>
+          {r.summary.schema && (
+            <li>
+              Structured data: on {r.summary.schema.withSchema} of {r.summary.schema.pages} pages
+              {Object.keys(r.summary.schema.types).length
+                ? ` (${Object.entries(r.summary.schema.types)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 6)
+                    .map(([t, n]) => `${t} ${n}`)
+                    .join(", ")})`
+                : ""}
+              . It tells Google and AI assistants what each page is and who is behind it.
+            </li>
+          )}
         </ul>
       )}
 

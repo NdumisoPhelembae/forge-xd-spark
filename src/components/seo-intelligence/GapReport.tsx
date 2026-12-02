@@ -697,6 +697,9 @@ function GapReportBody({
     report.cpc?.available && report.cpc.location !== null ? (report.cpcs ?? {}) : undefined;
   const branded = analysis.branded.underperforming;
   const [brandedOpen, setBrandedOpen] = useState(false);
+  // With leads from Google Analytics, leads lead and the Google Ads pricing waits behind a toggle.
+  const leadsOk = report.leads?.status === "ok";
+  const [money, setMoney] = useState(!leadsOk);
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
@@ -777,16 +780,18 @@ function GapReportBody({
             {analysis.placeholders === 1 ? "it" : "them"} before acting.
           </li>
         )}
-        {report.cpc?.available && !isPast ? (
-          <CpcNotice report={report} analysis={analysis} />
-        ) : (
-          !analysis.hasCpc && (
-            <li className="text-muted-foreground">
-              Add your cost per click above to see what the missed clicks would cost in Google Ads.
-            </li>
-          )
-        )}
         {report.leads && <LeadsNotice leads={report.leads} />}
+        {money &&
+          (report.cpc?.available && !isPast ? (
+            <CpcNotice report={report} analysis={analysis} />
+          ) : (
+            !analysis.hasCpc && (
+              <li className="text-muted-foreground">
+                Add your cost per click above to see what the missed clicks would cost in Google
+                Ads.
+              </li>
+            )
+          ))}
         {analysis.nonBranded.belowMinimum > 0 && (
           <li className="text-muted-foreground">
             {num(analysis.nonBranded.belowMinimum)} smaller keyword
@@ -800,11 +805,37 @@ function GapReportBody({
         )}
       </ul>
 
+      {rows.length > 0 && leadsOk && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-foreground/10 pt-4 text-sm print:hidden">
+          <button
+            type="button"
+            onClick={() => setMoney((v) => !v)}
+            aria-pressed={money}
+            className="inline-flex items-center gap-2 border border-foreground/25 px-3 py-1.5 font-semibold hover:border-foreground/60"
+          >
+            <span
+              className={`relative h-4 w-7 rounded-full transition-colors ${money ? "bg-brand-orange" : "bg-foreground/25"}`}
+              aria-hidden
+            >
+              <span
+                className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${money ? "left-3.5" : "left-0.5"}`}
+              />
+            </span>
+            Show Google Ads value
+          </button>
+          <span className="text-muted-foreground">
+            {money
+              ? "Cost per click and ad value are shown: what the missed clicks would cost to buy."
+              : `Ad value a month: ${analysis.hasCpc ? usd(analysis.adValuePerMonth) : "not priced yet"}. Switch on to see cost per click by keyword.`}
+          </span>
+        </div>
+      )}
+
       {rows.length > 0 && (
         <GapTable
           rows={rows}
-          price={price}
-          adsCpc={adsCpc}
+          price={money ? price : undefined}
+          adsCpc={money ? adsCpc : undefined}
           months={months}
           onRewrite={onRewrite}
           restLabel={report.settings.cpc > 0 ? "avg" : "est"}

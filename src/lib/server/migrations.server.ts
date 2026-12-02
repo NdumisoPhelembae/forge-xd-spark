@@ -789,6 +789,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         ADD COLUMN quality_checked_at DATETIME NULL`,
     ],
   },
+  {
+    id: "038_site_goals",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS site_goals (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        metric VARCHAR(12) NOT NULL,
+        baseline INT UNSIGNED NOT NULL,
+        target INT UNSIGNED NOT NULL,
+        target_date DATE NOT NULL,
+        set_on DATE NOT NULL,
+        CONSTRAINT site_goals_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

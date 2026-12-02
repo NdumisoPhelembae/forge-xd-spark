@@ -16,6 +16,7 @@ import {
   type Trends,
 } from "../seo-insights";
 import { brandFromUrl, parseBrandTerms } from "../visibility-gap";
+import { brandRegex, brandSearch, toWeeks, type DayRow } from "../progress";
 import { latestGapReport } from "./reports.server";
 import { day, gsc, GscError, LAG_DAYS, liveSite } from "./search-console.server";
 
@@ -60,6 +61,52 @@ async function pairs(
       position: Number(r.position ?? 0),
     }));
 }
+
+/** Search Console totals by day, optionally only for searches matching a pattern. */
+async function byDay(
+  userId: number,
+  property: string,
+  startDate: string,
+  endDate: string,
+  fetcher: typeof fetch,
+  queryRegex?: string | null,
+): Promise<DayRow[]> {
+  const result = await gsc(
+    userId,
+    `/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+    {
+      startDate,
+      endDate,
+      type: "web",
+      dimensions: ["date"],
+      rowLimit: ROWS,
+      ...(queryRegex
+        ? {
+            dimensionFilterGroups: [
+              {
+                filters: [
+                  { dimension: "query", operator: "includingRegex", expression: queryRegex },
+                ],
+              },
+            ],
+          }
+        : {}),
+    },
+    fetcher,
+  );
+  return (
+    (result["rows"] ?? []) as Array<{ keys?: string[]; clicks?: number; impressions?: number }>
+  )
+    .filter((r) => r.keys?.[0])
+    .map((r) => ({
+      date: String(r.keys![0]),
+      clicks: Math.round(r.clicks ?? 0),
+      impressions: Math.round(r.impressions ?? 0),
+    }));
+}
+
+/** 16 months of daily data, as far back as Search Console keeps it. */
+export const HISTORY_DAYS = 480;
 
 async function inventoryFor(siteId: number): Promise<InventoryPage[]> {
   const row = await first<{ data: string }>("SELECT data FROM site_pages WHERE site_id = ?", [
@@ -142,6 +189,14 @@ export async function refreshTrends(
     pagesBefore,
     brandTerms,
   });
+  // Progress tab: 16 months of weekly clicks, and brand searches by month.
+  const regex = brandRegex(brandTerms);
+  const [days, brandDays] = await Promise.all([
+    byDay(userId, p, day(end + HISTORY_DAYS - 1), window.end, fetcher),
+    regex
+      ? byDay(userId, p, day(end + HISTORY_DAYS - 1), window.end, fetcher, regex)
+      : Promise.resolve([] as DayRow[]),
+  ]);
   const inventory = await inventoryFor(Number(site.id));
   const quickWins = addLinkSuggestions(base.quickWins, queryPages, inventory);
   const trends: Trends = {
@@ -155,6 +210,18 @@ export async function refreshTrends(
         .filter((r) => r.position <= 5.5)
         .map((r) => r.query),
     ),
+    weekly: toWeeks(days),
+    ...(regex
+      ? {
+          brand: brandSearch({
+            terms: brandTerms,
+            days: brandDays,
+            queriesNow,
+            queriesBefore,
+            totalClicksNow: base.now.clicks,
+          }),
+        }
+      : {}),
   };
   await exec(
     `INSERT INTO gsc_trends (site_id, data, fetched_at) VALUES (?, ?, UTC_TIMESTAMP())

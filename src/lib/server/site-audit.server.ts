@@ -282,6 +282,9 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
         page.meta = parsed.meta;
         page.noindex = parsed.noindex;
         if (parsed.canonical) page.canonical = parsed.canonical;
+        page.schemaTypes = parsed.schema.types;
+        page.schemaInvalid = parsed.schema.invalid;
+        if (parsed.schema.missing.length) page.schemaMissing = parsed.schema.missing;
         outlinks.set(
           url,
           parsed.links.filter((l) => sameSite(l, host)),

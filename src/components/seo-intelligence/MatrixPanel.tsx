@@ -25,6 +25,7 @@ import {
   gapExplained,
   matrixCsv,
   movement,
+  positionBand,
   type Device,
   type GapType,
   type MatrixRow,
@@ -70,15 +71,26 @@ function Tag({ children, style }: { children: ReactNode; style: string }) {
   );
 }
 
+/** Position colour: green in the top 3, amber on page one (4 to 10), red past it or absent. */
 function Rank({ value, top }: { value: number | null; top: number | null }) {
-  return value === null ? (
-    <span className="text-muted-foreground" title="Organic positions in the latest check">
-      Not in top {top || 20}
+  const band = positionBand(value);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 ${value === null ? "text-muted-foreground" : "font-semibold"}`}
+      title={BAND_LABEL[band]}
+    >
+      <span className={`h-2 w-2 shrink-0 rounded-full ${BAND_DOT[band]}`} aria-hidden />
+      {value === null ? `Not in top ${top || 20}` : value}
     </span>
-  ) : (
-    <span className="font-semibold">{value}</span>
   );
 }
+
+const BAND_DOT = { top3: "bg-brand-olive", page1: "bg-amber-500", beyond: "bg-brand-orange" };
+const BAND_LABEL = {
+  top3: "Top 3: most of the clicks",
+  page1: "Page one, positions 4 to 10",
+  beyond: "Past page one, or not ranking",
+};
 
 function Move({ now, before }: { now: number | null; before: number | null | undefined }) {
   if (before === undefined) return null;
@@ -827,7 +839,15 @@ export function MatrixPanel({
             </div>
           )}
 
-          <div className="mt-4 overflow-x-auto border border-foreground/15">
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            {(["top3", "page1", "beyond"] as const).map((b) => (
+              <span key={b} className="inline-flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${BAND_DOT[b]}`} aria-hidden />
+                {BAND_LABEL[b]}
+              </span>
+            ))}
+          </p>
+          <div className="mt-3 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="bg-background text-xs uppercase text-muted-foreground">
                 <tr>

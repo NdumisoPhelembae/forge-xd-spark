@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import {
   actionPlan,
   analyseCrawl,
+  readSchema,
   crawlable,
   errorLogRows,
   parsePage,
@@ -120,4 +121,50 @@ describe("site audit head reading", () => {
     const html = `<html><head><style>${"a{}".repeat(150_000)}</style><title>Late title</title></head><body><svg><title>Icon</title></svg></body></html>`;
     assert.equal(parsePage(html, "https://a.com/").title, "Late title");
   });
+});
+
+test("structured data: types, broken blocks and missing properties", () => {
+  const html = `<html><head>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+      {"@type":"Organization","name":"GT","url":"https://gt.co"},
+      {"@type":["BlogPosting"],"headline":"Lots","datePublished":"2026-01-01","image":"x.jpg"}]}</script>
+    <script type="application/ld+json">{"@type":"FAQPage",}</script>
+  </head><body><div itemscope itemtype="https://schema.org/BreadcrumbList"></div></body></html>`;
+  const s = readSchema(html);
+  assert.deepEqual(s.types.sort(), ["BlogPosting", "BreadcrumbList", "Organization"]);
+  assert.equal(s.invalid, 1);
+  assert.deepEqual(s.missing.sort(), ["BlogPosting: author", "Organization: logo"]);
+});
+
+test("pages without structured data are flagged, old crawls are not", () => {
+  const base = {
+    status: 200,
+    html: true,
+    depth: 0,
+    inSitemap: true,
+    linkedFrom: [],
+    inlinks: 1,
+    title: "A good title",
+    meta: "x".repeat(130),
+  };
+  const result = analyseCrawl({
+    pages: [
+      { ...base, url: "https://a.co/", schemaTypes: ["WebSite"], schemaInvalid: 0 },
+      { ...base, url: "https://a.co/post", schemaTypes: [], schemaInvalid: 0, title: "Post title" },
+      { ...base, url: "https://a.co/old", title: "Old title", meta: "y".repeat(130) },
+    ],
+    homeUrl: "https://a.co/",
+    homeBlocked: false,
+    limitReached: false,
+    robotsNote: "",
+    sitemapPages: 3,
+    speed: [],
+    speedCheckedAt: null,
+    speedNote: "",
+    cannibalisation: null,
+  });
+  const of = (t: string) => result.groups.find((g) => g.type === t)?.issues.map((i) => i.url) ?? [];
+  assert.deepEqual(of("schema_missing"), ["https://a.co/post"]);
+  assert.deepEqual(of("schema_incomplete"), ["https://a.co/"]);
+  assert.deepEqual(result.summary.schema, { pages: 2, withSchema: 1, types: { WebSite: 1 } });
 });

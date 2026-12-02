@@ -136,6 +136,10 @@ export type Trends = {
   inspect?: string[];
   /** The page Google shows most for each top five search, by lower case keyword (missed leads). */
   landing?: Record<string, string>;
+  /** Whole weeks of site clicks and impressions, 16 months (Progress tab, pulls from 3 December 2026). */
+  weekly?: import("./progress").Period[];
+  /** Brand searches: monthly trend and the last 28 days against the 28 before. */
+  brand?: import("./progress").BrandSearch;
   window: { start: string; end: string; previousStart: string; previousEnd: string };
   now: Totals;
   before: Totals;

@@ -892,6 +892,48 @@ thinking, so a question costs ForgeXD nothing.
   Claude (Settings, Connectors, Add custom connector), example questions, and the connected
   assistants with last use and Disconnect.
 
+### 3.5 Progress, schema, matrix colours and the gap table (built 3 December 2026)
+
+Ndumiso, 2 December 2026: "build these ... Gap table cleanup ... Competitor Matrix edge cases ...
+What I did, what happened timeline ... Goals and forecast ... Schema check in the site audit ...
+Brand search check ... FIRST PRIORITY BUILD".
+
+- Gap table: when Google Analytics gives missed leads, the leads notice comes first and the Google
+  Ads columns (CPC, ad value) and the CPC notice sit behind a "Show Google Ads value" switch, off by
+  default; the summary line under it still states the monthly ad value. Without leads, nothing
+  changes. Cost cells no longer wrap.
+- Competitor Matrix: positions carry a dot: green for the top 3, amber for 4 to 10, red past page
+  one or not ranking, with a legend above the table. The three cases the framework leaves to
+  Contest stay Contest (his rules are not changed) but are explained plainly: in the top 3 with a
+  competitor above ("Contest with A"), a competitor in the top 3 and you at 4 or 5 ("close
+  behind"), and nobody you track in the top 3 ("the top spots are open").
+- Progress tab (Starter and above, after Opportunities): one place for the goal, the timeline and
+  brand searches. Data comes with the weekly trends pull, which now also asks Search Console for 16
+  months by day (whole weeks kept; a week missing days is dropped so it never looks like a dip)
+  and the same by day for searches matching the brand terms (`includingRegex`, case ignored).
+  Trends pulled before this refresh early, and in the background when the tab opens.
+  - Timeline: weekly clicks (6 or 16 months) with a dot on each week something happened: page
+    changes (from the Changes check), CTR rewrites and their results, ready content briefs, and
+    calendar posts marked Published. Below, the list with filters; each line shows the whole
+    site's clicks in the 4 weeks before that week against the 4 after, stated as a pointer, not
+    proof. Code: `src/lib/progress.ts`, `src/lib/server/progress.server.ts`,
+    `ProgressPanel.tsx`.
+  - Goal: one per site (`site_goals`, migration 038): clicks or impressions over 28 days, a
+    percent increase and a date at least four weeks and at most two years away; the baseline is
+    the last 28 days when set. States: Reached, On track (the straight line through the last 12
+    whole weeks reaches the target by the date), Behind, Date passed. The chart shows the goal
+    pace as a dashed line for click goals.
+  - Brand searches: brand clicks and impressions for the last 28 days against the 28 before,
+    their share of all clicks, monthly bars for 16 months (part months lighter), the year on year
+    change once 13 whole months exist, and the top brand searches. Terms come from the Visibility
+    Gap settings. Totals are a floor, as Google hides rare searches.
+  - Connector: new tool `progress`.
+- Site audit schema check: every crawled page's JSON-LD (including `@graph`) and microdata types
+  are read. New issues: `schema_invalid` (High, a block that does not parse), `schema_incomplete`
+  (Medium, required properties missing per type, see `SCHEMA_REQUIRED`, and a homepage with no
+  Organization), `schema_missing` (Medium, week 3, no structured data). Crawls from before this
+  are not flagged. The memo lists coverage and the most used types.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

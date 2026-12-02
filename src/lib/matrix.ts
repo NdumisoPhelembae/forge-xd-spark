@@ -171,15 +171,32 @@ export function gapExplained(
             ? `Nobody you track is in the top 10. Your page is at ${row.you}: strengthen it to get there first.`
             : STRATEGY.Untapped.strategy,
       };
-    default:
+    default: {
+      // Three cases the framework leaves to Contest, each said plainly.
+      if (best && row.you !== null && row.you <= 3 && best.rank < row.you)
+        return {
+          badge: `Contest with ${best.letter}`,
+          detail: `You are in the top 3 at ${row.you}, but ${best.domain} is above you at ${best.rank}. Study what their page covers that yours does not, then add it to move up.`,
+        };
+      if (best && best.rank <= 3 && row.you !== null && row.you <= 5)
+        return {
+          badge: `Contest with ${best.letter}`,
+          detail: `${best.domain} is at ${best.rank} and you are close behind at ${row.you}. One strong update can overtake them: ${STRATEGY.Contest.strategy.toLowerCase()}`,
+        };
       return {
         badge: "Contest",
-        detail:
-          best && row.you !== null && best.rank < row.you
-            ? `${best.domain} is at ${best.rank}, ${you}. ${STRATEGY.Contest.strategy}`
-            : STRATEGY.Contest.strategy,
+        detail: `Nobody you track holds the top 3; ${you}${best ? ` and ${best.domain} is at ${best.rank}` : ""}. The top spots are open: ${STRATEGY.Contest.strategy.toLowerCase()}`,
       };
+    }
   }
+}
+
+export type PositionBand = "top3" | "page1" | "beyond";
+
+/** Top 3 (green), page one 4 to 10 (amber), past page one or absent (red). */
+export function positionBand(rank: number | null): PositionBand {
+  if (rank === null || rank > 10) return "beyond";
+  return rank <= 3 ? "top3" : "page1";
 }
 
 /** Positive when you moved up (a smaller position number), null when it cannot be compared. */

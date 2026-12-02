@@ -17,7 +17,10 @@ export type IssueType =
   | "duplicate_meta"
   | "duplicate_title"
   | "title_length"
-  | "meta_length";
+  | "meta_length"
+  | "schema_invalid"
+  | "schema_incomplete"
+  | "schema_missing";
 
 export type CrawledPage = {
   url: string;
@@ -34,6 +37,12 @@ export type CrawledPage = {
   /** Pages that link here (capped). */
   linkedFrom: string[];
   inlinks: number;
+  /** Structured data types on the page (crawls from 3 December 2026). */
+  schemaTypes?: string[];
+  /** JSON-LD blocks that do not parse. */
+  schemaInvalid?: number;
+  /** Required properties missing, as "Article: author". */
+  schemaMissing?: string[];
 };
 
 export type SpeedResult = {
@@ -75,6 +84,8 @@ export type AuditSummary = {
    * robots.txt, and whether the site publishes an llms.txt file.
    */
   ai?: { blocked: string[]; llmsTxt: boolean | null };
+  /** Structured data coverage (crawls from 3 December 2026). */
+  schema?: { pages: number; withSchema: number; types: Record<string, number> };
 };
 
 export type AuditResult = {
@@ -112,7 +123,73 @@ export type ParsedPage = {
   noindex: boolean;
   canonical: string | null;
   links: string[];
+  schema: SchemaRead;
 };
+
+export type SchemaRead = { types: string[]; invalid: number; missing: string[] };
+
+/**
+ * Properties Google needs for a rich result (or, for Organization and
+ * WebSite, that AI answers lean on), by schema type.
+ */
+export const SCHEMA_REQUIRED: Record<string, string[]> = {
+  Article: ["headline", "author", "datePublished", "image"],
+  BlogPosting: ["headline", "author", "datePublished", "image"],
+  NewsArticle: ["headline", "author", "datePublished", "image"],
+  Product: ["name", "offers|review|aggregateRating"],
+  FAQPage: ["mainEntity"],
+  BreadcrumbList: ["itemListElement"],
+  Organization: ["name", "url", "logo"],
+  LocalBusiness: ["name", "address"],
+  Course: ["name", "description", "provider"],
+  Event: ["name", "startDate", "location"],
+  VideoObject: ["name", "thumbnailUrl", "uploadDate"],
+  Review: ["itemReviewed", "author", "reviewRating"],
+  Recipe: ["name", "image"],
+  WebSite: ["name", "url"],
+};
+
+/** Reads JSON-LD and microdata: the types used, blocks that fail to parse, and missing properties. */
+export function readSchema(html: string): SchemaRead {
+  const types = new Set<string>();
+  const missing = new Set<string>();
+  let invalid = 0;
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const obj = node as Record<string, unknown>;
+    if (Array.isArray(obj["@graph"])) (obj["@graph"] as unknown[]).forEach(visit);
+    const raw = obj["@type"];
+    const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((t) =>
+      String(t).replace(/^https?:\/\/schema\.org\//, ""),
+    );
+    for (const t of list) {
+      types.add(t);
+      for (const need of SCHEMA_REQUIRED[t] ?? []) {
+        const options = need.split("|");
+        const has = options.some((k) => {
+          const v = obj[k];
+          return v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length);
+        });
+        if (!has) missing.add(`${t}: ${options.join(" or ")}`);
+      }
+    }
+  };
+  for (const m of html.matchAll(
+    /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    const text = (m[1] ?? "").trim();
+    if (!text) continue;
+    try {
+      visit(JSON.parse(text));
+    } catch {
+      invalid += 1;
+    }
+  }
+  for (const m of html.matchAll(/\bitemtype\s*=\s*["']https?:\/\/schema\.org\/([A-Za-z]+)/gi))
+    types.add(m[1]!);
+  return { types: [...types].slice(0, 30), invalid, missing: [...missing].slice(0, 20) };
+}
 
 const SKIP_FILES =
   /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|mp4|mov|webm|mp3|wav|zip|rar|gz|docx?|xlsx?|pptx?|csv|txt|xml|json|js|css|woff2?|ttf|eot)$/i;
@@ -163,7 +240,7 @@ export function parsePage(html: string, pageUrl: string): ParsedPage {
       /* ignore */
     }
   }
-  return { title, meta, noindex, canonical, links: [...links] };
+  return { title, meta, noindex, canonical, links: [...links], schema: readSchema(html) };
 }
 
 /** The same site: one host, with or without www. */
@@ -381,6 +458,43 @@ const GROUPS: Record<
     impact: "Long titles are cut off in results, which can hide the reason to click.",
     steps: ["Shorten each title to under 60 characters, keeping the keyphrase near the start."],
   },
+  schema_invalid: {
+    severity: "High",
+    title: "Structured data that does not parse",
+    week: 2,
+    impact:
+      "A JSON-LD block with a syntax error is ignored completely, so Google and AI answers lose the facts it was meant to give them (who you are, prices, authors, questions).",
+    steps: [
+      "Paste the page address into Google's Rich Results Test (search.google.com/test/rich-results) to see the error.",
+      "Fix the JSON: usually a missing comma or quote, or a stray character added by a plugin.",
+      "If an SEO plugin writes the schema, update the plugin or clear the field that breaks it.",
+    ],
+  },
+  schema_incomplete: {
+    severity: "Medium",
+    title: "Structured data missing required properties",
+    week: 2,
+    impact:
+      "Without its required properties, a schema type cannot earn a rich result, and AI answers have less to quote (for example an Article with no author or date).",
+    steps: [
+      "Add the missing properties listed for each page, in your SEO plugin's schema settings or the page's JSON-LD.",
+      "For articles, name a real author and the published date; for products, add the offer with price.",
+      "Check the page again in Google's Rich Results Test.",
+    ],
+  },
+  schema_missing: {
+    severity: "Medium",
+    title: "Pages with no structured data",
+    week: 3,
+    impact:
+      "Structured data tells search engines and AI assistants exactly what a page is and who stands behind it. Pages without it compete for rich results and AI Overview citations with less to show.",
+    steps: [
+      "Homepage: add Organization (name, url, logo, sameAs links to your profiles) and WebSite.",
+      "Articles: add Article or BlogPosting with headline, author, datePublished and image.",
+      "Add FAQPage where a page answers questions, and BreadcrumbList on deeper pages.",
+      "Most SEO plugins (Yoast, Rank Math) add these once their schema settings are filled in.",
+    ],
+  },
   meta_length: {
     severity: "Medium",
     title: "Meta descriptions outside 120 to 156 characters",
@@ -404,6 +518,9 @@ export const ISSUE_ORDER: IssueType[] = [
   "duplicate_title",
   "title_length",
   "meta_length",
+  "schema_invalid",
+  "schema_incomplete",
+  "schema_missing",
 ];
 
 const SEVERITY_RANK: Record<Severity, number> = { Critical: 0, High: 1, Medium: 2 };
@@ -474,6 +591,9 @@ export function analyseCrawl(input: {
 
   const titles = new Map<string, string[]>();
   const metas = new Map<string, string[]>();
+  let schemaPages = 0;
+  let withSchema = 0;
+  const schemaTypes: Record<string, number> = {};
   for (const p of live) {
     // A page whose canonical points elsewhere is a copy; the original is checked instead.
     if (p.canonical && p.canonical !== p.url && byUrl.has(p.canonical)) continue;
@@ -483,6 +603,32 @@ export function analyseCrawl(input: {
     else {
       if (title.length > 60) add("title_length", p.url, `${title.length} characters: "${title}"`);
       titles.set(title.toLowerCase(), [...(titles.get(title.toLowerCase()) ?? []), p.url]);
+    }
+    if (p.schemaTypes !== undefined) {
+      schemaPages += 1;
+      if (p.schemaTypes.length) withSchema += 1;
+      for (const t of p.schemaTypes) schemaTypes[t] = (schemaTypes[t] ?? 0) + 1;
+      if (p.schemaInvalid)
+        add(
+          "schema_invalid",
+          p.url,
+          `${p.schemaInvalid} JSON-LD block${p.schemaInvalid === 1 ? " does" : "s do"} not parse.`,
+        );
+      if (p.schemaMissing?.length)
+        add("schema_incomplete", p.url, `Missing ${p.schemaMissing.join("; ")}.`);
+      if (!p.schemaTypes.length && !p.schemaInvalid)
+        add(
+          "schema_missing",
+          p.url,
+          p.url === input.homeUrl
+            ? "Homepage has no structured data: add Organization and WebSite."
+            : "No structured data on this page.",
+        );
+      else if (
+        p.url === input.homeUrl &&
+        !p.schemaTypes.some((t) => /Organization|LocalBusiness|Corporation|Person/.test(t))
+      )
+        add("schema_incomplete", p.url, "Homepage has no Organization (who is behind the site).");
     }
     if (!meta) add("missing_meta", p.url, "No meta description, or it is empty.");
     else {
@@ -525,6 +671,7 @@ export function analyseCrawl(input: {
       sitemapPages: input.sitemapPages,
       counts,
       ...(input.ai ? { ai: input.ai } : {}),
+      ...(schemaPages ? { schema: { pages: schemaPages, withSchema, types: schemaTypes } } : {}),
     },
     groups,
     speed: input.speed,
