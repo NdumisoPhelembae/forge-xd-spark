@@ -49,6 +49,7 @@ export type KindProfile = {
   gained: number;
   lost: number;
   held: number;
+  /** The typical (median) change in clicks. */
   average: number | null;
   sentence: string;
   /** What to check, when this kind has hurt more often than it helped. */
@@ -69,8 +70,10 @@ export type UpdateProfile = {
   gained: number;
   lost: number;
   held: number;
-  /** Clicks a month gained or lost across the period's updates. */
-  netPerMonth: number;
+  /** Biggest gain and loss, each update on its own (never added up: the windows overlap). */
+  extremes: string[];
+  /** Clicks in the 28 days before the period's first update against the last 28 days. */
+  overall: { from: number; to: number; since: string } | null;
   seasonalCount: number;
   record: string;
   byKind: KindProfile[];
@@ -119,8 +122,10 @@ export function updateProfile(
   let gained = 0;
   let lost = 0;
   let held = 0;
-  let net = 0;
   let seasonalCount = 0;
+  // Each update's own change in clicks a month. Windows overlap (56 days each side,
+  // updates about monthly), so these are never added together.
+  const perMonth: Array<{ title: string; value: number }> = [];
   const kinds = new Map<
     UpdateKind,
     { list: number[]; gained: number; lost: number; held: number }
@@ -132,22 +137,68 @@ export function updateProfile(
     if (v === "gained") gained += 1;
     else if (v === "lost") lost += 1;
     else held += 1;
-    net +=
-      ((u.impact.after.clicks - u.impact.before.clicks) / Math.max(1, u.impact.windows.days)) *
-      30.4;
+    perMonth.push({
+      title: u.title,
+      value:
+        ((u.impact.after.clicks - u.impact.before.clicks) / Math.max(1, u.impact.windows.days)) *
+        30.4,
+    });
     const k = kinds.get(u.kind) ?? { list: [], gained: 0, lost: 0, held: 0 };
     if (e.value !== null) k.list.push(e.value);
     k[v] += 1;
     kinds.set(u.kind, k);
   }
+  const best = [...perMonth].sort((a, b) => b.value - a.value)[0];
+  const worst = [...perMonth].sort((a, b) => a.value - b.value)[0];
+  const counts = [
+    gained ? `gained in ${gained}` : "",
+    lost ? `lost in ${lost}` : "",
+    held ? `held in ${held}` : "",
+  ].filter(Boolean);
+  const list =
+    counts.length > 1 ? `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}` : counts[0];
   const record = done.length
-    ? `${label}: ${done.length} Google update${done.length === 1 ? "" : "s"} measured. You gained in ${gained}, lost in ${lost} and held in ${held}. Net effect: ${net >= 0 ? "+" : ""}${n(net)} clicks a month.`
+    ? `${label}: ${done.length} Google update${done.length === 1 ? "" : "s"} measured. You ${list}.`
     : `${label}: no Google updates measured yet.`;
+  const extremes = [
+    best && best.value >= 1
+      ? `Biggest gain: the ${best.title}, about +${n(best.value)} clicks a month.`
+      : "",
+    worst && worst.value <= -1
+      ? `Biggest loss: the ${worst.title}, about ${n(worst.value)} clicks a month.`
+      : "",
+  ].filter(Boolean);
+  // Where clicks stand now against before the first update in the period (28 days each).
+  const first = done.length ? done.reduce((a, b) => (a.begin < b.begin ? a : b)) : null;
+  const firstWeeks = first ? weeks.filter((w) => w.start < first.begin).slice(-4) : [];
+  const lastWeeks = weeks.slice(-4);
+  const overall =
+    first && firstWeeks.length === 4 && lastWeeks.length === 4
+      ? {
+          from: firstWeeks.reduce((s, w) => s + w.clicks, 0),
+          to: lastWeeks.reduce((s, w) => s + w.clicks, 0),
+          since: first.begin,
+        }
+      : null;
 
   const byKind: KindProfile[] = [...kinds].map(([kind, k]) => {
     const count = k.gained + k.lost + k.held;
-    const average = k.list.length ? k.list.reduce((s, v) => s + v, 0) / k.list.length : null;
-    const avg = average === null ? "" : ` (average ${sign(average)} clicks)`;
+    // The middle value, so one big jump from a small base does not stand for every update.
+    const sorted = [...k.list].sort((a, b) => a - b);
+    const mid = sorted.length / 2;
+    const average = sorted.length
+      ? sorted.length % 2
+        ? sorted[Math.floor(mid)]!
+        : (sorted[mid - 1]! + sorted[mid]!) / 2
+      : null;
+    const avg = average === null ? "" : ` (typical change ${sign(average)} clicks)`;
+    const parts = [
+      k.gained ? `gained in ${k.gained}` : "",
+      k.lost ? `lost in ${k.lost}` : "",
+      k.held ? `held in ${k.held}` : "",
+    ].filter(Boolean);
+    const mixed =
+      parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
     const sentence =
       k.gained === count
         ? `${KIND_PLURAL[kind]} have helped you every time${avg}.`
@@ -155,7 +206,7 @@ export function updateProfile(
           ? `${KIND_PLURAL[kind]} have hurt you every time${avg}.`
           : k.held === count
             ? `${KIND_PLURAL[kind]} have been neutral for you${avg}.`
-            : `${KIND_PLURAL[kind]}: you gained in ${k.gained}, lost in ${k.lost} and held in ${k.held} of ${count}${avg}.`;
+            : `${KIND_PLURAL[kind]}: you ${mixed} of ${count}${avg}.`;
     return {
       kind,
       count,
@@ -235,7 +286,8 @@ export function updateProfile(
     gained,
     lost,
     held,
-    netPerMonth: Math.round(net),
+    extremes,
+    overall,
     seasonalCount,
     record,
     byKind,

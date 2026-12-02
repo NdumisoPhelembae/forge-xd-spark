@@ -469,6 +469,17 @@ function Profile({
     <div className="mt-6 space-y-4">
       <div className={card}>
         <p className="font-display text-xl font-medium leading-8">{profile.record}</p>
+        {profile.extremes.length > 0 && (
+          <p className="mt-2 text-base leading-7">{profile.extremes.join(" ")}</p>
+        )}
+        {profile.overall && (
+          <p className="mt-2 text-base leading-7">
+            Overall, clicks went from {num(profile.overall.from)} in the 28 days before{" "}
+            {date(profile.overall.since)} to {num(profile.overall.to)} in the last 28 days (
+            {pct(change(profile.overall.from, profile.overall.to))}). That includes everything, not
+            only the updates.
+          </p>
+        )}
         {profile.seasonalCount > 0 && (
           <p className="mt-2 text-sm text-muted-foreground">
             {profile.seasonalCount} of these allow for the season, against the same weeks a year

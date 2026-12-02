@@ -358,6 +358,7 @@ async function googleUpdates(user: AppUser, args: Json) {
     site: site.url,
     profileLast12Months: {
       record: profile.record,
+      biggestGainAndLoss: profile.extremes,
       byKind: profile.byKind.map((k) => ({ sentence: k.sentence, whatToCheck: k.advice })),
       sections: profile.sections.map((x) => x.sentence),
       pagesAtRisk: profile.atRisk.slice(0, 15),

@@ -984,7 +984,11 @@ coincidence with google update"; free accounts get a glimpse, all paid plans get
   band over its rollout, coloured by kind, filterable by kind, click to jump to its card; hover for
   numbers; notes as black dots (`site_notes`, migration 041, 200 a site).
 - Update profile (`src/lib/update-profile.ts`, no AI call): for the chosen range, the record
-  (gained, lost, held, net clicks a month), each kind of update with its average and, when it hurt
+  (gained, lost, held), the biggest gain and loss in clicks a month (each update on its own: the
+  56 day windows overlap, so changes are never added up; a summed "net effect" was shown at first
+  and removed the same night after it read +4,887 a month on a site with 2,725), clicks in the 28
+  days before the first update against the last 28 days, each kind of update with its typical
+  (median) change and, when it hurt
   as often as it helped, what to check (spam: link schemes, scaled content, hidden text, expired
   domain abuse, hacked pages; core: usefulness, experience, freshness, authorship; reviews; helpful
   content), sections by first folder that gained or lost 10% in two or more updates, pages at risk
