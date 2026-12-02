@@ -35,6 +35,7 @@ import {
 import { PERIODS, usd } from "../../lib/gap-format";
 import {
   formatLeads,
+  formatRate,
   MIN_PAGE_SESSIONS,
   type KeywordLeads,
   type MissedLeads,
@@ -240,7 +241,7 @@ function GapTable({
                   {leads && <LeadsCell value={leads[row.query.toLowerCase()]} className={cell} />}
                   {adsCpc && (
                     <td
-                      className={`${cell} text-right tabular-nums ${
+                      className={`${cell} whitespace-nowrap text-right tabular-nums ${
                         adsCpc[row.query.toLowerCase()] ? "" : "text-muted-foreground"
                       }`}
                       title={
@@ -302,25 +303,35 @@ function GapTable({
 
 function LeadsCell({ value, className }: { value: KeywordLeads | undefined; className: string }) {
   if (!value) return <td className={className} />;
-  const rate = `${(value.rate * 100).toFixed(1)}%`;
+  const rate = formatRate(value.rate);
   return (
     <td
-      className={`${className} text-right tabular-nums`}
+      className={`${className} whitespace-nowrap text-right tabular-nums`}
       title={
         value.page
-          ? `${value.page} turns ${rate} of its Google search visits into key events`
-          : `Your site turns ${rate} of Google search visits into key events (the ranking page has too few visits for its own rate)`
+          ? `${value.page} turns ${rate} of its visits from Google search into a lead (a visit with a key event)`
+          : `Your site turns ${rate} of visits from Google search into a lead. The page ranking for this keyword has too few visits for a rate of its own.`
       }
     >
-      {formatLeads(value.leads)}
-      {!value.page && <span className="ml-1 text-xs text-muted-foreground">site</span>}
+      <span className="font-semibold">{formatLeads(value.leads)}</span>
+      <span className="block text-xs text-muted-foreground">
+        at {rate} {value.page ? "page rate" : "site rate"}
+      </span>
     </td>
   );
+}
+
+/** Key events counted as leads, as a short readable list. */
+function eventList(names: string[] | undefined): string {
+  if (!names?.length) return "";
+  const shown = names.slice(0, 4).join(", ");
+  return names.length > 4 ? `${shown} and ${names.length - 4} more` : shown;
 }
 
 /** What the missed clicks are worth in leads, from Google Analytics. */
 function LeadsNotice({ leads }: { leads: MissedLeads }) {
   const window = `${shortDate(leads.start)} to ${shortDate(leads.end)}`;
+  const events = eventList(leads.keyEventNames);
   if (leads.status === "no_key_events")
     return (
       <li className="text-muted-foreground">
@@ -336,6 +347,33 @@ function LeadsNotice({ leads }: { leads: MissedLeads }) {
         to work out a reliable conversion rate for missed leads.
       </li>
     );
+  if (leads.status === "updating")
+    return (
+      <li className="flex gap-3 text-muted-foreground">
+        <Loader2 size={18} className="mt-1 shrink-0 animate-spin" />
+        Missed leads are being worked out from Google Analytics. Refresh the page in a minute.
+      </li>
+    );
+  if (leads.status === "suspect")
+    return (
+      <li className="flex gap-3">
+        <AlertTriangle size={18} className="mt-1 shrink-0 text-brand-orange" />
+        <span>
+          Missed leads are hidden: {formatRate(leads.siteRate)} of visits from Google search trigger
+          a key event ({window}), so at least one key event fires on ordinary visits and is not a
+          lead.{" "}
+          {events ? (
+            <>
+              Your key events are <span className="font-semibold">{events}</span>.{" "}
+            </>
+          ) : null}
+          In Google Analytics, open Admin, then Key events, and switch off any that are not a sign
+          up, enquiry or purchase (for example page_view, scroll or session_start). Missed leads
+          show after the next update.
+        </span>
+      </li>
+    );
+  const pending = leads.mapped === 0;
   return (
     <li className="flex gap-3">
       <Target size={18} className="mt-1 shrink-0 text-brand-olive" />
@@ -344,11 +382,13 @@ function LeadsNotice({ leads }: { leads: MissedLeads }) {
         <span className="font-semibold">
           {formatLeads(leads.perMonth)} missed lead{leads.perMonth === 1 ? "" : "s"} a month
         </span>
-        . Each keyword uses the conversion rate of the page that ranks for it, from Google Analytics
-        key events on visits from Google search ({window}).{" "}
-        {leads.fromPage
-          ? `Pages with fewer than ${MIN_PAGE_SESSIONS} visits use your site rate of ${(leads.siteRate * 100).toFixed(1)}%, marked "site".`
-          : `No ranking page has ${MIN_PAGE_SESSIONS} visits yet, so every keyword uses your site rate of ${(leads.siteRate * 100).toFixed(1)}%.`}
+        . A lead is a visit from Google search that triggers one of your Google Analytics key events
+        {events ? ` (${events})` : ""}. Each keyword uses the lead rate of the page that ranks for
+        it ({window}); a page with fewer than {MIN_PAGE_SESSIONS} visits uses your site rate of{" "}
+        {formatRate(leads.siteRate)}.{" "}
+        {pending
+          ? "The page ranking for each keyword is being loaded, so for now every keyword uses the site rate."
+          : `${num(leads.fromPage)} keyword${leads.fromPage === 1 ? " uses its" : "s use their"} own page rate.`}
       </span>
     </li>
   );

@@ -274,13 +274,24 @@ export type OrganicPage = {
   prevSessions: number;
   engaged: number;
   keyEvents: number;
+  /** Visits with at least one key event (reports from 2 December 2026). */
+  keySessions?: number;
 };
 
 export type Ga4Report = {
   start: string;
   end: string;
   ai: AiSummary;
-  organic: { sessions: number; prevSessions: number; keyEvents: number; pages: OrganicPage[] };
+  organic: {
+    sessions: number;
+    prevSessions: number;
+    keyEvents: number;
+    /** Visits with at least one key event (reports from 2 December 2026). */
+    keySessions?: number;
+    pages: OrganicPage[];
+  };
+  /** The property's key event names, so people see what counts as a lead. */
+  keyEventNames?: string[];
   /** Key events across the whole property, to tell "none set up" apart from "none from search". */
   propertyKeyEvents: number;
   propertySessions: number;
@@ -337,7 +348,9 @@ export async function readReport(
   const organic = await run({
     dateRanges,
     dimensions: [{ name: "landingPage" }],
-    metrics: METRICS,
+    // sessionKeyEventRate: share of visits with any key event, so a key event
+    // that fires several times a visit is not counted as several leads.
+    metrics: [...METRICS, { name: "sessionKeyEventRate" }],
     dimensionFilter: {
       filter: {
         fieldName: "sessionDefaultChannelGroup",
@@ -351,9 +364,17 @@ export async function readReport(
   let sessions = 0;
   let prevSessions = 0;
   let keyEvents = 0;
+  let keySessions = 0;
   for (const r of (organic["rows"] ?? []) as ReportRow[]) {
     const page = cleanPage(r.dimensionValues?.[0]?.value ?? "");
-    const p = pages.get(page) ?? { page, sessions: 0, prevSessions: 0, engaged: 0, keyEvents: 0 };
+    const p = pages.get(page) ?? {
+      page,
+      sessions: 0,
+      prevSessions: 0,
+      engaged: 0,
+      keyEvents: 0,
+      keySessions: 0,
+    };
     pages.set(page, p);
     const s = num(r.metricValues?.[0]?.value);
     if (rangeOf(r, 1) === 1) {
@@ -364,8 +385,11 @@ export async function readReport(
     p.sessions += s;
     p.engaged += num(r.metricValues?.[1]?.value);
     p.keyEvents += num(r.metricValues?.[2]?.value);
+    const converted = Math.round(s * Math.min(1, num(r.metricValues?.[3]?.value)));
+    p.keySessions = (p.keySessions ?? 0) + converted;
     sessions += s;
     keyEvents += num(r.metricValues?.[2]?.value);
+    keySessions += converted;
   }
 
   const total = await run({
@@ -373,15 +397,25 @@ export async function readReport(
     metrics: [{ name: "sessions" }, { name: "keyEvents" }],
   });
   const totalRow = ((total["rows"] ?? []) as ReportRow[])[0];
+  // Names only; a failure here never stops the report.
+  const names = await call(userId, `${ADMIN_API}/${property}/keyEvents?pageSize=200`, undefined, f)
+    .then((d) =>
+      ((d["keyEvents"] ?? []) as Array<{ eventName?: string }>)
+        .map((k) => String(k.eventName ?? ""))
+        .filter(Boolean),
+    )
+    .catch(() => undefined);
 
   return {
     start: w.start,
     end: w.end,
     ai: summariseAi(aiRows),
+    ...(names ? { keyEventNames: names } : {}),
     organic: {
       sessions,
       prevSessions,
       keyEvents,
+      keySessions,
       pages: [...pages.values()]
         .filter((p) => p.sessions || p.prevSessions)
         .sort((a, b) => b.sessions - a.sessions)
@@ -435,13 +469,18 @@ export async function updateNow(
 
 /**
  * Reports pulled before 1 December 2026 have no per assistant visits per page,
- * so the page filter needs a fresh pull; those may update again the same day.
+ * and before 2 December no visits with a key event, so they need a fresh pull;
+ * those may update again the same day.
  */
-function olderFormat(data: unknown): boolean {
+export function olderFormat(data: unknown): boolean {
   try {
     const report = (typeof data === "string" ? JSON.parse(data) : data) as Ga4Report | null;
     const pages = report?.ai?.pages ?? [];
-    return pages.length > 0 && !pages.some((p) => p.byAssistant);
+    if (pages.length > 0 && !pages.some((p) => p.byAssistant)) return true;
+    // Before 2 December 2026: no visits with a key event, needed for missed leads.
+    return Boolean(
+      report && report.organic.sessions > 0 && report.organic.keySessions === undefined,
+    );
   } catch {
     return false;
   }

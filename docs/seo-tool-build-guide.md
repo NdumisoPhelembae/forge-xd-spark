@@ -825,7 +825,17 @@ Ndumiso chose to start Google verification now, before clients arrive.
   pull, for the gap report's top five keywords); trends pulled before this may refresh early.
   Shown as a notice line, a "Missed leads a month" column, the printed summary and the CSV; the
   connector's visibility_gap returns them too. No key events on the property, or under 30 visits
-  from Google search, says so instead. Code: `src/lib/missed-leads.ts`,
+  from Google search, says so instead.
+  - Fixed the same evening (Ndumiso: "clarity is missing under missed leads what does 102 sites
+    mean"). GhostTraders showed a site rate of 100%: key events were counted per event, and a key
+    event that fires on ordinary visits made every visit a lead. Now a lead is a visit with at
+    least one key event (`sessionKeyEventRate`), and above 50% of search visits the leads are
+    hidden with a note naming the property's key events (Admin API keyEvents list) and saying to
+    switch off ones like page_view or scroll. Reports without converting visits refresh in the
+    background, as do trends without ranking pages. Each cell shows the rate under the number
+    ("at 2.1% page rate" or "site rate"), and the notice says what a lead is and which events count.
+- People also ask tags now show how many questions Google lists and open them under the keyword,
+  with the advice to answer each under its own heading on the ranking page. Code: `src/lib/missed-leads.ts`,
   `src/lib/server/missed-leads.server.ts`.
 - Visitor quality in the CTR verdict (built the same day). At measurement, visits from Google
   search landing on the tested page (path with and without the trailing slash) in the 28 days

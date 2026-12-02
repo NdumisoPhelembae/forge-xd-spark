@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { formatLeads, missedLeads, pathOf, type LeadSource } from "./missed-leads";
+import { formatLeads, formatRate, missedLeads, pathOf, type LeadSource } from "./missed-leads";
 import type { ScoredRow } from "./visibility-gap";
 
 const row = (query: string, missedClicks: number): ScoredRow => ({
@@ -19,11 +19,12 @@ const source = (over: Partial<LeadSource> = {}): LeadSource => ({
   start: "2026-11-01",
   end: "2026-11-28",
   sessions: 1000,
-  keyEvents: 20,
+  keySessions: 20,
   propertyKeyEvents: 50,
+  keyEventNames: ["purchase", "sign_up"],
   pages: [
-    { page: "/forex-course/", sessions: 200, keyEvents: 10 },
-    { page: "/tiny", sessions: 5, keyEvents: 5 },
+    { page: "/forex-course/", sessions: 200, keySessions: 10 },
+    { page: "/tiny", sessions: 5, keySessions: 5 },
   ],
   ...over,
 });
@@ -71,9 +72,15 @@ describe("missed leads", () => {
     assert.equal(missedLeads([row("a", 10)], 1, source({ sessions: 12 })).status, "few_visits");
   });
 
-  it("caps a page's rate at one lead per visit", () => {
-    const result = missedLeads([row("a", 10)], 1, source({ keyEvents: 5000 }));
-    assert.equal(result.status === "ok" && result.siteRate, 1);
+  it("hides leads when key events fire on most visits", () => {
+    const result = missedLeads([row("a", 10)], 1, source({ keySessions: 990 }));
+    assert.equal(result.status, "suspect");
+    assert.deepEqual(result.keyEventNames, ["purchase", "sign_up"]);
+  });
+
+  it("counts keywords whose ranking page is known", () => {
+    const none = missedLeads([row("a", 10)], 1, source());
+    assert.equal(none.status === "ok" && none.mapped, 0);
   });
 
   it("formats small and large numbers for people", () => {
@@ -81,5 +88,7 @@ describe("missed leads", () => {
     assert.equal(formatLeads(2), "2");
     assert.equal(formatLeads(2.35), "2.4");
     assert.equal(formatLeads(1234.4), "1,234");
+    assert.equal(formatRate(0.021), "2.1%");
+    assert.equal(formatRate(0.0004), "0.04%");
   });
 });

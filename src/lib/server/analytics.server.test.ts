@@ -210,8 +210,16 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
         sessions: 1000,
         prevSessions: 900,
         keyEvents: 20,
+        keySessions: 20,
         pages: [
-          { page: "/course/", sessions: 200, prevSessions: 150, engaged: 120, keyEvents: 10 },
+          {
+            page: "/course/",
+            sessions: 200,
+            prevSessions: 150,
+            engaged: 120,
+            keyEvents: 30,
+            keySessions: 10,
+          },
         ],
       },
       propertyKeyEvents: 40,

@@ -67,7 +67,13 @@ const matches = (domain: string, site: string) => {
   return d === s || d.endsWith(`.${s}`);
 };
 
-export type FeatureTag = { label: string; tone: "good" | "bad" | "neutral"; detail: string };
+export type FeatureTag = {
+  label: string;
+  tone: "good" | "bad" | "neutral";
+  detail: string;
+  /** People also ask: the questions Google shows, to open under the tags. */
+  questions?: string[];
+};
 
 /** Short tags for one search, from your site's point of view. */
 export function featureTags(
@@ -106,12 +112,19 @@ export function featureTags(
           },
     );
   if (f.ads) tags.push({ label: "Ads", tone: "neutral", detail: "Paid ads show on this search." });
-  if (f.peopleAlsoAsk)
+  if (f.peopleAlsoAsk) {
+    const qs = f.questions ?? [];
     tags.push({
-      label: "People also ask",
+      label: qs.length
+        ? `People also ask: ${qs.length} question${qs.length === 1 ? "" : "s"}`
+        : "People also ask",
       tone: "neutral",
-      detail: "Questions you can answer on your page to win a place in the box.",
+      detail: qs.length
+        ? "Google shows a box of related questions on this search. Answer them on your page, each under its own heading, to win a place in the box."
+        : "Google shows a box of related questions on this search. Answer them on your page to win a place in the box.",
+      questions: qs,
     });
+  }
   if (f.video) tags.push({ label: "Videos", tone: "neutral", detail: "Google shows videos." });
   if (f.localPack)
     tags.push({ label: "Map pack", tone: "neutral", detail: "Google shows a local map." });

@@ -1,6 +1,6 @@
 // Missed leads for the Visibility Gap: each keyword's missed clicks times the
-// organic conversion rate (Google Analytics key events per visit from Google
-// search) of the page that ranks for it. Pages with too few visits to judge
+// organic conversion rate (share of Google search visits with a key event, from
+// Google Analytics) of the page that ranks for it. Pages with too few visits to judge
 // use the site's organic rate. Pure functions, safe on the client and the
 // server. Rules: docs/seo-tool-build-guide.md, Analytics section.
 import { cleanPage } from "./ai-referrals";
@@ -10,44 +10,58 @@ import type { ScoredRow } from "./visibility-gap";
 export const MIN_PAGE_SESSIONS = 30;
 /** And the site as a whole, for the fallback rate. */
 export const MIN_SITE_SESSIONS = 30;
+/**
+ * Above this share of visits converting, a key event is almost certainly one
+ * that fires on ordinary visits (page_view, scroll, session_start), not a lead.
+ */
+export const SUSPECT_RATE = 0.5;
 
-export type LeadPage = { page: string; sessions: number; keyEvents: number };
+export type LeadPage = { page: string; sessions: number; keySessions: number };
 
 export type LeadSource = {
   start: string;
   end: string;
   sessions: number;
-  keyEvents: number;
+  /** Visits from Google search with at least one key event. */
+  keySessions: number;
   pages: LeadPage[];
   /** Key events anywhere on the property, to tell "none set up" from "none from search". */
   propertyKeyEvents: number;
+  /** The property's key event names, when known. */
+  keyEventNames?: string[] | undefined;
 };
 
 export type KeywordLeads = {
   /** Missed leads a month. */
   leads: number;
-  /** Key events per visit used. */
+  /** Share of Google search visits with a key event, used for this keyword. */
   rate: number;
   /** Path of the page whose rate was used, or null for the site rate. */
   page: string | null;
 };
 
+type Window = { start: string; end: string; keyEventNames?: string[] | undefined };
+
 export type MissedLeads =
-  | { status: "no_key_events"; start: string; end: string }
-  | { status: "few_visits"; start: string; end: string; sessions: number }
-  | {
+  | ({ status: "no_key_events" } & Window)
+  | ({ status: "few_visits"; sessions: number } & Window)
+  /** Report pulled before visits with a key event were read; a fresh pull is on its way. */
+  | ({ status: "updating" } & Window)
+  /** Key events fire on most visits, so they are not leads. */
+  | ({ status: "suspect"; siteRate: number } & Window)
+  | ({
       status: "ok";
-      start: string;
-      end: string;
-      /** Organic key events per visit across the site. */
+      /** Share of Google search visits with a key event, across the site. */
       siteRate: number;
       /** Non branded missed leads a month. */
       perMonth: number;
       /** Keywords priced with their own page's rate. */
       fromPage: number;
+      /** Keywords whose ranking page is known (zero until the first trends pull with pages). */
+      mapped: number;
       /** By lower case keyword, for every scored keyword with missed clicks. */
       byKeyword: Record<string, KeywordLeads>;
-    };
+    } & Window);
 
 /** A page address or path as Analytics reports it: path only, no trailing slash. */
 export function pathOf(page: string): string {
@@ -61,7 +75,7 @@ export function pathOf(page: string): string {
   return clean.length > 1 ? clean.replace(/\/+$/, "") || "/" : clean;
 }
 
-const rateOf = (sessions: number, keyEvents: number) => Math.min(1, keyEvents / sessions);
+const rateOf = (sessions: number, keySessions: number) => Math.min(1, keySessions / sessions);
 
 /**
  * Prices missed clicks in leads. `landing` maps a lower case keyword to the page
@@ -73,11 +87,16 @@ export function missedLeads(
   source: LeadSource,
   landing: Record<string, string> = {},
 ): MissedLeads {
-  const window = { start: source.start, end: source.end };
+  const window: Window = {
+    start: source.start,
+    end: source.end,
+    keyEventNames: source.keyEventNames,
+  };
   if (source.propertyKeyEvents <= 0) return { status: "no_key_events", ...window };
   if (source.sessions < MIN_SITE_SESSIONS)
     return { status: "few_visits", ...window, sessions: source.sessions };
-  const siteRate = rateOf(source.sessions, source.keyEvents);
+  const siteRate = rateOf(source.sessions, source.keySessions);
+  if (siteRate > SUSPECT_RATE) return { status: "suspect", ...window, siteRate };
   const pages = new Map<string, LeadPage>();
   for (const p of source.pages) {
     const key = pathOf(p.page);
@@ -88,22 +107,24 @@ export function missedLeads(
         ? {
             page: key,
             sessions: seen.sessions + p.sessions,
-            keyEvents: seen.keyEvents + p.keyEvents,
+            keySessions: seen.keySessions + p.keySessions,
           }
-        : { page: key, sessions: p.sessions, keyEvents: p.keyEvents },
+        : { page: key, sessions: p.sessions, keySessions: p.keySessions },
     );
   }
   const per = Math.max(1, months);
   const byKeyword: Record<string, KeywordLeads> = {};
   let total = 0;
   let fromPage = 0;
+  let mapped = 0;
   for (const row of rows) {
     if (row.missedClicks <= 0) continue;
     const key = row.query.toLowerCase();
     const url = landing[key];
+    if (url) mapped += 1;
     const page = url ? pages.get(pathOf(url)) : undefined;
     const own = page && page.sessions >= MIN_PAGE_SESSIONS;
-    const rate = own ? rateOf(page.sessions, page.keyEvents) : siteRate;
+    const rate = own ? rateOf(page.sessions, page.keySessions) : siteRate;
     const leads = (row.missedClicks * rate) / per;
     total += leads;
     if (own) fromPage += 1;
@@ -119,6 +140,7 @@ export function missedLeads(
     siteRate,
     perMonth: Math.round(total * 10) / 10,
     fromPage,
+    mapped,
     byKeyword,
   };
 }
@@ -129,4 +151,10 @@ export function formatLeads(value: number): string {
   return value < 10
     ? value.toFixed(1).replace(/\.0$/, "")
     : Math.round(value).toLocaleString("en-GB");
+}
+
+/** A rate as people read it: 2.1%, or 0.04% when tiny. */
+export function formatRate(rate: number): string {
+  const p = rate * 100;
+  return `${p > 0 && p < 0.1 ? p.toFixed(2) : p.toFixed(1)}%`;
 }

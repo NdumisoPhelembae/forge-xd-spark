@@ -4,19 +4,43 @@
 import { missedLeads, type MissedLeads } from "../missed-leads";
 import { analyse } from "../visibility-gap";
 import type { PlanId } from "../plans";
+import { first } from "./db.server";
 import type { StoredGapReport } from "./reports.server";
 
 /** Missed leads for a report, or undefined when Analytics is not open or not set up for its site. */
 export async function leadsFor(
   user: { id: number; email: string; plan: PlanId },
   report: StoredGapReport,
+  f: typeof fetch = fetch,
 ): Promise<MissedLeads | undefined> {
-  const { analyticsOpen, latestReportFor } = await import("./analytics.server");
-  if (!analyticsOpen(user.email, user.plan)) return undefined;
-  const ga4 = await latestReportFor(report.site.id);
+  const analytics = await import("./analytics.server");
+  if (!analytics.analyticsOpen(user.email, user.plan)) return undefined;
+  const ga4 = await analytics.latestReportFor(report.site.id);
   if (!ga4) return undefined;
-  const { latestTrends } = await import("./gsc-trends.server");
-  const landing = (await latestTrends(report.site.id).catch(() => null))?.trends.landing ?? {};
+  if (ga4.organic.keySessions === undefined) {
+    // Pulled before converting visits were read: fetch a fresh one in the
+    // background, at most every 10 minutes, and say it is on its way.
+    const recent = await first(
+      "SELECT id FROM sites WHERE id = ? AND ga4_checked_at > UTC_TIMESTAMP() - INTERVAL 10 MINUTE",
+      [report.site.id],
+    );
+    if (!recent)
+      void analytics.pullReport(user.id, report.site.id, f).catch((error) => {
+        console.error("Analytics refresh for missed leads failed:", error);
+      });
+    return { status: "updating", start: ga4.start, end: ga4.end };
+  }
+  const trends = await import("./gsc-trends.server");
+  const stored = await trends.latestTrends(report.site.id).catch(() => null);
+  if (
+    stored &&
+    !stored.trends.landing &&
+    trends.trendsAvailable(user.plan) &&
+    Date.now() - new Date(stored.fetchedAt).getTime() > 10 * 60_000
+  )
+    // Trends from before ranking pages were kept: refresh them so each keyword gets its page's rate.
+    void trends.refreshTrends(user.id, user.plan, report.site.id).catch(() => undefined);
+  const landing = stored?.trends.landing ?? {};
   const analysis = analyse(report.rows, report.settings, report.cpcs);
   return missedLeads(
     analysis.nonBranded.scored,
@@ -25,9 +49,14 @@ export async function leadsFor(
       start: ga4.start,
       end: ga4.end,
       sessions: ga4.organic.sessions,
-      keyEvents: ga4.organic.keyEvents,
-      pages: ga4.organic.pages,
+      keySessions: ga4.organic.keySessions,
+      pages: ga4.organic.pages.map((p) => ({
+        page: p.page,
+        sessions: p.sessions,
+        keySessions: p.keySessions ?? 0,
+      })),
       propertyKeyEvents: ga4.propertyKeyEvents,
+      keyEventNames: ga4.keyEventNames,
     },
     landing,
   );
