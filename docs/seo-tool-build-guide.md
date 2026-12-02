@@ -934,6 +934,33 @@ Brand search check ... FIRST PRIORITY BUILD".
   Organization), `schema_missing` (Medium, week 3, no structured data). Crawls from before this
   are not flagged. The memo lists coverage and the most used types.
 
+### 3.6 Google updates (built 3 December 2026)
+
+Ndumiso, 2 December 2026 (with a screenshot of another tool's update tracker): "I love this feature
+it track how you did after an update ... what increase, traffic, overall CTR, overall impression, is
+it AI impression that increased/decreased and which content got a boost which content lost ... can
+we pull this off".
+
+- Source: Google's Search Status Dashboard feed (`https://status.search.google.com/incidents.json`),
+  read every 6 hours by the hourly job; ranking updates only (titles with "update", service
+  Ranking), so outages are left out. Table `google_updates` (migration 039).
+- Windows: the 56 days after the start against the 56 days up to and including it (the same
+  windows the screenshot used). Until 56 days have settled, an early read uses equal shorter
+  windows, from 7 days; early reads are redone daily, the full read is kept. Results per site in
+  `update_impacts`.
+- Per update: clicks, impressions, CTR and average position before and after (Search Console totals
+  with no dimension, so they match Search Console), brand and non brand clicks (Visibility Gap
+  brand terms), the 10 pages and 10 non brand searches that gained and lost the most clicks (10
+  clicks in either window to count), pages that started or stopped showing, and visits from AI
+  assistants by assistant from Google Analytics when connected. Gained or lost means clicks moved
+  5% or more.
+- AI Overviews: Google counts AI Overview and AI Mode impressions inside web impressions and does
+  not report them apart, in the API or Search Console, so the card says so rather than guessing.
+- Shown in the Progress tab (section "Google updates") with a sparkline 8 weeks either side, and as
+  dashed lines on the timeline chart. Measured in the background (a few per site an hour, and when
+  the tab opens). Starter and above. Connector tool `google_updates`.
+- Code: `src/lib/google-updates.ts`, `src/lib/server/google-updates.server.ts`.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

@@ -14,6 +14,7 @@ import { accessTokenFor, day, GscError } from "./search-console.server";
 import { OWNER_EMAILS } from "./billing.server";
 import {
   AI_SOURCE_REGEX,
+  assistantFor,
   cleanPage,
   summariseAi,
   type AiSummary,
@@ -572,6 +573,45 @@ export async function pageVisits(
     v.sessions += num(r.metricValues?.[0]?.value);
     v.engaged += num(r.metricValues?.[1]?.value);
     v.keyEvents += num(r.metricValues?.[2]?.value);
+  }
+  return out;
+}
+
+/** Visits from AI assistants over date ranges, by assistant (Google updates). */
+export async function aiVisitsBetween(
+  userId: number,
+  property: string,
+  ranges: DateRange[],
+  f: typeof fetch = fetch,
+): Promise<Array<Record<string, number>>> {
+  const report = await call(
+    userId,
+    `${DATA_API}/${property}:runReport`,
+    {
+      dateRanges: ranges.map((r, i) => ({ startDate: r.start, endDate: r.end, name: `r${i}` })),
+      dimensions: [{ name: "sessionSource" }],
+      metrics: [{ name: "sessions" }],
+      dimensionFilter: {
+        filter: {
+          fieldName: "sessionSource",
+          stringFilter: {
+            matchType: "PARTIAL_REGEXP",
+            value: AI_SOURCE_REGEX,
+            caseSensitive: false,
+          },
+        },
+      },
+      limit: 1000,
+    },
+    f,
+  );
+  const out: Array<Record<string, number>> = ranges.map(() => ({}));
+  for (const r of (report["rows"] ?? []) as ReportRow[]) {
+    const name = assistantFor(r.dimensionValues?.[0]?.value ?? "");
+    if (!name) continue;
+    const range = r.dimensionValues?.[r.dimensionValues.length - 1]?.value ?? "r0";
+    const bucket = out[Number(range.slice(1))] ?? out[0]!;
+    bucket[name] = (bucket[name] ?? 0) + num(r.metricValues?.[0]?.value);
   }
   return out;
 }

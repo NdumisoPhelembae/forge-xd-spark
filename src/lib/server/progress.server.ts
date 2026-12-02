@@ -31,6 +31,8 @@ export type ProgressState = {
   /** The last 28 days, for the goal form. */
   last28: { clicks: number; impressions: number } | null;
   brand: BrandSearch | null;
+  /** Google ranking updates in the last 16 months, with this site's before and after. */
+  updates: import("./google-updates.server").UpdatesView | null;
 };
 
 const FIELD: Record<string, string> = {
@@ -169,6 +171,7 @@ export async function progressFor(user: { id: number; plan: PlanId }): Promise<P
     goal: null,
     last28: null,
     brand: null,
+    updates: null,
   };
   if (!available || !site) return base;
   const siteId = Number(site.id);
@@ -195,6 +198,10 @@ export async function progressFor(user: { id: number; plan: PlanId }): Promise<P
       goal && last28 ? { ...goal, status: goalStatus(goal, last28[goal.metric], weekly) } : null,
     last28,
     brand: stored?.trends.brand ?? null,
+    updates: await (await import("./google-updates.server")).updatesFor(user).catch((error) => {
+      console.error("Google updates failed:", error);
+      return null;
+    }),
   };
 }
 

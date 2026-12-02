@@ -2,10 +2,29 @@
 // clicks with every change, CTR test, brief and published post marked on it),
 // and the brand search trend. Data: src/lib/server/progress.server.ts.
 import { useRouter } from "@tanstack/react-router";
-import { ArrowRight, Flag, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  ChevronDown,
+  Flag,
+  Loader2,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { removeGoal, saveGoal } from "../../lib/progress-api";
 import { weekOf, type EventKind, type Period } from "../../lib/progress";
+import {
+  change,
+  EARLY_READ_DAYS,
+  impactSentence,
+  MIN_MOVER_CLICKS,
+  UPDATE_WINDOW_DAYS,
+  verdictOf,
+  type Mover,
+  type UpdateImpact,
+} from "../../lib/google-updates";
 import type { ProgressState } from "../../lib/server/progress.server";
 
 const num = (n: number) => Math.round(n).toLocaleString("en-GB");
@@ -245,10 +264,12 @@ function TimelineChart({
   weeks,
   events,
   goal,
+  updates = [],
 }: {
   weeks: Period[];
   events: ProgressState["events"];
   goal: ProgressState["goal"];
+  updates?: Array<{ title: string; begin: string }>;
 }) {
   const W = 800;
   const H = 240;
@@ -315,6 +336,29 @@ function TimelineChart({
           </text>
         </g>
       )}
+      {updates.map((u) => {
+        const i = index.get(weekOf(u.begin));
+        if (i === undefined) return null;
+        return (
+          <g key={u.begin + u.title}>
+            <line
+              x1={x(i)}
+              x2={x(i)}
+              y1={P.t}
+              y2={H - P.b}
+              strokeDasharray="3 3"
+              className="stroke-brand-orange/60"
+            />
+            <text
+              x={x(i) + 3}
+              y={H - P.b - 4}
+              className="fill-brand-orange text-[10px] font-semibold"
+            >
+              <title>{`${u.title}, started ${date(u.begin)}`}</title>G
+            </text>
+          </g>
+        );
+      })}
       <path d={line} fill="none" strokeWidth={2} className="stroke-foreground" />
       {[...byWeek].map(([i, list]) => (
         <g key={i}>
@@ -391,6 +435,10 @@ function Timeline({ state }: { state: ProgressState }) {
           </button>
         ))}
         <span className="ml-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 border-l border-dashed border-brand-orange" aria-hidden />
+            Google update
+          </span>
           {(Object.keys(KIND) as EventKind[]).map((k) => (
             <span key={k} className="inline-flex items-center gap-1.5">
               <svg width="10" height="10" aria-hidden>
@@ -401,7 +449,12 @@ function Timeline({ state }: { state: ProgressState }) {
           ))}
         </span>
       </div>
-      <TimelineChart weeks={weeks} events={inRange} goal={state.goal} />
+      <TimelineChart
+        weeks={weeks}
+        events={inRange}
+        goal={state.goal}
+        updates={state.updates?.updates ?? []}
+      />
 
       <div className="mt-6 flex flex-wrap gap-2 text-sm">
         {(["all", ...Object.keys(KIND)] as Array<EventKind | "all">).map((k) => {
@@ -610,6 +663,354 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
   );
 }
 
+// ---------- Google updates ----------
+
+const KIND_LABEL: Record<string, string> = {
+  core: "Core update",
+  spam: "Spam update",
+  reviews: "Reviews update",
+  helpful: "Helpful content update",
+  other: "Ranking update",
+};
+
+function Delta({
+  before,
+  after,
+  invert = false,
+  format,
+}: {
+  before: number;
+  after: number;
+  invert?: boolean;
+  format: (v: number) => string;
+}) {
+  const c = change(before, after);
+  const good = c === null ? null : invert ? c < 0 : c > 0;
+  const flat = c !== null && Math.abs(c) < 0.005;
+  return (
+    <span className="grid grid-cols-[1fr_auto_1fr_auto] items-baseline gap-2 tabular-nums">
+      <span className="text-right text-muted-foreground">{format(before)}</span>
+      <ArrowRight size={12} className="text-muted-foreground" />
+      <span className="font-semibold">{format(after)}</span>
+      <span
+        className={`min-w-[3.5rem] text-right text-xs font-semibold ${
+          c === null || flat
+            ? "text-muted-foreground"
+            : good
+              ? "text-brand-olive"
+              : "text-brand-orange"
+        }`}
+      >
+        {c === null ? "" : flat ? "same" : `${c > 0 ? "+" : ""}${Math.round(c * 100)}%`}
+      </span>
+    </span>
+  );
+}
+
+function Spark({ weeks, begin, verdict }: { weeks: Period[]; begin: string; verdict: string }) {
+  const i = weeks.findIndex((w) => w.start === weekOf(begin));
+  if (i < 0) return null;
+  const slice = weeks.slice(Math.max(0, i - 8), i + 9);
+  const at = slice.findIndex((w) => w.start === weekOf(begin));
+  const W = 180;
+  const H = 56;
+  const max = Math.max(...slice.map((w) => w.clicks), 1);
+  const x = (k: number) => (k * W) / Math.max(1, slice.length - 1);
+  const y = (v: number) => H - 4 - (v / max) * (H - 8);
+  const path = (from: number, to: number) =>
+    slice
+      .slice(from, to + 1)
+      .map((w, k) => `${k ? "L" : "M"}${x(from + k)},${y(w.clicks)}`)
+      .join(" ");
+  const tone =
+    verdict === "gained"
+      ? "stroke-brand-olive"
+      : verdict === "lost"
+        ? "stroke-brand-orange"
+        : "stroke-foreground";
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-14 w-[180px]" aria-hidden>
+      <line
+        x1={x(at)}
+        x2={x(at)}
+        y1={0}
+        y2={H}
+        strokeDasharray="3 3"
+        className="stroke-foreground/30"
+      />
+      <path d={path(0, at)} fill="none" strokeWidth={1.5} className="stroke-foreground/50" />
+      <path d={path(at, slice.length - 1)} fill="none" strokeWidth={1.8} className={tone} />
+    </svg>
+  );
+}
+
+function MoverTable({
+  title,
+  list,
+  kind,
+  up,
+}: {
+  title: string;
+  list: Mover[];
+  kind: "page" | "search";
+  up: boolean;
+}) {
+  const label = (key: string) => {
+    if (kind === "search") return key;
+    try {
+      const u = new URL(key);
+      return u.pathname + u.search || "/";
+    } catch {
+      return key;
+    }
+  };
+  return (
+    <div className="min-w-0">
+      <p className={`text-xs font-bold uppercase ${up ? "text-brand-olive" : "text-brand-orange"}`}>
+        {title}
+      </p>
+      {list.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          None with {MIN_MOVER_CLICKS} or more clicks in either period.
+        </p>
+      ) : (
+        <table className="mt-2 w-full text-left text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="py-1 pr-2 font-semibold">{kind === "page" ? "Page" : "Search"}</th>
+              <th className="py-1 pr-2 text-right font-semibold">Clicks</th>
+              <th className="py-1 text-right font-semibold">Position</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-foreground/10">
+            {list.map((m) => (
+              <tr key={m.key}>
+                <td className="max-w-0 truncate py-1.5 pr-2" title={m.key}>
+                  {label(m.key)}
+                </td>
+                <td className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums">
+                  {num(m.clicksBefore)} →{" "}
+                  <span className="font-semibold">{num(m.clicksAfter)}</span>
+                </td>
+                <td className="whitespace-nowrap py-1.5 text-right tabular-nums text-muted-foreground">
+                  {m.positionBefore === null ? "new" : m.positionBefore.toFixed(1)} →{" "}
+                  {m.positionAfter === null ? "gone" : m.positionAfter.toFixed(1)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function ImpactDetail({ impact }: { impact: UpdateImpact }) {
+  const nb = change(impact.nonBrand.before, impact.nonBrand.after);
+  const b = change(impact.brand.before, impact.brand.after);
+  const pct = (v: number | null) =>
+    v === null ? "new" : `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%`;
+  return (
+    <div className="border-t border-foreground/10 bg-background px-5 py-5">
+      <ul className="space-y-1.5 text-sm leading-6">
+        <li>
+          <span className="font-semibold">Brand and non brand: </span>
+          non brand clicks {num(impact.nonBrand.before)} → {num(impact.nonBrand.after)} ({pct(nb)}),
+          brand clicks {num(impact.brand.before)} → {num(impact.brand.after)} ({pct(b)}).{" "}
+          {nb !== null && b !== null && nb < -0.05 && b > -0.05
+            ? "Your brand held while generic searches dropped: the update judged your content, not your reputation."
+            : nb !== null && nb > 0.05
+              ? "Generic searches grew, which is where an update shows most."
+              : ""}
+        </li>
+        <li>
+          <span className="font-semibold">Pages: </span>
+          {num(impact.newPages)} page{impact.newPages === 1 ? "" : "s"} started showing in Google
+          and {num(impact.lostPages)} stopped showing after the update.
+        </li>
+        <li>
+          <span className="font-semibold">AI assistants: </span>
+          {impact.ai
+            ? `visits from AI assistants ${num(impact.ai.before)} → ${num(impact.ai.after)} (${pct(change(impact.ai.before, impact.ai.after))})${
+                impact.ai.byAssistant.length
+                  ? `: ${impact.ai.byAssistant
+                      .slice(0, 5)
+                      .map((a) => `${a.name} ${num(a.before)} → ${num(a.after)}`)
+                      .join(", ")}`
+                  : ""
+              }. From Google Analytics.`
+            : "connect Google Analytics to see visits from ChatGPT, Perplexity, Gemini and others before and after."}{" "}
+          Google counts AI Overview and AI Mode impressions inside the impressions above and does
+          not report them apart, so no tool can split them out yet.
+        </li>
+      </ul>
+      <div className="mt-5 grid gap-6 lg:grid-cols-2">
+        <MoverTable title="Pages that gained clicks" list={impact.pagesUp} kind="page" up />
+        <MoverTable title="Pages that lost clicks" list={impact.pagesDown} kind="page" up={false} />
+        <MoverTable
+          title="Searches that gained (non brand)"
+          list={impact.searchesUp}
+          kind="search"
+          up
+        />
+        <MoverTable
+          title="Searches that lost (non brand)"
+          list={impact.searchesDown}
+          kind="search"
+          up={false}
+        />
+      </div>
+    </div>
+  );
+}
+
+function UpdateCard({
+  u,
+  weeks,
+}: {
+  u: NonNullable<ProgressState["updates"]>["updates"][number];
+  weeks: Period[];
+}) {
+  const [open, setOpen] = useState(false);
+  const impact = u.impact?.impact ?? null;
+  const v = impact ? verdictOf(impact) : null;
+  const w = impact?.windows;
+  const rollout = u.end
+    ? `Rolled out ${date(u.begin, false)} to ${date(u.end)}`
+    : `Rolling out since ${date(u.begin)}`;
+  return (
+    <li className="border border-foreground/15 bg-card">
+      <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_180px_minmax(0,1.3fr)] lg:items-center">
+        <div className="min-w-0">
+          <p className="font-semibold">{u.title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {KIND_LABEL[u.kind] ?? "Ranking update"} · {rollout}
+          </p>
+        </div>
+        <div className="text-sm">
+          {w ? (
+            <>
+              <p className="text-muted-foreground tabular-nums">
+                {date(w.before.start, false)} to {date(w.before.end, false)} →{" "}
+                {date(w.after.start, false)} to {date(w.after.end, false)}
+              </p>
+              <p
+                className={`mt-1 inline-flex items-center gap-1 font-semibold ${
+                  v === "gained"
+                    ? "text-brand-olive"
+                    : v === "lost"
+                      ? "text-brand-orange"
+                      : "text-muted-foreground"
+                }`}
+              >
+                {v === "gained" ? (
+                  <ArrowUp size={14} />
+                ) : v === "lost" ? (
+                  <ArrowDown size={14} />
+                ) : null}
+                {v === "gained"
+                  ? "You gained clicks"
+                  : v === "lost"
+                    ? "You lost clicks"
+                    : "Clicks held steady"}
+              </p>
+              {!w.final && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Early read: {w.days} of {UPDATE_WINDOW_DAYS} days. Full read in {u.daysToFinal}{" "}
+                  days.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              {u.daysToFinal > UPDATE_WINDOW_DAYS - EARLY_READ_DAYS
+                ? `First read in ${u.daysToFinal - (UPDATE_WINDOW_DAYS - EARLY_READ_DAYS)} days, once a week of data has settled.`
+                : "Measuring now. Refresh the page in a minute."}
+            </p>
+          )}
+        </div>
+        <div>{impact && <Spark weeks={weeks} begin={u.begin} verdict={v ?? "held"} />}</div>
+        <div className="space-y-1 text-sm">
+          {impact && (
+            <>
+              <div className="grid grid-cols-[6.5rem_1fr] items-baseline gap-2">
+                <span className="text-muted-foreground">Clicks</span>
+                <Delta before={impact.before.clicks} after={impact.after.clicks} format={num} />
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] items-baseline gap-2">
+                <span className="text-muted-foreground">Impressions</span>
+                <Delta
+                  before={impact.before.impressions}
+                  after={impact.after.impressions}
+                  format={num}
+                />
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] items-baseline gap-2">
+                <span className="text-muted-foreground">CTR</span>
+                <Delta
+                  before={impact.before.ctr}
+                  after={impact.after.ctr}
+                  format={(x) => `${(x * 100).toFixed(1)}%`}
+                />
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] items-baseline gap-2">
+                <span className="text-muted-foreground">Avg position</span>
+                <Delta
+                  before={impact.before.position}
+                  after={impact.after.position}
+                  invert
+                  format={(x) => x.toFixed(1)}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      {impact && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground/10 px-5 py-3">
+            <p className="text-sm text-muted-foreground">{impactSentence(impact)}</p>
+            <button
+              type="button"
+              onClick={() => setOpen((x) => !x)}
+              aria-expanded={open}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-orange hover:text-brand-ember"
+            >
+              What moved <ChevronDown size={15} className={open ? "rotate-180" : ""} />
+            </button>
+          </div>
+          {open && <ImpactDetail impact={impact} />}
+        </>
+      )}
+    </li>
+  );
+}
+
+function UpdatesSection({ state }: { state: ProgressState }) {
+  const list = state.updates?.updates ?? [];
+  if (!list.length)
+    return (
+      <p className="mt-6 border border-foreground/15 bg-background px-4 py-3 text-base">
+        Google&apos;s update list is loading. Refresh the page in a minute.
+      </p>
+    );
+  return (
+    <>
+      <ul className="mt-6 space-y-3">
+        {list.map((u) => (
+          <UpdateCard key={u.id} u={u} weeks={state.weekly} />
+        ))}
+      </ul>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+        Each update compares the {UPDATE_WINDOW_DAYS} days after it started with the{" "}
+        {UPDATE_WINDOW_DAYS} days up to its start, using Search Console. Gained or lost means clicks
+        moved 5% or more. Seasons and your own changes move numbers too, so check the timeline above
+        for anything you did in the same weeks.
+      </p>
+    </>
+  );
+}
+
 // ---------- panel ----------
 
 export function ProgressPanel({
@@ -660,6 +1061,13 @@ export function ProgressPanel({
             intro="Weekly clicks from Google, with each page change, CTR rewrite and result, content brief and published post marked on the week it happened. Hover a dot for what happened that week."
           >
             <Timeline state={state} />
+          </Section>
+          <Section
+            eyebrow="Google updates"
+            title="How you did after each Google update"
+            intro="Google's own list of ranking updates, updated automatically. For each one: your clicks, impressions, click through rate and position before and after, the pages and searches that won or lost, brand against non brand, and visits from AI assistants."
+          >
+            <UpdatesSection state={state} />
           </Section>
           <Section
             eyebrow="Brand"

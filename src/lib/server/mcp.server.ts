@@ -336,6 +336,52 @@ async function indexing(user: AppUser, args: Json) {
   };
 }
 
+async function googleUpdates(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { planFor } = await import("../plans");
+  if (!planFor(user.plan).limits.cannibalisation)
+    return { site: site.url, note: "Google update tracking is on Starter and above." };
+  const { updatesFor } = await import("./google-updates.server");
+  const { impactSentence, verdictOf } = await import("../google-updates");
+  const view = await updatesFor(user);
+  if (!view) return { site: site.url, note: "Connect Search Console in the app first." };
+  const limit = Math.min(20, Math.max(1, Number(args["limit"]) || 6));
+  return {
+    site: site.url,
+    updates: view.updates.slice(0, limit).map((u) => {
+      const i = u.impact?.impact;
+      return {
+        update: u.title,
+        kind: u.kind,
+        rolloutStart: u.begin,
+        rolloutEnd: u.end,
+        result: i
+          ? {
+              verdict: verdictOf(i),
+              summary: impactSentence(i),
+              before: { ...i.windows.before, ...i.before },
+              after: { ...i.windows.after, ...i.after },
+              daysMeasured: i.windows.days,
+              final: i.windows.final,
+              brandClicks: i.brand,
+              nonBrandClicks: i.nonBrand,
+              pagesGained: i.pagesUp,
+              pagesLost: i.pagesDown,
+              searchesGained: i.searchesUp,
+              searchesLost: i.searchesDown,
+              pagesStartedShowing: i.newPages,
+              pagesStoppedShowing: i.lostPages,
+              aiAssistantVisits: i.ai,
+            }
+          : null,
+        daysUntilFullRead: u.daysToFinal,
+      };
+    }),
+    method:
+      "Google's ranking updates from its Search Status Dashboard. Each compares the 56 days after the update started with the 56 days up to its start (an early read with equal shorter windows until 56 days have settled). Gained or lost means clicks moved 5% or more. Movers need 10 clicks in either window. Google includes AI Overview and AI Mode impressions in web impressions and does not report them apart; aiAssistantVisits comes from Google Analytics referrals.",
+  };
+}
+
 async function progressTool(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const { progressFor } = await import("./progress.server");
@@ -892,6 +938,24 @@ const TOOLS: Tool[] = [
       "From Search Console, the last 28 days against the 28 before: searches in positions 4 to 20 worth pushing into the top 3 (with the ranking page, its internal link count and up to five pages that should link to it), pages that lost the most clicks with their position and impressions before and after, and searches growing fastest, plus site click and keyword totals.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: opportunities,
+  },
+  {
+    name: "google_updates",
+    title: "How the site did after each Google update",
+    description:
+      "Google's ranking updates (core, spam and others) in the last 16 months, each with the site's clicks, impressions, click through rate and position before and after, brand and non brand clicks, the pages and searches that gained or lost the most, and AI assistant visits before and after.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...siteArg,
+        limit: {
+          type: "number",
+          description: "How many updates, newest first (default 6, max 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: googleUpdates,
   },
   {
     name: "progress",

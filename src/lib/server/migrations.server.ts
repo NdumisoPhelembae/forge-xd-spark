@@ -803,6 +803,29 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "039_google_updates",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS google_updates (
+        id VARCHAR(60) NOT NULL PRIMARY KEY,
+        title VARCHAR(200) NOT NULL,
+        kind VARCHAR(10) NOT NULL,
+        begin_on DATE NOT NULL,
+        end_on DATE NULL,
+        fetched_at DATETIME NOT NULL,
+        KEY google_updates_begin (begin_on)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS update_impacts (
+        site_id BIGINT UNSIGNED NOT NULL,
+        update_id VARCHAR(60) NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        final TINYINT(1) NOT NULL DEFAULT 0,
+        computed_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, update_id),
+        CONSTRAINT update_impacts_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -1,0 +1,105 @@
+// Integration test for Google update tracking: reading Google's feed, and a
+// site's before and after for one update against a fake Search Console.
+// Skipped without a database.
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { randomBytes } from "node:crypto";
+
+const hasDb = Boolean(process.env["DB_HOST"]);
+process.env["APP_ENCRYPTION_KEY"] ??= randomBytes(32).toString("base64");
+
+const database = await import("./db.server");
+const accounts = await import("./accounts.server");
+const sites = await import("./sites.server");
+const updates = await import("./google-updates.server");
+
+const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+describe("Google updates", { skip: !hasDb }, () => {
+  after(async () => {
+    await database.closeDatabase();
+  });
+
+  it("reads the feed and measures a site before and after", async () => {
+    const id = `t${unique()}`;
+    const feed = (async () =>
+      Response.json([
+        {
+          id,
+          external_desc: "Test 2026 core update",
+          begin: `${daysAgo(80)}T10:00:00+00:00`,
+          end: `${daysAgo(66)}T10:00:00+00:00`,
+          service_name: "Ranking",
+        },
+      ])) as unknown as typeof fetch;
+    assert.equal(await updates.refreshFeed(feed, true), 1);
+    const listed = (await updates.recentUpdates()).find((u) => u.id === id);
+    assert.equal(listed?.kind, "core");
+
+    const sub = `gu${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "U" });
+    await database.exec("UPDATE users SET plan = 'starter' WHERE id = ?", [userId]);
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: "openid https://www.googleapis.com/auth/webmasters.readonly",
+      expiresIn: 3600,
+    });
+    const siteUrl = `https://gu${unique()}.example.com`;
+    const siteId = await sites.addSite(userId, "starter", siteUrl);
+    await database.exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [`${siteUrl}/`, siteId]);
+
+    // Before the update starts: fewer clicks; after: more.
+    const begin = daysAgo(80);
+    const gsc = (async (_u: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const afterWindow = body.startDate > begin;
+      if (!body.dimensions)
+        return Response.json({
+          rows: [
+            afterWindow
+              ? { clicks: 1200, impressions: 20000, ctr: 0.06, position: 7.5 }
+              : { clicks: 1000, impressions: 25000, ctr: 0.04, position: 9 },
+          ],
+        });
+      if (body.dimensions[0] === "page")
+        return Response.json({
+          rows: afterWindow
+            ? [{ keys: [`${siteUrl}/guide`], clicks: 400, impressions: 5000, position: 4 }]
+            : [{ keys: [`${siteUrl}/guide`], clicks: 150, impressions: 4000, position: 8 }],
+        });
+      return Response.json({
+        rows: afterWindow
+          ? [{ keys: ["lot size"], clicks: 90, impressions: 900, position: 3 }]
+          : [{ keys: ["lot size"], clicks: 30, impressions: 800, position: 6 }],
+      });
+    }) as unknown as typeof fetch;
+
+    const site = {
+      id: siteId,
+      user_id: userId,
+      url: siteUrl,
+      gsc_property: `${siteUrl}/`,
+      ga4_property: null,
+    };
+    const update = listed!;
+    const impact = await updates.measureUpdate(site, update, gsc);
+    assert.ok(impact);
+    assert.equal(impact.windows.final, true);
+    assert.equal(impact.after.clicks, 1200);
+    assert.equal(impact.pagesUp[0]?.key, `${siteUrl}/guide`);
+    assert.equal(impact.searchesUp[0]?.key, "lot size");
+    assert.equal(impact.ai, null);
+
+    const stored = await updates.impactsFor(siteId);
+    assert.equal(stored[id]?.impact.before.clicks, 1000);
+    // Final reads are kept: nothing more to measure for this update.
+    const measured = await updates.fillSite(siteId, 5, gsc);
+    assert.ok(measured >= 0);
+    const again = await updates.impactsFor(siteId);
+    assert.equal(again[id]?.computedAt, stored[id]?.computedAt);
+
+    await database.exec("DELETE FROM google_updates WHERE id = ?", [id]);
+  });
+});
