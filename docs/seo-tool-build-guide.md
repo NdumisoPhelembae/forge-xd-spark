@@ -961,6 +961,53 @@ we pull this off".
   the tab opens). Starter and above. Connector tool `google_updates`.
 - Code: `src/lib/google-updates.ts`, `src/lib/server/google-updates.server.ts`.
 
+### 3.7 Search Console archive and the Google updates tab (built 3 December 2026)
+
+Ndumiso, 3 December 2026: "it deserves its own place/tab ... a graph first ... toggle some metric
+on/off ... let businesses track how they have been doing year after year in each update ... sort of
+data analytics layer/intelligence layer", then "i approve every recommendations made here ... feel
+free to build", with: compare the last 36, 24, 12 and 6 months; "yes we should save our data ... in
+most of what we do"; updates leave Progress completely, except the update lines on the timeline
+chart "so that publisher can see that the changes i made and the drop i see might be due to the
+coincidence with google update"; free accounts get a glimpse, all paid plans get it.
+
+- Archive (`gsc-archive.server.ts`, migration 040): Google keeps 16 months, so for every connected
+  site on every plan the tool keeps its own copy: daily totals (`gsc_daily`), daily clicks by
+  device and by the top 25 countries (`gsc_daily_split`), and weekly snapshots of the top 1,000
+  pages and 2,000 searches (`gsc_weekly_rows`). The first run fills the 16 months Google still has;
+  then the hourly job tops up the last 7 days once a day and adds 10 missing weeks per run. A new
+  property starts the archive again. Kept with no end date. 24 months fill in around August 2027,
+  36 months around August 2028.
+- Tab "Google updates" (after Progress): the graph comes first. Clicks, impressions, CTR and average
+  position toggle on and off, each on its own scale (position upside down); 3, 6, 12, 24, 36
+  months; daily or weekly (whole weeks, CTR and position weighted by impressions); every update a
+  band over its rollout, coloured by kind, filterable by kind, click to jump to its card; hover for
+  numbers; notes as black dots (`site_notes`, migration 041, 200 a site).
+- Update profile (`src/lib/update-profile.ts`, no AI call): for the chosen range, the record
+  (gained, lost, held, net clicks a month), each kind of update with its average and, when it hurt
+  as often as it helped, what to check (spam: link schemes, scaled content, hidden text, expired
+  domain abuse, hacked pages; core: usefulness, experience, freshness, authorship; reviews; helpful
+  content), sections by first folder that gained or lost 10% in two or more updates, pages at risk
+  (lost 20% of 10 or more clicks in two or more updates, each with a refresh question for the
+  assistant), pages Google keeps rewarding, recovery time (weeks until weekly clicks are back to 95%
+  of the before average), and the brand check. Uses the change after allowing for the season when
+  last year's same weeks exist.
+- Per update, added to the card's What moved: allowing for the season (the change against the same
+  weeks 52 weeks earlier, from the archive or Search Console), clicks by device and by top country,
+  sections, "Was it just you?" (tracked keywords in the Competitors tab: who moved up and down
+  between the last snapshot before the update and the last in its window), and AI Overviews on
+  tracked keywords before and after (weekly results checks). Reads from before this redo themselves.
+- Units: position shows "up 1.4" or "down 1.4" places, CTR the change in points, dates as 24 Sep.
+- Plans: free gets 6 months of the graph, the latest update's result and one line of the profile,
+  the rest locked; Starter and up get everything; the client report (print to PDF with the brand
+  header) is Pro and up. Free sites have only their latest update measured.
+- Alerts: an email when Google starts an update (each connected account, within 4 days of the
+  start), the early read after a week, and the full read at 56 days, only for updates from the last
+  70 days so measuring history never sends mail (`google_update` email kind). The weekly digest
+  adds a line for new updates and for early and full reads.
+- Progress keeps the dashed update lines on its timeline only.
+- Connector: `google_updates` adds the last 12 months profile and the new per update fields.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

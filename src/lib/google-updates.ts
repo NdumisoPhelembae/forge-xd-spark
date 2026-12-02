@@ -118,8 +118,42 @@ export type AiVisits = {
   byAssistant: Array<{ name: string; before: number; after: number }>;
 };
 
+export type Split = { item: string; before: number; after: number };
+
+export type CompetitorMove = {
+  domain: string;
+  /** You, rather than a competitor. */
+  you: boolean;
+  up: number;
+  down: number;
+  same: number;
+};
+
+export type AiOverviewChange = {
+  /** Tracked keywords checked both before and after. */
+  keywords: number;
+  withOverviewBefore: number;
+  withOverviewAfter: number;
+  citedBefore: number;
+  citedAfter: number;
+};
+
 export type UpdateImpact = {
   windows: UpdateWindows;
+  /** Clicks by first folder of the page address, the biggest 15 (measured from 3 December 2026). */
+  sections?: Split[];
+  /** Pages that lost 20% or more of at least 10 clicks, and pages that gained as much. */
+  lostList?: string[];
+  wonList?: string[];
+  /** Clicks by device and by top country. */
+  devices?: Split[];
+  countries?: Split[];
+  /** Clicks in the same windows a year earlier (52 weeks), when the data reaches. */
+  lastYear?: { before: number; after: number } | null;
+  /** Tracked keywords in the Competitors tab: who moved up and down over the update. */
+  competitors?: CompetitorMove[] | null;
+  /** AI Overviews on tracked keywords before and after. */
+  aiOverview?: AiOverviewChange | null;
   before: Metrics;
   after: Metrics;
   brand: { before: number; after: number };
@@ -139,6 +173,53 @@ export type UpdateImpact = {
 const LIST = 10;
 /** A page or search needs this many clicks in one window to count as a mover. */
 export const MIN_MOVER_CLICKS = 10;
+
+/** The first folder of a page address: /blog/ for /blog/lot-size, / for the homepage and top pages. */
+export function sectionOf(url: string): string {
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    // Already a path.
+  }
+  const parts = path.split("/").filter(Boolean);
+  return parts.length > 1 ? `/${parts[0]}/` : "/";
+}
+
+function sectionsOf(before: Row[], after: Row[]): Split[] {
+  const map = new Map<string, Split>();
+  const add = (rows: Row[], key: "before" | "after") => {
+    for (const r of rows) {
+      const item = sectionOf(r.key);
+      const s = map.get(item) ?? { item, before: 0, after: 0 };
+      s[key] += r.clicks;
+      map.set(item, s);
+    }
+  };
+  add(before, "before");
+  add(after, "after");
+  return [...map.values()]
+    .sort((a, b) => Math.max(b.before, b.after) - Math.max(a.before, a.after))
+    .slice(0, 15);
+}
+
+function changedPages(before: Row[], after: Row[], dir: 1 | -1): string[] {
+  const a = new Map(after.map((r) => [r.key, r.clicks]));
+  const b = new Map(before.map((r) => [r.key, r.clicks]));
+  const keys = new Set([...a.keys(), ...b.keys()]);
+  const out: Array<[string, number]> = [];
+  for (const k of keys) {
+    const x = b.get(k) ?? 0;
+    const y = a.get(k) ?? 0;
+    if (Math.max(x, y) < MIN_MOVER_CLICKS) continue;
+    const c = x > 0 ? y / x - 1 : 1;
+    if (dir < 0 ? c <= -0.2 : c >= 0.2) out.push([k, Math.abs(y - x)]);
+  }
+  return out
+    .sort((p, q) => q[1] - p[1])
+    .slice(0, 100)
+    .map(([k]) => k);
+}
 
 function movers(before: Row[], after: Row[]): { up: Mover[]; down: Mover[] } {
   const b = new Map(before.map((r) => [r.key, r]));
@@ -183,6 +264,11 @@ export function computeImpact(input: {
   queriesAfter: Row[];
   brandTerms: string[];
   ai?: AiVisits | null;
+  devices?: Split[];
+  countries?: Split[];
+  lastYear?: { before: number; after: number } | null;
+  competitors?: CompetitorMove[] | null;
+  aiOverview?: AiOverviewChange | null;
 }): UpdateImpact {
   const pages = movers(input.pagesBefore, input.pagesAfter);
   const nonBrand = (rows: Row[]) => rows.filter((r) => !isBranded(r.key, input.brandTerms));
@@ -213,7 +299,70 @@ export function computeImpact(input: {
     newPages: [...pa].filter((p) => !pb.has(p)).length,
     lostPages: [...pb].filter((p) => !pa.has(p)).length,
     ai: input.ai ?? null,
+    sections: sectionsOf(input.pagesBefore, input.pagesAfter),
+    lostList: changedPages(input.pagesBefore, input.pagesAfter, -1),
+    wonList: changedPages(input.pagesBefore, input.pagesAfter, 1),
+    devices: input.devices ?? [],
+    countries: input.countries ?? [],
+    lastYear: input.lastYear ?? null,
+    competitors: input.competitors ?? null,
+    aiOverview: input.aiOverview ?? null,
   };
+}
+
+/**
+ * Change in clicks after allowing for the season: the update's change divided
+ * by the change over the same weeks a year earlier. Null without last year.
+ */
+export function seasonalChange(
+  i: Pick<UpdateImpact, "before" | "after" | "lastYear">,
+): number | null {
+  const ly = i.lastYear;
+  if (!ly || ly.before <= 0 || ly.after <= 0 || i.before.clicks <= 0) return null;
+  return i.after.clicks / i.before.clicks / (ly.after / ly.before) - 1;
+}
+
+/** Splits from rows keyed by device or country: the top n by clicks in either window. */
+export function splitOf(before: Row[], after: Row[], n: number): Split[] {
+  const map = new Map<string, Split>();
+  for (const r of before)
+    map.set(r.key.toLowerCase(), { item: r.key.toLowerCase(), before: r.clicks, after: 0 });
+  for (const r of after) {
+    const s = map.get(r.key.toLowerCase()) ?? { item: r.key.toLowerCase(), before: 0, after: 0 };
+    s.after = r.clicks;
+    map.set(s.item, s);
+  }
+  return [...map.values()]
+    .sort((a, b) => Math.max(b.before, b.after) - Math.max(a.before, a.after))
+    .slice(0, n);
+}
+
+/** Who moved up and down on tracked keywords between two snapshots of the same keyword. */
+export function competitorMoves(
+  pairs: Array<{
+    before: { you: number | null; competitors: Array<{ domain: string; rank: number | null }> };
+    after: { you: number | null; competitors: Array<{ domain: string; rank: number | null }> };
+  }>,
+  depth = 20,
+): CompetitorMove[] {
+  const out = new Map<string, CompetitorMove>();
+  const tally = (domain: string, you: boolean, b: number | null, a: number | null) => {
+    const m = out.get(domain) ?? { domain, you, up: 0, down: 0, same: 0 };
+    const x = b ?? depth + 1;
+    const y = a ?? depth + 1;
+    if (y < x) m.up += 1;
+    else if (y > x) m.down += 1;
+    else m.same += 1;
+    out.set(domain, m);
+  };
+  for (const p of pairs) {
+    tally("you", true, p.before.you, p.after.you);
+    for (const c of p.after.competitors) {
+      const b = p.before.competitors.find((x) => x.domain === c.domain);
+      if (b) tally(c.domain, false, b.rank, c.rank);
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(b.you) - Number(a.you) || b.up - a.up);
 }
 
 /** Relative change, or null when there was nothing before. */

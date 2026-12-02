@@ -174,7 +174,8 @@ export function unsubscribeUrl(userId: number): string {
   return `${APP_URL}/app/email/unsubscribe?token=${encodeURIComponent(unsubscribeToken(userId))}`;
 }
 
-export type UserEmailKind = "welcome" | "ctr_result" | "crawl_done" | "weekly_digest";
+export type UserEmailKind =
+  "welcome" | "ctr_result" | "crawl_done" | "weekly_digest" | "google_update";
 
 /**
  * User emails a day, to stay inside the mailbox's sending limit (250 a day on

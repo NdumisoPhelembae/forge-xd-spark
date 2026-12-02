@@ -61,7 +61,7 @@ export function parseFeatures(result: unknown): SerpFeatures {
   };
 }
 
-const matches = (domain: string, site: string) => {
+export const matches = (domain: string, site: string) => {
   const d = bare(domain);
   const s = bare(site.replace(/^https?:\/\//, "").split("/")[0] ?? site);
   return d === s || d.endsWith(`.${s}`);

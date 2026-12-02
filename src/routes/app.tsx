@@ -47,6 +47,9 @@ import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
 import { AiVisitsPanel } from "../components/seo-intelligence/AiVisitsPanel";
 import { OpportunitiesPanel } from "../components/seo-intelligence/OpportunitiesPanel";
 import { ProgressPanel } from "../components/seo-intelligence/ProgressPanel";
+import { UpdatesPanel } from "../components/seo-intelligence/UpdatesPanel";
+import { getUpdatesTab } from "../lib/updates-api";
+import type { UpdatesTabState } from "../lib/server/updates-tab.server";
 import { getProgress } from "../lib/progress-api";
 import type { ProgressState } from "../lib/server/progress.server";
 import { SiteSummaryRow } from "../components/seo-intelligence/SiteSummaryRow";
@@ -101,6 +104,7 @@ export const Route = createFileRoute("/app")({
         opps: null as OpportunitiesState | null,
         briefs: null as BriefsState | null,
         progress: null as ProgressState | null,
+        updatesTab: null as UpdatesTabState | null,
       };
     }
     const [
@@ -125,6 +129,7 @@ export const Route = createFileRoute("/app")({
       opps,
       briefs,
       progress,
+      updatesTab,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -147,6 +152,7 @@ export const Route = createFileRoute("/app")({
       getOpportunities(),
       getBriefs(),
       getProgress(),
+      getUpdatesTab(),
     ]);
     return {
       session,
@@ -171,6 +177,7 @@ export const Route = createFileRoute("/app")({
       opps,
       briefs,
       progress,
+      updatesTab,
     };
   },
   component: AppPage,
@@ -214,6 +221,7 @@ function AppPage() {
     opps,
     briefs,
     progress,
+    updatesTab,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -237,6 +245,7 @@ function AppPage() {
     opps: OpportunitiesState | null;
     briefs: BriefsState | null;
     progress: ProgressState | null;
+    updatesTab: UpdatesTabState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -265,6 +274,7 @@ function AppPage() {
         opps={opps}
         briefs={briefs}
         progress={progress}
+        updatesTab={updatesTab}
         analyticsNotice={
           connected === "analytics"
             ? "Google Analytics is connected. Choose the property for this site."
@@ -416,6 +426,7 @@ type Tab =
   | "changes"
   | "opportunities"
   | "progress"
+  | "updates"
   | "analytics"
   | "cannibal"
   | "billing";
@@ -425,6 +436,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "opportunities", label: "Opportunities" },
   { id: "progress", label: "Progress" },
+  { id: "updates", label: "Google updates" },
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
@@ -459,6 +471,7 @@ function Dashboard({
   opps,
   briefs,
   progress,
+  updatesTab,
   analyticsNotice,
   appError,
   connectedNotice,
@@ -486,6 +499,7 @@ function Dashboard({
   opps: OpportunitiesState | null;
   briefs: BriefsState | null;
   progress: ProgressState | null;
+  updatesTab: UpdatesTabState | null;
   analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
@@ -500,6 +514,7 @@ function Dashboard({
       hash === "ctr" ||
       hash === "opportunities" ||
       hash === "progress" ||
+      hash === "updates" ||
       hash === "audit" ||
       hash === "matrix" ||
       hash === "cannibal" ||
@@ -590,9 +605,9 @@ function Dashboard({
           >
             {(analytics?.open
               ? [
-                  ...TABS.slice(0, 5),
+                  ...TABS.slice(0, 6),
                   { id: "analytics" as Tab, label: "Analytics" },
-                  ...TABS.slice(5),
+                  ...TABS.slice(6),
                 ]
               : TABS
             ).map((t) => (
@@ -629,6 +644,13 @@ function Dashboard({
               onUpgrade={() => openTab("billing")}
               onConnect={() => openTab("gap")}
               onAssistants={connector ? () => openTab("assistants") : null}
+            />
+          )}
+          {tab === "updates" && updatesTab && (
+            <UpdatesPanel
+              state={updatesTab}
+              onUpgrade={() => openTab("billing")}
+              onConnect={() => openTab("gap")}
             />
           )}
           {tab === "progress" && progress && (

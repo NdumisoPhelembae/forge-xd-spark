@@ -346,8 +346,24 @@ async function googleUpdates(user: AppUser, args: Json) {
   const view = await updatesFor(user);
   if (!view) return { site: site.url, note: "Connect Search Console in the app first." };
   const limit = Math.min(20, Math.max(1, Number(args["limit"]) || 6));
+  const { updateProfile } = await import("../update-profile");
+  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const profile = updateProfile(
+    view.updates.map((u) => ({ ...u, impact: u.impact?.impact ?? null })),
+    [],
+    yearAgo,
+    "Last 12 months",
+  );
   return {
     site: site.url,
+    profileLast12Months: {
+      record: profile.record,
+      byKind: profile.byKind.map((k) => ({ sentence: k.sentence, whatToCheck: k.advice })),
+      sections: profile.sections.map((x) => x.sentence),
+      pagesAtRisk: profile.atRisk.slice(0, 15),
+      pagesRewarded: profile.boosted.slice(0, 10),
+      brand: profile.brandShield,
+    },
     updates: view.updates.slice(0, limit).map((u) => {
       const i = u.impact?.impact;
       return {
@@ -372,6 +388,12 @@ async function googleUpdates(user: AppUser, args: Json) {
               pagesStartedShowing: i.newPages,
               pagesStoppedShowing: i.lostPages,
               aiAssistantVisits: i.ai,
+              clicksBySection: i.sections ?? null,
+              clicksByDevice: i.devices ?? null,
+              clicksByCountry: i.countries ?? null,
+              sameWeeksLastYear: i.lastYear ?? null,
+              competitorsOnTrackedKeywords: i.competitors ?? null,
+              aiOverviewsOnTrackedKeywords: i.aiOverview ?? null,
             }
           : null,
         daysUntilFullRead: u.daysToFinal,

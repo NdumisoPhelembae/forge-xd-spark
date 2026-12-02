@@ -170,6 +170,13 @@ export async function buildDigest(
           ? `Competitors: "${m.keyword}" dropped out of the top results (was position ${m.was}).`
           : `Competitors: "${m.keyword}" fell from position ${m.was} to ${m.you}.`,
       );
+    // Google updates measured or started in the last week.
+    const updateLines = await (
+      await import("./google-updates.server")
+    )
+      .digestLines(Number(site.id), weekAgo.toISOString().slice(0, 10))
+      .catch(() => [] as string[]);
+    lines.push(...updateLines);
     if (lines.length) out.push(`## ${host(site.url)}`, ...lines);
   }
   return out.length ? out : null;

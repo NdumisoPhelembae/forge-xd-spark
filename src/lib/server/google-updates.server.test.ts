@@ -63,6 +63,16 @@ describe("Google updates", { skip: !hasDb }, () => {
               : { clicks: 1000, impressions: 25000, ctr: 0.04, position: 9 },
           ],
         });
+      if (body.dimensions[0] === "device")
+        return Response.json({
+          rows: afterWindow
+            ? [{ keys: ["MOBILE"], clicks: 900, impressions: 15000, position: 7 }]
+            : [{ keys: ["MOBILE"], clicks: 600, impressions: 18000, position: 9 }],
+        });
+      if (body.dimensions[0] === "country")
+        return Response.json({
+          rows: [{ keys: ["zaf"], clicks: 500, impressions: 9000, position: 8 }],
+        });
       if (body.dimensions[0] === "page")
         return Response.json({
           rows: afterWindow
@@ -91,6 +101,10 @@ describe("Google updates", { skip: !hasDb }, () => {
     assert.equal(impact.pagesUp[0]?.key, `${siteUrl}/guide`);
     assert.equal(impact.searchesUp[0]?.key, "lot size");
     assert.equal(impact.ai, null);
+    assert.deepEqual(impact.devices, [{ item: "mobile", before: 600, after: 900 }]);
+    assert.deepEqual(impact.sections, [{ item: "/", before: 150, after: 400 }]);
+    assert.deepEqual(impact.wonList, [`${siteUrl}/guide`]);
+    assert.equal(impact.competitors, null, "no Competitors tab set up");
 
     const stored = await updates.impactsFor(siteId);
     assert.equal(stored[id]?.impact.before.clicks, 1000);
