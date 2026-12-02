@@ -131,22 +131,26 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
 
   if (path === "/api/health") {
     const database = await databaseStatus();
-    return json({
-      ok: database.connected,
-      database,
-      google: googleConfigured(),
-      pageSpeedKey: Boolean(process.env["GOOGLE_API_KEY"]?.trim()),
-      encryptionKey: hasEncryptionKey(),
-      stripe: stripeMode(),
-      stripeWebhook: Boolean(process.env["STRIPE_WEBHOOK_SECRET"]?.trim()),
-      mail: (await import("./mail.server")).mailConfigured(),
-      backup: database.connected
-        ? {
-            last: await (await import("./backup.server")).lastBackup().catch(() => null),
-            offsiteConfigured: Boolean((await import("./backup.server")).s3Settings()),
-          }
-        : null,
-    });
+    return json(
+      {
+        ok: database.connected,
+        database,
+        google: googleConfigured(),
+        pageSpeedKey: Boolean(process.env["GOOGLE_API_KEY"]?.trim()),
+        encryptionKey: hasEncryptionKey(),
+        stripe: stripeMode(),
+        stripeWebhook: Boolean(process.env["STRIPE_WEBHOOK_SECRET"]?.trim()),
+        mail: (await import("./mail.server")).mailConfigured(),
+        backup: database.connected
+          ? {
+              last: await (await import("./backup.server")).lastBackup().catch(() => null),
+              offsiteConfigured: Boolean((await import("./backup.server")).s3Settings()),
+            }
+          : null,
+      },
+      // 503 when the database is down, so an outside uptime monitor sees the failure.
+      database.connected ? 200 : 503,
+    );
   }
 
   if (path === "/api/billing/stripe/webhook") {
