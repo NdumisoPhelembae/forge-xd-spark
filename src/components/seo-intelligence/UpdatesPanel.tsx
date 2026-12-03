@@ -257,28 +257,71 @@ function Graph({
             className="stroke-foreground/10"
           />
         ))}
-        {updates.map((u) => {
-          const end = u.end ?? last;
-          if (end < first || u.begin > last) return null;
-          const x1 = xAt(u.begin < first ? first : u.begin);
-          const x2 = Math.max(x1 + 3, xAt(end > last ? last : end));
-          return (
-            <g key={u.id} className="cursor-pointer" onClick={() => onBand(u.id)}>
-              <rect
-                x={x1}
-                y={P.t - 18}
-                width={x2 - x1}
-                height={H - P.b - P.t + 18}
-                className={BAND[u.kind]}
-              >
-                <title>{`${u.title}: ${date(u.begin)}${u.end ? ` to ${date(u.end)}` : ", still rolling out"}. Click to see how you did.`}</title>
-              </rect>
-              <text x={x1 + 2} y={P.t - 6} className="fill-foreground/70 text-[10px] font-semibold">
-                {u.kind === "core" ? "Core" : u.kind === "spam" ? "Spam" : "Update"}
-              </text>
-            </g>
-          );
-        })}
+        <defs>
+          {/* Still rolling out: striped, so it reads as unfinished and apart from its neighbour. */}
+          <pattern
+            id="rolling-out"
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="3" height="6" className="fill-brand-orange/25" />
+          </pattern>
+        </defs>
+        {(() => {
+          const shown = updates
+            .filter((u) => (u.end ?? last) >= first && u.begin <= last)
+            .sort((a, b) => a.begin.localeCompare(b.begin));
+          let lastLabelX = -Infinity;
+          return shown.map((u) => {
+            const end = u.end ?? last;
+            const x1 = xAt(u.begin < first ? first : u.begin);
+            const x2 = Math.max(x1 + 3, xAt(end > last ? last : end));
+            const kind = u.kind === "core" ? "Core" : u.kind === "spam" ? "Spam" : "Update";
+            const month = new Date(`${u.begin}T00:00:00Z`).toLocaleString("en-GB", {
+              month: "short",
+              timeZone: "UTC",
+            });
+            // Name each band with its month, and drop to a second line when labels would touch.
+            const label = `${kind} ${month}`;
+            // Near the right edge the label is drawn ending at the edge, on the second line.
+            const edge = x1 > W - P.r - label.length * 6;
+            const low = edge || x1 - lastLabelX < label.length * 6;
+            lastLabelX = low ? lastLabelX : x1;
+            return (
+              <g key={u.id} className="cursor-pointer" onClick={() => onBand(u.id)}>
+                <rect
+                  x={x1}
+                  y={P.t - 18}
+                  width={x2 - x1}
+                  height={H - P.b - P.t + 18}
+                  className={BAND[u.kind]}
+                  fill={u.end ? undefined : "url(#rolling-out)"}
+                >
+                  <title>{`${u.title}: ${date(u.begin)}${u.end ? ` to ${date(u.end)}` : ", still rolling out"}. Click to see how you did.`}</title>
+                </rect>
+                {/* A start line, so updates that follow straight on from each other stay apart. */}
+                <line
+                  x1={x1}
+                  x2={x1}
+                  y1={P.t - 18}
+                  y2={H - P.b}
+                  className="stroke-brand-orange/50"
+                  strokeWidth={1}
+                />
+                <text
+                  x={edge ? W - P.r - 2 : x1 + 3}
+                  y={low ? P.t + 6 : P.t - 6}
+                  textAnchor={edge ? "end" : "start"}
+                  className="fill-foreground/70 text-[10px] font-semibold"
+                >
+                  {label}
+                </text>
+              </g>
+            );
+          });
+        })()}
         {METRICS.filter((m) => on.has(m.key)).map((m) => {
           const y = scales.get(m.key)!;
           const d = data
