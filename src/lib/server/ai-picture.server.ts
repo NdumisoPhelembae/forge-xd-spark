@@ -62,6 +62,8 @@ export function nudgeFor(r: Omit<AiPageRow, "nudge">): string | null {
     return `Not cited in ${notCited.length === 1 ? "an AI Overview" : `${notCited.length} AI Overviews`}, GEO score ${r.geo.score}. Fix what the GEO check flagged.`;
   if (notCited.length)
     return `Ready for AI answers on paper but not cited yet. Check the cited sites answer the question more directly.`;
+  if (r.geo && r.geo.score < GEO_GOOD)
+    return `GEO score ${r.geo.score}, below ${GEO_GOOD}. Open the check and fix what it flagged so AI answers can quote this page.`;
   if ((r.aiVisits ?? 0) > 0 && !r.geo)
     return "AI assistants already send visitors here. Run a GEO check to keep it citable.";
   return null;

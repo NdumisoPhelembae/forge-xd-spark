@@ -909,9 +909,24 @@ function UpdateCard({
     >
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_180px_minmax(0,1.4fr)] lg:items-center">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 font-semibold">
+          <p className="inline-flex flex-wrap items-center gap-2 font-semibold">
             <span className={`h-2.5 w-2.5 shrink-0 ${BAND_DOT[u.kind]}`} aria-hidden />
             {u.title}
+            {!u.end ? (
+              <span
+                className="border border-brand-orange/50 bg-brand-orange/10 px-2 py-0.5 text-xs font-bold uppercase text-brand-orange"
+                title="Google is still rolling this update out. The numbers will change until it finishes."
+              >
+                Rolling out
+              </span>
+            ) : !w?.final ? (
+              <span
+                className="border border-foreground/25 px-2 py-0.5 text-xs font-bold uppercase text-muted-foreground"
+                title={`Finished rolling out. The full ${UPDATE_WINDOW_DAYS} days after it are not in yet.`}
+              >
+                Still measuring
+              </span>
+            ) : null}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {KIND_LABEL[u.kind]} · {rollout}
@@ -946,11 +961,18 @@ function UpdateCard({
                 ) : v === "lost" ? (
                   <ArrowDown size={14} />
                 ) : null}
+                {w.final ? "" : "So far: "}
                 {v === "gained"
-                  ? "You gained clicks"
+                  ? w.final
+                    ? "You gained clicks"
+                    : "gaining clicks"
                   : v === "lost"
-                    ? "You lost clicks"
-                    : "Clicks held steady"}
+                    ? w.final
+                      ? "You lost clicks"
+                      : "losing clicks"
+                    : w.final
+                      ? "Clicks held steady"
+                      : "clicks steady"}
               </p>
               {!w.final && (
                 <p className="mt-1 text-xs text-muted-foreground">

@@ -70,5 +70,16 @@ describe("AI search picture", { skip: !hasDb }, () => {
     const brokers = p.rows.find((r) => r.path === "/brokers");
     assert.equal(brokers?.geo?.score, 82);
     assert.equal(brokers?.nudge, null);
+    assert.match(
+      picture.nudgeFor({
+        url: "/",
+        path: "/",
+        searches: [],
+        geo: { score: 56, checkedOn: "2026-11-29" },
+        aiVisits: 4,
+        aiFrom: [],
+      }) ?? "",
+      /GEO score 56/,
+    );
   });
 });

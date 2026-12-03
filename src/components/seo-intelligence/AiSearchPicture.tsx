@@ -78,7 +78,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
                     ) : r.searches.length ? (
                       <span className="text-muted-foreground">None on the searches checked</span>
                     ) : (
-                      <span className="text-muted-foreground">Not checked</span>
+                      <span className="text-muted-foreground">No searches checked</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -114,7 +114,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
                           onClick={() => onCheck(r.url)}
                           className="mt-1 text-sm font-semibold text-brand-orange"
                         >
-                          Check this page
+                          {r.geo ? "Check it again" : "Check this page"}
                         </button>
                       </>
                     ) : (

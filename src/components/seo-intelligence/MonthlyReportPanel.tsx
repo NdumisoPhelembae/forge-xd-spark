@@ -25,6 +25,32 @@ function change(now: number, was: number | undefined): string | null {
   return `${c >= 0 ? "+" : ""}${c}%`;
 }
 
+/** "the month before" or "the 3 months before", for a report's comparison period. */
+const before = (r: MonthlyReport) =>
+  r.span === 1 ? "the month before" : `the ${r.span} months before`;
+
+/** "November 2026" or "September to November 2026". */
+function periodName(r: MonthlyReport): string {
+  if (!r.month) return "";
+  if (r.span === 1 || !r.from) return monthName(r.month);
+  const [fy] = r.from.split("-");
+  const [ty] = r.month.split("-");
+  const start = new Date(`${r.from}-01T00:00:00Z`).toLocaleString("en-GB", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  return fy === ty
+    ? `${start} to ${monthName(r.month)}`
+    : `${monthName(r.from)} to ${monthName(r.month)}`;
+}
+
+const SPAN_LABEL: Record<number, string> = {
+  1: "Monthly",
+  3: "3 months",
+  6: "6 months",
+  12: "12 months",
+};
+
 function Totals({ r }: { r: MonthlyReport }) {
   const n = r.now!;
   const cells: Array<{
@@ -55,11 +81,11 @@ function Totals({ r }: { r: MonthlyReport }) {
             <p className="mt-1 text-xs text-muted-foreground">
               {counted
                 ? vsPrev
-                  ? `${vsPrev} on the month before`
-                  : "No month before to compare"
+                  ? `${vsPrev} on ${before(r)}`
+                  : `No data for ${before(r)}`
                 : r.previous
-                  ? `Was ${show(r.previous)} the month before`
-                  : "No month before to compare"}
+                  ? `Was ${show(r.previous)} ${before(r)}`
+                  : `No data for ${before(r)}`}
               {counted && vsYear && <span className="block">{vsYear} on a year ago</span>}
               {!counted && r.lastYear && (
                 <span className="block">{show(r.lastYear)} a year ago</span>
@@ -110,12 +136,13 @@ export function MonthlyReportPanel({
   onConnect: () => void;
 }) {
   const [month, setMonth] = useState<string | null>(null);
+  const [span, setSpan] = useState<1 | 3 | 6 | 12>(1);
   const [r, setR] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
     setLoading(true);
-    getMonthlyReport({ data: { month } })
+    getMonthlyReport({ data: { month, span } })
       .then((d) => {
         if (live) setR(d);
       })
@@ -126,7 +153,7 @@ export function MonthlyReportPanel({
     return () => {
       live = false;
     };
-  }, [month]);
+  }, [month, span]);
   const site = r?.siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") ?? "";
   const cta =
     "mt-6 inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-brand-ember";
@@ -134,21 +161,42 @@ export function MonthlyReportPanel({
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
       {r?.month && (
-        <PrintHeader title={`Monthly SEO report, ${monthName(r.month)}`} subtitle={site} />
+        <PrintHeader
+          title={`${r.span === 1 ? "Monthly" : `${r.span} month`} SEO report, ${periodName(r)}`}
+          subtitle={site}
+        />
       )}
       <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">Monthly report</p>
-          <h2 className="mt-3 font-display text-3xl font-medium">The month in one report</h2>
+          <p className="text-xs font-bold uppercase text-brand-orange">Reports</p>
+          <h2 className="mt-3 font-display text-3xl font-medium">Your SEO in one report</h2>
           <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
             Where the site was, what was done, what happened to its pages, Google updates and what
-            comes next. Pick a month and print it as a PDF for a client or your team.
+            comes next. SEO is a long game, so pick a month, 3, 6 or 12 months, and print it as a
+            PDF for a client or your team.
           </p>
         </div>
         {r?.available && r.months.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Report length">
+              {([1, 3, 6, 12] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={span === n}
+                  onClick={() => setSpan(n)}
+                  className={`border px-3 py-1.5 text-sm font-semibold ${
+                    span === n
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-foreground/25 hover:border-foreground/60"
+                  }`}
+                >
+                  {SPAN_LABEL[n]}
+                </button>
+              ))}
+            </div>
             <label className="text-sm font-semibold" htmlFor="report-month">
-              Month
+              {span === 1 ? "Month" : "Ending"}
             </label>
             <select
               id="report-month"
@@ -183,7 +231,7 @@ export function MonthlyReportPanel({
         </p>
       ) : !r.available ? (
         <button type="button" onClick={onUpgrade} className={cta}>
-          <Lock size={16} /> Monthly reports are on Pro and above
+          <Lock size={16} /> Reports are on Pro and above
         </button>
       ) : !r.siteUrl ? (
         <button type="button" onClick={onConnect} className={cta}>
@@ -196,7 +244,7 @@ export function MonthlyReportPanel({
         </p>
       ) : (
         <div className={loading ? "opacity-60" : ""}>
-          <h3 className={H}>Where you were in {monthName(r.month)}</h3>
+          <h3 className={H}>Where you were, {periodName(r)}</h3>
           <p className="mt-2 text-sm text-muted-foreground">
             Google search only, {r.now.days} days of saved Search Console data.
           </p>
@@ -205,7 +253,7 @@ export function MonthlyReportPanel({
           <h3 className={H}>What we did</h3>
           {r.did.length === 0 ? (
             <p className="mt-2 text-base text-muted-foreground">
-              Nothing was recorded this month. Changes the tool sees on your pages, CTR tests,
+              Nothing was recorded in this period. Changes the tool sees on your pages, CTR tests,
               briefs, published content and actions marked done show here.
             </p>
           ) : (
@@ -224,7 +272,8 @@ export function MonthlyReportPanel({
 
           <h3 className={H}>What happened to your pages</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Clicks a month against the month before, pages with 10 or more either way.
+            Clicks a month{r.span > 1 ? " on average" : ""} against {before(r)}, pages with 10 or
+            more either way.
           </p>
           {r.gained.length || r.lost.length ? (
             <div className="mt-4 grid gap-8 md:grid-cols-2 print:grid-cols-2">
@@ -233,14 +282,14 @@ export function MonthlyReportPanel({
             </div>
           ) : (
             <p className="mt-2 text-base text-muted-foreground">
-              Page history for this month and the one before is not saved yet.
+              Page history for this period and {before(r)} is not saved yet.
             </p>
           )}
 
           <h3 className={H}>Google updates</h3>
           {r.updates.length === 0 ? (
             <p className="mt-2 text-base text-muted-foreground">
-              Google started no ranking updates this month.
+              Google started no ranking updates in this period.
             </p>
           ) : (
             <ul className="mt-3 space-y-3">

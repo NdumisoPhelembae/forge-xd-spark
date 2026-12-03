@@ -1,4 +1,4 @@
-// The monthly client report: where the site was, what was done, what happened
+// The client report (1, 3, 6 or 12 months): where the site was, what was done, what happened
 // to its pages, Google updates that month and what comes next. Built from the
 // saved Search Console history (gsc-archive), the Progress events, done actions
 // and This week. Pro and above. Server only.
@@ -19,8 +19,16 @@ export type MonthTotals = {
 
 export type PageMove = { page: string; before: number; after: number };
 
+/** Report lengths in months: monthly, quarterly, half year and a full year. */
+export const SPANS = [1, 3, 6, 12] as const;
+export type Span = (typeof SPANS)[number];
+
 export type MonthlyReport = {
   available: boolean;
+  /** Months covered, ending with `month`. */
+  span: Span;
+  /** First month of the period (YYYY-MM). */
+  from: string | null;
   siteUrl: string | null;
   /** Months with saved daily data, newest first (YYYY-MM). */
   months: string[];
@@ -59,12 +67,12 @@ function sum(
   };
 }
 
-/** The Mondays saved in the archive that fall in a month. */
-async function weeksIn(siteId: number, month: string): Promise<string[]> {
+/** The Mondays saved in the archive that fall in a range of months. */
+async function weeksIn(siteId: number, fromMonth: string, toMonth: string): Promise<string[]> {
   const list = await rows<{ week: Date | string }>(
     `SELECT DISTINCT week FROM gsc_weekly_rows WHERE site_id = ? AND dim = 'page'
       AND week >= ? AND week < ? ORDER BY week`,
-    [siteId, `${month}-01`, `${shiftMonth(month, 1)}-01`],
+    [siteId, `${fromMonth}-01`, `${shiftMonth(toMonth, 1)}-01`],
   );
   return list.map((r) =>
     (r.week instanceof Date ? r.week.toISOString() : String(r.week)).slice(0, 10),
@@ -74,10 +82,13 @@ async function weeksIn(siteId: number, month: string): Promise<string[]> {
 export async function monthlyReport(
   user: { id: number; plan: PlanId },
   wanted: string | null,
+  span: Span = 1,
 ): Promise<MonthlyReport> {
   const site = await liveSite(user.id);
   const base: MonthlyReport = {
     available: REPORT_PLANS.includes(user.plan),
+    span,
+    from: null,
     siteUrl: site?.url ?? null,
     months: [],
     month: null,
@@ -101,20 +112,28 @@ export async function monthlyReport(
   const month = wanted && months.includes(wanted) ? wanted : (months[0] ?? null);
   if (!month) return base;
   base.month = month;
-  const inMonth = (m: string) => days.filter((d) => ym(d.date) === m);
-  base.now = sum(inMonth(month));
-  base.previous = sum(inMonth(shiftMonth(month, -1)));
-  base.lastYear = sum(inMonth(shiftMonth(month, -12)));
+  const from = shiftMonth(month, -(span - 1));
+  base.from = from;
+  // A period: `span` months ending with `end`.
+  const inPeriod = (end: string) => {
+    const start = shiftMonth(end, -(span - 1));
+    return days.filter((d) => ym(d.date) >= start && ym(d.date) <= end);
+  };
+  base.now = sum(inPeriod(month));
+  base.previous = sum(inPeriod(shiftMonth(month, -span)));
+  // A year ago only means something for periods shorter than a year.
+  base.lastYear = span < 12 ? sum(inPeriod(shiftMonth(month, -12))) : null;
+  const inRange = (d: string) => ym(d) >= from && ym(d) <= month;
 
   // What we did: everything recorded that month.
   const { eventsFor } = await import("./progress.server");
-  base.did = (await eventsFor(siteId).catch(() => [])).filter((e) => ym(e.on) === month);
+  base.did = (await eventsFor(siteId).catch(() => [])).filter((e) => inRange(e.on));
 
   // What happened: pages that moved most against the month before.
   const { totalsOver } = await import("./page-data.server");
   const [nowWeeks, prevWeeks] = await Promise.all([
-    weeksIn(siteId, month),
-    weeksIn(siteId, shiftMonth(month, -1)),
+    weeksIn(siteId, from, month),
+    weeksIn(siteId, shiftMonth(from, -span), shiftMonth(month, -span)),
   ]);
   if (nowWeeks.length && prevWeeks.length) {
     const [a, b] = await Promise.all([
@@ -147,7 +166,7 @@ export async function monthlyReport(
   const { impactSentence } = await import("../google-updates");
   const impacts = await impactsFor(siteId).catch(() => ({}) as Record<string, never>);
   base.updates = (await recentUpdates().catch(() => []))
-    .filter((u) => ym(u.begin) === month)
+    .filter((u) => inRange(u.begin))
     .map((u) => {
       const i = (impacts as Record<string, { impact: import("../google-updates").UpdateImpact }>)[
         u.id

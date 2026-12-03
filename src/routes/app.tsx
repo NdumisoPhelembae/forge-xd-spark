@@ -469,7 +469,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "opportunities", label: "Opportunities" },
   { id: "progress", label: "Progress" },
-  { id: "report", label: "Monthly report" },
+  { id: "report", label: "Reports" },
   { id: "updates", label: "Google updates" },
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },

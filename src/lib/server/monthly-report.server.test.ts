@@ -62,6 +62,12 @@ describe("monthly report", { skip: !hasDb }, () => {
     assert.equal(r.gained[0]?.page, page);
     assert.ok((r.gained[0]?.after ?? 0) > (r.gained[0]?.before ?? 0));
 
+    const q = await report.monthlyReport(user, "2026-10", 3);
+    assert.equal(q.span, 3);
+    assert.equal(q.from, "2026-08");
+    assert.equal(q.now?.clicks, 300, "August to October");
+    assert.equal(q.previous, null, "nothing saved for May to July");
+
     const starter = await report.monthlyReport({ id: userId, plan: "starter" }, null);
     assert.equal(starter.available, false);
     assert.equal(starter.month, null);

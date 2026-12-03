@@ -1069,7 +1069,7 @@ tool and is never folded into the page profile, the content pipeline or This wee
   from the latest stored search check (45 days), with "Track it" adding the keyword to the
   Competitor matrix, which queues its check in the standard queue. Code: `top-spots.server.ts`,
   `TopSpot.tsx`.
-- **Monthly report (Overview, Pro and above):** pick a whole month; where you were (clicks,
+- **Reports (Overview, Pro and above):** monthly, 3, 6 or 12 months ending with a chosen whole month (Ndumiso: "since seo is a long game ... trimester report,6months report and 12 months report"), each against the same length before it, and shorter ones against a year ago; where you were (clicks,
   impressions, CTR, position against the month before and a year ago), what we did (Progress
   events), what happened to pages (clicks a month against the month before), Google updates that
   started that month with their effect, and what's next (top of This week). Print or save as PDF
