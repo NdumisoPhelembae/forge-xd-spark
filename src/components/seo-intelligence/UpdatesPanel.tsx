@@ -279,10 +279,17 @@ function Graph({
             const x1 = xAt(u.begin < first ? first : u.begin);
             const x2 = Math.max(x1 + 3, xAt(end > last ? last : end));
             const kind = u.kind === "core" ? "Core" : u.kind === "spam" ? "Spam" : "Update";
-            const month = new Date(`${u.begin}T00:00:00Z`).toLocaleString("en-GB", {
-              month: "short",
-              timeZone: "UTC",
-            });
+            // Google's own name ("December 2026 core update" can start in November).
+            const named = u.title.match(
+              /^(January|February|March|April|May|June|July|August|September|October|November|December)\b/,
+            )?.[1];
+            const month = (
+              named ??
+              new Date(`${u.begin}T00:00:00Z`).toLocaleString("en-GB", {
+                month: "long",
+                timeZone: "UTC",
+              })
+            ).slice(0, 3);
             // Name each band with its month, and drop to a second line when labels would touch.
             const label = `${kind} ${month}`;
             // Near the right edge the label is drawn ending at the edge, on the second line.
