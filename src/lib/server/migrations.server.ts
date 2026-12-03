@@ -929,6 +929,30 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Shared reports: a frozen copy behind a private link, with views counted.
+    id: "045_report_shares",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS report_shares (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        token CHAR(32) NOT NULL,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        span TINYINT UNSIGNED NOT NULL,
+        month CHAR(7) NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        views INT UNSIGNED NOT NULL DEFAULT 0,
+        last_viewed_at DATETIME NULL,
+        emailed INT UNSIGNED NOT NULL DEFAULT 0,
+        revoked_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY report_shares_token (token),
+        KEY report_shares_site (site_id, created_at),
+        CONSTRAINT report_shares_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE,
+        CONSTRAINT report_shares_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

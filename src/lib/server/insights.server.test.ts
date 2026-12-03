@@ -171,12 +171,12 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
     assert.equal(s.visibility, null);
     assert.equal(s.available.trends, true);
     assert.equal(s.available.matrix, false);
-    // First steps: site, Search Console and audit done; the CTR test not yet; no competitor
-    // step on Starter; the connector step when the person is known.
+    // First steps: Search Console and audit done (adding the site is part of connecting);
+    // the CTR test not yet; no competitor step on Starter; the connector step when the
+    // person is known.
     assert.deepEqual(
       s.checklist.map((c) => [c.id, c.done]),
       [
-        ["site", true],
         ["gsc", true],
         ["audit", true],
         ["ctr", false],

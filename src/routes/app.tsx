@@ -582,7 +582,8 @@ function Dashboard({
   useEffect(() => {
     if (billingNotice) window.history.replaceState(null, "", "/app#billing");
     else if (analyticsNotice) window.history.replaceState(null, "", "/app#analytics");
-    else if (appError || connectedNotice) window.history.replaceState(null, "", "/app");
+    else if (connectedNotice) window.history.replaceState(null, "", "/app#gap");
+    else if (appError) window.history.replaceState(null, "", "/app");
   }, [billingNotice, appError, connectedNotice, analyticsNotice]);
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);

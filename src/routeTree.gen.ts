@@ -18,6 +18,7 @@ import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as ServicesDigitalBusinessLaunchPackageRouteImport } from './routes/services.digital-business-launch-package'
 import { Route as ServicesSeoContentStrategyRouteImport } from './routes/services.seo-content-strategy'
 import { Route as ToolsFreeOnPageSeoAuditToolRouteImport } from './routes/tools.free-on-page-seo-audit-tool'
@@ -70,6 +71,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RTokenRoute = RTokenRouteImport.update({
+  id: '/r/$token',
+  path: '/r/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServicesDigitalBusinessLaunchPackageRoute =
   ServicesDigitalBusinessLaunchPackageRouteImport.update({
     id: '/services/digital-business-launch-package',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
   '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
   '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
   '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
+    | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
     | '/tools/free-on-page-seo-audit-tool'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
+    | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
     | '/tools/free-on-page-seo-audit-tool'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/seo-intelligence'
     | '/contact'
     | '/blog/$slug'
+    | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
     | '/tools/free-on-page-seo-audit-tool'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   ContactRoute: typeof ContactRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  RTokenRoute: typeof RTokenRoute
   ServicesDigitalBusinessLaunchPackageRoute: typeof ServicesDigitalBusinessLaunchPackageRoute
   ServicesSeoContentStrategyRoute: typeof ServicesSeoContentStrategyRoute
   ToolsFreeOnPageSeoAuditToolRoute: typeof ToolsFreeOnPageSeoAuditToolRoute
@@ -293,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$token': {
+      id: '/r/$token'
+      path: '/r/$token'
+      fullPath: '/r/$token'
+      preLoaderRoute: typeof RTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/services/digital-business-launch-package': {
       id: '/services/digital-business-launch-package'
       path: '/services/digital-business-launch-package'
@@ -347,6 +367,7 @@ const rootRouteChildren: RootRouteChildren = {
   SeoIntelligenceRoute: SeoIntelligenceRoute,
   ContactRoute: ContactRoute,
   BlogSlugRoute: BlogSlugRoute,
+  RTokenRoute: RTokenRoute,
   ServicesDigitalBusinessLaunchPackageRoute:
     ServicesDigitalBusinessLaunchPackageRoute,
   ServicesSeoContentStrategyRoute: ServicesSeoContentStrategyRoute,

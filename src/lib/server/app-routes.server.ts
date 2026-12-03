@@ -256,7 +256,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
         return redirect(
           mode === "analytics"
             ? "/app?connected=analytics#analytics"
-            : "/app?connected=search-console",
+            : "/app?connected=search-console#gap",
           [clearStateCookie()],
         );
       }

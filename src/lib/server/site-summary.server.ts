@@ -29,38 +29,59 @@ export type SiteSummary = {
 };
 
 export type ChecklistStep = {
-  id: "site" | "gsc" | "audit" | "ctr" | "competitors" | "analytics" | "connector";
+  id: "gsc" | "analytics" | "audit" | "ctr" | "competitors" | "connector";
   label: string;
   why: string;
   done: boolean;
-  /** Where the step is done: a tab of the app, or a link. */
+  /** Where the step is done: a tab of the app. */
   tab: "gap" | "audit" | "ctr" | "matrix" | "analytics" | "assistants" | null;
+  /** Or an address that starts it straight away (Google's connect screen). */
+  href?: string | null;
+  /** The button's words, when "Start" would be vague. */
+  action?: string;
 };
 
-/** The steps that get a new account to its first useful numbers. Only steps the plan includes. */
 async function checklistFor(user: User, siteId: number | null): Promise<ChecklistStep[]> {
   const limits = planFor(user.plan).limits;
   const site = siteId
-    ? await first<{ gsc_property: string | null }>("SELECT gsc_property FROM sites WHERE id = ?", [
-        siteId,
-      ])
+    ? await first<{ gsc_property: string | null; ga4_property: string | null }>(
+        "SELECT gsc_property, ga4_property FROM sites WHERE id = ?",
+        [siteId],
+      )
     : null;
   const has = async (sql: string, params: unknown[]) => Boolean(await first(sql, params));
+  const { isConnected } = await import("./search-console.server");
+  const ga4 = await import("./analytics.server");
+  const scConnected = await isConnected(user.id).catch(() => false);
+  // Connected to Google but no property picked yet: that happens on the tab, not on Google.
   const steps: ChecklistStep[] = [
     {
-      id: "site",
-      label: "Add your site",
-      why: "Everything in the tool works on one site at a time.",
-      done: Boolean(siteId),
-      tab: null,
-    },
-    {
       id: "gsc",
-      label: "Connect Search Console",
-      why: "Your real clicks, positions and missed clicks, updated every week.",
+      label: "Connect Google Search Console",
+      why: scConnected
+        ? "Connected. Pick the Search Console property for this site to load your real clicks and positions."
+        : "Your real clicks, positions and missed clicks, updated every week. It also adds your site.",
       done: Boolean(site?.gsc_property),
-      tab: "gap",
+      tab: scConnected ? "gap" : null,
+      href: scConnected ? null : "/app/auth/google?connect=search-console",
+      action: scConnected ? "Pick the property" : "Connect",
     },
+  ];
+  if (ga4.analyticsOpen(user.email, user.plan)) {
+    const gaConnected = await ga4.analyticsConnected(user.id).catch(() => false);
+    steps.push({
+      id: "analytics",
+      label: "Connect Google Analytics",
+      why: gaConnected
+        ? "Connected. Pick the Analytics property for this site."
+        : "Which pages bring leads, and visits from AI assistants like ChatGPT.",
+      done: Boolean(site?.ga4_property),
+      tab: gaConnected ? "analytics" : null,
+      href: gaConnected ? null : "/app/auth/google?connect=analytics",
+      action: gaConnected ? "Pick the property" : "Connect",
+    });
+  }
+  steps.push(
     {
       id: "audit",
       label: "Run your first site audit",
@@ -71,6 +92,7 @@ async function checklistFor(user: User, siteId: number | null): Promise<Checklis
           ])
         : false,
       tab: "audit",
+      action: "Run it",
     },
     {
       id: "ctr",
@@ -79,7 +101,7 @@ async function checklistFor(user: User, siteId: number | null): Promise<Checklis
       done: siteId ? await has("SELECT 1 AS ok FROM ctr_tests WHERE site_id = ?", [siteId]) : false,
       tab: "ctr",
     },
-  ];
+  );
   if (limits.competitorKeywords > 0)
     steps.push({
       id: "competitors",
@@ -92,17 +114,6 @@ async function checklistFor(user: User, siteId: number | null): Promise<Checklis
           )
         : false,
       tab: "matrix",
-    });
-  const ga4 = await import("./analytics.server");
-  if (ga4.analyticsOpen(user.email, user.plan))
-    steps.push({
-      id: "analytics",
-      label: "Connect Google Analytics",
-      why: "Visits from AI assistants, and which landing pages bring leads.",
-      done: siteId
-        ? await has("SELECT 1 AS ok FROM sites WHERE id = ? AND ga4_property IS NOT NULL", [siteId])
-        : false,
-      tab: "analytics",
     });
   // Same rule as connectorAllowed in mcp-auth.server.ts.
   if (user.plan !== "free" && user.role !== "client" && user.personId)

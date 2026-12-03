@@ -23,6 +23,17 @@ export function LeadRatesProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={rates}>{children}</Ctx.Provider>;
 }
 
+/** Fixed rates, for a shared report frozen with the rates of its day. */
+export function LeadRatesStatic({
+  rates,
+  children,
+}: {
+  rates: LeadRates | null;
+  children: ReactNode;
+}) {
+  return <Ctx.Provider value={rates}>{children}</Ctx.Provider>;
+}
+
 export function useLeadRates(): LeadRates | null {
   return useContext(Ctx);
 }

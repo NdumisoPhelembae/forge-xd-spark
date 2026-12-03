@@ -75,17 +75,24 @@ export function FirstSteps({
               </p>
               {!s.done && <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{s.why}</p>}
             </div>
-            {!s.done && s.tab && (
-              <button
-                type="button"
-                onClick={() => onOpen(s.tab!)}
-                className={`inline-flex shrink-0 items-center gap-1 text-sm font-semibold ${
+            {!s.done &&
+              (s.href || s.tab) &&
+              (() => {
+                const cls = `inline-flex shrink-0 items-center gap-1 text-sm font-semibold ${
                   s === next ? "text-brand-orange" : "text-foreground"
-                }`}
-              >
-                {s === next ? "Start" : "Open"} <ArrowRight size={14} />
-              </button>
-            )}
+                }`;
+                const label = s.action ?? (s === next ? "Start" : "Open");
+                // Connect goes straight to Google's screen, not to a tab with another button.
+                return s.href ? (
+                  <a href={s.href} className={cls}>
+                    {label} <ArrowRight size={14} />
+                  </a>
+                ) : (
+                  <button type="button" onClick={() => onOpen(s.tab!)} className={cls}>
+                    {label} <ArrowRight size={14} />
+                  </button>
+                );
+              })()}
           </li>
         ))}
       </ol>

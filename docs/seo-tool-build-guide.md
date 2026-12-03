@@ -1075,6 +1075,29 @@ tool and is never folded into the page profile, the content pipeline or This wee
   started that month with their effect, and what's next (top of This week). Print or save as PDF
   with the account's report branding. Code: `monthly-report.server.ts`, `MonthlyReportPanel.tsx`.
 
+### 3.10 Sharing reports, Google accounts and first steps (built 3 December 2026)
+
+- **Sharing reports.** Ndumiso: "the report you should be able to either download or shareble link
+  that we can track views also have an option to send it by email". Download PDF prints the page.
+  Copy share link and Email it save a frozen copy (the report, the account's branding and lead
+  rates of that day) behind `/r/<token>` (table `report_shares`, 045). The page is `noindex`.
+  Opens are counted except by the owner's own account and link previews (WhatsApp, Slack, email
+  scanners and other bots). The Reports tab lists shared links with views, last opened, emailed
+  count, Copy and Stop sharing. The email carries the link, never the report; up to 5 people at a
+  time, 100 report emails per account a month (usage metric `report_email`).
+- **Google accounts.** Sign in and connections are separate. Connecting while signed in attaches
+  the connection to the signed in person, whichever Google account grants it; no second ForgeXD
+  account is made. Search Console stays in `google_connections`, Analytics has its own
+  `google_analytics_connections` (044), each with the granting `google_email` shown in the tool.
+  Revoking at Google only happens when it cannot cut off the other connection. Connect always
+  shows Google's account picker.
+- **First steps.** Ndumiso: "add your website should be removed cause its basically connect search
+  console instead add connect google analytics. when someone click connect google search console
+  dont take them to a tab initiate the actual process". Steps: Connect Google Search Console,
+  Connect Google Analytics, site audit, first title rewrite, competitors, MCP Connector. Connect
+  goes straight to Google's screen; once connected but no property is picked, the step reads
+  "Pick the property" and opens the tab.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

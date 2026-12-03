@@ -1,22 +1,23 @@
 // The monthly client report: pick a month, read it, print it as a PDF.
 // Where you were, what we did, what happened, Google updates, what's next.
-import { ArrowRight, Loader2, Lock, Printer } from "lucide-react";
+import { ArrowRight, Download, Link2, Loader2, Lock, Mail } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { getMonthlyReport } from "../../lib/monthly-report-api";
 import { saveNote } from "../../lib/updates-api";
+import { monthName, periodName } from "../../lib/report-period";
+import {
+  emailReportShare,
+  listReportShares,
+  shareReport,
+  stopReportShare,
+} from "../../lib/report-share-api";
+import type { ShareRow } from "../../lib/server/report-share.server";
+import { useConfirm } from "./ConfirmDialog";
 import type { MonthTotals, MonthlyReport, PageMove } from "../../lib/server/monthly-report.server";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { PrintHeader } from "./ReportBrand";
 import { Leads } from "./Leads";
 import { PageLink } from "./PageProfile";
-
-/** "November 2026", the same on every computer. */
-const monthName = (m: string) =>
-  new Date(`${m}-01T00:00:00Z`).toLocaleString("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
@@ -29,21 +30,6 @@ function change(now: number, was: number | undefined): string | null {
 /** "the month before" or "the 3 months before", for a report's comparison period. */
 const before = (r: MonthlyReport) =>
   r.span === 1 ? "the month before" : `the ${r.span} months before`;
-
-/** "November 2026" or "September to November 2026". */
-function periodName(r: MonthlyReport): string {
-  if (!r.month) return "";
-  if (r.span === 1 || !r.from) return monthName(r.month);
-  const [fy] = r.from.split("-");
-  const [ty] = r.month.split("-");
-  const start = new Date(`${r.from}-01T00:00:00Z`).toLocaleString("en-GB", {
-    month: "long",
-    timeZone: "UTC",
-  });
-  return fy === ty
-    ? `${start} to ${monthName(r.month)}`
-    : `${monthName(r.from)} to ${monthName(r.month)}`;
-}
 
 const SPAN_LABEL: Record<number, string> = {
   1: "Monthly",
@@ -192,6 +178,332 @@ function LogWork({ onSaved }: { onSaved: () => void }) {
 
 const H = "mt-10 font-display text-2xl font-medium print:mt-8 print:break-after-avoid";
 
+const SECONDARY_BTN =
+  "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold hover:border-foreground/60 disabled:opacity-60";
+
+function sinceText(iso: string | null): string {
+  if (!iso) return "Not opened yet";
+  return `Last opened ${fmtDate(iso)}`;
+}
+
+/** Share a frozen copy by link (views counted) or by email, and see who opened what. */
+function ShareBar({ month, span }: { month: string; span: number }) {
+  const [shares, setShares] = useState<ShareRow[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [emailFor, setEmailFor] = useState<number | null>(null);
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const [ask, confirmDialog] = useConfirm();
+  const load = () =>
+    listReportShares()
+      .then(setShares)
+      .catch(() => setShares([]));
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function newShare(): Promise<ShareRow | null> {
+    setBusy("share");
+    setError(null);
+    const r = await shareReport({ data: { month, span } }).catch(() => null);
+    setBusy(null);
+    if (!r?.ok) {
+      setError(r && !r.ok ? r.error : "Something went wrong. Please try again.");
+      return null;
+    }
+    await load();
+    return r.share;
+  }
+  async function copyLink() {
+    const share = await newShare();
+    if (!share) return;
+    try {
+      await navigator.clipboard.writeText(share.url);
+      setNotice(
+        "Link copied. It shows this report as it is now, and counts each time it is opened.",
+      );
+    } catch {
+      setNotice(`Link ready: ${share.url}`);
+    }
+  }
+  async function startEmail() {
+    const share = await newShare();
+    if (share) {
+      setEmailFor(share.id);
+      setNotice(null);
+    }
+  }
+  async function send() {
+    if (!emailFor) return;
+    setBusy("email");
+    setError(null);
+    const r = await emailReportShare({ data: { id: emailFor, to, note } }).catch(() => null);
+    setBusy(null);
+    if (!r?.ok) {
+      setError(r && !r.ok ? r.error : "Something went wrong. Please try again.");
+      return;
+    }
+    setNotice(
+      `Sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}. Opens show in the list below.`,
+    );
+    setEmailFor(null);
+    setTo("");
+    setNote("");
+    await load();
+  }
+  const label = (s: ShareRow) =>
+    `${s.span === 1 ? "Monthly" : `${s.span} months`} to ${new Date(`${s.month}-01T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+
+  return (
+    <div className="mt-8 border border-foreground/15 bg-background p-5 print:hidden">
+      {confirmDialog}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Send this report</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A private link to a copy of this report as it is now, with your branding. You see each
+            time it is opened.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={copyLink}
+            disabled={busy !== null}
+            className={SECONDARY_BTN}
+          >
+            {busy === "share" ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Link2 size={15} />
+            )}
+            Copy share link
+          </button>
+          <button
+            type="button"
+            onClick={startEmail}
+            disabled={busy !== null}
+            className={SECONDARY_BTN}
+          >
+            <Mail size={15} /> Email it
+          </button>
+        </div>
+      </div>
+      {emailFor && (
+        <div className="mt-4 grid gap-3 border-t border-foreground/10 pt-4">
+          <label className="text-sm font-semibold" htmlFor="share-to">
+            To (up to 5, separated by commas)
+          </label>
+          <input
+            id="share-to"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            placeholder="client@example.com"
+            className="border border-foreground/20 bg-background px-3 py-2 text-sm"
+          />
+          <label className="text-sm font-semibold" htmlFor="share-note">
+            A short note (optional)
+          </label>
+          <textarea
+            id="share-note"
+            value={note}
+            maxLength={600}
+            rows={3}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Here is how the site did this month. Happy to talk it through."
+            className="border border-foreground/20 bg-background px-3 py-2 text-sm"
+          />
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={send}
+              disabled={busy !== null || !to.trim()}
+              className="inline-flex items-center gap-2 bg-brand-orange px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-brand-ember disabled:opacity-60"
+            >
+              {busy === "email" && <Loader2 size={15} className="animate-spin" />} Send
+            </button>
+            <button
+              type="button"
+              onClick={() => setEmailFor(null)}
+              className="text-sm font-semibold"
+            >
+              Cancel
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The email carries the link, not the report. Replies go to your sign in email.
+          </p>
+        </div>
+      )}
+      {notice && <p className="mt-3 text-sm font-semibold text-brand-olive">{notice}</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
+          {error}
+        </p>
+      )}
+      {shares && shares.length > 0 && (
+        <div className="mt-5 border-t border-foreground/10 pt-4">
+          <p className="text-xs font-bold uppercase text-muted-foreground">Shared reports</p>
+          <ul className="mt-2 divide-y divide-foreground/10 text-sm">
+            {shares.map((sh) => (
+              <li key={sh.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="font-semibold">{label(sh)}</span>
+                  <span className="block text-muted-foreground">
+                    Shared {fmtDate(sh.createdAt)}
+                    {sh.emailed > 0 && ` · emailed to ${sh.emailed}`} · {sh.views}{" "}
+                    {sh.views === 1 ? "view" : "views"} · {sinceText(sh.lastViewedAt)}
+                  </span>
+                </span>
+                <span className="flex gap-4">
+                  <a
+                    href={sh.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold hover:text-brand-orange"
+                  >
+                    Open
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(sh.url);
+                        setNotice("Link copied.");
+                      } catch {
+                        setNotice(sh.url);
+                      }
+                    }}
+                    className="font-semibold hover:text-brand-orange"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (
+                        await ask({
+                          title: "Stop sharing this report?",
+                          body: "The link stops working for everyone who has it. You can share the report again with a new link.",
+                          confirm: "Stop sharing",
+                        })
+                      ) {
+                        await stopReportShare({ data: { id: sh.id } }).catch(() => null);
+                        await load();
+                      }
+                    }}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    Stop sharing
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The report itself: shared by the Reports tab and the shared link page. */
+export function ReportBody({
+  r,
+  onLogged,
+}: {
+  r: MonthlyReport;
+  /** Shows "Log work" (the tab only, never on a shared link). */
+  onLogged?: () => void;
+}) {
+  if (!r.now) return null;
+  return (
+    <>
+      <h3 className={H}>Where you were, {periodName(r)}</h3>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Google search only, {r.now.days} days of saved Search Console data.
+      </p>
+      <Totals r={r} />
+
+      <h3 className={H}>What we did</h3>
+      {r.did.length === 0 ? (
+        <p className="mt-2 text-base text-muted-foreground">
+          {onLogged
+            ? "Nothing was recorded in this period. Changes the tool sees on your pages, CTR tests, briefs, published content, actions marked done and work you log below show here."
+            : "Nothing was recorded in this period."}
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
+          {r.did.map((e, i) => (
+            <li key={`${e.on}-${i}`} className="flex gap-4 py-2 text-sm">
+              <span className="w-24 shrink-0 text-muted-foreground">{fmtDate(e.on)}</span>
+              <span className="min-w-0">
+                <span className="font-semibold">{e.title}</span>
+                {e.detail && <span className="block text-muted-foreground">{e.detail}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {onLogged && <LogWork onSaved={onLogged} />}
+
+      <h3 className={H}>What happened to your pages</h3>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Clicks a month{r.span > 1 ? " on average" : ""} against {before(r)}, pages with 10 or more
+        either way.
+      </p>
+      {r.gained.length || r.lost.length ? (
+        <div className="mt-4 grid gap-8 md:grid-cols-2 print:grid-cols-2">
+          <Moves title="Gained most" list={r.gained} up />
+          <Moves title="Lost most" list={r.lost} up={false} />
+        </div>
+      ) : (
+        <p className="mt-2 text-base text-muted-foreground">
+          Page history for this period and {before(r)} is not saved yet.
+        </p>
+      )}
+
+      <h3 className={H}>Google updates</h3>
+      {r.updates.length === 0 ? (
+        <p className="mt-2 text-base text-muted-foreground">
+          Google started no ranking updates in this period.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {r.updates.map((u) => (
+            <li key={`${u.title}-${u.begin}`} className="text-base">
+              <span className="font-semibold">{u.title}</span>{" "}
+              <span className="text-muted-foreground">from {fmtDate(u.begin)}</span>
+              <span className="block text-muted-foreground">
+                {u.sentence ?? "Its effect on your site is measured once a week has settled."}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className={H}>What&apos;s next</h3>
+      {r.next.length === 0 ? (
+        <p className="mt-2 text-base text-muted-foreground">
+          Nothing urgent on the list this week.
+        </p>
+      ) : (
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-base">
+          {r.next.map((a) => (
+            <li key={a.title}>
+              <span className="font-semibold">{a.title}</span>
+              <span className="text-muted-foreground"> · {a.valueLabel}</span>
+              {a.detail && <span className="block text-sm text-muted-foreground">{a.detail}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
 export function MonthlyReportPanel({
   onUpgrade,
   onConnect,
@@ -237,8 +549,8 @@ export function MonthlyReportPanel({
           <h2 className="mt-3 font-display text-3xl font-medium">Your SEO in one report</h2>
           <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
             Where the site was, what was done, what happened to its pages, Google updates and what
-            comes next. SEO is a long game, so pick a month, 3, 6 or 12 months, and print it as a
-            PDF for a client or your team.
+            comes next. SEO is a long game, so pick a month, 3, 6 or 12 months, then download it as
+            a PDF, share a link or email it to a client.
           </p>
         </div>
         {r?.available && r.months.length > 0 && (
@@ -280,7 +592,7 @@ export function MonthlyReportPanel({
               onClick={() => window.print()}
               className="inline-flex items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold hover:border-foreground/60"
             >
-              <Printer size={15} /> Print or save as PDF
+              <Download size={15} /> Download PDF
             </button>
           </div>
         )}
@@ -308,89 +620,12 @@ export function MonthlyReportPanel({
           when a site is connected and goes back up to 16 months.
         </p>
       ) : (
-        <div className={loading ? "opacity-60" : ""}>
-          <h3 className={H}>Where you were, {periodName(r)}</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Google search only, {r.now.days} days of saved Search Console data.
-          </p>
-          <Totals r={r} />
-
-          <h3 className={H}>What we did</h3>
-          {r.did.length === 0 ? (
-            <p className="mt-2 text-base text-muted-foreground">
-              Nothing was recorded in this period. Changes the tool sees on your pages, CTR tests,
-              briefs, published content, actions marked done and work you log below show here.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
-              {r.did.map((e, i) => (
-                <li key={`${e.on}-${i}`} className="flex gap-4 py-2 text-sm">
-                  <span className="w-24 shrink-0 text-muted-foreground">{fmtDate(e.on)}</span>
-                  <span className="min-w-0">
-                    <span className="font-semibold">{e.title}</span>
-                    {e.detail && <span className="block text-muted-foreground">{e.detail}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <LogWork onSaved={() => setVersion((v) => v + 1)} />
-
-          <h3 className={H}>What happened to your pages</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Clicks a month{r.span > 1 ? " on average" : ""} against {before(r)}, pages with 10 or
-            more either way.
-          </p>
-          {r.gained.length || r.lost.length ? (
-            <div className="mt-4 grid gap-8 md:grid-cols-2 print:grid-cols-2">
-              <Moves title="Gained most" list={r.gained} up />
-              <Moves title="Lost most" list={r.lost} up={false} />
-            </div>
-          ) : (
-            <p className="mt-2 text-base text-muted-foreground">
-              Page history for this period and {before(r)} is not saved yet.
-            </p>
-          )}
-
-          <h3 className={H}>Google updates</h3>
-          {r.updates.length === 0 ? (
-            <p className="mt-2 text-base text-muted-foreground">
-              Google started no ranking updates in this period.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-3">
-              {r.updates.map((u) => (
-                <li key={`${u.title}-${u.begin}`} className="text-base">
-                  <span className="font-semibold">{u.title}</span>{" "}
-                  <span className="text-muted-foreground">from {fmtDate(u.begin)}</span>
-                  <span className="block text-muted-foreground">
-                    {u.sentence ?? "Its effect on your site is measured once a week has settled."}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <h3 className={H}>What&apos;s next</h3>
-          {r.next.length === 0 ? (
-            <p className="mt-2 text-base text-muted-foreground">
-              Nothing urgent on the list this week.
-            </p>
-          ) : (
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-base">
-              {r.next.map((a) => (
-                <li key={a.title}>
-                  <span className="font-semibold">{a.title}</span>
-                  <span className="text-muted-foreground"> · {a.valueLabel}</span>
-                  {a.detail && (
-                    <span className="block text-sm text-muted-foreground">{a.detail}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        <>
+          <ShareBar month={r.month} span={r.span} />
+          <div className={loading ? "opacity-60" : ""}>
+            <ReportBody r={r} onLogged={() => setVersion((v) => v + 1)} />
+          </div>
+        </>
       )}
     </section>
   );
