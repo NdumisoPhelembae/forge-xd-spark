@@ -34,6 +34,7 @@ import { removeNote, saveNote } from "../../lib/updates-api";
 import type { UpdatesTabState } from "../../lib/server/updates-tab.server";
 import type { ArchiveDay } from "../../lib/server/gsc-archive.server";
 import { AskAssistant } from "./AskAssistant";
+import { PageLink } from "./PageProfile";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 
 // ---------- formatting ----------
@@ -608,14 +609,7 @@ function PagesAtRisk({ profile, site }: { profile: UpdateProfile; site: string }
           {profile.atRisk.slice(0, riskOpen ? 25 : 3).map((p) => (
             <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0">
-                <a
-                  href={p.page}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all font-semibold hover:text-brand-orange"
-                >
-                  {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}
-                </a>
+                <PageLink url={p.page} className="break-all font-semibold" />
                 <span className="block text-xs text-muted-foreground">
                   Lost in {p.times} updates: {p.updates.join(", ")}
                 </span>
@@ -757,7 +751,7 @@ function MoverTable({
             {list.map((m) => (
               <tr key={m.key}>
                 <td className="truncate py-1.5 pr-2" title={m.key}>
-                  {label(m.key)}
+                  {kind === "page" ? <PageLink url={m.key} /> : label(m.key)}
                 </td>
                 <td className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums">
                   {num(m.clicksBefore)} →{" "}

@@ -8,6 +8,7 @@ import { KIND_LABEL, type Action } from "../../lib/actions";
 import { markActionDone, undoAction } from "../../lib/actions-api";
 import type { ThisWeek as ThisWeekState } from "../../lib/server/actions.server";
 import { fmtDate } from "../../lib/format";
+import { usePageProfile } from "./PageProfile";
 
 const VERDICT = {
   better: "text-brand-olive",
@@ -28,6 +29,7 @@ export function ThisWeek({
   onPage?: ((url: string) => void) | undefined;
 }) {
   const router = useRouter();
+  const openPage = usePageProfile() ?? onPage;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -89,10 +91,10 @@ export function ThisWeek({
                 <p className="mt-1 text-base font-semibold">{a.title}</p>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{a.detail}</p>
                 <p className="mt-1 text-sm font-semibold text-brand-orange">{a.valueLabel}</p>
-                {a.page && onPage && (
+                {a.page && openPage && (
                   <button
                     type="button"
-                    onClick={() => onPage(a.page!)}
+                    onClick={() => openPage(a.page!)}
                     className="mt-1 text-sm font-semibold underline underline-offset-4 hover:text-brand-orange"
                   >
                     See everything about this page

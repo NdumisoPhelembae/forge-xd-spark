@@ -2,6 +2,7 @@
 // (AI search) and Landing pages (Rankings), from the user's Google Analytics 4
 // property, next to the page changes the tool has tracked.
 import { useConfirm } from "./ConfirmDialog";
+import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -371,18 +372,7 @@ export function AnalyticsPanel({
                       return (
                         <tr key={p.page} className="border-t border-foreground/10 align-top">
                           <td className="max-w-[280px] break-all px-4 py-3">
-                            {url ? (
-                              <a
-                                href={url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:text-brand-orange hover:underline"
-                              >
-                                {p.page}
-                              </a>
-                            ) : (
-                              p.page
-                            )}
+                            {url ? <PageLink url={url}>{p.page}</PageLink> : p.page}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}
@@ -467,18 +457,7 @@ export function AnalyticsPanel({
                       return (
                         <tr key={p.page} className="border-t border-foreground/10 align-top">
                           <td className="max-w-[280px] break-all px-4 py-3">
-                            {url ? (
-                              <a
-                                href={url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:text-brand-orange hover:underline"
-                              >
-                                {p.page}
-                              </a>
-                            ) : (
-                              p.page
-                            )}
+                            {url ? <PageLink url={url}>{p.page}</PageLink> : p.page}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}

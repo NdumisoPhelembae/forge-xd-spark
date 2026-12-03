@@ -9,6 +9,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { refreshOpportunities, type OpportunitiesState } from "../../lib/insights-api";
 import { QUICK_WIN_MIN_IMPRESSIONS } from "../../lib/seo-insights";
 import { AskAssistant } from "./AskAssistant";
+import { PageLink } from "./PageProfile";
 import { BriefButton, BriefsSection } from "./BriefsSection";
 import type { BriefsState } from "../../lib/brief-api";
 
@@ -181,14 +182,10 @@ export function OpportunitiesPanel({
                           <td className="px-4 py-3">
                             <p className="font-medium">{q.query}</p>
                             {q.page && (
-                              <a
-                                href={q.page}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-1 block max-w-[300px] truncate text-xs text-muted-foreground hover:text-brand-orange"
-                              >
-                                {pathOf(q.page)}
-                              </a>
+                              <PageLink
+                                url={q.page}
+                                className="mt-1 block max-w-[300px] truncate text-xs text-muted-foreground"
+                              />
                             )}
                           </td>
                           <td className={`${TD} text-right`}>{Number(q.position).toFixed(1)}</td>
@@ -281,14 +278,7 @@ export function OpportunitiesPanel({
                     {t.losingPages.slice(0, more["losing"] ? 25 : 10).map((p) => (
                       <tr key={p.page}>
                         <td className="max-w-[320px] truncate px-4 py-3 font-medium" title={p.page}>
-                          <a
-                            href={p.page}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="hover:text-brand-orange"
-                          >
-                            {pathOf(p.page)}
-                          </a>
+                          <PageLink url={p.page} />
                         </td>
                         <td className={`${TD} text-right`}>
                           {num(p.clicksNow)}{" "}
