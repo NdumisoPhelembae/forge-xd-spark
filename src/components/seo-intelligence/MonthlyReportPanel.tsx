@@ -82,10 +82,10 @@ function Totals({ r }: { r: MonthlyReport }) {
               {counted
                 ? vsPrev
                   ? `${vsPrev} on ${before(r)}`
-                  : `No data for ${before(r)}`
+                  : `Not enough saved for ${before(r)}`
                 : r.previous
                   ? `Was ${show(r.previous)} ${before(r)}`
-                  : `No data for ${before(r)}`}
+                  : `Not enough saved for ${before(r)}`}
               {counted && vsYear && <span className="block">{vsYear} on a year ago</span>}
               {!counted && r.lastYear && (
                 <span className="block">{show(r.lastYear)} a year ago</span>

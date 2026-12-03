@@ -120,9 +120,12 @@ export async function monthlyReport(
     return days.filter((d) => ym(d.date) >= start && ym(d.date) <= end);
   };
   base.now = sum(inPeriod(month));
-  base.previous = sum(inPeriod(shiftMonth(month, -span)));
+  // Compare only with a period that is nearly all saved: a part period overstates the change.
+  const whole = (t: MonthTotals | null) =>
+    t && base.now && t.days >= base.now.days * 0.9 ? t : null;
+  base.previous = whole(sum(inPeriod(shiftMonth(month, -span))));
   // A year ago only means something for periods shorter than a year.
-  base.lastYear = span < 12 ? sum(inPeriod(shiftMonth(month, -12))) : null;
+  base.lastYear = span < 12 ? whole(sum(inPeriod(shiftMonth(month, -12)))) : null;
   const inRange = (d: string) => ym(d) >= from && ym(d) <= month;
 
   // What we did: everything recorded that month.

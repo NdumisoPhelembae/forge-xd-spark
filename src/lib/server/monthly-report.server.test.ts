@@ -30,7 +30,8 @@ describe("monthly report", { skip: !hasDb }, () => {
       siteId,
     ]);
     for (const [day, clicks] of [
-      ["2026-09-10", 100],
+      ["2026-09-10", 60],
+      ["2026-09-11", 40],
       ["2026-10-10", 150],
       ["2026-10-11", 50],
     ] as const)
@@ -67,6 +68,8 @@ describe("monthly report", { skip: !hasDb }, () => {
     assert.equal(q.from, "2026-08");
     assert.equal(q.now?.clicks, 300, "August to October");
     assert.equal(q.previous, null, "nothing saved for May to July");
+    const half = await report.monthlyReport(user, "2026-10", 1);
+    assert.equal(half.previous?.days, 2);
 
     const starter = await report.monthlyReport({ id: userId, plan: "starter" }, null);
     assert.equal(starter.available, false);
