@@ -536,6 +536,18 @@ function Dashboard({
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
   const [lastIn, setLastIn] = useState<Record<string, Tab>>({});
+  // Links to /app#tool from inside the app change only the hash: follow them too.
+  useEffect(() => {
+    const onHash = () => {
+      const hash = window.location.hash.slice(1);
+      if (hash === "citation") setTab("geo");
+      else if ((TOOL_TABS as string[]).includes(hash) && (hash !== "analytics" || analytics?.open))
+        setTab(hash as Tab);
+      else if (hash === "billing" || (hash === "assistants" && connector)) setTab(hash as Tab);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [analytics?.open, connector]);
   function openTab(next: Tab) {
     setTab(next);
     const g = GROUPS.find((x) => x.tabs.includes(next));
