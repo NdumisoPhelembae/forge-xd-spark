@@ -41,16 +41,29 @@ function Totals({ r }: { r: MonthlyReport }) {
   return (
     <div className="mt-4 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
       {cells.map((c) => {
-        const vsPrev = change(n[c.key], r.previous?.[c.key]);
-        const vsYear = change(n[c.key], r.lastYear?.[c.key]);
+        // Rates and positions read best as "was", counts as a percentage change.
+        const counted = c.key === "clicks" || c.key === "impressions";
+        const show = (t: MonthTotals | null) =>
+          t ? (c.key === "ctr" ? pct(t.ctr) : t.position.toFixed(1)) : null;
+        const vsPrev = counted ? change(n[c.key], r.previous?.[c.key]) : null;
+        const vsYear = counted ? change(n[c.key], r.lastYear?.[c.key]) : null;
         return (
           <div key={c.key} className="bg-background p-4">
             <p className="text-xs font-bold uppercase text-muted-foreground">{c.label}</p>
             <p className="mt-1 font-display text-2xl font-medium">{c.value}</p>
             {c.key === "clicks" && <Leads page={null} clicks={n.clicks} />}
             <p className="mt-1 text-xs text-muted-foreground">
-              {vsPrev ? `${vsPrev} on the month before` : "No month before to compare"}
-              {vsYear && <span className="block">{vsYear} on a year ago</span>}
+              {counted
+                ? vsPrev
+                  ? `${vsPrev} on the month before`
+                  : "No month before to compare"
+                : r.previous
+                  ? `Was ${show(r.previous)} the month before`
+                  : "No month before to compare"}
+              {counted && vsYear && <span className="block">{vsYear} on a year ago</span>}
+              {!counted && r.lastYear && (
+                <span className="block">{show(r.lastYear)} a year ago</span>
+              )}
             </p>
             {c.lowerBetter && <p className="text-xs text-muted-foreground">Lower is better</p>}
           </div>
