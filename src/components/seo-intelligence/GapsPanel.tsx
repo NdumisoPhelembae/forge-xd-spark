@@ -679,6 +679,10 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         What your audience asks, turned into what {state.siteUrl} publishes
       </h2>
+      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        Your weekly listening routine: note what people ask and what competitors do, score each idea
+        out of 15, and the best ones move into the content calendar.
+      </p>
       <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3">
         {[
           [
@@ -950,6 +954,9 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
                   </div>
                   <div className="flex flex-col items-start gap-3 md:items-end">
                     <p className="font-display text-3xl font-medium">
+                      <span className="block text-xs font-bold uppercase text-muted-foreground">
+                        Gap score
+                      </span>
                       {gapScore(e)}
                       <span className="text-base text-muted-foreground"> / 15</span>
                     </p>

@@ -9,7 +9,7 @@ test("Dominated names the competitor that dominates", () => {
   const gap = classifyGap(row.you, row.competitors);
   assert.equal(gap, "Dominated");
   const e = gapExplained({ ...row, gap }, domains)!;
-  assert.equal(e.badge, "Dominated by B");
+  assert.equal(e.badge, "Dominated by fluxcharts.com");
   assert.match(e.detail, /^fluxcharts\.com dominates at position 1; you are at 12\./);
 });
 

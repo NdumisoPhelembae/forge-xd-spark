@@ -32,6 +32,8 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
         Where AI answers show up for your pages, and whether they cite you
       </h2>
       <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        An AI Overview is the AI answer Google shows above its results. Being cited in it is the new
+        top spot.{" "}
         {data.searchesChecked > 0
           ? `Of ${fmtNum(data.searchesChecked)} searches checked in the last 45 days, Google showed an AI Overview on ${fmtNum(data.withOverview)} and cited your site on ${fmtNum(data.cited)}.`
           : "No recent Google search checks yet. AI Overview citations appear here once your top searches have been checked."}{" "}

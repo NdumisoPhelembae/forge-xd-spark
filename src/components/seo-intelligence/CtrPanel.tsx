@@ -476,9 +476,10 @@ export function CtrPanel({
           Rewrite the titles losing clicks, then measure what changed
         </h2>
         <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-          Pick a keyword from your Visibility Gap list, rewrite its title and meta description to
-          the CTR rules, and the tool compares the {TEST_DAYS} days after the change with the{" "}
-          {TEST_DAYS} days before.
+          CTR is the share of people who see your page in Google and click it. Pick a keyword that
+          is missing clicks, rewrite the page&apos;s title and description, and publish them. The
+          tool then compares the {TEST_DAYS} days after the change with the {TEST_DAYS} days before,
+          so you see whether it worked.
         </p>
 
         {!state.available ? (
@@ -591,12 +592,17 @@ export function CtrPanel({
                     onChange={(e) => setKeyword(e.target.value)}
                     className={`${field} mt-0`}
                   >
-                    {options.slice(0, 200).map((c) => (
-                      <option key={c.query} value={c.query}>
-                        {c.query} · {c.missedPerMonth} missed clicks a month · position{" "}
-                        {c.position.toFixed(1)}
-                      </option>
-                    ))}
+                    {/* Keywords missing no clicks have nothing to win from a rewrite. */}
+                    {options
+                      .filter((c) => c.missedPerMonth > 0 || c.query === keyword)
+                      .slice(0, 200)
+                      .map((c) => (
+                        <option key={c.query} value={c.query}>
+                          {c.query} · {c.missedPerMonth} missed{" "}
+                          {c.missedPerMonth === 1 ? "click" : "clicks"} a month · position{" "}
+                          {c.position.toFixed(1)}
+                        </option>
+                      ))}
                   </select>
                   <button
                     type="button"

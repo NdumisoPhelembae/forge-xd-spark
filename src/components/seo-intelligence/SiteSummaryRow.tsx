@@ -98,7 +98,7 @@ export function SiteSummaryRow({
       <Card
         label="Visibility"
         metric={summary.visibility}
-        hint="Of clicks on tracked keywords"
+        hint="Your share of clicks on the keywords you track against competitors"
         empty={
           a.matrix
             ? "Track keywords in Competitors to measure it."
@@ -115,7 +115,7 @@ export function SiteSummaryRow({
         onOpen={a.trends ? () => onOpen("opportunities") : null}
       />
       <Card
-        label="Keywords with impressions"
+        label="Searches you appear for"
         metric={summary.keywords}
         empty={
           a.trends

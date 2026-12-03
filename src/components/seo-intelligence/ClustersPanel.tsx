@@ -489,9 +489,10 @@ export function ClustersPanel({
         Clusters on {state.siteUrl}
       </h2>
       <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-        One cluster per offer: cost, comparison, question, examples, template and listicle posts
-        that link to each other and to one destination page. The destination page converts; it does
-        not link back into the cluster.
+        A cluster is a group of articles on one topic that all link to the page that sells your
+        offer. Build one per offer, with posts on cost, comparisons, questions, examples and lists.
+        The articles bring visitors in; the offer page turns them into customers, so it does not
+        need to link back.
       </p>
       {allTypes.length > 0 && (
         <p

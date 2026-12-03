@@ -380,7 +380,7 @@ export async function fetchOnce(raw: string): Promise<CrawlResponse> {
     if (error instanceof FetchError) return { ok: false, error: error.message };
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code === "ENOTFOUND" || code === "EAI_AGAIN")
-      return { ok: false, error: "not found (DNS)" };
+      return { ok: false, error: "the address does not exist (no DNS record for this domain)" };
     if (code === "ECONNREFUSED") return { ok: false, error: "connection refused" };
     if (code === "ECONNRESET") return { ok: false, error: "connection reset" };
     return { ok: false, error: "could not be loaded" };

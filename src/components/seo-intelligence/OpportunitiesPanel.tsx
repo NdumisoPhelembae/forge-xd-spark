@@ -110,9 +110,9 @@ export function OpportunitiesPanel({
         Quick wins, pages losing clicks and rising searches
       </h2>
       <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-        From Search Console: the last 28 days against the 28 before. The Visibility Gap covers your
-        top five positions; this covers what sits just below them, what is slipping and what is
-        growing.
+        Searches close to page one, pages losing clicks and searches getting more popular, comparing
+        the last 28 days with the 28 before. The Visibility Gap fixes clicks on searches you already
+        rank well for; this finds where to rank higher next.
       </p>
 
       {!state.available ? (
@@ -159,7 +159,7 @@ export function OpportunitiesPanel({
           <Section
             eyebrow="Quick ranking wins"
             title="Searches just below the top three"
-            intro={`Positions 4 to 20 with at least ${QUICK_WIN_MIN_IMPRESSIONS} impressions in 28 days, brand searches left out. "Extra clicks" is what each would earn at position 3. These need better rankings, not new titles. The fastest fix is internal links: click "to add" to see which of your pages should link to the one that ranks. With Google Analytics connected, leads use the ranking page's own share of visits that convert.`}
+            intro={`Searches where you sit at position 4 to 20 (with at least ${QUICK_WIN_MIN_IMPRESSIONS} impressions in 28 days, your brand left out). "Extra clicks" is what you would gain at position 3. These need a higher ranking, not a new title, and the fastest way there is links from your other pages: click "to add" to see which pages should link to it.`}
           >
             {t.quickWins.length === 0 ? (
               <Empty>No searches in positions 4 to 20 with enough impressions right now.</Empty>
@@ -206,7 +206,12 @@ export function OpportunitiesPanel({
                                   Run a site audit
                                 </span>
                               ) : q.links.length === 0 ? (
-                                <span className="text-xs text-muted-foreground">None found</span>
+                                <span
+                                  className="text-xs text-muted-foreground"
+                                  title="No other page on your site mentions this search, so there is nowhere natural to add a link from yet"
+                                >
+                                  No pages to link from
+                                </span>
                               ) : (
                                 <button
                                   type="button"
@@ -268,7 +273,7 @@ export function OpportunitiesPanel({
           <Section
             eyebrow="Pages losing clicks"
             title="Pages that lost the most clicks"
-            intro="Pages that had at least 20 clicks before and lost 10 or more, a fifth of their clicks or more. A lower position means a competitor overtook you; the same position with fewer impressions means less demand or an AI answer above you."
+            intro="Pages that lost at least 10 clicks and a fifth of their clicks. How to read it: if the position got worse, a competitor overtook you. If the position held but impressions fell, fewer people searched, or an AI answer now sits above you."
           >
             {t.losingPages.length === 0 ? (
               <Empty>No page lost a fifth of its clicks. Nothing slipping right now.</Empty>

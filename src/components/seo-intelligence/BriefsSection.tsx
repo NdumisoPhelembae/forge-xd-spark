@@ -58,7 +58,7 @@ export function BriefButton({
       }}
       className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-orange underline underline-offset-4 disabled:opacity-60"
     >
-      {busy ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Brief
+      {busy ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Get a brief
     </button>
   );
 }

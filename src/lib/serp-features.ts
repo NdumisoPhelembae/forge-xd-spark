@@ -93,7 +93,9 @@ export function featureTags(
             detail: `Google's AI Overview links to your site among ${f.aiCited.length} sources.`,
           }
         : {
-            label: rivals.length ? `AI Overview cites ${rivals[0]}` : "AI Overview, not you",
+            label: rivals.length
+              ? `AI Overview cites ${rivals[0]}`
+              : "AI Overview, does not cite you",
             tone: "bad",
             detail: `Google shows an AI Overview above the results and does not cite you${
               f.aiCited.length ? `. It cites ${f.aiCited.slice(0, 4).join(", ")}` : ""

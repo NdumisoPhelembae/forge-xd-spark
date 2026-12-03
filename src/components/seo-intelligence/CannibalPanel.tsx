@@ -29,9 +29,9 @@ function Group({ group }: { group: CannibalGroup }) {
         <div>
           <p className="font-semibold">{group.query}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {num(group.impressions)} impressions · {num(group.clicks)} clicks in 90 days ·{" "}
-            {num(group.splitImpressions)} impressions on the second{" "}
-            {others.length === 1 ? "page" : "pages"}
+            {num(group.impressions)} impressions · {num(group.clicks)}{" "}
+            {group.clicks === 1 ? "click" : "clicks"} in 90 days · {num(group.splitImpressions)}{" "}
+            impressions went to the {others.length === 1 ? "other page" : "other pages"}
           </p>
         </div>
         <span

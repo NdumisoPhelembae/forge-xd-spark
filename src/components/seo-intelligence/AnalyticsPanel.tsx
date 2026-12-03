@@ -362,7 +362,7 @@ export function AnalyticsPanel({
                       <th className="px-4 py-3 text-right">Visits</th>
                       <th className="px-4 py-3 text-right">Key events</th>
                       <th className="px-4 py-3">From</th>
-                      <th className="px-4 py-3">Changed by you</th>
+                      <th className="px-4 py-3">Your last change</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -372,7 +372,15 @@ export function AnalyticsPanel({
                       return (
                         <tr key={p.page} className="border-t border-foreground/10 align-top">
                           <td className="max-w-[280px] break-all px-4 py-3">
-                            {url ? <PageLink url={url}>{p.page}</PageLink> : p.page}
+                            {url ? (
+                              <PageLink url={url}>{p.page}</PageLink>
+                            ) : p.page === "(not set)" ? (
+                              <span title="Google Analytics did not record which page these visits landed on">
+                                Page not recorded
+                              </span>
+                            ) : (
+                              p.page
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}
@@ -385,7 +393,7 @@ export function AnalyticsPanel({
                           <td className="px-4 py-3 text-muted-foreground">
                             {c
                               ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
-                              : "None"}
+                              : "No change seen"}
                           </td>
                         </tr>
                       );
@@ -427,6 +435,20 @@ export function AnalyticsPanel({
                 (Admin, Events) to see which pages bring leads.
               </p>
             )}
+            {r.organic.keySessions !== undefined &&
+              r.organic.sessions > 0 &&
+              r.organic.keySessions / r.organic.sessions > 0.5 && (
+                <p
+                  role="note"
+                  className="mt-4 max-w-3xl border-l-2 border-brand-orange pl-4 text-sm text-foreground"
+                >
+                  These are not leads yet. {pct(r.organic.keySessions / r.organic.sessions)} of
+                  visits trigger a key event, so at least one key event fires on ordinary visits
+                  (for example a page view or a scroll). In Google Analytics, open Admin, then Key
+                  events, and keep only sign ups, enquiries and purchases. Until then the Key events
+                  and Converting visits columns count every visit.
+                </p>
+              )}
 
             {r.organic.pages.length === 0 ? (
               <p className="mt-6 text-base text-muted-foreground">
@@ -447,7 +469,7 @@ export function AnalyticsPanel({
                       >
                         Converting visits
                       </th>
-                      <th className="px-4 py-3">Changed by you</th>
+                      <th className="px-4 py-3">Your last change</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -457,7 +479,15 @@ export function AnalyticsPanel({
                       return (
                         <tr key={p.page} className="border-t border-foreground/10 align-top">
                           <td className="max-w-[280px] break-all px-4 py-3">
-                            {url ? <PageLink url={url}>{p.page}</PageLink> : p.page}
+                            {url ? (
+                              <PageLink url={url}>{p.page}</PageLink>
+                            ) : p.page === "(not set)" ? (
+                              <span title="Google Analytics did not record which page these visits landed on">
+                                Page not recorded
+                              </span>
+                            ) : (
+                              p.page
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}
@@ -481,7 +511,7 @@ export function AnalyticsPanel({
                           <td className="px-4 py-3 text-muted-foreground">
                             {c
                               ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
-                              : "None"}
+                              : "No change seen"}
                           </td>
                         </tr>
                       );

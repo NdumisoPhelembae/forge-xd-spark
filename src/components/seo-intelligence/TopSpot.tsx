@@ -107,7 +107,12 @@ export function TopSpotCell({ keyword, className }: { keyword: string; className
           </a>
         )
       ) : (
-        <span className="text-muted-foreground">Not checked</span>
+        <span
+          className="text-muted-foreground"
+          title="This search has not been checked on Google yet. Track it to check it weekly."
+        >
+          Not checked yet
+        </span>
       )}
       <span className="block text-xs print:hidden">
         {tracked ? (

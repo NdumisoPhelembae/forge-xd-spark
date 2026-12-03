@@ -84,6 +84,21 @@ export type UpdateProfile = {
   brandShield: string | null;
 };
 
+/** A section in plain words: "/" alone is the site's top level pages, /wp-content/ is uploaded files. */
+const sectionName = (s: string) =>
+  s === "/"
+    ? "Pages at the top level of your site (/)"
+    : s === "/wp-content/"
+      ? "Uploaded files such as PDFs (/wp-content/)"
+      : `The ${s} section`;
+
+/** "a, b and c" for a short list. */
+const listWords = (list: string[]) =>
+  list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? "");
+
+/** Whether there was data before the update to compare against. */
+export const hasBefore = (i: UpdateImpact) => i.before.clicks > 0 || i.before.impressions > 0;
+
 const verdict = (v: number | null): "gained" | "lost" | "held" =>
   v === null ? "held" : v >= 0.05 ? "gained" : v <= -0.05 ? "lost" : "held";
 
@@ -116,8 +131,11 @@ export function updateProfile(
   from: string,
   label: string,
 ): UpdateProfile {
+  // An update with no saved data before it (the site's history starts later) cannot be judged,
+  // so it stays out of the record instead of counting as a gain.
   const done = updates.filter(
-    (u): u is ProfileUpdate & { impact: UpdateImpact } => Boolean(u.impact) && u.begin >= from,
+    (u): u is ProfileUpdate & { impact: UpdateImpact } =>
+      Boolean(u.impact) && u.begin >= from && hasBefore(u.impact!),
   );
   let gained = 0;
   let lost = 0;
@@ -239,10 +257,10 @@ export function updateProfile(
       ...t,
       sentence:
         t.gained && t.lost
-          ? `${section} gained in ${t.gained} and lost in ${t.lost} of ${t.of} updates.`
+          ? `${sectionName(section)} gained in ${t.gained} and lost in ${t.lost} of ${t.of} updates.`
           : t.gained
-            ? `${section} gained in ${t.gained} of ${t.of} updates.`
-            : `${section} lost in ${t.lost} of ${t.of} updates.`,
+            ? `${sectionName(section)} gained in ${t.gained} of ${t.of} updates.`
+            : `${sectionName(section)} lost in ${t.lost} of ${t.of} updates.`,
     }))
     .sort((a, b) => Math.abs(b.gained - b.lost) - Math.abs(a.gained - a.lost) || b.of - a.of)
     .slice(0, 8);
@@ -276,7 +294,7 @@ export function updateProfile(
     return c !== null && c <= -0.1 && u.impact.brand.before >= 20;
   });
   const brandShield = brandFell.length
-    ? `Brand searches also fell after the ${brandFell.map((u) => u.title).join(" and the ")}. Brand searches rarely move with an update, so check for something outside search: downtime, a name change, fewer campaigns or bad press.`
+    ? `Brand searches also fell after the ${listWords(brandFell.map((u) => u.title))}. Brand searches rarely move with an update, so check for something outside search: downtime, a name change, fewer campaigns or bad press.`
     : genericLoss.length
       ? `Brand searches held through ${genericLoss.length === 1 ? "the update" : `all ${genericLoss.length} updates`} that cost you generic clicks: Google judged your content, not your reputation.`
       : null;
@@ -293,7 +311,11 @@ export function updateProfile(
     byKind,
     sections,
     atRisk: tallyPages((i) => i.lostList),
-    boosted: tallyPages((i) => i.wonList),
+    // Rewarded only when a page gained more often than it lost, so no page shows as both.
+    boosted: tallyPages((i) => i.wonList).filter((b) => {
+      const lostTimes = done.filter((u) => (u.impact.lostList ?? []).includes(b.page)).length;
+      return b.times > lostTimes;
+    }),
     recovery,
     brandShield,
   };

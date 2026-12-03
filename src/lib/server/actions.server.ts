@@ -172,9 +172,9 @@ export async function candidates(
     out.push({
       key: `indexing:${site.id}`,
       kind: "indexing",
-      title: `Get ${indexing.notIndexed} page${indexing.notIndexed === 1 ? "" : "s"} indexed`,
+      title: `Check ${indexing.notIndexed} page${indexing.notIndexed === 1 ? "" : "s"} Google has not indexed`,
       detail:
-        "Google has not indexed them, so they cannot rank. Open the indexing check for the reason and the fix for each.",
+        "Pages Google has not indexed cannot rank. Some are meant to stay out, like checkout or account pages. For the rest, the indexing check gives the reason and the fix.",
       value: Math.min(200, indexing.notIndexed * 5),
       valueLabel: `${indexing.notIndexed} page${indexing.notIndexed === 1 ? "" : "s"} not in Google`,
       page: null,

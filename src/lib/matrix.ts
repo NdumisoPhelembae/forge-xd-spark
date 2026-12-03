@@ -153,7 +153,7 @@ export function gapExplained(
   switch (row.gap) {
     case "Dominated":
       return {
-        badge: best ? `Dominated by ${best.letter}` : "Dominated",
+        badge: best ? `Dominated by ${best.domain}` : "Dominated",
         detail: best
           ? `${best.domain} dominates at position ${best.rank}; ${you}. ${STRATEGY.Dominated.strategy}`
           : STRATEGY.Dominated.strategy,

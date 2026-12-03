@@ -888,10 +888,12 @@ function Dashboard({
                     ))}
                   </section>
 
-                  <div className="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] print:hidden">
+                  <div
+                    className={`mt-10 grid gap-6 print:hidden ${plan.id === "free" ? "lg:grid-cols-[1.4fr_1fr]" : ""}`}
+                  >
                     <section className="border border-foreground/15 bg-card p-8 md:p-10">
                       <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
-                        <Globe size={15} /> Your sites
+                        <Globe size={15} /> Search Console data
                       </p>
                       {appError && (
                         <p
@@ -974,41 +976,44 @@ function Dashboard({
                       )}
                     </section>
 
-                    <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
-                      <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
-                      <h2 className="mt-4 font-display text-2xl font-medium">
-                        {plan.name}
-                        <span className="ml-3 text-base font-normal text-muted-foreground">
-                          {plan.job}
-                        </span>
-                      </h2>
-                      <ul className="mt-6 space-y-3 text-base">
-                        {[
-                          `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
-                          "Visibility Gap from CSV uploads, no limit",
-                          plan.limits.geoChecksPerMonth === "full"
-                            ? "Unlimited GEO page checks"
-                            : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
-                          user.searchConsoleConnected
-                            ? "Search Console connected"
-                            : plan.limits.liveSearchConsole
-                              ? "Live Search Console connection available"
-                              : "Live Search Console connection on Starter and above",
-                        ].map((item) => (
-                          <li key={item} className="flex items-start gap-3">
-                            <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>{" "}
-                      <button
-                        type="button"
-                        onClick={() => openTab("billing")}
-                        className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-                      >
-                        {plan.id === "free" ? "Compare plans and upgrade" : "Plan and billing"}
-                      </button>
-                    </section>
+                    {/* Paid plans see their plan in Plan and billing; here it is only an upgrade prompt. */}
+                    {plan.id === "free" && (
+                      <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
+                        <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
+                        <h2 className="mt-4 font-display text-2xl font-medium">
+                          {plan.name}
+                          <span className="ml-3 text-base font-normal text-muted-foreground">
+                            {plan.job}
+                          </span>
+                        </h2>
+                        <ul className="mt-6 space-y-3 text-base">
+                          {[
+                            `${plan.limits.sites} site${plan.limits.sites === 1 ? "" : "s"}`,
+                            "Visibility Gap from CSV uploads, no limit",
+                            plan.limits.geoChecksPerMonth === "full"
+                              ? "Unlimited GEO page checks"
+                              : `${plan.limits.geoChecksPerMonth} GEO page checks a month`,
+                            user.searchConsoleConnected
+                              ? "Search Console connected"
+                              : plan.limits.liveSearchConsole
+                                ? "Live Search Console connection available"
+                                : "Live Search Console connection on Starter and above",
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-3">
+                              <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
+                              {item}
+                            </li>
+                          ))}
+                        </ul>{" "}
+                        <button
+                          type="button"
+                          onClick={() => openTab("billing")}
+                          className="mt-8 inline-flex items-center border border-foreground/25 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+                        >
+                          {plan.id === "free" ? "Compare plans and upgrade" : "Plan and billing"}
+                        </button>
+                      </section>
+                    )}
                   </div>
 
                   {report && analysis && (

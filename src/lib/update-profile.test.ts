@@ -115,7 +115,7 @@ test("the profile: record, kinds with advice, sections, pages at risk, brand shi
   assert.match(spam.advice ?? "", /link schemes/);
   assert.deepEqual(
     p.sections.map((s) => s.sentence),
-    ["/blog/ gained in 2 of 3 updates."],
+    ["The /blog/ section gained in 2 of 3 updates."],
   );
   assert.deepEqual(
     p.atRisk.map((r) => [r.page, r.times]),

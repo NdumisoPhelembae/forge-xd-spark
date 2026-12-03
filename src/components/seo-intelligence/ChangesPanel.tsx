@@ -68,11 +68,10 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
         What changed on your top pages, and what it did to clicks
       </h2>
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
-        Every week we check your top {state.limit || 10} pages by clicks for changes to the title,
-        meta description, H1, status code, redirect, canonical, noindex, content length and internal
-        links out. Each site audit also compares the internal links pointing to every page. 14 days
-        after a change, it is lined up with the page's clicks in the 14 days before and after.
-        Search Console cannot see any of this.
+        Every week the tool checks your top {state.limit || 10} pages for changes, such as a new
+        title, a redirect or a page that stopped loading. Two weeks after a change, it shows what
+        happened to that page's clicks. Search Console does not record changes, so this is the only
+        place you see them next to their effect.
       </p>
 
       {!state.available ? (

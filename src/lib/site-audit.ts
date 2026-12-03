@@ -360,7 +360,7 @@ const GROUPS: Record<
     title: "Broken pages (404 and server errors)",
     week: 1,
     impact:
-      "Visitors land on an error, the link equity pointing at these addresses is wasted, and crawl budget goes on dead ends.",
+      "Visitors land on an error page, the value of links pointing at these addresses is lost, and Google wastes visits on dead ends instead of your real pages.",
     steps: [
       "Set up a 301 redirect from each broken address to the most relevant live page.",
       "Do not remove any page without first redirecting it.",
@@ -385,7 +385,7 @@ const GROUPS: Record<
     title: "Internal links pointing at redirects",
     week: 2,
     impact:
-      "Every redirect adds a hop that slows crawling and leaks a little link equity on the way to the page you want to rank.",
+      "Every redirect adds a step that slows Google down and loses a little of the link's value on the way to the page you want to rank.",
     steps: [
       'Update each internal link listed under "Linked from" to point at the final address shown.',
       "Use descriptive anchor text when you edit the link.",
@@ -526,7 +526,7 @@ export const ISSUE_ORDER: IssueType[] = [
 const SEVERITY_RANK: Record<Severity, number> = { Critical: 0, High: 1, Medium: 2 };
 
 function statusText(p: CrawledPage): string {
-  if (!p.status) return `Could not be loaded (${p.error ?? "no response"})`;
+  if (!p.status) return `Could not be loaded: ${p.error ?? "the server did not respond"}`;
   if (p.status === 404) return "404 Not Found";
   if (p.status === 410) return "410 Gone";
   return `HTTP ${p.status}`;
@@ -569,7 +569,9 @@ export function analyseCrawl(input: {
     if (broken && (p.inlinks > 0 || p.inSitemap)) {
       const where = [
         p.inSitemap ? "Listed in the sitemap." : "",
-        p.inlinks ? `${p.inlinks} internal link${p.inlinks === 1 ? "" : "s"} point here.` : "",
+        p.inlinks
+          ? `${p.inlinks} internal link${p.inlinks === 1 ? " points" : "s point"} here.`
+          : "",
       ]
         .filter(Boolean)
         .join(" ");

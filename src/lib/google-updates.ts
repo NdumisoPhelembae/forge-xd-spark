@@ -370,10 +370,12 @@ export function change(before: number, after: number): number | null {
   return before > 0 ? after / before - 1 : null;
 }
 
-export type Verdict = "gained" | "lost" | "held";
+export type Verdict = "gained" | "lost" | "held" | "no_data";
 
 /** Gained or lost when clicks moved 5% or more; otherwise held. */
 export function verdictOf(impact: Pick<UpdateImpact, "before" | "after">): Verdict {
+  // No saved data before the update: there is nothing to compare against.
+  if (impact.before.clicks === 0 && impact.before.impressions === 0) return "no_data";
   const c = change(impact.before.clicks, impact.after.clicks);
   if (c === null) return impact.after.clicks > 0 ? "gained" : "held";
   return c >= 0.05 ? "gained" : c <= -0.05 ? "lost" : "held";

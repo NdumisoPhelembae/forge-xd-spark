@@ -215,12 +215,11 @@ function Memo({
       </div>
 
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        Site Health is 100% minus points for each failing check: up to 20 for a Critical one, 8 for
-        High and 3 for Medium. A check found on one page costs 40% of its points and one found on a
-        fifth of your pages or more costs all of them, so fixing every page of a check gives back
-        its whole cost.
+        Site Health starts at 100% and loses points for each kind of problem: more for Critical
+        ones, and more when a problem is on many pages. Fix every page with a problem to win its
+        points back.
         {health.costs.length > 0 &&
-          ` Biggest costs: ${health.costs
+          ` Costing you the most: ${health.costs
             .slice(0, 3)
             .map((c) => `${c.title} (${c.points} points)`)
             .join(", ")}.`}

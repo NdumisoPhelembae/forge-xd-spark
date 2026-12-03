@@ -156,8 +156,8 @@ function GapTable({
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground print:hidden">
         <p>
           {isDefault
-            ? "Sorted by missed clicks, biggest gap first. Click a column to sort by it."
-            : "Click a column again to reverse the order."}
+            ? "CTR (click through rate) is the share of people who saw your result and clicked it. Expected CTR is what a result at that position usually gets. Sorted by missed clicks; click a column to sort by it."
+            : "CTR is the share of people who saw your result and clicked it. Click a column again to reverse the order."}
         </p>
         {!isDefault && (
           <button
@@ -176,8 +176,8 @@ function GapTable({
               <SortHeader label="Keyword" column="query" align="left" {...header} />
               <SortHeader label="Position" column="position" {...header} />
               <SortHeader label="Impressions" column="impressions" {...header} />
-              <SortHeader label="CTR" column="ctr" {...header} />
-              <SortHeader label="Expected" column="expectedCtr" {...header} />
+              <SortHeader label="Your CTR" column="ctr" {...header} />
+              <SortHeader label="Expected CTR" column="expectedCtr" {...header} />
               <SortHeader label="Missed clicks a month" column="missedClicks" {...header} />
               {leads && (
                 <th
@@ -364,17 +364,16 @@ function LeadsNotice({ leads }: { leads: MissedLeads }) {
       <li className="flex gap-3">
         <AlertTriangle size={18} className="mt-1 shrink-0 text-brand-orange" />
         <span>
-          Missed leads are hidden: {formatRate(leads.siteRate)} of visits from Google search trigger
-          a key event ({window}), so at least one key event fires on ordinary visits and is not a
-          lead.{" "}
+          Missed leads are hidden because your key events are not leads yet:{" "}
+          {formatRate(leads.siteRate)} of visits from Google trigger one ({window}), so at least one
+          fires on ordinary visits.{" "}
           {events ? (
             <>
               Your key events are <span className="font-semibold">{events}</span>.{" "}
             </>
           ) : null}
-          In Google Analytics, open Admin, then Key events, and switch off any that are not a sign
-          up, enquiry or purchase (for example page_view, scroll or session_start). Missed leads
-          show after the next update.
+          To fix it, open Google Analytics, then Admin, then Key events, and switch off every one
+          that is not a sign up, enquiry or purchase. Missed leads show after the next update.
         </span>
       </li>
     );
@@ -448,8 +447,8 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
       <div>
         <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
           {report.cpc?.available && report.cpc.location !== null
-            ? "Average CPC for the rest (USD)"
-            : "Average cost per click (USD)"}
+            ? "Your cost per click for keywords without one (USD)"
+            : "Your average cost per click (USD), optional"}
         </label>
         <input
           id={`${id}-cpc`}
@@ -537,16 +536,15 @@ function EstimateLine({
 }) {
   return (
     <>
-      {rest ? "The rest are" : "So the ad value is"} priced at{" "}
-      <strong>${estimate.cpc!.toFixed(2)}</strong>, estimated automatically: the typical Google Ads
-      cost per click across {estimate.sample} searches your site ranks for in {country} that
-      advertisers do bid on
+      {rest ? "The rest are" : "So the ad value uses"} an estimate of{" "}
+      <strong>${estimate.cpc!.toFixed(2)}</strong> a click: what advertisers typically pay on{" "}
+      {estimate.sample} other searches your site ranks for in {country}
       {estimate.examples.length > 0 &&
-        ` (for example ${estimate.examples
-          .slice(0, 3)
-          .map((e) => `${e.keyword} $${e.cpc.toFixed(2)}`)
-          .join(", ")})`}
-      . Type your own average above to replace it.{" "}
+        ` (such as ${estimate.examples
+          .slice(0, 2)
+          .map((e) => e.keyword)
+          .join(" and ")})`}
+      . Type your own figure above to use it instead.{" "}
     </>
   );
 }
@@ -623,11 +621,9 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
         <p>
           {state.waiting === 0 && analysis.cpcFromAds === 0 ? (
             <>
-              Google Ads has no cost per click for your top {Math.min(10, listed)} keyword
-              {Math.min(10, listed) === 1 ? "" : "s"} in {countryName(state.location)}, so nobody is
-              bidding on {Math.min(10, listed) === 1 ? "it" : "them"} there. This is common for
-              informational searches and in niches where Google restricts ads, such as financial
-              trading.{" "}
+              Nobody advertises on your top {Math.min(10, listed)} keyword
+              {Math.min(10, listed) === 1 ? "" : "s"} in {countryName(state.location)}, which is
+              normal for questions and for niches where Google limits ads, like trading.{" "}
               {report.settings.cpc > 0 ? (
                 "Your average cost per click is used instead. "
               ) : estimate?.cpc ? (
@@ -885,7 +881,7 @@ function BrandTable({ rows, months }: { rows: ScoredRow[]; months: number }) {
             <th className="px-4 py-3 text-right font-semibold">Impressions</th>
             <th className="px-4 py-3 text-right font-semibold">Clicks</th>
             <th className="px-4 py-3 text-right font-semibold">CTR</th>
-            <th className="px-4 py-3 text-right font-semibold">Expected</th>
+            <th className="px-4 py-3 text-right font-semibold">Expected CTR</th>
             <th className="px-4 py-3 font-semibold">Status</th>
           </tr>
         </thead>
@@ -934,7 +930,7 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
     <div className="mt-8 border border-foreground/15 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-xs font-bold uppercase text-muted-foreground">
-          Missed clicks a month, report by report
+          How your missed clicks changed
         </p>
         <p className="text-sm">
           {change === 0
@@ -1076,7 +1072,7 @@ export function GapReport({
       <div className="flex flex-wrap items-center gap-3">
         {history.length > 1 && (
           <label className="flex items-center gap-3 text-sm font-semibold">
-            Report from
+            Show the report from
             <select
               value={shown.id}
               onChange={(e) => void pick(Number(e.target.value))}
@@ -1085,7 +1081,8 @@ export function GapReport({
             >
               {history.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {short(h.createdAt)} · {h.source === "search_console" ? "live" : "upload"}
+                  {short(h.createdAt)} ·{" "}
+                  {h.source === "search_console" ? "from Search Console" : "from an upload"}
                   {h.id === report.id ? " (latest)" : ""}
                 </option>
               ))}

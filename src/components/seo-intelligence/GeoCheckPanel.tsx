@@ -165,8 +165,9 @@ export function GeoCheckPanel({
         Is this page ready to be cited by AI search?
       </h2>
       <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-        Checks one page against the ForgeXD GEO Framework: a direct answer up top, a summary list,
-        question headings, specific claims, schema, Open Graph and a unique description.
+        GEO means getting your pages quoted in AI answers, like Google&apos;s AI Overviews and
+        ChatGPT. This checks one page for what those tools look for: a direct answer at the top, a
+        short summary list, headings written as questions, specific facts, and tidy page details.
       </p>
 
       {limitReached ? (

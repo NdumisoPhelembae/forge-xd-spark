@@ -995,8 +995,10 @@ function UpdateCard({
           ) : w ? (
             <>
               <p className="text-muted-foreground tabular-nums">
-                {date(w.before.start, false)} to {date(w.before.end, false)} →{" "}
-                {date(w.after.start, false)} to {date(w.after.end, false)}
+                Before: {date(w.before.start, false)} to {date(w.before.end, false)}
+                <span className="block">
+                  After: {date(w.after.start, false)} to {date(w.after.end, false)}
+                </span>
               </p>
               <p
                 className={`mt-1 inline-flex items-center gap-1 font-semibold ${
@@ -1012,18 +1014,21 @@ function UpdateCard({
                 ) : v === "lost" ? (
                   <ArrowDown size={14} />
                 ) : null}
-                {w.final ? "" : "So far: "}
-                {v === "gained"
-                  ? w.final
-                    ? "You gained clicks"
-                    : "gaining clicks"
-                  : v === "lost"
+                {v === "no_data" ? "No data saved from before it, so it cannot be judged" : null}
+                {v === "no_data" ? null : w.final ? "" : "So far: "}
+                {v === "no_data"
+                  ? null
+                  : v === "gained"
                     ? w.final
-                      ? "You lost clicks"
-                      : "losing clicks"
-                    : w.final
-                      ? "Clicks held steady"
-                      : "clicks steady"}
+                      ? "You gained clicks"
+                      : "gaining clicks"
+                    : v === "lost"
+                      ? w.final
+                        ? "You lost clicks"
+                        : "losing clicks"
+                      : w.final
+                        ? "Clicks held steady"
+                        : "clicks steady"}
               </p>
               {!w.final && (
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -1041,7 +1046,13 @@ function UpdateCard({
           )}
         </div>
         <div>
-          {impact && !locked && <Spark data={weeks} begin={u.begin} verdict={v ?? "held"} />}
+          {impact && !locked && (
+            <Spark
+              data={weeks}
+              begin={u.begin}
+              verdict={v === null || v === "no_data" ? "held" : v}
+            />
+          )}
         </div>
         <div className="space-y-1 text-sm">
           {impact && !locked && (
@@ -1320,7 +1331,7 @@ export function UpdatesPanel({
                 Each line has its own scale so they can be compared; hover for the numbers. Position
                 is drawn upside down, so up is better.{" "}
                 {months > archiveMonths + 1 &&
-                  `Google keeps 16 months, so ${Math.round(archiveMonths)} months are shown; the tool now saves your data every day, so 24 and 36 months fill in over time.`}
+                  `Search Console only has ${Math.round(archiveMonths)} months of data for this site, so that is all the graph can show. The tool now saves your data every day, so longer views fill in over time.`}
               </p>
               {full && <Notes notes={state.notes} />}
             </>
