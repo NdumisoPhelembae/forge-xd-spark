@@ -16,7 +16,7 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "ForgeXD is a digital studio helping businesses turn ideas, challenges and opportunities into better digital experiences. Strategy, design, build and scale — one studio, connected thinking.",
+          "ForgeXD is a digital studio helping businesses turn ideas, challenges and opportunities into better digital experiences. Strategy, design, build and scale: one studio, connected thinking.",
       },
       { property: "og:title", content: "About ForgeXD | We Forge What's Next" },
       {

@@ -93,7 +93,7 @@ const foundations = [
   {
     icon: Sparkles,
     title: "Your brand",
-    copy: "Every interaction should feel unmistakably yours—not like a generic template.",
+    copy: "Every interaction should feel unmistakably yours, not like a generic template.",
   },
   {
     icon: Gauge,
@@ -161,7 +161,7 @@ function WebDesignDevelopment() {
             <div className="mt-8 flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
               <p className="max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
                 We design and build websites that look considered, work seamlessly and help your
-                business grow—from focused landing pages to ecommerce and custom platforms.
+                business grow, from focused landing pages to ecommerce and custom platforms.
               </p>
               <a
                 href="#approach"
@@ -188,7 +188,7 @@ function WebDesignDevelopment() {
           <div className="flex items-end">
             <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
               Every business is different. We first understand what you need to achieve, then
-              recommend the right technology—whether that is a modern website, an ecommerce
+              recommend the right technology, whether that is a modern website, an ecommerce
               platform, a membership system or a custom solution.
             </p>
           </div>
@@ -284,8 +284,8 @@ function WebDesignDevelopment() {
           </div>
           <div>
             <p className="text-lg leading-8 text-muted-foreground">
-              We choose technology around your goals, budget, required functionality and long-term
-              plans—not trends. That may include a modern website platform, ecommerce, a headless
+              We choose technology around your goals, budget, required functionality and long term
+              plans, not trends. That may include a modern website platform, ecommerce, a headless
               setup or custom development.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">

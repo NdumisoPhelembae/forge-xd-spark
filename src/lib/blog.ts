@@ -74,9 +74,9 @@ const samplePostData: BlogPost[] = [
       "Your website is a sales tool, not a brochure",
       "Launch small, measure, then expand",
     ],
-    contentHtml: `<p>Most new businesses start with the visible things — a logo, a domain, a homepage. But the businesses that grow fastest start somewhere less glamorous: a clear answer to <strong>who they serve and why it matters</strong>.</p>
+    contentHtml: `<p>Most new businesses start with the visible things: a logo, a domain, a homepage. But the businesses that grow fastest start somewhere less glamorous: a clear answer to <strong>who they serve and why it matters</strong>.</p>
 <h2>Start with the customer, not the canvas</h2>
-<p>Every decision on your website — the headline, the order of sections, the call to action — should answer a question your customer is already asking. If you can't name those questions, the design will guess.</p>
+<p>Every decision on your website, from the headline to the order of sections and the call to action, should answer a question your customer is already asking. If you can't name those questions, the design will guess.</p>
 <blockquote>A website that tries to speak to everyone usually convinces no one.</blockquote>
 <h2>Treat your website as a sales tool</h2>
 <p>Your site should move people from curiosity to action. That means a clear offer, proof that you can deliver, and one obvious next step on every page.</p>
@@ -102,7 +102,7 @@ const samplePostData: BlogPost[] = [
     ],
     contentHtml: `<p>When people hear "UX", they often picture colours and buttons. In reality, UX is about <strong>removing the reasons people give up</strong>.</p>
 <h2>Friction has a price</h2>
-<p>Every confusing form field, unclear label or slow page costs you customers. The fix is rarely expensive — finding it is the hard part.</p>
+<p>Every confusing form field, unclear label or slow page costs you customers. The fix is rarely expensive. Finding it is the hard part.</p>
 <h2>Research before pixels</h2>
 <p>Five short conversations with real users will reveal more than weeks of internal debate.</p>
 <blockquote>We don't start with screens. We start with the problem.</blockquote>`,
@@ -112,7 +112,7 @@ const samplePostData: BlogPost[] = [
     slug: "seo-foundations-for-small-businesses",
     title: "SEO foundations every small business should have in place",
     excerpt:
-      "A practical checklist of the technical and content basics that help search engines — and people — find you.",
+      "A practical checklist of the technical and content basics that help search engines and people find you.",
     categories: ["SEO"],
     publishedAt: "2026-08-30",
     readTime: "8 min read",

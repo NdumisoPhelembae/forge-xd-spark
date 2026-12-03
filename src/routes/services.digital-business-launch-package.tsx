@@ -240,7 +240,7 @@ function DigitalBusinessLaunchPackage() {
             <div className="mt-8 flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
               <p className="max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
                 A complete digital foundation for businesses launching online or taking an offline
-                business online—bringing strategy, design, development and launch support together.
+                business online, bringing strategy, design, development and launch support together.
               </p>
               <a
                 href="#packages"
@@ -277,7 +277,7 @@ function DigitalBusinessLaunchPackage() {
           <div className="flex items-end">
             <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
               The Launch Package connects strategy, brand, user experience, website, visibility and
-              launch support into one solid foundation—so you can move forward with clarity and
+              launch support into one solid foundation, so you can move forward with clarity and
               confidence.
             </p>
           </div>

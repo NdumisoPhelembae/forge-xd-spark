@@ -15,7 +15,7 @@ export const Route = createFileRoute("/blog/")({
     links: [canonicalLink("/blog")],
     meta: [
       ...socialMeta("/blog"),
-      { title: "Journal | ForgeXD — Strategy, Design & Growth" },
+      { title: "Journal | ForgeXD: Strategy, Design & Growth" },
       {
         name: "description",
         content:
@@ -57,7 +57,7 @@ function BlogIndex() {
             Ideas worth <span className="text-brand-orange">forging.</span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-primary-foreground/68 md:text-lg">
-            Notes, guides and templates on strategy, design and growth — written for people building
+            Notes, guides and templates on strategy, design and growth, written for people building
             what's next.
           </p>
         </div>

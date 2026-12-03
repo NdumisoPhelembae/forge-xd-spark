@@ -45,7 +45,7 @@ export const Route = createFileRoute("/services/seo-content-strategy")({
       {
         property: "og:description",
         content:
-          "Search visibility that compounds — technical SEO, content strategy and measurement focused on real business results.",
+          "Search visibility that compounds: technical SEO, content strategy and measurement focused on real business results.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
