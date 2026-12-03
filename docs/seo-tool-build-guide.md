@@ -1034,6 +1034,47 @@ best" as the landing page.
   one line source with Manage connection. The GEO tab's Visited card was removed (it repeated AI
   visits). Code: `AnalyticsPanel` with `view` settings, ai or landing.
 
+### 3.9 Connected features: one story across the tool (built 3 December 2026)
+
+Ndumiso, 3 December 2026: "lets find gaps within the tool or features that if they are connected
+they will communicate a complete story", then "i approve build all of them", with one exception:
+"this is not really accurate so lets not blend it 'Cannibalisation'". Cannibalisation stays its own
+tool and is never folded into the page profile, the content pipeline or This week.
+
+- **This week (Overview):** the ranked list of what to do, from CTR rewrites and retries, internal
+  links, losing pages, pages at risk from Google updates, indexing and audit problems, weighted by
+  clicks. Done actions are checked 28 days later against the 4 weeks before. Code:
+  `src/lib/actions.ts`, `actions.server.ts`, `ThisWeek.tsx`, table `actions_done` (042).
+- **Page profile:** any page link opens a side panel with the page's clicks history, searches
+  (live Search Console), changes, CTR tests, audit problems, indexing, clusters, GEO score, Analytics
+  visits and Google update effects. Code: `page-profile.server.ts`, `PageProfile.tsx`
+  (`PageLink`, `PageProfileProvider`).
+- **Site audit sorted by what earns:** each problem page shows its clicks a month (last 4 saved
+  weeks) and pages that earn most come first in every group.
+- **Content pipeline:** a ready brief goes onto the calendar once ("Add to calendar", headline,
+  intent, angle from the questions the top pages skip). Calendar items carry a topic cluster
+  (`calendar_items.cluster_id`, 043); clusters list the pieces planned for them; published items
+  show the focus keyword's own position and clicks from the saved weekly history. `#calendar`
+  opens the calendar view.
+- **AI search picture (GEO tab):** per page, AI Overviews on the searches it is Google's main page
+  for and whether the site is cited (stored search checks, last 45 days), its latest GEO score and
+  AI visits, with one next step. Pages with an AI Overview and no citation come first. "Check this
+  page" fills in the GEO page check. Code: `ai-picture.server.ts`, `AiSearchPicture.tsx`.
+- **Leads everywhere:** with Google Analytics connected and key events that are leads (see the
+  suspect rule in the Analytics section), quick wins, losing pages, Google update movers, the
+  monthly report and the goal show clicks as leads at the page's own converting rate (30 visits or
+  more), otherwise the site rate. A clicks goal also reads in leads. Code: `leadRates`, `leadsAt`
+  in `missed-leads.ts`, `Leads.tsx`.
+- **Competitors in daily views:** "Top spot held by" in the Visibility Gap table and quick wins,
+  from the latest stored search check (45 days), with "Track it" adding the keyword to the
+  Competitor matrix, which queues its check in the standard queue. Code: `top-spots.server.ts`,
+  `TopSpot.tsx`.
+- **Monthly report (Overview, Pro and above):** pick a whole month; where you were (clicks,
+  impressions, CTR, position against the month before and a year ago), what we did (Progress
+  events), what happened to pages (clicks a month against the month before), Google updates that
+  started that month with their effect, and what's next (top of This week). Print or save as PDF
+  with the account's report branding. Code: `monthly-report.server.ts`, `MonthlyReportPanel.tsx`.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |
