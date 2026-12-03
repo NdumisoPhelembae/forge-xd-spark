@@ -112,9 +112,17 @@ export async function runJobs(): Promise<void> {
         ),
       );
     // Done actions from This week whose 28 days are over.
-    await (await import("./actions.server")).checkDueActions().catch(async (error) =>
-      (await import("./mail.server")).alert("actions_check", "Checking done actions failed", error),
-    );
+    await (
+      await import("./actions.server")
+    )
+      .checkDueActions()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "actions_check",
+          "Checking done actions failed",
+          error,
+        ),
+      );
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.

@@ -163,8 +163,7 @@ const SECTIONS: LegalSection[] = [
           you see in ForgeXD SEO Intelligence, such as the Visibility Gap report, the CTR
           Optimization log, the cannibalisation finder, and the AI visits and Landing pages views,
           which show visits from AI assistants and organic search per page next to your Search
-          Console data. We never
-          change anything in your Search Console or Google Analytics account.
+          Console data. We never change anything in your Search Console or Google Analytics account.
         </p>
         <p>
           <strong className="text-foreground">What we never do:</strong> we do not sell Google user

@@ -33,7 +33,9 @@ export async function lastWeeks(siteId: number, n: number): Promise<string[]> {
     "SELECT DISTINCT week FROM gsc_weekly_rows WHERE site_id = ? AND dim = 'page' ORDER BY week DESC LIMIT ?",
     [siteId, n],
   );
-  return list.map((r) => (r.week instanceof Date ? r.week.toISOString() : String(r.week)).slice(0, 10));
+  return list.map((r) =>
+    (r.week instanceof Date ? r.week.toISOString() : String(r.week)).slice(0, 10),
+  );
 }
 
 /** Totals per page or search over weeks, keyed by pageKey for pages and lower case for searches. */
@@ -94,7 +96,13 @@ export async function weeklyFor(
     `SELECT week, item, clicks, impressions, position FROM gsc_weekly_rows
       WHERE site_id = ? AND dim = ? AND item_hash IN (SHA1(?), SHA1(?), SHA1(?)) ORDER BY week`,
     dim === "page"
-      ? [siteId, dim, item, item.endsWith("/") ? item.slice(0, -1) : `${item}/`, item.replace("://", "://www.")]
+      ? [
+          siteId,
+          dim,
+          item,
+          item.endsWith("/") ? item.slice(0, -1) : `${item}/`,
+          item.replace("://", "://www."),
+        ]
       : [siteId, dim, item, item.toLowerCase(), item],
   );
   const byWeek = new Map<string, Totals & { week: string; pw: number }>();
