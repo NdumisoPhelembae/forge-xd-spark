@@ -317,7 +317,7 @@ function Graph({
               key={p.start}
               x={xAt(p.start)}
               y={H - 10}
-              textAnchor="middle"
+              textAnchor={xAt(p.start) < 40 ? "start" : xAt(p.start) > W - 40 ? "end" : "middle"}
               className="fill-muted-foreground text-[11px]"
             >
               {monthLabel(p.start)}

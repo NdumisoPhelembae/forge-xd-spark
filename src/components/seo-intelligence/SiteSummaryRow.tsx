@@ -1,6 +1,7 @@
 // The site at a glance: Site Health, Visibility, clicks, keywords and AI
 // visits, each with its change, above the tool tabs. Each card opens the tab
 // it comes from.
+import { fmtNum } from "../../lib/format";
 import type { ReactNode } from "react";
 import type { Metric, SiteSummary } from "../../lib/server/site-summary.server";
 
@@ -35,23 +36,27 @@ function Card({
   metric,
   empty,
   onOpen,
+  hint,
 }: {
   label: string;
   metric: Metric;
   empty: ReactNode;
   onOpen: (() => void) | null;
+  /** Shown under the number when there is no earlier figure to compare with. */
+  hint?: string;
 }) {
+  const change = metric ? Change({ metric }) : null;
   const body = (
     <>
       <p className="text-xs font-bold uppercase text-muted-foreground">{label}</p>
       {metric ? (
         <>
           <p className="mt-2 font-display text-3xl font-medium tabular-nums">
-            {metric.value.toLocaleString("en-GB")}
+            {fmtNum(metric.value, metric.value % 1 ? 1 : 0)}
             {metric.unit}
           </p>
           <p className="mt-1 text-sm">
-            <Change metric={metric} />
+            {change ?? <span className="text-muted-foreground">{hint ?? ""}</span>}
           </p>
         </>
       ) : (
@@ -63,6 +68,7 @@ function Card({
     <button
       type="button"
       onClick={onOpen}
+      aria-label={`${label}: ${metric ? `${fmtNum(metric.value, metric.value % 1 ? 1 : 0)}${metric.unit}` : "not set up"}. Open the tab.`}
       className="bg-card p-5 text-left transition-colors hover:bg-background"
     >
       {body}
@@ -92,6 +98,7 @@ export function SiteSummaryRow({
       <Card
         label="Visibility"
         metric={summary.visibility}
+        hint="Of clicks on tracked keywords"
         empty={
           a.matrix
             ? "Track keywords in Competitors to measure it."

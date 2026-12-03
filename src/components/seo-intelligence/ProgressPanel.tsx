@@ -132,7 +132,7 @@ function GoalForm({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-2 bg-brand-orange px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-brand-ember disabled:opacity-60"
+          className="inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-brand-ember disabled:opacity-60"
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Flag size={15} />} Set goal
         </button>

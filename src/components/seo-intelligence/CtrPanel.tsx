@@ -48,7 +48,7 @@ const date = (iso: string) => fmtDate(`${iso}T00:00:00Z`);
 const field =
   "mt-2 w-full border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-brand-orange";
 const primary =
-  "inline-flex items-center justify-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-3 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
 
 const STATUS: Record<CtrTest["status"], { label: string; style: string }> = {
   testing: { label: "Testing", style: "border-foreground/40 text-foreground" },

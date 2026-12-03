@@ -220,7 +220,7 @@ export function UploadPanel({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60"
+          className="inline-flex items-center gap-3 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60"
         >
           {busy ? <Loader2 size={17} className="animate-spin" /> : <Upload size={17} />}
           {busy ? "Building your report" : "Build my report"}

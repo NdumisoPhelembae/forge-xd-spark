@@ -9,7 +9,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => fmtDate(iso);
 
 const primary =
-  "inline-flex items-center justify-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-3 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
 
 function path(url: string): string {
   try {
@@ -144,9 +144,7 @@ export function CannibalPanel({
   return (
     <section className="mt-10 space-y-6">
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">
-          Cannibalisation finder · Keyword Mapping Playbook
-        </p>
+        <p className="text-xs font-bold uppercase text-brand-orange">Cannibalisation</p>
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           {latest
             ? groups.length

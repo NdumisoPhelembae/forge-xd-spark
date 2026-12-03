@@ -19,7 +19,7 @@ import { siteHealth } from "../../lib/seo-insights";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 
 const PRIMARY =
-  "inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
+  "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 const SECONDARY =
   "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-foreground";
 
@@ -596,8 +596,8 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         )}
       </div>
 
-      {state.indexing && <Indexing data={state.indexing} />}
       {state.latest && <Memo audit={state.latest} history={state.history} />}
+      {state.indexing && <Indexing data={state.indexing} />}
     </section>
   );
 }

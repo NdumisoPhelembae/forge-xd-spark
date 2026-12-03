@@ -601,7 +601,7 @@ function Dashboard({
           <div
             role="tablist"
             aria-label="Tools"
-            className="mt-10 flex gap-8 overflow-x-auto whitespace-nowrap border-b border-foreground/15 print:hidden"
+            className="mt-10 flex flex-wrap gap-x-7 gap-y-1 border-b border-foreground/15 print:hidden"
           >
             {(analytics?.open
               ? [
@@ -685,15 +685,15 @@ function Dashboard({
               onUpgrade={() => openTab("billing")}
             />
           )}
-          {(tab === "geo" || tab === "citation") && citation && (
-            <AiVisitsPanel key={citation.siteUrl ?? "none"} visits={citation.visits} />
-          )}
           {(tab === "geo" || tab === "citation") && geo && (
             <GeoCheckPanel
               latest={geo.latest}
               usage={geo.usage}
               onUpgrade={() => openTab("billing")}
             />
+          )}
+          {(tab === "geo" || tab === "citation") && citation && (
+            <AiVisitsPanel key={citation.siteUrl ?? "none"} visits={citation.visits} />
           )}
           {tab === "ctr" && ctr && (
             <CtrPanel

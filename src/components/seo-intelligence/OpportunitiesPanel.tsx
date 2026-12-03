@@ -71,6 +71,18 @@ export function OpportunitiesPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [more, setMore] = useState<Record<string, boolean>>({});
+  const moreButton = (key: string, total: number) =>
+    Math.min(25, total) > 10 ? (
+      <button
+        type="button"
+        onClick={() => setMore((m) => ({ ...m, [key]: !m[key] }))}
+        aria-expanded={Boolean(more[key])}
+        className="mx-4 my-3 text-sm font-semibold text-brand-orange hover:text-brand-ember"
+      >
+        {more[key] ? "Show the top 10" : `Show ${Math.min(25, total) - 10} more`}
+      </button>
+    ) : null;
   const t = state.stored?.trends ?? null;
   const site = state.siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") ?? "my site";
 
@@ -163,7 +175,7 @@ export function OpportunitiesPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
-                    {t.quickWins.slice(0, 25).map((q) => (
+                    {t.quickWins.slice(0, more["wins"] ? 25 : 10).map((q) => (
                       <Fragment key={q.query}>
                         <tr className="align-top">
                           <td className="px-4 py-3">
@@ -179,7 +191,7 @@ export function OpportunitiesPanel({
                               </a>
                             )}
                           </td>
-                          <td className={`${TD} text-right`}>{q.position}</td>
+                          <td className={`${TD} text-right`}>{Number(q.position).toFixed(1)}</td>
                           <td className={`${TD} text-right`}>{num(q.impressions)}</td>
                           <td className={`${TD} text-right`}>{num(q.clicks)}</td>
                           <td className={`${TD} text-right font-semibold`}>+{num(q.gain)}</td>
@@ -241,6 +253,7 @@ export function OpportunitiesPanel({
                     ))}
                   </tbody>
                 </table>
+                {moreButton("wins", t.quickWins.length)}
               </div>
             )}
           </Section>
@@ -265,7 +278,7 @@ export function OpportunitiesPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
-                    {t.losingPages.slice(0, 25).map((p) => (
+                    {t.losingPages.slice(0, more["losing"] ? 25 : 10).map((p) => (
                       <tr key={p.page}>
                         <td className="max-w-[320px] truncate px-4 py-3 font-medium" title={p.page}>
                           <a
@@ -289,8 +302,10 @@ export function OpportunitiesPanel({
                             "Gone"
                           ) : (
                             <>
-                              {p.positionNow}{" "}
-                              <span className="text-muted-foreground">was {p.positionBefore}</span>
+                              {Number(p.positionNow).toFixed(1)}{" "}
+                              <span className="text-muted-foreground">
+                                was {Number(p.positionBefore).toFixed(1)}
+                              </span>
                             </>
                           )}
                         </td>
@@ -304,6 +319,7 @@ export function OpportunitiesPanel({
                     ))}
                   </tbody>
                 </table>
+                {moreButton("losing", t.losingPages.length)}
               </div>
             )}
           </Section>
@@ -328,7 +344,7 @@ export function OpportunitiesPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
-                    {t.rising.slice(0, 25).map((r) => (
+                    {t.rising.slice(0, more["rising"] ? 25 : 10).map((r) => (
                       <tr key={r.query}>
                         <td className="px-4 py-3 font-medium">
                           {r.query}
@@ -342,7 +358,7 @@ export function OpportunitiesPanel({
                           {num(r.impressionsNow)}
                         </td>
                         <td className={`${TD} text-right`}>{num(r.impressionsBefore)}</td>
-                        <td className={`${TD} text-right`}>{r.position}</td>
+                        <td className={`${TD} text-right`}>{Number(r.position).toFixed(1)}</td>
                         <td className="px-4 py-3">
                           <BriefButton keyword={r.query} state={briefs} onError={setError} />
                         </td>
@@ -350,6 +366,7 @@ export function OpportunitiesPanel({
                     ))}
                   </tbody>
                 </table>
+                {moreButton("rising", t.rising.length)}
               </div>
             )}
           </Section>

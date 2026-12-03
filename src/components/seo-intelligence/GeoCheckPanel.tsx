@@ -181,7 +181,7 @@ export function GeoCheckPanel({
           <button
             type="button"
             onClick={onUpgrade}
-            className="mt-5 inline-flex items-center bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
+            className="mt-5 inline-flex items-center bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember"
           >
             See Starter
           </button>
@@ -206,7 +206,7 @@ export function GeoCheckPanel({
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex shrink-0 items-center justify-center gap-3 bg-brand-orange px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60"
+              className="inline-flex shrink-0 items-center justify-center gap-3 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60"
             >
               {busy ? <Loader2 size={17} className="animate-spin" /> : <Search size={17} />}
               {busy ? "Checking the page" : "Run GEO check"}

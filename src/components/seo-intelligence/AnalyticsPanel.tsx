@@ -120,7 +120,6 @@ export function AnalyticsPanel({
           .sort((x, y) => y.sessions - x.sessions || y.prevSessions - x.prevSessions);
   const pageUrl = (page: string) =>
     state.siteUrl && page.startsWith("/") ? `${state.siteUrl.replace(/\/+$/, "")}${page}` : null;
-  const organicRate = r ? conversionRate(r.organic.sessions, r.organic.keyEvents) : null;
   const organicPages = r ? (showAll ? r.organic.pages : r.organic.pages.slice(0, 25)) : [];
 
   const picker = (
@@ -338,7 +337,9 @@ export function AnalyticsPanel({
                   sub={
                     r.propertyKeyEvents === 0
                       ? "No key events are set up in Analytics yet"
-                      : `${pct(organicRate)} of organic visits`
+                      : r.organic.keySessions !== undefined && r.organic.sessions > 0
+                        ? `${pct(r.organic.keySessions / r.organic.sessions)} of organic visits trigger one`
+                        : `${fmt(r.organic.keyEvents)} across ${fmt(r.organic.sessions)} organic visits`
                   }
                 />
               </div>
@@ -485,7 +486,12 @@ export function AnalyticsPanel({
                         <th className="px-4 py-3 text-right">Visits</th>
                         <th className="px-4 py-3 text-right">Engaged</th>
                         <th className="px-4 py-3 text-right">Key events</th>
-                        <th className="px-4 py-3 text-right">Conversion</th>
+                        <th
+                          className="px-4 py-3 text-right"
+                          title="Share of visits with at least one key event"
+                        >
+                          Converting visits
+                        </th>
                         <th className="px-4 py-3">Changed by you</th>
                       </tr>
                     </thead>
@@ -522,7 +528,13 @@ export function AnalyticsPanel({
                               {fmt(p.keyEvents)}
                             </td>
                             <td className="px-4 py-3 text-right tabular-nums">
-                              {pct(conversionRate(p.sessions, p.keyEvents))}
+                              {pct(
+                                p.keySessions !== undefined
+                                  ? p.sessions
+                                    ? p.keySessions / p.sessions
+                                    : null
+                                  : conversionRate(p.sessions, p.keyEvents),
+                              )}
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               {c

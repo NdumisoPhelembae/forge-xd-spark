@@ -51,7 +51,7 @@ export function useConfirm(): [(ask: Ask) => Promise<boolean>, ReactNode] {
           <button
             type="button"
             onClick={() => close(true)}
-            className="bg-brand-ember px-4 py-2 text-sm font-semibold text-white hover:bg-brand-ember/90"
+            className="bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
           >
             {open.confirm}
           </button>

@@ -102,7 +102,7 @@ export function SiteSwitcher({ state, onUpgrade }: { state: SitesState; onUpgrad
                   setConfirmRemove(true);
                   setAdding(false);
                 }}
-                className="border border-foreground/25 px-4 py-2 text-sm font-semibold transition-colors hover:border-foreground"
+                className="px-2 py-2 text-sm font-semibold text-muted-foreground underline-offset-4 transition-colors hover:text-red-700 hover:underline"
               >
                 Remove this site
               </button>

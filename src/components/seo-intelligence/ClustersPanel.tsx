@@ -458,9 +458,7 @@ export function ClustersPanel({
 
   return shell(
     <>
-      <p className="text-xs font-bold uppercase text-brand-orange">
-        Cluster architecture audit · Topical Authority Playbook
-      </p>
+      <p className="text-xs font-bold uppercase text-brand-orange">Clusters</p>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Clusters on {state.siteUrl}
       </h2>
@@ -504,11 +502,7 @@ export function ClustersPanel({
             }}
           />
         ) : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className={state.clusters.length ? SECONDARY : PRIMARY}
-          >
+          <button type="button" onClick={() => setAdding(true)} className={SECONDARY}>
             <Plus size={16} />{" "}
             {state.clusters.length ? "Add another cluster" : "Add your first cluster"}
           </button>

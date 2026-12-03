@@ -89,6 +89,7 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
     rows<{ headline: string; publish_on: Date | string; url: string }>(
       `SELECT headline, publish_on, url FROM calendar_items
         WHERE site_id = ? AND status = 'Published' AND publish_on IS NOT NULL AND publish_on >= ${since}
+          AND publish_on <= UTC_DATE()
         ORDER BY publish_on DESC LIMIT 200`,
       [siteId],
     ),
@@ -132,7 +133,9 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
       detail: p.url ? pathOf(p.url) : "",
     })),
   ];
-  return events.sort((a, b) => b.on.localeCompare(a.on));
+  // Nothing dated after today: a calendar date can be set ahead of time.
+  const today = new Date().toISOString().slice(0, 10);
+  return events.filter((e) => e.on <= today).sort((a, b) => b.on.localeCompare(a.on));
 }
 
 async function goalFor(siteId: number): Promise<Goal | null> {

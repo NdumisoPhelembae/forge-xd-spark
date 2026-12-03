@@ -787,7 +787,7 @@ export function MatrixPanel({
                         />
                       </span>
                       <span className="text-right text-sm tabular-nums">
-                        {b.pct === null ? "–" : `${b.pct}%`}
+                        {b.pct === null ? "None" : `${b.pct}%`}
                       </span>
                     </li>
                   ))}
@@ -911,7 +911,18 @@ export function MatrixPanel({
                         {r.volume !== null && r.volume !== undefined ? fmtNum(r.volume) : "…"}
                       </td>
                       <td className="px-3 py-3 text-right">
-                        {r.cpc !== null ? `$${r.cpc.toFixed(2)}` : "…"}
+                        {r.cpc !== null ? (
+                          `$${r.cpc.toFixed(2)}`
+                        ) : r.volume !== null ? (
+                          <span
+                            className="text-muted-foreground"
+                            title="Nobody bids on this search in Google Ads"
+                          >
+                            None
+                          </span>
+                        ) : (
+                          "…"
+                        )}
                       </td>
                       <td className="px-3 py-3">
                         <select

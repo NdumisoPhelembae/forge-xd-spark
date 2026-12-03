@@ -344,7 +344,7 @@ export function BillingPanel({
                     type="button"
                     disabled={!billing.available}
                     onClick={() => setChange({ plan: id, interval })}
-                    className="mt-8 w-full bg-brand-orange px-5 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-8 w-full bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Switch to {p.name}
                   </button>
@@ -355,7 +355,7 @@ export function BillingPanel({
                     <button
                       type="submit"
                       disabled={!billing.available}
-                      className="w-full bg-brand-orange px-5 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Choose {p.name}
                     </button>
@@ -498,7 +498,7 @@ function AddonPanel({
           type="button"
           disabled={!changed || !available || waiting}
           onClick={() => setReviewing(true)}
-          className="bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+          className="bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
         >
           Review change
         </button>
@@ -656,7 +656,7 @@ function AddonDialog({
             type="button"
             onClick={confirm}
             disabled={!preview || busy}
-            className="inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}
             {preview?.when === "renewal"
@@ -828,7 +828,7 @@ function ChangePlanDialog({
             type="button"
             onClick={confirm}
             disabled={!preview || busy}
-            className="inline-flex items-center gap-2 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}
             {preview?.when === "renewal"
