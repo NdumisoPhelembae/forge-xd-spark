@@ -20,7 +20,6 @@ import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
 import { AiSearchPicture } from "../components/seo-intelligence/AiSearchPicture";
-import { getGeoOverview, type GeoOverview } from "../lib/geo-overview-api";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
 import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
@@ -96,7 +95,6 @@ export const Route = createFileRoute("/app")({
         ctr: null,
         cannibal: null,
         sites: null as SitesState | null,
-        citation: null as GeoOverview | null,
         gaps: null as GapsState | null,
         audit: null as AuditState | null,
         clusters: null as ClustersState | null,
@@ -122,7 +120,6 @@ export const Route = createFileRoute("/app")({
       ctr,
       cannibal,
       sites,
-      citation,
       gaps,
       audit,
       clusters,
@@ -146,7 +143,6 @@ export const Route = createFileRoute("/app")({
       getCtrState(),
       getCannibalState(),
       getSitesState(),
-      getGeoOverview(),
       getGapsState(),
       getAuditState(),
       getClustersState(),
@@ -172,7 +168,6 @@ export const Route = createFileRoute("/app")({
       ctr,
       cannibal,
       sites,
-      citation,
       gaps,
       audit,
       clusters,
@@ -217,7 +212,6 @@ function AppPage() {
     ctr,
     cannibal,
     sites,
-    citation,
     gaps,
     audit,
     clusters,
@@ -242,7 +236,6 @@ function AppPage() {
     ctr: CtrState | null;
     cannibal: CannibalState | null;
     sites: SitesState | null;
-    citation: GeoOverview | null;
     gaps: GapsState | null;
     audit: AuditState | null;
     clusters: ClustersState | null;
@@ -272,7 +265,6 @@ function AppPage() {
         ctr={ctr}
         cannibal={cannibal}
         sites={sites}
-        citation={citation}
         gaps={gaps}
         audit={audit}
         clusters={clusters}
@@ -494,7 +486,6 @@ function Dashboard({
   ctr,
   cannibal,
   sites,
-  citation,
   gaps,
   audit,
   clusters,
@@ -523,7 +514,6 @@ function Dashboard({
   ctr: CtrState | null;
   cannibal: CannibalState | null;
   sites: SitesState | null;
-  citation: GeoOverview | null;
   gaps: GapsState | null;
   audit: AuditState | null;
   clusters: ClustersState | null;

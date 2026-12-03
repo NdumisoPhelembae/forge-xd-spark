@@ -104,7 +104,8 @@ export function brandSearch(input: {
 
 // ---------- what I did, what happened ----------
 
-export type EventKind = "change" | "ctr_start" | "ctr_result" | "brief" | "published" | "done";
+export type EventKind =
+  "change" | "ctr_start" | "ctr_result" | "brief" | "published" | "done" | "note";
 
 export type ProgressEvent = {
   on: string;

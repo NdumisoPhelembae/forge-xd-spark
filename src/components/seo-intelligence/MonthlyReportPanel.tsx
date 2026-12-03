@@ -1,8 +1,9 @@
 // The monthly client report: pick a month, read it, print it as a PDF.
 // Where you were, what we did, what happened, Google updates, what's next.
 import { ArrowRight, Loader2, Lock, Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getMonthlyReport } from "../../lib/monthly-report-api";
+import { saveNote } from "../../lib/updates-api";
 import type { MonthTotals, MonthlyReport, PageMove } from "../../lib/server/monthly-report.server";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { PrintHeader } from "./ReportBrand";
@@ -126,6 +127,69 @@ function Moves({ title, list, up }: { title: string; list: PageMove[]; up: boole
   );
 }
 
+function LogWork({ onSaved }: { onSaved: () => void }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [on, setOn] = useState(today);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await saveNote({ data: { on, text } }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) {
+      setError(r && !r.ok ? r.error : "Something went wrong. Please try again.");
+      return;
+    }
+    setText("");
+    onSaved();
+  }
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-4 border border-foreground/15 bg-background p-4 print:hidden"
+    >
+      <p className="text-sm font-semibold">Log work the tool cannot see</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Links built, posts written, technical fixes, a new host. It shows here, on the Progress
+        timeline and on the Google updates graph.
+      </p>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+        <input
+          type="date"
+          aria-label="Date"
+          value={on}
+          max={today}
+          onChange={(e) => setOn(e.target.value)}
+          className="border border-foreground/20 bg-background px-3 py-2 text-sm"
+        />
+        <input
+          aria-label="What was done"
+          value={text}
+          maxLength={200}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Built 3 links to the lot size calculator"
+          className="min-w-0 flex-1 border border-foreground/20 bg-background px-3 py-2 text-sm"
+        />
+        <button
+          type="submit"
+          disabled={busy || !text.trim()}
+          className="inline-flex items-center justify-center gap-2 bg-brand-orange px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-brand-ember disabled:opacity-60"
+        >
+          {busy && <Loader2 size={14} className="animate-spin" />} Log it
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 const H = "mt-10 font-display text-2xl font-medium print:mt-8 print:break-after-avoid";
 
 export function MonthlyReportPanel({
@@ -137,6 +201,7 @@ export function MonthlyReportPanel({
 }) {
   const [month, setMonth] = useState<string | null>(null);
   const [span, setSpan] = useState<1 | 3 | 6 | 12>(1);
+  const [version, setVersion] = useState(0);
   const [r, setR] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -153,7 +218,7 @@ export function MonthlyReportPanel({
     return () => {
       live = false;
     };
-  }, [month, span]);
+  }, [month, span, version]);
   const site = r?.siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") ?? "";
   const cta =
     "mt-6 inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-brand-ember";
@@ -254,7 +319,7 @@ export function MonthlyReportPanel({
           {r.did.length === 0 ? (
             <p className="mt-2 text-base text-muted-foreground">
               Nothing was recorded in this period. Changes the tool sees on your pages, CTR tests,
-              briefs, published content and actions marked done show here.
+              briefs, published content, actions marked done and work you log below show here.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
@@ -269,6 +334,8 @@ export function MonthlyReportPanel({
               ))}
             </ul>
           )}
+
+          <LogWork onSaved={() => setVersion((v) => v + 1)} />
 
           <h3 className={H}>What happened to your pages</h3>
           <p className="mt-2 text-sm text-muted-foreground">

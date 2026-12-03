@@ -49,6 +49,11 @@ export function analyticsOpen(email: string, plan: PlanId): boolean {
 
 /** Whether the account's Google connection includes Analytics. */
 export async function analyticsConnected(userId: number): Promise<boolean> {
+  const own = await first<{ user_id: number }>(
+    "SELECT user_id FROM google_analytics_connections WHERE user_id = ?",
+    [userId],
+  ).catch(() => null);
+  if (own) return true;
   const row = await first<{ scope: string }>(
     "SELECT scope FROM google_connections WHERE user_id = ?",
     [userId],
@@ -64,7 +69,7 @@ async function call(
 ): Promise<Record<string, unknown>> {
   let token: string;
   try {
-    token = await accessTokenFor(userId, f);
+    token = await accessTokenFor(userId, f, "analytics");
   } catch (error) {
     if (error instanceof GscError)
       throw new AnalyticsError("Please connect Google Analytics again.", "reconnect");
@@ -137,6 +142,9 @@ export function googleError(status: number, body: string, url: string): Analytic
 
 /** Records that the connection no longer carries Analytics, so the tab asks to connect again. */
 export async function forgetAnalyticsScope(userId: number): Promise<void> {
+  await exec("DELETE FROM google_analytics_connections WHERE user_id = ?", [userId]).catch(
+    () => undefined,
+  );
   const row = await first<{ scope: string }>(
     "SELECT scope FROM google_connections WHERE user_id = ?",
     [userId],
@@ -230,6 +238,32 @@ export async function disconnectAnalytics(
   opts: { revoke?: boolean } = {},
 ): Promise<void> {
   if (opts.revoke !== false) {
+    const own = await first<{
+      access_token_enc: string;
+      refresh_token_enc: string | null;
+      google_email: string | null;
+    }>(
+      "SELECT access_token_enc, refresh_token_enc, google_email FROM google_analytics_connections WHERE user_id = ?",
+      [userId],
+    ).catch(() => null);
+    if (own) {
+      const sc = await first<{ google_email: string | null }>(
+        "SELECT google_email FROM google_connections WHERE user_id = ?",
+        [userId],
+      );
+      // Revoking at Google ends every grant from that Google account, so only revoke when
+      // Search Console is on another account (or not connected).
+      const otherAccount =
+        Boolean(sc?.google_email && own.google_email) && sc!.google_email !== own.google_email;
+      if (!sc || otherAccount) {
+        const { decrypt } = await import("./crypto.server");
+        const { revokeToken } = await import("./google-auth.server");
+        await revokeToken(decrypt(own.refresh_token_enc ?? own.access_token_enc)).catch(
+          () => undefined,
+        );
+      }
+      await exec("DELETE FROM google_analytics_connections WHERE user_id = ?", [userId]);
+    }
     const row = await first<{
       scope: string;
       access_token_enc: string;
@@ -629,6 +663,8 @@ export type AnalyticsState = {
   canUpdate: boolean;
   /** Recent page changes by path, from the Changes tab, to line up with AI visits. */
   changes: Record<string, AnalyticsChange>;
+  /** The Google account that granted Analytics (it can differ from the sign in and Search Console). */
+  googleEmail?: string | null;
 };
 
 export async function analyticsState(
@@ -648,6 +684,10 @@ export async function analyticsState(
   };
   if (!base.open) return base;
   base.connected = await analyticsConnected(user.id);
+  if (base.connected) {
+    const { googleEmails } = await import("./accounts.server");
+    base.googleEmail = (await googleEmails(user.id).catch(() => null))?.analytics ?? null;
+  }
   if (!siteId) return base;
   const site = await first<{ url: string; ga4_property: string | null; ga4_name: string | null }>(
     "SELECT url, ga4_property, ga4_name FROM sites WHERE id = ? AND user_id = ?",

@@ -508,8 +508,9 @@ export function AnalyticsPanel({
           <div className="mt-8 border border-foreground/15 bg-background p-6">
             <p className="font-display text-xl">Connect Google Analytics</p>
             <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-              Google will ask you to allow read only access to your Analytics data. We never change
-              anything in Analytics, and you can disconnect at any time.
+              Pick the Google account that has your Analytics, even if it is not the one you signed
+              in with or the one you used for Search Console. Google will ask you to allow read only
+              access. We never change anything in Analytics, and you can disconnect at any time.
             </p>
             <a href="/app/auth/google?connect=analytics" className={`mt-5 ${PRIMARY}`}>
               <BarChart3 size={16} /> Connect Google Analytics
@@ -538,6 +539,11 @@ export function AnalyticsPanel({
                 <p className="mt-1 text-sm text-muted-foreground">
                   Property: <span className="text-foreground">{state.property.name}</span>
                 </p>
+                {state.googleEmail && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Google account: <span className="text-foreground">{state.googleEmail}</span>
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-muted-foreground">
                   {r && `Data from ${date(r.start)} to ${date(r.end)}. `}
                   {state.fetchedAt

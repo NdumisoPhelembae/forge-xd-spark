@@ -52,13 +52,26 @@ export async function isConnected(userId: number): Promise<boolean> {
   );
 }
 
-/** A valid access token, refreshed when it is about to expire. */
+/**
+ * A valid access token, refreshed when it is about to expire. Analytics uses its
+ * own connection when it has one (it can be another Google account), otherwise
+ * the Search Console one when that also carries Analytics (older connections).
+ */
 export async function accessTokenFor(
   userId: number,
   fetcher: typeof fetch = fetch,
+  purpose: "gsc" | "analytics" = "gsc",
 ): Promise<string> {
+  let table = "google_connections";
+  if (purpose === "analytics") {
+    const own = await first<{ user_id: number }>(
+      "SELECT user_id FROM google_analytics_connections WHERE user_id = ?",
+      [userId],
+    ).catch(() => null);
+    if (own) table = "google_analytics_connections";
+  }
   const row = await first<ConnectionRow>(
-    "SELECT access_token_enc, refresh_token_enc, expires_at FROM google_connections WHERE user_id = ?",
+    `SELECT access_token_enc, refresh_token_enc, expires_at FROM ${table} WHERE user_id = ?`,
     [userId],
   );
   if (!row) throw new GscError("Connect Search Console first.", "not_connected");
@@ -69,14 +82,14 @@ export async function accessTokenFor(
   }
   const fresh = await refreshAccessToken(decrypt(row.refresh_token_enc), fetcher);
   if (fresh === "revoked") {
-    await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
+    await exec(`DELETE FROM ${table} WHERE user_id = ?`, [userId]);
     throw new GscError(
       "Search Console access was removed in your Google account. Please reconnect it.",
       "reconnect",
     );
   }
   await exec(
-    `UPDATE google_connections SET access_token_enc = ?, expires_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
+    `UPDATE ${table} SET access_token_enc = ?, expires_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
       WHERE user_id = ?`,
     [encrypt(fresh.access_token), Math.max(60, fresh.expires_in - 60), userId],
   );
@@ -305,10 +318,14 @@ export async function chooseProperty(
 }
 
 export async function disconnect(userId: number): Promise<void> {
-  const row = await first<ConnectionRow>(
-    "SELECT access_token_enc, refresh_token_enc, expires_at FROM google_connections WHERE user_id = ?",
+  const row = await first<ConnectionRow & { google_email: string | null }>(
+    "SELECT access_token_enc, refresh_token_enc, expires_at, google_email FROM google_connections WHERE user_id = ?",
     [userId],
   );
+  const ga = await first<{ google_email: string | null }>(
+    "SELECT google_email FROM google_analytics_connections WHERE user_id = ?",
+    [userId],
+  ).catch(() => null);
   if (row) {
     try {
       await revokeToken(decrypt(row.refresh_token_enc ?? row.access_token_enc));
@@ -318,9 +335,14 @@ export async function disconnect(userId: number): Promise<void> {
   }
   await exec("DELETE FROM google_connections WHERE user_id = ?", [userId]);
   await exec("UPDATE sites SET gsc_property = NULL WHERE user_id = ?", [userId]);
-  // Google revokes every permission on the token, so Analytics stops too.
-  const { disconnectAnalytics } = await import("./analytics.server");
-  await disconnectAnalytics(userId, { revoke: false });
+  // Google revokes every permission that Google account gave, so Analytics stops too,
+  // unless Analytics is connected with a different Google account.
+  const otherAccount =
+    Boolean(ga?.google_email && row?.google_email) && ga!.google_email !== row!.google_email;
+  if (!otherAccount) {
+    const { disconnectAnalytics } = await import("./analytics.server");
+    await disconnectAnalytics(userId, { revoke: false });
+  }
 }
 
 export async function lastLiveRefresh(

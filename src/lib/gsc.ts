@@ -11,6 +11,8 @@ export type GscState = {
   canRefreshNow: boolean;
   /** Free: live updates left this month; null on plans with weekly updates. */
   pullsLeft: number | null;
+  /** The Google account that granted Search Console, when it differs from the sign in it still shows. */
+  googleEmail?: string | null;
 };
 
 export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
@@ -49,6 +51,8 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
     const last = site ? await gsc.lastLiveRefresh(user.id) : null;
     const day = 24 * 60 * 60 * 1000;
     const pullsLeft = await gsc.livePullsLeft(user.id, user.plan);
+    const { googleEmails } = await import("./server/accounts.server");
+    const emails = connected ? await googleEmails(user.id).catch(() => null) : null;
     const now = new Date();
     const firstOfNext = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     return {
@@ -70,6 +74,7 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
           ? pullsLeft > 0
           : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
+      googleEmail: emails?.searchConsole ?? null,
     };
   },
 );

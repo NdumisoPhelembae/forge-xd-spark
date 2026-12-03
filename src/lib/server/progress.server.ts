@@ -63,7 +63,7 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
   const since = "UTC_DATE() - INTERVAL 480 DAY";
   const { doneFor } = await import("./actions.server");
   const done = await doneFor(siteId, 200).catch(() => []);
-  const [changes, tests, briefs, published] = await Promise.all([
+  const [changes, tests, briefs, published, notes] = await Promise.all([
     rows<{ url: string; field: string; detected_on: Date | string; new_value: string }>(
       `SELECT url, field, detected_on, new_value FROM page_changes
         WHERE site_id = ? AND detected_on >= ${since} ORDER BY detected_on DESC LIMIT 300`,
@@ -95,6 +95,12 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
         ORDER BY publish_on DESC LIMIT 200`,
       [siteId],
     ),
+    // Work logged by hand (also the notes on the Google updates graph).
+    rows<{ noted_on: Date | string; text: string }>(
+      `SELECT noted_on, text FROM site_notes WHERE site_id = ? AND noted_on >= ${since}
+        ORDER BY noted_on DESC LIMIT 200`,
+      [siteId],
+    ).catch(() => []),
   ]);
   const verdict: Record<string, string> = {
     on_track: "worked: now on track",
@@ -133,6 +139,12 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
       kind: "done" as const,
       title: `Done: ${d.title}`,
       detail: d.check.verdict === "waiting" ? "" : d.check.sentence,
+    })),
+    ...notes.map((n) => ({
+      on: iso(n.noted_on),
+      kind: "note" as const,
+      title: n.text,
+      detail: "",
     })),
     ...published.map((p) => ({
       on: iso(p.publish_on),

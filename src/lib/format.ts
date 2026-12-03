@@ -40,3 +40,24 @@ export function fmtNum(n: number, decimals = 0): string {
 export function plural(n: number, word: string, many = `${word}s`): string {
   return `${fmtNum(n)} ${n === 1 ? word : many}`;
 }
+
+const FILES: Record<string, string> = {
+  pdf: "PDF",
+  doc: "Word file",
+  docx: "Word file",
+  xls: "Spreadsheet",
+  xlsx: "Spreadsheet",
+  csv: "Spreadsheet",
+  ppt: "Slides",
+  pptx: "Slides",
+  zip: "Download",
+};
+
+/** "PDF" for a file people download rather than an article, or null for a normal page. */
+export function fileKind(url: string): string | null {
+  const ext = url
+    .replace(/[?#].*$/, "")
+    .match(/\.([a-z0-9]{2,4})$/i)?.[1]
+    ?.toLowerCase();
+  return ext ? (FILES[ext] ?? null) : null;
+}

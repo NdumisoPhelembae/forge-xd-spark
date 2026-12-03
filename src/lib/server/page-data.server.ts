@@ -53,7 +53,9 @@ export async function totalsOver(
   );
   for (const r of list) {
     const key = dim === "page" ? pageKey(r.item) : r.item.toLowerCase();
-    const t = out.get(key) ?? { item: r.item, clicks: 0, impressions: 0, position: 0, pw: 0 };
+    // Google reports jump links (#section) as their own rows: they are the same page.
+    const item = dim === "page" ? r.item.replace(/#.*$/, "") : r.item;
+    const t = out.get(key) ?? { item, clicks: 0, impressions: 0, position: 0, pw: 0 };
     t.clicks += Number(r.clicks);
     t.impressions += Number(r.impressions);
     t.pw += Number(r.position) * Number(r.impressions);

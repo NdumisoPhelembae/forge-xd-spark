@@ -225,25 +225,57 @@ export async function deleteExpiredSessions(): Promise<number> {
   return (await exec("DELETE FROM sessions WHERE expires_at <= UTC_TIMESTAMP()")).affectedRows;
 }
 
-/** Stores Google tokens encrypted. Called only when Search Console access was granted. */
+/**
+ * Stores Google tokens encrypted. `purpose` picks the store: Search Console (the
+ * original google_connections) or Analytics, which may be a different Google account.
+ */
 export async function saveGoogleConnection(
   userId: number,
-  tokens: { accessToken: string; refreshToken?: string | null; scope: string; expiresIn: number },
+  tokens: {
+    accessToken: string;
+    refreshToken?: string | null;
+    scope: string;
+    expiresIn: number;
+    email?: string | null;
+  },
+  purpose: "gsc" | "analytics" = "gsc",
 ): Promise<void> {
+  const table = purpose === "analytics" ? "google_analytics_connections" : "google_connections";
   await exec(
-    `INSERT INTO google_connections (user_id, scope, access_token_enc, refresh_token_enc, expires_at)
-     VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)
+    `INSERT INTO ${table} (user_id, scope, access_token_enc, refresh_token_enc, expires_at, google_email)
+     VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND, ?)
      ON DUPLICATE KEY UPDATE scope = VALUES(scope), access_token_enc = VALUES(access_token_enc),
-       refresh_token_enc = COALESCE(VALUES(refresh_token_enc), refresh_token_enc),
-       expires_at = VALUES(expires_at)`,
+       refresh_token_enc = IF(google_email <=> VALUES(google_email),
+         COALESCE(VALUES(refresh_token_enc), refresh_token_enc), VALUES(refresh_token_enc)),
+       expires_at = VALUES(expires_at), google_email = VALUES(google_email)`,
     [
       userId,
       tokens.scope,
       encrypt(tokens.accessToken),
       tokens.refreshToken ? encrypt(tokens.refreshToken) : null,
       Math.max(60, tokens.expiresIn - 60),
+      tokens.email ?? null,
     ],
   );
+}
+
+/** The Google email each connection was granted by, for "Connected with ..." lines. */
+export async function googleEmails(
+  userId: number,
+): Promise<{ searchConsole: string | null; analytics: string | null }> {
+  const [g, a] = await Promise.all([
+    first<{ google_email: string | null; scope: string }>(
+      "SELECT google_email, scope FROM google_connections WHERE user_id = ?",
+      [userId],
+    ).catch(() => null),
+    first<{ google_email: string | null }>(
+      "SELECT google_email FROM google_analytics_connections WHERE user_id = ?",
+      [userId],
+    ).catch(() => null),
+  ]);
+  // Older connections hold Analytics on the Search Console token: same Google account.
+  const shared = g?.scope.includes("analytics.readonly") ? g.google_email : null;
+  return { searchConsole: g?.google_email ?? null, analytics: a ? a.google_email : shared };
 }
 
 export async function deleteGoogleConnection(userId: number): Promise<void> {

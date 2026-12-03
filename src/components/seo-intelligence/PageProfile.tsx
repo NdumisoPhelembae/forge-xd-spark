@@ -5,7 +5,7 @@ import { ExternalLink, Loader2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getPageProfile } from "../../lib/page-profile-api";
 import type { PageProfile } from "../../lib/server/page-profile.server";
-import { fmtDate, fmtMonth, fmtNum } from "../../lib/format";
+import { fileKind, fmtDate, fmtMonth, fmtNum } from "../../lib/format";
 
 const Ctx = createContext<((url: string) => void) | null>(null);
 
@@ -25,17 +25,33 @@ export function PageLink({
   className?: string;
 }) {
   const open = useContext(Ctx);
-  const label = children ?? (url.replace(/^https?:\/\/[^/]+/, "") || "/");
-  if (!open) return <span className={className}>{label}</span>;
+  const label = children ?? (url.replace(/^https?:\/\/[^/]+/, "").replace(/#.*$/, "") || "/");
+  const file = fileKind(url);
+  // Files (PDFs and the like) earn clicks too, but readers should not mistake them for articles.
+  const tag = file ? (
+    <span className="ml-1.5 inline-block border border-foreground/25 px-1.5 text-[12px] font-semibold uppercase leading-5 text-muted-foreground no-underline">
+      {file}
+    </span>
+  ) : null;
+  if (!open)
+    return (
+      <span className={className}>
+        {label}
+        {tag}
+      </span>
+    );
   return (
-    <button
-      type="button"
-      onClick={() => open(url)}
-      title="See everything about this page"
-      className={`text-left underline decoration-foreground/25 underline-offset-4 hover:text-brand-orange hover:decoration-brand-orange ${className}`}
-    >
-      {label}
-    </button>
+    <span className={className}>
+      <button
+        type="button"
+        onClick={() => open(url)}
+        title="See everything about this page"
+        className="text-left underline decoration-foreground/25 underline-offset-4 hover:text-brand-orange hover:decoration-brand-orange"
+      >
+        {label}
+      </button>
+      {tag}
+    </span>
   );
 }
 

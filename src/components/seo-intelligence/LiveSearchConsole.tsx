@@ -192,7 +192,9 @@ export function LiveSearchConsole({
             </button>
           </div>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
-            On Google&apos;s screen, tick the box that allows viewing Search Console data.
+            Pick the Google account that has your Search Console, even if it is not the one you
+            signed in with. On Google&apos;s screen, tick the box that allows viewing Search Console
+            data.
           </p>
         </>
       ) : !state.property || changing ? (
@@ -214,6 +216,11 @@ export function LiveSearchConsole({
             <span className="h-2 w-2 rounded-full bg-brand-olive" aria-hidden /> Live from Search
             Console
           </p>
+          {state.googleEmail && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Connected with the Google account {state.googleEmail}
+            </p>
+          )}
           <p className="mt-2 text-base leading-7 text-muted-foreground">
             {state.lastRefresh ? `Last updated ${date(state.lastRefresh)}. ` : ""}
             {state.pullsLeft !== null

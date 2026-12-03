@@ -576,7 +576,7 @@ function Profile({
           <ul className="mt-2 space-y-1 text-sm">
             {profile.boosted.slice(0, 8).map((p) => (
               <li key={p.page} className="break-all">
-                {p.page.replace(/^https?:\/\/[^/]+/, "") || "/"}{" "}
+                <PageLink url={p.page} />{" "}
                 <span className="text-muted-foreground">({p.times} updates)</span>
               </li>
             ))}

@@ -910,6 +910,25 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "043_calendar_cluster",
     statements: ["ALTER TABLE calendar_items ADD COLUMN cluster_id BIGINT UNSIGNED NULL"],
   },
+  {
+    // Search Console and Analytics can come from different Google accounts than the sign in,
+    // and from each other: each keeps its own tokens and the Google email that granted them.
+    id: "044_google_accounts",
+    statements: [
+      "ALTER TABLE google_connections ADD COLUMN google_email VARCHAR(320) NULL",
+      `CREATE TABLE IF NOT EXISTS google_analytics_connections (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        scope TEXT NOT NULL,
+        access_token_enc TEXT NOT NULL,
+        refresh_token_enc TEXT NULL,
+        expires_at DATETIME NOT NULL,
+        google_email VARCHAR(320) NULL,
+        connected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT google_analytics_connections_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

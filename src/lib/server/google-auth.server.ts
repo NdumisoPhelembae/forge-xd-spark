@@ -43,7 +43,8 @@ export function authorizationUrl(mode: AuthMode): { url: string; state: string }
   if (mode !== "login") {
     // A refresh token lets weekly refreshes run without the user present.
     params.set("access_type", "offline");
-    params.set("prompt", "consent");
+    // Always show the account picker: Search Console or Analytics often sit on another Google account.
+    params.set("prompt", "select_account consent");
   } else {
     params.set("prompt", "select_account");
   }

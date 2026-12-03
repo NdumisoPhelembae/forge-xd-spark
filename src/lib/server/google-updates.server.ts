@@ -119,7 +119,7 @@ async function byDimension(
     },
     f,
   );
-  return (
+  const list = (
     (r["rows"] ?? []) as Array<{
       keys?: string[];
       clicks?: number;
@@ -134,6 +134,23 @@ async function byDimension(
       impressions: Math.round(x.impressions ?? 0),
       position: Number(x.position ?? 0),
     }));
+  return dimension === "page" ? mergeJumpLinks(list) : list;
+}
+
+/** Google reports jump links (#section) as their own pages: fold them into the page. */
+export function mergeJumpLinks(list: Row[]): Row[] {
+  const out = new Map<string, Row & { pw: number; w: number }>();
+  for (const r of list) {
+    const key = r.key.replace(/#.*$/, "");
+    const t = out.get(key) ?? { key, clicks: 0, impressions: 0, position: 0, pw: 0, w: 0 };
+    const w = Math.max(1, r.impressions);
+    t.clicks += r.clicks;
+    t.impressions += r.impressions;
+    t.pw += r.position * w;
+    t.w += w;
+    out.set(key, t);
+  }
+  return [...out.values()].map(({ pw, w, ...t }) => ({ ...t, position: pw / w }));
 }
 
 type Site = {

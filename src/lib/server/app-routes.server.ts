@@ -226,32 +226,49 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     try {
       const tokens = await exchangeCode(code);
       const profile = await fetchProfile(tokens.access_token);
-      const userId = await upsertGoogleUser(profile);
       const granted = tokens.scope.split(" ");
+      const existing = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+      const signedIn = existing ? await userForSession(existing) : null;
+      // Connecting while signed in: the connection belongs to the signed in person, whichever
+      // Google account granted it (you can sign in with one email and keep Search Console or
+      // Analytics on another). No second ForgeXD account is made for that Google account.
+      if ((mode === "connect" || mode === "analytics") && signedIn) {
+        const purpose = mode === "analytics" ? "analytics" : "gsc";
+        const scope = mode === "analytics" ? ANALYTICS_SCOPE : SEARCH_CONSOLE_SCOPE;
+        if (!granted.includes(scope))
+          return redirect(
+            mode === "analytics"
+              ? "/app?error=analytics_missing#analytics"
+              : "/app?error=scope_missing",
+            [clearStateCookie()],
+          );
+        await saveGoogleConnection(
+          signedIn.personId,
+          {
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token ?? null,
+            scope: tokens.scope,
+            expiresIn: tokens.expires_in,
+            email: profile.email,
+          },
+          purpose,
+        );
+        return redirect(
+          mode === "analytics"
+            ? "/app?connected=analytics#analytics"
+            : "/app?connected=search-console",
+          [clearStateCookie()],
+        );
+      }
+      const userId = await upsertGoogleUser(profile);
       if (granted.includes(SEARCH_CONSOLE_SCOPE) || granted.includes(ANALYTICS_SCOPE)) {
         await saveGoogleConnection(userId, {
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token ?? null,
           scope: tokens.scope,
           expiresIn: tokens.expires_in,
+          email: profile.email,
         });
-      }
-      const existing = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
-      if (
-        mode === "analytics" &&
-        existing &&
-        (await userForSession(existing))?.personId === userId
-      ) {
-        if (!granted.includes(ANALYTICS_SCOPE))
-          return redirect("/app?error=analytics_missing#analytics", [clearStateCookie()]);
-        return redirect("/app?connected=analytics#analytics", [clearStateCookie()]);
-      }
-      if (mode === "connect" && existing && (await userForSession(existing))?.personId === userId) {
-        // Google lets people untick Search Console on the consent screen.
-        if (!tokens.scope.split(" ").includes(SEARCH_CONSOLE_SCOPE)) {
-          return redirect("/app?error=scope_missing", [clearStateCookie()]);
-        }
-        return redirect("/app?connected=search-console", [clearStateCookie()]);
       }
       const token = await createSession(userId, request.headers.get("user-agent"));
       const next = readCookie(request.headers.get("cookie"), NEXT_COOKIE);
