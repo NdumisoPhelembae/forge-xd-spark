@@ -1,3 +1,5 @@
+import { useConfirm } from "./ConfirmDialog";
+import { fmtDate } from "../../lib/format";
 import {
   AlertTriangle,
   Check,
@@ -41,13 +43,7 @@ export type Candidate = {
 };
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
-const date = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const date = (iso: string) => fmtDate(`${iso}T00:00:00Z`);
 
 const field =
   "mt-2 w-full border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-brand-orange";
@@ -279,11 +275,16 @@ function TestCard({
 }) {
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const status = STATUS[test.status];
 
   async function remove() {
     if (
-      !window.confirm("Remove this test from the log? Use this only for a test logged by mistake.")
+      !(await confirm({
+        title: "Remove this test?",
+        body: "Use this only for a test logged by mistake. Its 28 day result will not be measured.",
+        confirm: "Remove test",
+      }))
     )
       return;
     setRemoving(true);
@@ -293,6 +294,7 @@ function TestCard({
 
   return (
     <li className="border border-foreground/15 bg-card">
+      {confirmDialog}
       <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-start">
         <div className="min-w-0">
           <p className="font-semibold">

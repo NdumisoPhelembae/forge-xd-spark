@@ -1,3 +1,4 @@
+import { fmtDate } from "../../lib/format";
 import { Check, FileText, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -51,8 +52,7 @@ const STATUS: Record<string, string> = {
   incomplete_expired: "Expired",
 };
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const date = (iso: string) => fmtDate(iso);
 
 const INVOICE_STATUS: Record<string, string> = {
   paid: "Paid",
@@ -805,13 +805,7 @@ function ChangePlanDialog({
             )}
             <div className="flex justify-between gap-6 py-4">
               <dt className="text-muted-foreground">
-                {preview.nextDate
-                  ? `From ${new Date(preview.nextDate).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}`
-                  : "Then"}
+                {preview.nextDate ? `From ${fmtDate(preview.nextDate)}` : "Then"}
               </dt>
               <dd className="whitespace-nowrap font-semibold">
                 {money(preview.nextAmountCents)} a {period}

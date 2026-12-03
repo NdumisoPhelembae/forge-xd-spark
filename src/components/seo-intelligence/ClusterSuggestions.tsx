@@ -1,5 +1,6 @@
 // Suggested clusters from the latest site audit crawl. The user checks each
 // suggestion, keeps or drops posts, fixes types, then creates the cluster.
+import { fmtDate } from "../../lib/format";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { POST_TYPES, type PostType } from "../../lib/clusters";
@@ -200,14 +201,9 @@ export function ClusterSuggestions({
       {state?.ready && (
         <div className="mt-5 space-y-6">
           <p className="text-sm text-muted-foreground">
-            From the crawl on{" "}
-            {new Date(state.crawledAt).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-            : {state.suggestions.articleCount} articles, {state.suggestions.clusters.length}{" "}
-            suggested cluster{state.suggestions.clusters.length === 1 ? "" : "s"}.{" "}
+            From the crawl on {fmtDate(state.crawledAt)}: {state.suggestions.articleCount} articles,{" "}
+            {state.suggestions.clusters.length} suggested cluster
+            {state.suggestions.clusters.length === 1 ? "" : "s"}.{" "}
             <button
               type="button"
               onClick={load}

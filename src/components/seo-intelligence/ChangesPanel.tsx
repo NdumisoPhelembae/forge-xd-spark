@@ -1,14 +1,9 @@
+import { fmtDate } from "../../lib/format";
 import { ArrowRight, Eye } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
 import type { ChangesState, PageChange } from "../../lib/server/page-watch.server";
 
-const date = (iso: string) =>
-  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const date = (iso: string) => fmtDate(iso);
 
 const path = (url: string) => {
   try {

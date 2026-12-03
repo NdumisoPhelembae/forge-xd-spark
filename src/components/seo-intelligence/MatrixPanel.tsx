@@ -1,6 +1,7 @@
 // Competitor Keyword Matrix (ForgeXD Competitor Keyword Matrix). Weekly
 // positions for you and up to 3 competitors, gap type, priority and strategy,
 // with saved history so any week can be compared with months before.
+import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { FeatureTags } from "./FeatureTags";
 import {
@@ -229,12 +230,7 @@ function SerpList({
   return (
     <div>
       <p className="text-xs font-bold uppercase text-muted-foreground">
-        Top 20 checked{" "}
-        {new Date(serp.fetchedAt).toLocaleDateString("en-GB", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })}
+        Top 20 checked {fmtDate(serp.fetchedAt)}
       </p>
       {serp.items.length === 0 ? (
         <p className="mt-2 text-sm text-brand-orange">
@@ -911,7 +907,9 @@ export function MatrixPanel({
                           )}
                         </td>
                       ))}
-                      <td className="px-3 py-3 text-right">{r.volume?.toLocaleString() ?? "…"}</td>
+                      <td className="px-3 py-3 text-right">
+                        {r.volume !== null && r.volume !== undefined ? fmtNum(r.volume) : "…"}
+                      </td>
                       <td className="px-3 py-3 text-right">
                         {r.cpc !== null ? `$${r.cpc.toFixed(2)}` : "…"}
                       </td>

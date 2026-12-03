@@ -1,6 +1,7 @@
 // Gap tracker and content calendar (SOP-002 Social Listening for SEO).
 // Listening log, gap shortlist (10 and above), content calendar and the
 // monthly results check, all for the active site.
+import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Download, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -64,13 +65,7 @@ function today() {
 }
 
 function shortDate(iso: string | null) {
-  if (!iso) return "";
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return fmtDate(iso);
 }
 
 function Field({
@@ -1079,9 +1074,9 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
                               ""
                             ) : r ? (
                               <>
-                                <p className="font-semibold">{r.clicks.toLocaleString()} clicks</p>
+                                <p className="font-semibold">{fmtNum(r.clicks)} clicks</p>
                                 <p className="text-muted-foreground">
-                                  {r.impressions.toLocaleString()} impressions · position{" "}
+                                  {fmtNum(r.impressions)} impressions · position{" "}
                                   {r.position.toFixed(1)}
                                 </p>
                               </>

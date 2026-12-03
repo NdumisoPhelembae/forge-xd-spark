@@ -25,7 +25,7 @@ export function FeatureTags({
   const tags = featureTags(features, site, competitors);
   if (!tags.length) return null;
   const questions = tags.find((t) => t.questions?.length)?.questions ?? [];
-  const style = "whitespace-nowrap border px-1.5 py-0.5 text-[11px] font-semibold leading-4";
+  const style = "whitespace-nowrap border px-1.5 py-0.5 text-xs font-semibold leading-4";
   return (
     <>
       <span className="mt-1.5 flex flex-wrap gap-1.5">

@@ -1,3 +1,4 @@
+import { fmtDate } from "../../lib/format";
 import { Download, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runCannibal, type CannibalState } from "../../lib/cannibal";
@@ -5,8 +6,7 @@ import { downloadCsv, fileSafe } from "../../lib/csv";
 import type { CannibalGroup } from "../../lib/cannibalisation";
 
 const num = (n: number) => n.toLocaleString("en-US");
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const date = (iso: string) => fmtDate(iso);
 
 const primary =
   "inline-flex items-center justify-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";

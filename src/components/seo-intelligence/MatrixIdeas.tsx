@@ -1,5 +1,6 @@
 // Keyword ideas from competitors' rankings: searches a competitor ranks for in
 // the top 20, with your own position if you have one. Pulled once a month.
+import { fmtDate, fmtNum } from "../../lib/format";
 import { Lightbulb, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { getIdeas, refreshIdeasFn } from "../../lib/matrix-api";
@@ -51,8 +52,7 @@ export function MatrixIdeas({
     );
   }, [state, missingOnly, sharedOnly, query]);
 
-  const date = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const date = (iso: string) => fmtDate(iso);
 
   return (
     <section className="mt-10 border border-foreground/15 bg-background p-5 md:p-6">
@@ -157,7 +157,9 @@ export function MatrixIdeas({
                       />
                     </td>
                     <td className="px-3 py-2 font-semibold">{i.keyword}</td>
-                    <td className="px-3 py-2 text-right">{i.volume?.toLocaleString() ?? ""}</td>
+                    <td className="px-3 py-2 text-right">
+                      {i.volume !== null && i.volume !== undefined ? fmtNum(i.volume) : ""}
+                    </td>
                     <td className="px-3 py-2 text-right">
                       {i.cpc !== null ? `$${i.cpc.toFixed(2)}` : ""}
                     </td>

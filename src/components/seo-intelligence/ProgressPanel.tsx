@@ -1,6 +1,8 @@
 // Progress: a goal with its forecast, "what I did, what happened" (weekly
 // clicks with every change, CTR test, brief and published post marked on it),
 // and the brand search trend. Data: src/lib/server/progress.server.ts.
+import { useConfirm } from "./ConfirmDialog";
+import { fmtDate, fmtMonth } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Flag, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -9,19 +11,8 @@ import { weekOf, type EventKind, type Period } from "../../lib/progress";
 import type { ProgressState } from "../../lib/server/progress.server";
 
 const num = (n: number) => Math.round(n).toLocaleString("en-GB");
-const date = (iso: string, year = true) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    ...(year ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  });
-const month = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    month: "short",
-    year: "2-digit",
-    timeZone: "UTC",
-  });
+const date = (iso: string, year = true) => fmtDate(iso, year);
+const month = (iso: string) => fmtMonth(iso);
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}%`;
 
 const KIND: Record<EventKind, { label: string; dot: string; tag: string }> = {
@@ -169,6 +160,7 @@ const STATE = {
 function GoalCard({ state }: { state: ProgressState }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const goal = state.goal;
   if (!state.last28) return null;
   if (!goal || editing)
@@ -177,12 +169,20 @@ function GoalCard({ state }: { state: ProgressState }) {
   const pct = Math.max(0, Math.min(1, s.progress));
   const needed = goal.target - s.current;
   async function remove() {
-    if (!window.confirm("Remove this goal?")) return;
+    if (
+      !(await confirm({
+        title: "Remove this goal?",
+        body: "Its progress and forecast go with it. You can set a new goal at any time.",
+        confirm: "Remove goal",
+      }))
+    )
+      return;
     await removeGoal().catch(() => null);
     await router.invalidate();
   }
   return (
     <div className="mt-6 max-w-3xl border border-foreground/15 bg-background p-5">
+      {confirmDialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="font-display text-xl font-medium">
           {num(goal.target)} {goal.metric} in 28 days by {date(goal.targetDate)}
@@ -465,7 +465,7 @@ function Timeline({ state }: { state: ProgressState }) {
               <span className="text-sm text-muted-foreground tabular-nums">{date(e.on)}</span>
               <span className="min-w-0">
                 <span
-                  className={`mr-2 inline-block border px-1.5 py-0.5 text-[11px] font-bold uppercase ${KIND[e.kind].tag}`}
+                  className={`mr-2 inline-block border px-1.5 py-0.5 text-xs font-bold uppercase ${KIND[e.kind].tag}`}
                 >
                   {KIND[e.kind].label}
                 </span>
@@ -586,7 +586,7 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
               </div>
             ))}
           </div>
-          <div className="mt-1 flex gap-1 text-[11px] text-muted-foreground">
+          <div className="mt-1 flex gap-1 text-xs text-muted-foreground">
             {months.map((m, i) => (
               <span key={m.start} className="flex-1 text-center">
                 {i % 2 === 0 || months.length <= 8 ? month(m.start) : ""}

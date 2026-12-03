@@ -1,5 +1,6 @@
 // Site audit and SEO Audit Action Memo (ForgeXD SEO Audit SOP). Starts a
 // background crawl, shows progress, and renders the memo for screen and print.
+import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Download, Loader2, Printer, Radar } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -39,11 +40,7 @@ function SeverityTag({ severity }: { severity: Severity }) {
 }
 
 function longDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return fmtDate(iso);
 }
 
 function path(url: string) {

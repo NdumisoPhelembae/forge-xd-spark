@@ -1,6 +1,7 @@
 // Cluster architecture audit (Topical Authority Playbook). One cluster per
 // offer: six decision-driving posts linked to each other and to one
 // destination page, which converts and does not link back.
+import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Check, Loader2, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -340,12 +341,7 @@ function ClusterCard({
       {r && (
         <div className="mt-8">
           <p className="text-xs font-bold uppercase text-brand-orange">
-            Checked{" "}
-            {new Date(r.checkedAt).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            Checked {fmtDate(r.checkedAt)}
           </p>
           <ul className="mt-3 divide-y divide-foreground/10 border border-foreground/15">
             {r.checks.map((c) => (

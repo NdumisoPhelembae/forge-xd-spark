@@ -1,3 +1,4 @@
+import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { Loader2, Search } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
@@ -42,14 +43,7 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
           >
             {result.url}
           </a>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Checked{" "}
-            {new Date(checkedAt).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Checked {fmtDate(checkedAt)}</p>
         </div>
         <div className="text-right">
           <p className="font-display text-5xl font-medium">{result.score}</p>

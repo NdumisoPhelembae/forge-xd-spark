@@ -1,6 +1,8 @@
 // The Analytics tab: visits from AI assistants and organic search, page by
 // page, from the user's Google Analytics 4 property, next to the page changes
 // the tool has tracked.
+import { useConfirm } from "./ConfirmDialog";
+import { fmtDate } from "../../lib/format";
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
@@ -23,13 +25,7 @@ const SECONDARY =
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const pct = (r: number | null) => (r === null ? "n/a" : `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`);
-const date = (iso: string) =>
-  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const date = (iso: string) => fmtDate(iso);
 
 function Change({ now, before }: { now: number; before: number }) {
   if (!before) return now ? <span className="text-brand-olive">new</span> : null;
@@ -63,6 +59,7 @@ export function AnalyticsPanel({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [properties, setProperties] = useState<Array<{
     property: string;
     name: string;
@@ -187,6 +184,7 @@ export function AnalyticsPanel({
 
   return (
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
+      {confirmDialog}
       <p className="text-xs font-bold uppercase text-brand-orange">Analytics</p>
       <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
         Visits from AI assistants and organic search, page by page
@@ -282,11 +280,13 @@ export function AnalyticsPanel({
                 <button
                   type="button"
                   disabled={busy === "disconnect"}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        "Disconnect Google Analytics? The tool stops reading Analytics and deletes the Analytics data it stored for every site.",
-                      )
+                      await confirm({
+                        title: "Disconnect Google Analytics?",
+                        body: "The tool stops reading Analytics and deletes the Analytics data it stored for every site.",
+                        confirm: "Disconnect",
+                      })
                     )
                       void act("disconnect", () => disconnectAnalytics());
                   }}

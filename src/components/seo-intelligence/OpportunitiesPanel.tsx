@@ -2,6 +2,7 @@
 // against the 28 before. Quick ranking wins (positions 4 to 20 with plenty of
 // impressions), pages losing clicks, and rising searches. Each list ends with
 // a ready-made question for the user's AI assistant.
+import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Loader2, RefreshCw } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
@@ -12,8 +13,7 @@ import { BriefButton, BriefsSection } from "./BriefsSection";
 import type { BriefsState } from "../../lib/brief-api";
 
 const num = (n: number) => n.toLocaleString("en-GB");
-const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const shortDate = (iso: string) => fmtDate(iso, false);
 
 function pathOf(url: string) {
   try {

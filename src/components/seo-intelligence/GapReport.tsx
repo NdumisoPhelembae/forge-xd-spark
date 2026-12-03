@@ -1,3 +1,4 @@
+import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import type { SerpFeatures } from "../../lib/serp-features";
 import { FeatureTags } from "./FeatureTags";
@@ -395,11 +396,7 @@ function LeadsNotice({ leads }: { leads: MissedLeads }) {
 }
 
 function shortDate(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  return fmtDate(iso, false);
 }
 
 function SettingsForm({ report }: { report: StoredGapReport }) {
@@ -727,11 +724,7 @@ function GapReportBody({
         {report.source === "search_console"
           ? "last 90 days from Search Console · updated"
           : `${periodLabel(months)} · uploaded`}{" "}
-        {new Date(report.createdAt).toLocaleDateString("en-GB", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })}
+        {fmtDate(report.createdAt)}
       </p>
 
       <dl className="mt-6 hidden grid-cols-4 gap-px border border-foreground/20 bg-foreground/20 print:grid">
@@ -897,10 +890,8 @@ function BrandTable({ rows, months }: { rows: ScoredRow[]; months: number }) {
             <tr key={r.query}>
               <td className="px-4 py-3 font-medium">{r.query}</td>
               <td className="px-4 py-3 text-right tabular-nums">{r.position.toFixed(1)}</td>
-              <td className="px-4 py-3 text-right tabular-nums">
-                {r.impressions.toLocaleString()}
-              </td>
-              <td className="px-4 py-3 text-right tabular-nums">{r.clicks.toLocaleString()}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtNum(r.impressions)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtNum(r.clicks)}</td>
               <td className="px-4 py-3 text-right tabular-nums">{pct(r.ctr)}</td>
               <td className="px-4 py-3 text-right tabular-nums">{pct(r.expectedCtr)}</td>
               <td className="px-4 py-3">
@@ -934,8 +925,7 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
   const first = data[0]!;
   const last = data[data.length - 1]!;
   const change = last.missedClicksPerMonth - first.missedClicksPerMonth;
-  const short = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const short = (iso: string) => fmtDate(iso, false);
   return (
     <div className="mt-8 border border-foreground/15 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -1072,8 +1062,7 @@ export function GapReport({
     );
   }
 
-  const short = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const short = (iso: string) => fmtDate(iso);
 
   const button =
     "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50";

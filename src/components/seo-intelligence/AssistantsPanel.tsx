@@ -1,5 +1,7 @@
 // AI assistants: connect Claude or another assistant to SEO Intelligence
 // through the MCP connector, and see or remove connected assistants.
+import { useConfirm } from "./ConfirmDialog";
+import { fmtDate } from "../../lib/format";
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Bot, Check, Copy, Loader2, ShieldCheck, Unplug } from "lucide-react";
@@ -8,8 +10,7 @@ import { disconnectAssistant, type ConnectorState } from "../../lib/connector-ap
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const date = (iso: string) => fmtDate(iso);
 
 const QUESTIONS = [
   "What should I fix this week on my site?",
@@ -30,6 +31,7 @@ export function AssistantsPanel({
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const copy = async () => {
     try {
@@ -43,6 +45,7 @@ export function AssistantsPanel({
 
   return (
     <section className="mt-6 border border-foreground/15 bg-card p-6 md:p-10">
+      {confirmDialog}
       <p className="text-xs font-bold uppercase text-brand-orange">ForgeXD MCP Connector</p>
       <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
         Ask your AI assistant about your SEO
@@ -151,7 +154,13 @@ export function AssistantsPanel({
                 type="button"
                 disabled={busy === a.id}
                 onClick={async () => {
-                  if (!window.confirm(`Disconnect ${a.name}? It will no longer read your data.`))
+                  if (
+                    !(await confirm({
+                      title: `Disconnect ${a.name}?`,
+                      body: "It will no longer read your SEO Intelligence data. You can connect it again at any time.",
+                      confirm: "Disconnect",
+                    }))
+                  )
                     return;
                   setBusy(a.id);
                   await disconnectAssistant({ data: { id: a.id } }).catch(() => null);

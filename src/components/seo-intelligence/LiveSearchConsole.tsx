@@ -1,3 +1,5 @@
+import { useConfirm } from "./ConfirmDialog";
+import { fmtDate } from "../../lib/format";
 import { CheckCircle2, Loader2, RefreshCw, Upload } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import {
@@ -9,8 +11,7 @@ import {
 } from "../../lib/gsc";
 import type { Property } from "../../lib/server/search-console.server";
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const date = (iso: string) => fmtDate(iso);
 
 const primary =
   "inline-flex items-center justify-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-60";
@@ -127,6 +128,7 @@ export function LiveSearchConsole({
   const [busy, setBusy] = useState<"refresh" | "disconnect" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reconnect, setReconnect] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function refresh() {
     setBusy("refresh");
@@ -143,9 +145,11 @@ export function LiveSearchConsole({
 
   async function disconnect() {
     if (
-      !window.confirm(
-        "Disconnect Search Console? Weekly updates stop and ForgeXD's access is removed from your Google account. Your reports are kept.",
-      )
+      !(await confirm({
+        title: "Disconnect Search Console?",
+        body: "Weekly updates stop and ForgeXD's access is removed from your Google account. Your reports are kept.",
+        confirm: "Disconnect",
+      }))
     ) {
       return;
     }
@@ -164,6 +168,7 @@ export function LiveSearchConsole({
 
   return (
     <>
+      {confirmDialog}
       {notice && (
         <p role="status" className="mt-4 flex items-start gap-2 text-base leading-7">
           <CheckCircle2 size={18} className="mt-1 shrink-0 text-brand-olive" /> {notice}

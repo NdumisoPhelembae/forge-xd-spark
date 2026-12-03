@@ -93,7 +93,10 @@ test("the profile: record, kinds with advice, sections, pages at risk, brand shi
   const p = updateProfile(updates, [], "2026-01-01", "Last 12 months");
   assert.equal(p.measured, 4);
   assert.deepEqual([p.gained, p.lost, p.held], [2, 2, 0]);
-  assert.equal(p.record, "Last 12 months: 4 Google updates measured. You gained in 2 and lost in 2.");
+  assert.equal(
+    p.record,
+    "Last 12 months: 4 Google updates measured. You gained in 2 and lost in 2.",
+  );
   assert.deepEqual(p.extremes, [
     "Biggest gain: the A core update, about +109 clicks a month.",
     "Biggest loss: the C spam update, about -109 clicks a month.",
