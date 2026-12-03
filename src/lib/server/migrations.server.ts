@@ -953,6 +953,15 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // When Google access ends, so the stored Google data can be deleted 30 days later
+    // (privacy policy promise), unless the person connects again first.
+    id: "046_google_disconnected",
+    statements: [
+      "ALTER TABLE users ADD COLUMN gsc_disconnected_at DATETIME NULL",
+      "ALTER TABLE users ADD COLUMN ga_disconnected_at DATETIME NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

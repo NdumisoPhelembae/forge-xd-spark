@@ -93,32 +93,13 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
   const limit = await siteLimit(userId, plan);
   if (owned.length >= limit) {
     if (limit === 1 && owned[0]) {
-      // One site plans switch their site instead of adding a second one. The
-      // old site's reports go with it.
-      const site = owned[0];
-      await exec("DELETE FROM reports WHERE site_id = ?", [site.id]);
-      await exec("DELETE FROM ctr_tests WHERE site_id = ?", [site.id]);
-      for (const table of [
-        "citation_assessments",
-        "calendar_items",
-        "listening_log",
-        "site_inventory",
-        "site_crawls",
-        "site_speed",
-        "clusters",
-        "site_pages",
-        "cluster_not_offers",
-        "matrix_keywords",
-        "matrix_settings",
-        "matrix_ideas",
-      ]) {
-        await exec(`DELETE FROM ${table} WHERE site_id = ?`, [site.id]);
-      }
-      await exec("UPDATE sites SET url = ?, brand_terms = NULL, gsc_property = NULL WHERE id = ?", [
-        url,
-        site.id,
-      ]);
-      return { id: Number(site.id), url, brandTerms: "" };
+      // One site plans switch their site instead of adding a second one. Removing the old
+      // site takes every table keyed to it (reports, saved Search Console history, audits,
+      // Google update results and the rest cascade), so nothing from it shows on the new one.
+      await exec("DELETE FROM sites WHERE id = ? AND user_id = ?", [owned[0].id, userId]);
+      const created = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
+      await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [created.insertId, userId]);
+      return { id: Number(created.insertId), url, brandTerms: "" };
     }
     throw new ReportError(
       `Your plan includes ${limit} sites. Remove one or upgrade to add ${url}.`,

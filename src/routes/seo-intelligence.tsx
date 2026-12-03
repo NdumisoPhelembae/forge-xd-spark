@@ -223,11 +223,11 @@ const FAQS = [
   },
   {
     q: "Does SEO Intelligence change anything on my website?",
-    a: "No. It only reads your Search Console data and your public pages. You make the changes it recommends, and it measures the result.",
+    a: "No. It only reads your Search Console data, your Google Analytics data if you connect it, and your public pages. You make the changes it recommends, and it measures the result.",
   },
   {
     q: "What data does SEO Intelligence use?",
-    a: "Your own Google Search Console data, either through a read only connection or an export you upload. Paid plans add a crawl of your site and competitor ranking data. We never change anything in your Search Console account.",
+    a: "Your own Google Search Console data, either through a read only connection or an export you upload, and a crawl of your public pages for the site audit. Paid plans can add Google Analytics (read only) and competitor ranking data. We never change anything in your Google accounts.",
   },
   {
     q: "Is my Search Console data safe?",

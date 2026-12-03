@@ -174,8 +174,9 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           <strong className="text-foreground">How we store and protect it:</strong> on our servers,
-          encrypted in transit, with access tokens stored encrypted. We keep Search Console and
-          Google Analytics data for up to 16 months, or less on plans with shorter history.
+          encrypted in transit, with access tokens stored encrypted. While your site stays connected
+          we keep its Search Console data for up to 36 months, so your history can go back further
+          than the 16 months Google keeps, and the latest Google Analytics report.
         </p>
         <p>
           <strong className="text-foreground">How to remove access:</strong> disconnect Search
@@ -393,7 +394,7 @@ function PrivacyPolicy() {
           choices you have.
         </p>
       }
-      updated="30 November 2026"
+      updated="3 December 2026"
       sections={SECTIONS}
     />
   );

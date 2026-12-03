@@ -291,6 +291,8 @@ export async function disconnectAnalytics(
     "UPDATE sites SET ga4_property = NULL, ga4_name = NULL, ga4_checked_at = NULL WHERE user_id = ?",
     [userId],
   );
+  const { markDisconnected } = await import("./google-data-purge.server");
+  await markDisconnected(userId, "ga");
 }
 
 type ReportRow = {

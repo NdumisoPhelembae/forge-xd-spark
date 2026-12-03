@@ -123,6 +123,18 @@ export async function runJobs(): Promise<void> {
           error,
         ),
       );
+    // Stored Google data deleted 30 days after access ends (privacy policy).
+    await (
+      await import("./google-data-purge.server")
+    )
+      .purgeDisconnected()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "google_purge",
+          "Deleting old Google data failed",
+          error,
+        ),
+      );
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.

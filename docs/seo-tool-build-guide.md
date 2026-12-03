@@ -1098,6 +1098,22 @@ tool and is never folded into the page profile, the content pipeline or This wee
   goes straight to Google's screen; once connected but no property is picked, the step reads
   "Pick the property" and opens the tab.
 
+### 3.11 Accuracy audit (3 December 2026)
+
+Ndumiso: "now audit for accuracy and consistent of both text, claim and capability of the tool".
+- **Google data deletion.** The privacy policy promises stored Google data is deleted within 30
+  days of disconnecting. `google-data-purge.server.ts` does it: disconnecting (or Google revoking
+  access) stamps `users.gsc_disconnected_at` or `ga_disconnected_at` (046); an hourly job deletes
+  that account's Search Console tables (archive, trends, update results, indexing checks and
+  reports from the live connection) or its Analytics reports after 30 days. Connecting again clears
+  the stamp. Uploaded exports stay. The saved history is kept up to 36 months.
+- **One site plans switching site** now delete the old site row (every site table cascades) and
+  start a new one, so no saved history from the old site shows on the new one.
+- **Plan lists** (`PLAN_FEATURES`, one source for the pricing page and Plan and billing) now list
+  what each plan really gets: Google updates, Opportunities, Analytics and briefs on Starter;
+  reports and matrix history on Pro; 36 months of competitor history on Agency (not 16). The
+  Enterprise line no longer promises daily tracking.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

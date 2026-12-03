@@ -83,6 +83,8 @@ export async function accessTokenFor(
   const fresh = await refreshAccessToken(decrypt(row.refresh_token_enc), fetcher);
   if (fresh === "revoked") {
     await exec(`DELETE FROM ${table} WHERE user_id = ?`, [userId]);
+    const { markDisconnected } = await import("./google-data-purge.server");
+    await markDisconnected(userId, purpose === "analytics" ? "ga" : "gsc");
     throw new GscError(
       "Search Console access was removed in your Google account. Please reconnect it.",
       "reconnect",
@@ -343,6 +345,8 @@ export async function disconnect(userId: number): Promise<void> {
     const { disconnectAnalytics } = await import("./analytics.server");
     await disconnectAnalytics(userId, { revoke: false });
   }
+  const { markDisconnected } = await import("./google-data-purge.server");
+  await markDisconnected(userId, "gsc");
 }
 
 export async function lastLiveRefresh(

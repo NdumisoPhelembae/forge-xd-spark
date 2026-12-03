@@ -257,6 +257,10 @@ export async function saveGoogleConnection(
       tokens.email ?? null,
     ],
   );
+  // Connected again: stored Google data is no longer due for deletion.
+  const { markConnected } = await import("./google-data-purge.server");
+  await markConnected(userId, purpose === "analytics" ? "ga" : "gsc");
+  if (tokens.scope.includes("analytics.readonly")) await markConnected(userId, "ga");
 }
 
 /** The Google email each connection was granted by, for "Connected with ..." lines. */
