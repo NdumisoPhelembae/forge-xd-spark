@@ -53,6 +53,7 @@ import { getThisWeek } from "../lib/actions-api";
 import { ThisWeek } from "../components/seo-intelligence/ThisWeek";
 import { PageProfileProvider } from "../components/seo-intelligence/PageProfile";
 import { LeadRatesProvider } from "../components/seo-intelligence/Leads";
+import { MonthlyReportPanel } from "../components/seo-intelligence/MonthlyReportPanel";
 import type { ThisWeek as ThisWeekState } from "../lib/server/actions.server";
 import type { UpdatesTabState } from "../lib/server/updates-tab.server";
 import { getProgress } from "../lib/progress-api";
@@ -438,6 +439,7 @@ type Tab =
   | "changes"
   | "opportunities"
   | "progress"
+  | "report"
   | "updates"
   | "analytics"
   | "aivisits"
@@ -449,7 +451,7 @@ type Tab =
 // Grouped by the question a site owner asks (Ndumiso, 3 December 2026): six
 // sections, each with its tools; Google updates stands alone; Overview opens first.
 const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
-  { id: "overview", label: "Overview", tabs: ["progress"] },
+  { id: "overview", label: "Overview", tabs: ["progress", "report"] },
   {
     id: "rankings",
     label: "Rankings",
@@ -467,6 +469,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "opportunities", label: "Opportunities" },
   { id: "progress", label: "Progress" },
+  { id: "report", label: "Monthly report" },
   { id: "updates", label: "Google updates" },
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },
@@ -762,6 +765,12 @@ function Dashboard({
               {tab === "progress" && progress && (
                 <ProgressPanel
                   state={progress}
+                  onUpgrade={() => openTab("billing")}
+                  onConnect={() => openTab("gap")}
+                />
+              )}
+              {tab === "report" && (
+                <MonthlyReportPanel
                   onUpgrade={() => openTab("billing")}
                   onConnect={() => openTab("gap")}
                 />

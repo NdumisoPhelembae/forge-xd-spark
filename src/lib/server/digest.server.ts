@@ -113,14 +113,14 @@ export async function buildDigest(
     const { latestTrends } = await import("./gsc-trends.server");
     const trends = (await latestTrends(Number(site.id)))?.trends;
     if (trends) {
-      const wins = trends.quickWins.slice(0, 3);
+      const wins = (trends.quickWins ?? []).slice(0, 3);
       if (wins.length)
         lines.push(
           `Quick wins: ${wins
             .map((w) => `"${w.query}" at position ${w.position} (+${w.gain} clicks at 3)`)
             .join(", ")}. Internal links to add are in the Opportunities tab.`,
         );
-      const losing = trends.losingPages;
+      const losing = trends.losingPages ?? [];
       if (losing.length) {
         const top = losing[0]!;
         lines.push(

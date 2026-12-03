@@ -1,0 +1,165 @@
+// The monthly client report: where the site was, what was done, what happened
+// to its pages, Google updates that month and what comes next. Built from the
+// saved Search Console history (gsc-archive), the Progress events, done actions
+// and This week. Pro and above. Server only.
+import { rows } from "./db.server";
+import { liveSite } from "./search-console.server";
+import type { PlanId } from "../plans";
+import type { ProgressEvent } from "../progress";
+
+const REPORT_PLANS: PlanId[] = ["pro", "agency", "enterprise"];
+
+export type MonthTotals = {
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+  days: number;
+};
+
+export type PageMove = { page: string; before: number; after: number };
+
+export type MonthlyReport = {
+  available: boolean;
+  siteUrl: string | null;
+  /** Months with saved daily data, newest first (YYYY-MM). */
+  months: string[];
+  month: string | null;
+  now: MonthTotals | null;
+  previous: MonthTotals | null;
+  lastYear: MonthTotals | null;
+  did: ProgressEvent[];
+  gained: PageMove[];
+  lost: PageMove[];
+  updates: Array<{ title: string; begin: string; sentence: string | null }>;
+  next: Array<{ title: string; detail: string; valueLabel: string }>;
+};
+
+const ym = (d: string) => d.slice(0, 7);
+
+function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+function sum(
+  days: Array<{ clicks: number; impressions: number; position: number }>,
+): MonthTotals | null {
+  if (!days.length) return null;
+  const clicks = days.reduce((s, d) => s + d.clicks, 0);
+  const impressions = days.reduce((s, d) => s + d.impressions, 0);
+  const pw = days.reduce((s, d) => s + d.position * d.impressions, 0);
+  return {
+    clicks,
+    impressions,
+    ctr: impressions ? clicks / impressions : 0,
+    position: impressions ? pw / impressions : 0,
+    days: days.length,
+  };
+}
+
+/** The Mondays saved in the archive that fall in a month. */
+async function weeksIn(siteId: number, month: string): Promise<string[]> {
+  const list = await rows<{ week: Date | string }>(
+    `SELECT DISTINCT week FROM gsc_weekly_rows WHERE site_id = ? AND dim = 'page'
+      AND week >= ? AND week < ? ORDER BY week`,
+    [siteId, `${month}-01`, `${shiftMonth(month, 1)}-01`],
+  );
+  return list.map((r) =>
+    (r.week instanceof Date ? r.week.toISOString() : String(r.week)).slice(0, 10),
+  );
+}
+
+export async function monthlyReport(
+  user: { id: number; plan: PlanId },
+  wanted: string | null,
+): Promise<MonthlyReport> {
+  const site = await liveSite(user.id);
+  const base: MonthlyReport = {
+    available: REPORT_PLANS.includes(user.plan),
+    siteUrl: site?.url ?? null,
+    months: [],
+    month: null,
+    now: null,
+    previous: null,
+    lastYear: null,
+    did: [],
+    gained: [],
+    lost: [],
+    updates: [],
+    next: [],
+  };
+  if (!site || !base.available) return base;
+  const siteId = Number(site.id);
+  const { dailyTotals } = await import("./gsc-archive.server");
+  const days = await dailyTotals(siteId, "2000-01-01").catch(() => []);
+  // Only whole months: the current month is still running.
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const months = [...new Set(days.map((d) => ym(d.date)))].filter((m) => m < thisMonth).reverse();
+  base.months = months;
+  const month = wanted && months.includes(wanted) ? wanted : (months[0] ?? null);
+  if (!month) return base;
+  base.month = month;
+  const inMonth = (m: string) => days.filter((d) => ym(d.date) === m);
+  base.now = sum(inMonth(month));
+  base.previous = sum(inMonth(shiftMonth(month, -1)));
+  base.lastYear = sum(inMonth(shiftMonth(month, -12)));
+
+  // What we did: everything recorded that month.
+  const { eventsFor } = await import("./progress.server");
+  base.did = (await eventsFor(siteId).catch(() => [])).filter((e) => ym(e.on) === month);
+
+  // What happened: pages that moved most against the month before.
+  const { totalsOver } = await import("./page-data.server");
+  const [nowWeeks, prevWeeks] = await Promise.all([
+    weeksIn(siteId, month),
+    weeksIn(siteId, shiftMonth(month, -1)),
+  ]);
+  if (nowWeeks.length && prevWeeks.length) {
+    const [a, b] = await Promise.all([
+      totalsOver(siteId, "page", nowWeeks),
+      totalsOver(siteId, "page", prevWeeks),
+    ]);
+    // Weeks per month differ (4 or 5): compare per week.
+    const per = (n: number, w: number) => Math.round((n / w) * (30.4 / 7));
+    const moves: PageMove[] = [];
+    for (const key of new Set([...a.keys(), ...b.keys()])) {
+      const now = a.get(key);
+      const was = b.get(key);
+      const after = per(now?.clicks ?? 0, nowWeeks.length);
+      const before = per(was?.clicks ?? 0, prevWeeks.length);
+      if (Math.max(after, before) < 10) continue;
+      moves.push({ page: now?.item ?? was!.item, before, after });
+    }
+    base.gained = moves
+      .filter((m) => m.after > m.before)
+      .sort((x, y) => y.after - y.before - (x.after - x.before))
+      .slice(0, 5);
+    base.lost = moves
+      .filter((m) => m.after < m.before)
+      .sort((x, y) => x.after - x.before - (y.after - y.before))
+      .slice(0, 5);
+  }
+
+  // Google updates that started that month, with what they did to this site.
+  const { recentUpdates, impactsFor } = await import("./google-updates.server");
+  const { impactSentence } = await import("../google-updates");
+  const impacts = await impactsFor(siteId).catch(() => ({}) as Record<string, never>);
+  base.updates = (await recentUpdates().catch(() => []))
+    .filter((u) => ym(u.begin) === month)
+    .map((u) => {
+      const i = (impacts as Record<string, { impact: import("../google-updates").UpdateImpact }>)[
+        u.id
+      ]?.impact;
+      return { title: u.title, begin: u.begin, sentence: i ? impactSentence(i) : null };
+    });
+
+  // What's next: the top of This week.
+  const { thisWeek } = await import("./actions.server");
+  const tw = await thisWeek(user).catch(() => null);
+  base.next = (tw?.actions ?? [])
+    .slice(0, 5)
+    .map((a) => ({ title: a.title, detail: a.detail, valueLabel: a.valueLabel }));
+  return base;
+}
