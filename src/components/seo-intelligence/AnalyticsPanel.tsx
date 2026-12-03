@@ -5,7 +5,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { fmtDate } from "../../lib/format";
 import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { BarChart3, Bot, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
+import { BarChart3, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
 import { conversionRate, type Assistant } from "../../lib/ai-referrals";
 import type { AnalyticsState } from "../../lib/server/analytics.server";
@@ -281,7 +281,7 @@ export function AnalyticsPanel({
         ) : view === "ai" ? (
           <>
             {compact}
-            <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
+            <div className="mt-6 max-w-sm border border-foreground/15">
               <Stat
                 label="AI assistant visits"
                 value={fmt(r.ai.sessions)}
@@ -293,9 +293,7 @@ export function AnalyticsPanel({
                 }
               />
             </div>
-            <h3 className="mt-10 flex items-center gap-2 font-display text-xl font-medium">
-              <Bot size={20} className="text-brand-orange" /> Pages AI assistants send visitors to
-            </h3>
+
             <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
               A floor, not the full picture: visits from an assistant's app or a copied link often
               arrive with no referrer and count as Direct, and clicks from Google's AI Overviews
@@ -439,11 +437,7 @@ export function AnalyticsPanel({
                 (Admin, Events) to see which pages bring leads.
               </p>
             )}
-            <h3 className="mt-10 font-display text-xl font-medium">Organic search landing pages</h3>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-              Which pages turn search visits into leads. A page with plenty of visits and no key
-              events needs a clearer next step, not more traffic.
-            </p>
+
             {r.organic.pages.length === 0 ? (
               <p className="mt-6 text-base text-muted-foreground">
                 No organic search visits in these 56 days.
