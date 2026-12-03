@@ -158,3 +158,37 @@ export function formatRate(rate: number): string {
   const p = rate * 100;
   return `${p > 0 && p < 0.1 ? p.toFixed(2) : p.toFixed(1)}%`;
 }
+
+/** Converting rates for turning any click count into leads: per page, with the site rate as fallback. */
+export type LeadRates = {
+  start: string;
+  end: string;
+  siteRate: number;
+  /** Rate by page path, only for pages with enough visits to judge. */
+  pages: Record<string, number>;
+};
+
+/** Rates to price clicks in leads, or null when leads cannot be judged (none set up, too few visits, suspect). */
+export function leadRates(source: LeadSource): LeadRates | null {
+  if (source.propertyKeyEvents <= 0 || source.sessions < MIN_SITE_SESSIONS) return null;
+  const siteRate = rateOf(source.sessions, source.keySessions);
+  if (siteRate > SUSPECT_RATE) return null;
+  const sums = new Map<string, { sessions: number; keySessions: number }>();
+  for (const p of source.pages) {
+    const key = pathOf(p.page);
+    const s = sums.get(key) ?? { sessions: 0, keySessions: 0 };
+    s.sessions += p.sessions;
+    s.keySessions += p.keySessions;
+    sums.set(key, s);
+  }
+  const pages: Record<string, number> = {};
+  for (const [k, s] of sums)
+    if (s.sessions >= MIN_PAGE_SESSIONS) pages[k] = rateOf(s.sessions, s.keySessions);
+  return { start: source.start, end: source.end, siteRate, pages };
+}
+
+/** Leads for a number of clicks on a page (or the whole site when no page is given). */
+export function leadsAt(rates: LeadRates, page: string | null, clicks: number): number {
+  const rate = page ? (rates.pages[pathOf(page)] ?? rates.siteRate) : rates.siteRate;
+  return Math.round(clicks * rate * 10) / 10;
+}

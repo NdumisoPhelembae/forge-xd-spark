@@ -10,6 +10,7 @@ import { refreshOpportunities, type OpportunitiesState } from "../../lib/insight
 import { QUICK_WIN_MIN_IMPRESSIONS } from "../../lib/seo-insights";
 import { AskAssistant } from "./AskAssistant";
 import { PageLink } from "./PageProfile";
+import { Leads } from "./Leads";
 import { BriefButton, BriefsSection } from "./BriefsSection";
 import type { BriefsState } from "../../lib/brief-api";
 
@@ -157,7 +158,7 @@ export function OpportunitiesPanel({
           <Section
             eyebrow="Quick ranking wins"
             title="Searches just below the top three"
-            intro={`Positions 4 to 20 with at least ${QUICK_WIN_MIN_IMPRESSIONS} impressions in 28 days, brand searches left out. "Extra clicks" is what each would earn at position 3. These need better rankings, not new titles. The fastest fix is internal links: click "to add" to see which of your pages should link to the one that ranks.`}
+            intro={`Positions 4 to 20 with at least ${QUICK_WIN_MIN_IMPRESSIONS} impressions in 28 days, brand searches left out. "Extra clicks" is what each would earn at position 3. These need better rankings, not new titles. The fastest fix is internal links: click "to add" to see which of your pages should link to the one that ranks. With Google Analytics connected, leads use the ranking page's own share of visits that convert.`}
           >
             {t.quickWins.length === 0 ? (
               <Empty>No searches in positions 4 to 20 with enough impressions right now.</Empty>
@@ -191,7 +192,10 @@ export function OpportunitiesPanel({
                           <td className={`${TD} text-right`}>{Number(q.position).toFixed(1)}</td>
                           <td className={`${TD} text-right`}>{num(q.impressions)}</td>
                           <td className={`${TD} text-right`}>{num(q.clicks)}</td>
-                          <td className={`${TD} text-right font-semibold`}>+{num(q.gain)}</td>
+                          <td className={`${TD} text-right`}>
+                            <span className="font-semibold">+{num(q.gain)}</span>
+                            <Leads page={q.page ?? null} clicks={q.gain} change />
+                          </td>
                           <td className="px-4 py-3">
                             {q.links === undefined ? (
                               <span className="text-xs text-muted-foreground">
@@ -286,6 +290,7 @@ export function OpportunitiesPanel({
                         </td>
                         <td className={`${TD} text-right font-semibold text-brand-orange`}>
                           {Math.round(((p.clicksNow - p.clicksBefore) / p.clicksBefore) * 100)}%
+                          <Leads page={p.page} clicks={p.clicksNow - p.clicksBefore} change />
                         </td>
                         <td className={`${TD} text-right`}>
                           {p.clicksNow === 0 && p.impressionsNow === 0 ? (

@@ -61,3 +61,31 @@ export async function leadsFor(
     landing,
   );
 }
+
+/** Converting rates for the active site, or null when Analytics is not open, not set up, or not usable for leads. */
+export async function leadRatesFor(user: {
+  id: number;
+  email: string;
+  plan: PlanId;
+}): Promise<import("../missed-leads").LeadRates | null> {
+  const analytics = await import("./analytics.server");
+  if (!analytics.analyticsOpen(user.email, user.plan)) return null;
+  const { activeSiteId } = await import("./sites.server");
+  const siteId = await activeSiteId(user.id);
+  if (!siteId) return null;
+  const ga4 = await analytics.latestReportFor(siteId).catch(() => null);
+  if (!ga4 || ga4.organic.keySessions === undefined) return null;
+  const { leadRates } = await import("../missed-leads");
+  return leadRates({
+    start: ga4.start,
+    end: ga4.end,
+    sessions: ga4.organic.sessions,
+    keySessions: ga4.organic.keySessions,
+    pages: ga4.organic.pages.map((p) => ({
+      page: p.page,
+      sessions: p.sessions,
+      keySessions: p.keySessions ?? 0,
+    })),
+    propertyKeyEvents: ga4.propertyKeyEvents,
+  });
+}

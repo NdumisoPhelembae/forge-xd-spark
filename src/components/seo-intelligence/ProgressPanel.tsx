@@ -2,6 +2,8 @@
 // clicks with every change, CTR test, brief and published post marked on it),
 // and the brand search trend. Data: src/lib/server/progress.server.ts.
 import { useConfirm } from "./ConfirmDialog";
+import { useLeadRates } from "./Leads";
+import { formatLeads, formatRate, leadsAt } from "../../lib/missed-leads";
 import { fmtDate, fmtMonth } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Flag, Loader2, TrendingDown, TrendingUp } from "lucide-react";
@@ -61,6 +63,7 @@ function GoalForm({
   onCancel?: (() => void) | undefined;
 }) {
   const router = useRouter();
+  const rates = useLeadRates();
   const [metric, setMetric] = useState<"clicks" | "impressions">("clicks");
   const [percent, setPercent] = useState(20);
   const [targetDate, setTargetDate] = useState(sixMonths());
@@ -127,6 +130,14 @@ function GoalForm({
         From <span className="font-semibold">{num(base)}</span> to{" "}
         <span className="font-semibold">{num(target)}</span> {metric} in 28 days by{" "}
         {date(targetDate)}.
+        {metric === "clicks" && rates && (
+          <span className="text-muted-foreground">
+            {" "}
+            In leads: from about {formatLeads(leadsAt(rates, null, base))} to{" "}
+            {formatLeads(leadsAt(rates, null, target))} a month, at the {formatRate(rates.siteRate)}{" "}
+            of Google visits that convert.
+          </span>
+        )}
       </p>
       {error && <p className="mt-2 text-sm font-semibold text-brand-ember">{error}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -159,6 +170,7 @@ const STATE = {
 } as const;
 
 function GoalCard({ state }: { state: ProgressState }) {
+  const rates = useLeadRates();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
@@ -185,9 +197,18 @@ function GoalCard({ state }: { state: ProgressState }) {
     <div className="mt-6 max-w-3xl border border-foreground/15 bg-background p-5">
       {confirmDialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="font-display text-xl font-medium">
-          {num(goal.target)} {goal.metric} in 28 days by {date(goal.targetDate)}
-        </p>
+        <div>
+          <p className="font-display text-xl font-medium">
+            {num(goal.target)} {goal.metric} in 28 days by {date(goal.targetDate)}
+          </p>
+          {goal.metric === "clicks" && rates && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              About {formatLeads(leadsAt(rates, null, goal.target))} leads a month at the{" "}
+              {formatRate(rates.siteRate)} of Google visits that convert, now about{" "}
+              {formatLeads(leadsAt(rates, null, s.current))}.
+            </p>
+          )}
+        </div>
         <span className={`border px-2.5 py-1 text-xs font-bold uppercase ${STATE[s.state].style}`}>
           {STATE[s.state].label}
         </span>

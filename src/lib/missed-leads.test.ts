@@ -92,3 +92,27 @@ describe("missed leads", () => {
     assert.equal(formatRate(0.0004), "0.04%");
   });
 });
+
+it("leadRates and leadsAt price any clicks with the page's own rate", async () => {
+  const { leadRates, leadsAt } = await import("./missed-leads");
+  const source = {
+    start: "2026-11-01",
+    end: "2026-11-28",
+    sessions: 1000,
+    keySessions: 20,
+    pages: [
+      { page: "/pricing/", sessions: 100, keySessions: 10 },
+      { page: "/blog", sessions: 10, keySessions: 5 },
+    ],
+    propertyKeyEvents: 50,
+  };
+  const rates = leadRates(source)!;
+  assert.equal(rates.siteRate, 0.02);
+  assert.equal(rates.pages["/pricing"], 0.1);
+  assert.equal(rates.pages["/blog"], undefined, "too few visits for its own rate");
+  assert.equal(leadsAt(rates, "https://x.com/pricing", 50), 5);
+  assert.equal(leadsAt(rates, "/blog", 50), 1);
+  assert.equal(leadsAt(rates, null, 300), 6);
+  assert.equal(leadRates({ ...source, keySessions: 900 }), null, "suspect rate");
+  assert.equal(leadRates({ ...source, propertyKeyEvents: 0 }), null);
+});

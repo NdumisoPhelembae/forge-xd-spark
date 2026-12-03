@@ -34,6 +34,7 @@ import { removeNote, saveNote } from "../../lib/updates-api";
 import type { UpdatesTabState } from "../../lib/server/updates-tab.server";
 import type { ArchiveDay } from "../../lib/server/gsc-archive.server";
 import { AskAssistant } from "./AskAssistant";
+import { Leads } from "./Leads";
 import { PageLink } from "./PageProfile";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
 
@@ -756,6 +757,9 @@ function MoverTable({
                 <td className="whitespace-nowrap py-1.5 pr-2 text-right tabular-nums">
                   {num(m.clicksBefore)} →{" "}
                   <span className="font-semibold">{num(m.clicksAfter)}</span>
+                  {kind === "page" && (
+                    <Leads page={m.key} clicks={m.clicksAfter - m.clicksBefore} change />
+                  )}
                 </td>
                 <td className="whitespace-nowrap py-1.5 text-right tabular-nums text-muted-foreground">
                   {m.positionBefore === null ? "new" : m.positionBefore.toFixed(1)} →{" "}
