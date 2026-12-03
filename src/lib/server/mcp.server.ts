@@ -575,7 +575,7 @@ async function analytics(user: AppUser, args: Json) {
     return {
       site: site.url,
       report: null,
-      note: "Connect Google Analytics and choose a property in the Analytics tab.",
+      note: "Connect Google Analytics and choose a property in the app: account menu, Google Analytics.",
     };
   const r = state.report;
   return {

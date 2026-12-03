@@ -1,4 +1,14 @@
-import { Bot, Building2, Check, CreditCard, LogOut, Palette, UserRound, Users } from "lucide-react";
+import {
+  Bot,
+  Building2,
+  Check,
+  CreditCard,
+  LogOut,
+  Palette,
+  UserRound,
+  Users,
+  BarChart3,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 /** The account menu behind the profile picture: accounts, team, billing and signing out. */
@@ -11,6 +21,7 @@ export function AccountMenu({
   onTeam,
   onBranding,
   onAssistants,
+  onAnalytics,
   workspaces,
   activeOwnerId,
   onSwitch,
@@ -27,6 +38,8 @@ export function AccountMenu({
   onBranding: (() => void) | null;
   /** The AI assistant connector page. */
   onAssistants: (() => void) | null;
+  /** The Google Analytics connection, when Analytics is open to this account. */
+  onAnalytics?: (() => void) | null;
   workspaces: Array<{ ownerId: number; ownerName: string; role: "team" | "client" }>;
   /** The account being worked in; null for your own. */
   activeOwnerId: number | null;
@@ -164,6 +177,19 @@ export function AccountMenu({
               }}
             >
               <Bot size={16} className="text-brand-orange" /> ForgeXD MCP Connector
+            </button>
+          )}
+          {onAnalytics && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onAnalytics();
+              }}
+            >
+              <BarChart3 size={16} className="text-brand-orange" /> Google Analytics
             </button>
           )}
           {onBilling && (

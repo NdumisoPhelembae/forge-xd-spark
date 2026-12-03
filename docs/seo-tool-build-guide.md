@@ -1024,6 +1024,15 @@ best" as the landing page.
   Analytics when open), Site health (Site audit, Changes). Going back to a section reopens the
   tool last used in it. `/app` opens Overview; `/app#<tool>` still opens any tool (email links).
   Team, Branding, Assistants and billing stay in the account menu.
+- Analytics split the same night (Ndumiso: "Analytics is not really accurate doesnt capture whats
+  under it ... this sections dont belong in the same tab .analytics was good as tab when we were
+  doing the google video verification but other than that is misleading"): AI visits (AI search;
+  the AI assistant visits card, filters by assistant and the pages they send visitors to) and
+  Landing pages (Rankings; organic visits and key events cards and the landing page table). The
+  connection (connect, property, update, disconnect) moved to the account menu as Google
+  Analytics; Google's sign in still returns to `/app#analytics`, which opens it. Each view shows a
+  one line source with Manage connection. The GEO tab's Visited card was removed (it repeated AI
+  visits). Code: `AnalyticsPanel` with `view` settings, ai or landing.
 
 ## 4. Method to feature map
 

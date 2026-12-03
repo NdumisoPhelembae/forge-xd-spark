@@ -161,8 +161,9 @@ const SECTIONS: LegalSection[] = [
         <p>
           <strong className="text-foreground">How we use it:</strong> only to provide the features
           you see in ForgeXD SEO Intelligence, such as the Visibility Gap report, the CTR
-          Optimization log, the cannibalisation finder and the Analytics tab, which shows visits
-          from AI assistants and organic search per page next to your Search Console data. We never
+          Optimization log, the cannibalisation finder, and the AI visits and Landing pages views,
+          which show visits from AI assistants and organic search per page next to your Search
+          Console data. We never
           change anything in your Search Console or Google Analytics account.
         </p>
         <p>

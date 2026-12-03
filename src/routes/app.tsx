@@ -44,7 +44,6 @@ import { ClustersPanel } from "../components/seo-intelligence/ClustersPanel";
 import type { AuditState } from "../lib/server/site-audit.server";
 import { SiteAuditPanel } from "../components/seo-intelligence/SiteAuditPanel";
 import { GapsPanel } from "../components/seo-intelligence/GapsPanel";
-import { AiVisitsPanel } from "../components/seo-intelligence/AiVisitsPanel";
 import { OpportunitiesPanel } from "../components/seo-intelligence/OpportunitiesPanel";
 import { ProgressPanel } from "../components/seo-intelligence/ProgressPanel";
 import { UpdatesPanel } from "../components/seo-intelligence/UpdatesPanel";
@@ -428,6 +427,8 @@ type Tab =
   | "progress"
   | "updates"
   | "analytics"
+  | "aivisits"
+  | "landing"
   | "cannibal"
   | "billing";
 
@@ -436,10 +437,14 @@ type Tab =
 // sections, each with its tools; Google updates stands alone; Overview opens first.
 const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   { id: "overview", label: "Overview", tabs: ["progress"] },
-  { id: "rankings", label: "Rankings", tabs: ["gap", "opportunities", "matrix", "cannibal"] },
+  {
+    id: "rankings",
+    label: "Rankings",
+    tabs: ["gap", "opportunities", "landing", "matrix", "cannibal"],
+  },
   { id: "updates", label: "Google updates", tabs: ["updates"] },
   { id: "content", label: "Content", tabs: ["ctr", "gaps", "clusters"] },
-  { id: "ai", label: "AI search", tabs: ["geo", "analytics"] },
+  { id: "ai", label: "AI search", tabs: ["geo", "aivisits"] },
   { id: "health", label: "Site health", tabs: ["audit", "changes"] },
 ];
 const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
@@ -458,7 +463,8 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "audit", label: "Site audit" },
   { id: "clusters", label: "Clusters" },
   { id: "matrix", label: "Competitors" },
-  { id: "analytics", label: "Analytics" },
+  { id: "aivisits", label: "AI visits" },
+  { id: "landing", label: "Landing pages" },
 ];
 for (const t of TABS) TAB_LABEL[t.id] = t.label;
 
@@ -525,14 +531,16 @@ function Dashboard({
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
     if (hash === "citation") return "geo";
+    // The Google Analytics connection lives in the account menu; Google's sign in returns here.
     if (hash === "analytics") return analytics?.open ? "analytics" : "progress";
+    if ((hash === "aivisits" || hash === "landing") && !analytics?.open) return "progress";
     if (hash === "assistants") return connector ? "assistants" : "progress";
     return (TOOL_TABS as string[]).includes(hash) || hash === "billing"
       ? (hash as Tab)
       : "progress";
   });
   const toolTabs = (g: (typeof GROUPS)[number]) =>
-    g.tabs.filter((t) => t !== "analytics" || analytics?.open);
+    g.tabs.filter((t) => (t !== "aivisits" && t !== "landing") || analytics?.open);
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
   const [lastIn, setLastIn] = useState<Record<string, Tab>>({});
@@ -541,8 +549,12 @@ function Dashboard({
     const onHash = () => {
       const hash = window.location.hash.slice(1);
       if (hash === "citation") setTab("geo");
-      else if ((TOOL_TABS as string[]).includes(hash) && (hash !== "analytics" || analytics?.open))
+      else if (
+        (TOOL_TABS as string[]).includes(hash) &&
+        ((hash !== "aivisits" && hash !== "landing") || analytics?.open)
+      )
         setTab(hash as Tab);
+      else if (hash === "analytics" && analytics?.open) setTab("analytics");
       else if (hash === "billing" || (hash === "assistants" && connector)) setTab(hash as Tab);
     };
     window.addEventListener("hashchange", onHash);
@@ -603,6 +615,7 @@ function Dashboard({
                 onTeam={team?.available ? () => openTab("team") : null}
                 onBranding={branding?.available ? () => openTab("branding") : null}
                 onAssistants={connector ? () => openTab("assistants") : null}
+                onAnalytics={analytics?.open ? () => openTab("analytics") : null}
                 workspaces={user.workspaces}
                 activeOwnerId={user.workspace?.ownerId ?? null}
                 onSwitch={async (ownerId) => {
@@ -676,7 +689,23 @@ function Dashboard({
             />
           )}
           {tab === "analytics" && analytics?.open && (
-            <AnalyticsPanel state={analytics} notice={analyticsNotice} />
+            <AnalyticsPanel state={analytics} notice={analyticsNotice} view="settings" />
+          )}
+          {tab === "aivisits" && analytics?.open && (
+            <AnalyticsPanel
+              state={analytics}
+              notice={null}
+              view="ai"
+              onSettings={() => openTab("analytics")}
+            />
+          )}
+          {tab === "landing" && analytics?.open && (
+            <AnalyticsPanel
+              state={analytics}
+              notice={null}
+              view="landing"
+              onSettings={() => openTab("analytics")}
+            />
           )}
           {tab === "opportunities" && opps && (
             <OpportunitiesPanel
@@ -732,9 +761,6 @@ function Dashboard({
               usage={geo.usage}
               onUpgrade={() => openTab("billing")}
             />
-          )}
-          {(tab === "geo" || tab === "citation") && citation && (
-            <AiVisitsPanel key={citation.siteUrl ?? "none"} visits={citation.visits} />
           )}
           {tab === "ctr" && ctr && (
             <CtrPanel

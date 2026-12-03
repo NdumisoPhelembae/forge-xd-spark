@@ -5,7 +5,7 @@ import { fmtNum } from "../../lib/format";
 import type { ReactNode } from "react";
 import type { Metric, SiteSummary } from "../../lib/server/site-summary.server";
 
-type Target = "audit" | "matrix" | "opportunities" | "analytics";
+type Target = "audit" | "matrix" | "opportunities" | "aivisits";
 
 function Change({ metric }: { metric: NonNullable<Metric> }) {
   if (metric.before === null) return null;
@@ -128,7 +128,7 @@ export function SiteSummaryRow({
         label="AI assistant visits, 28 days"
         metric={summary.aiVisits}
         empty={a.analytics ? "Connect Google Analytics to see it." : "Coming soon."}
-        onOpen={a.analytics ? () => onOpen("analytics") : null}
+        onOpen={a.analytics ? () => onOpen("aivisits") : null}
       />
     </div>
   );

@@ -1,6 +1,6 @@
-// The Analytics tab: visits from AI assistants and organic search, page by
-// page, from the user's Google Analytics 4 property, next to the page changes
-// the tool has tracked.
+// Google Analytics in three places: the connection (account menu), AI visits
+// (AI search) and Landing pages (Rankings), from the user's Google Analytics 4
+// property, next to the page changes the tool has tracked.
 import { useConfirm } from "./ConfirmDialog";
 import { fmtDate } from "../../lib/format";
 import { useState } from "react";
@@ -49,12 +49,40 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: React.
   );
 }
 
+export type AnalyticsView = "settings" | "ai" | "landing";
+
+const COPY: Record<AnalyticsView, { eyebrow: string; title: string; intro: string }> = {
+  settings: {
+    eyebrow: "Google Analytics",
+    title: "Your Google Analytics connection",
+    intro:
+      "Read only. Once connected, AI visits (in AI search) and Landing pages (in Rankings) fill in from your Google Analytics 4 property, and missed clicks in the Visibility Gap are priced in leads. Nothing is ever changed in Analytics.",
+  },
+  ai: {
+    eyebrow: "AI visits",
+    title: "Which pages AI assistants send visitors to",
+    intro:
+      "Visits from ChatGPT, Claude, Gemini, Perplexity and other assistants, page by page, over the last 28 days against the 28 before. Pages you changed recently are marked, so you can see what happened after.",
+  },
+  landing: {
+    eyebrow: "Landing pages",
+    title: "What your Google visitors do on each page",
+    intro:
+      "Visits from Google search by the page they land on, how many engage, and how many go on to a key event such as an enquiry, sign up or purchase. A page with plenty of visits and few key events needs a clearer next step, not more traffic.",
+  },
+};
+
 export function AnalyticsPanel({
   state,
   notice,
+  view = "settings",
+  onSettings,
 }: {
   state: AnalyticsState;
   notice: string | null;
+  view?: AnalyticsView;
+  /** Opens the Google Analytics connection settings. */
+  onSettings?: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -181,21 +209,34 @@ export function AnalyticsPanel({
     </div>
   );
 
+  const copy = COPY[view];
+  const notReady = !state.connected || !state.property;
+  const compact = state.property && r && (
+    <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <CheckCircle2 size={15} className="text-brand-olive" />
+      From Google Analytics · {state.property.name} · {date(r.start)} to {date(r.end)}
+      {onSettings && (
+        <button
+          type="button"
+          onClick={onSettings}
+          className="font-semibold text-foreground underline underline-offset-4 hover:text-brand-orange"
+        >
+          Manage connection
+        </button>
+      )}
+    </p>
+  );
+
   return (
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
       {confirmDialog}
-      <p className="text-xs font-bold uppercase text-brand-orange">Analytics</p>
+      <p className="text-xs font-bold uppercase text-brand-orange">{copy.eyebrow}</p>
       <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
-        Visits from AI assistants and organic search, page by page
+        {copy.title}
       </h2>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
-        Read only from your Google Analytics 4 property: visits from ChatGPT, Perplexity, Claude,
-        Gemini and other assistants, and organic search visits, engaged visits and key events for
-        each landing page, over the last 28 days against the 28 before. Pages you changed recently
-        are marked, so you can see what happened after.
-      </p>
+      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">{copy.intro}</p>
 
-      {notice && state.connected && !state.property && (
+      {notice && view === "settings" && state.connected && !state.property && (
         <p role="status" className="mt-6 flex items-start gap-2 text-base leading-7">
           <CheckCircle2 size={18} className="mt-1 shrink-0 text-brand-olive" /> {notice}
         </p>
@@ -209,7 +250,285 @@ export function AnalyticsPanel({
         </p>
       )}
 
-      {!state.siteUrl ? (
+      {view !== "settings" ? (
+        !state.siteUrl ? (
+          <p className="mt-8 text-lg">Add a site above first.</p>
+        ) : notReady ? (
+          <div className="mt-8 border border-foreground/15 bg-background p-6">
+            <p className="font-display text-xl">
+              {state.connected ? "Choose your Analytics property" : "Connect Google Analytics"}
+            </p>
+            <p className="mt-2 max-w-2xl text-base text-muted-foreground">
+              {view === "ai"
+                ? "AI visits come from your Google Analytics 4 property."
+                : "Landing pages come from your Google Analytics 4 property."}{" "}
+              {state.canConnect
+                ? "It takes a minute, and it is read only."
+                : "The account owner connects it."}
+            </p>
+            {state.canConnect && onSettings && (
+              <button type="button" onClick={onSettings} className={`mt-5 ${PRIMARY}`}>
+                <BarChart3 size={16} />{" "}
+                {state.connected ? "Choose the property" : "Connect Google Analytics"}
+              </button>
+            )}
+          </div>
+        ) : !r ? (
+          <p className="mt-8 flex items-center gap-2 text-base">
+            <Loader2 size={16} className="animate-spin" /> Reading your Analytics data. Refresh this
+            page in a minute.
+          </p>
+        ) : view === "ai" ? (
+          <>
+            {compact}
+            <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
+              <Stat
+                label="AI assistant visits"
+                value={fmt(r.ai.sessions)}
+                sub={
+                  <>
+                    <Change now={r.ai.sessions} before={r.ai.prevSessions} /> against{" "}
+                    {fmt(r.ai.prevSessions)} the 28 days before
+                  </>
+                }
+              />
+            </div>
+            <h3 className="mt-10 flex items-center gap-2 font-display text-xl font-medium">
+              <Bot size={20} className="text-brand-orange" /> Pages AI assistants send visitors to
+            </h3>
+            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+              A floor, not the full picture: visits from an assistant's app or a copied link often
+              arrive with no referrer and count as Direct, and clicks from Google's AI Overviews
+              count as Google organic.
+            </p>
+            {r.ai.byAssistant.length > 0 && (
+              <div
+                className="mt-4 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filter by assistant"
+              >
+                {r.ai.byAssistant.map((a) => {
+                  const on = assistant === a.assistant;
+                  return (
+                    <button
+                      key={a.assistant}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setAssistant(on ? null : a.assistant)}
+                      className={`border px-3 py-1.5 text-sm transition-colors ${
+                        on
+                          ? "border-brand-orange bg-brand-orange/10"
+                          : "border-foreground/15 hover:border-brand-orange"
+                      }`}
+                    >
+                      <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
+                      <span className="text-xs">
+                        <Change now={a.sessions} before={a.prevSessions} />
+                      </span>
+                    </button>
+                  );
+                })}
+                {assistant && (
+                  <button
+                    type="button"
+                    onClick={() => setAssistant(null)}
+                    className="px-2 py-1.5 text-sm underline underline-offset-4"
+                  >
+                    Show all
+                  </button>
+                )}
+              </div>
+            )}
+            {assistant && !exact && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Showing pages {assistant} sent visitors to. Visits are for all assistants until the
+                next update, which splits them by assistant.
+              </p>
+            )}
+            {aiPages.length === 0 ? (
+              <div className="mt-6 border border-dashed border-foreground/20 px-6 py-8 text-center">
+                <p className="font-display text-lg">
+                  No visits from AI assistants in these 56 days
+                </p>
+                <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
+                  The GEO page check shows what makes a page easier for assistants to cite.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 overflow-x-auto border border-foreground/15">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Page</th>
+                      <th className="px-4 py-3 text-right">Visits</th>
+                      <th className="px-4 py-3 text-right">Key events</th>
+                      <th className="px-4 py-3">From</th>
+                      <th className="px-4 py-3">Changed by you</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aiPages.slice(0, 50).map((p) => {
+                      const c = state.changes[p.page];
+                      const url = pageUrl(p.page);
+                      return (
+                        <tr key={p.page} className="border-t border-foreground/10 align-top">
+                          <td className="max-w-[280px] break-all px-4 py-3">
+                            {url ? (
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="hover:text-brand-orange hover:underline"
+                              >
+                                {p.page}
+                              </a>
+                            ) : (
+                              p.page
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                            {fmt(p.sessions)}{" "}
+                            <span className="text-xs">
+                              <Change now={p.sessions} before={p.prevSessions} />
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums">{fmt(p.keyEvents)}</td>
+                          <td className="px-4 py-3">{p.assistants.join(", ")}</td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {c
+                              ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
+                              : "None"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {compact}
+            <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2">
+              <Stat
+                label="Organic search visits"
+                value={fmt(r.organic.sessions)}
+                sub={
+                  <>
+                    <Change now={r.organic.sessions} before={r.organic.prevSessions} /> against{" "}
+                    {fmt(r.organic.prevSessions)} the 28 days before
+                  </>
+                }
+              />
+              <Stat
+                label="Organic key events"
+                value={fmt(r.organic.keyEvents)}
+                sub={
+                  r.propertyKeyEvents === 0
+                    ? "No key events are set up in Analytics yet"
+                    : r.organic.keySessions !== undefined && r.organic.sessions > 0
+                      ? `${pct(r.organic.keySessions / r.organic.sessions)} of organic visits trigger one`
+                      : `${fmt(r.organic.keyEvents)} across ${fmt(r.organic.sessions)} organic visits`
+                }
+              />
+            </div>
+            {r.propertyKeyEvents === 0 && (
+              <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+                Mark your enquiry, sign up or purchase events as key events in Google Analytics
+                (Admin, Events) to see which pages bring leads.
+              </p>
+            )}
+            <h3 className="mt-10 font-display text-xl font-medium">Organic search landing pages</h3>
+            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+              Which pages turn search visits into leads. A page with plenty of visits and no key
+              events needs a clearer next step, not more traffic.
+            </p>
+            {r.organic.pages.length === 0 ? (
+              <p className="mt-6 text-base text-muted-foreground">
+                No organic search visits in these 56 days.
+              </p>
+            ) : (
+              <div className="mt-6 overflow-x-auto border border-foreground/15">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Page</th>
+                      <th className="px-4 py-3 text-right">Visits</th>
+                      <th className="px-4 py-3 text-right">Engaged</th>
+                      <th className="px-4 py-3 text-right">Key events</th>
+                      <th
+                        className="px-4 py-3 text-right"
+                        title="Share of visits with at least one key event"
+                      >
+                        Converting visits
+                      </th>
+                      <th className="px-4 py-3">Changed by you</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {organicPages.map((p) => {
+                      const c = state.changes[p.page];
+                      const url = pageUrl(p.page);
+                      return (
+                        <tr key={p.page} className="border-t border-foreground/10 align-top">
+                          <td className="max-w-[280px] break-all px-4 py-3">
+                            {url ? (
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="hover:text-brand-orange hover:underline"
+                              >
+                                {p.page}
+                              </a>
+                            ) : (
+                              p.page
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                            {fmt(p.sessions)}{" "}
+                            <span className="text-xs">
+                              <Change now={p.sessions} before={p.prevSessions} />
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            {pct(p.sessions ? p.engaged / p.sessions : null)}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums">{fmt(p.keyEvents)}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            {pct(
+                              p.keySessions !== undefined
+                                ? p.sessions
+                                  ? p.keySessions / p.sessions
+                                  : null
+                                : conversionRate(p.sessions, p.keyEvents),
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {c
+                              ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
+                              : "None"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {r.organic.pages.length > 25 && (
+              <button
+                type="button"
+                onClick={() => setShowAll(!showAll)}
+                className="mt-3 text-sm font-semibold text-brand-orange"
+              >
+                {showAll ? "Show the top 25" : `Show all ${r.organic.pages.length} pages`}
+              </button>
+            )}
+          </>
+        )
+      ) : !state.siteUrl ? (
         <p className="mt-8 text-lg">Add a site above to connect Analytics.</p>
       ) : !state.connected ? (
         state.canConnect ? (
@@ -302,262 +621,10 @@ export function AnalyticsPanel({
             </div>
           </div>
           {properties !== null && picker}
-
-          {!r ? (
-            <p className="mt-8 flex items-center gap-2 text-base">
-              <Loader2 size={16} className="animate-spin" /> Reading your Analytics data. Refresh
-              this page in a minute.
+          {state.fetchedAt && (
+            <p className="mt-6 text-sm text-muted-foreground">
+              See the results in AI search, AI visits, and in Rankings, Landing pages.
             </p>
-          ) : (
-            <>
-              <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
-                <Stat
-                  label="AI assistant visits"
-                  value={fmt(r.ai.sessions)}
-                  sub={
-                    <>
-                      <Change now={r.ai.sessions} before={r.ai.prevSessions} /> against{" "}
-                      {fmt(r.ai.prevSessions)} the 28 days before
-                    </>
-                  }
-                />
-                <Stat
-                  label="Organic search visits"
-                  value={fmt(r.organic.sessions)}
-                  sub={
-                    <>
-                      <Change now={r.organic.sessions} before={r.organic.prevSessions} /> against{" "}
-                      {fmt(r.organic.prevSessions)} the 28 days before
-                    </>
-                  }
-                />
-                <Stat
-                  label="Organic key events"
-                  value={fmt(r.organic.keyEvents)}
-                  sub={
-                    r.propertyKeyEvents === 0
-                      ? "No key events are set up in Analytics yet"
-                      : r.organic.keySessions !== undefined && r.organic.sessions > 0
-                        ? `${pct(r.organic.keySessions / r.organic.sessions)} of organic visits trigger one`
-                        : `${fmt(r.organic.keyEvents)} across ${fmt(r.organic.sessions)} organic visits`
-                  }
-                />
-              </div>
-              {r.propertyKeyEvents === 0 && (
-                <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
-                  Mark your enquiry, sign up or purchase events as key events in Google Analytics
-                  (Admin, Events) to see which pages bring leads.
-                </p>
-              )}
-
-              <h3 className="mt-10 flex items-center gap-2 font-display text-xl font-medium">
-                <Bot size={20} className="text-brand-orange" /> Pages AI assistants send visitors to
-              </h3>
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                A floor, not the full picture: visits from an assistant's app or a copied link often
-                arrive with no referrer and count as Direct, and clicks from Google's AI Overviews
-                count as Google organic.
-              </p>
-              {r.ai.byAssistant.length > 0 && (
-                <div
-                  className="mt-4 flex flex-wrap gap-2"
-                  role="group"
-                  aria-label="Filter by assistant"
-                >
-                  {r.ai.byAssistant.map((a) => {
-                    const on = assistant === a.assistant;
-                    return (
-                      <button
-                        key={a.assistant}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setAssistant(on ? null : a.assistant)}
-                        className={`border px-3 py-1.5 text-sm transition-colors ${
-                          on
-                            ? "border-brand-orange bg-brand-orange/10"
-                            : "border-foreground/15 hover:border-brand-orange"
-                        }`}
-                      >
-                        <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
-                        <span className="text-xs">
-                          <Change now={a.sessions} before={a.prevSessions} />
-                        </span>
-                      </button>
-                    );
-                  })}
-                  {assistant && (
-                    <button
-                      type="button"
-                      onClick={() => setAssistant(null)}
-                      className="px-2 py-1.5 text-sm underline underline-offset-4"
-                    >
-                      Show all
-                    </button>
-                  )}
-                </div>
-              )}
-              {assistant && !exact && (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Showing pages {assistant} sent visitors to. Visits are for all assistants until
-                  the next update, which splits them by assistant.
-                </p>
-              )}
-              {aiPages.length === 0 ? (
-                <div className="mt-6 border border-dashed border-foreground/20 px-6 py-8 text-center">
-                  <p className="font-display text-lg">
-                    No visits from AI assistants in these 56 days
-                  </p>
-                  <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
-                    The GEO page check shows what makes a page easier for assistants to cite.
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-6 overflow-x-auto border border-foreground/15">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-3">Page</th>
-                        <th className="px-4 py-3 text-right">Visits</th>
-                        <th className="px-4 py-3 text-right">Key events</th>
-                        <th className="px-4 py-3">From</th>
-                        <th className="px-4 py-3">Changed by you</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {aiPages.slice(0, 50).map((p) => {
-                        const c = state.changes[p.page];
-                        const url = pageUrl(p.page);
-                        return (
-                          <tr key={p.page} className="border-t border-foreground/10 align-top">
-                            <td className="max-w-[280px] break-all px-4 py-3">
-                              {url ? (
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="hover:text-brand-orange hover:underline"
-                                >
-                                  {p.page}
-                                </a>
-                              ) : (
-                                p.page
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                              {fmt(p.sessions)}{" "}
-                              <span className="text-xs">
-                                <Change now={p.sessions} before={p.prevSessions} />
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right tabular-nums">
-                              {fmt(p.keyEvents)}
-                            </td>
-                            <td className="px-4 py-3">{p.assistants.join(", ")}</td>
-                            <td className="px-4 py-3 text-muted-foreground">
-                              {c
-                                ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
-                                : "None"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              <h3 className="mt-10 font-display text-xl font-medium">
-                Organic search landing pages
-              </h3>
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                Which pages turn search visits into leads. A page with plenty of visits and no key
-                events needs a clearer next step, not more traffic.
-              </p>
-              {r.organic.pages.length === 0 ? (
-                <p className="mt-6 text-base text-muted-foreground">
-                  No organic search visits in these 56 days.
-                </p>
-              ) : (
-                <div className="mt-6 overflow-x-auto border border-foreground/15">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-3">Page</th>
-                        <th className="px-4 py-3 text-right">Visits</th>
-                        <th className="px-4 py-3 text-right">Engaged</th>
-                        <th className="px-4 py-3 text-right">Key events</th>
-                        <th
-                          className="px-4 py-3 text-right"
-                          title="Share of visits with at least one key event"
-                        >
-                          Converting visits
-                        </th>
-                        <th className="px-4 py-3">Changed by you</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {organicPages.map((p) => {
-                        const c = state.changes[p.page];
-                        const url = pageUrl(p.page);
-                        return (
-                          <tr key={p.page} className="border-t border-foreground/10 align-top">
-                            <td className="max-w-[280px] break-all px-4 py-3">
-                              {url ? (
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="hover:text-brand-orange hover:underline"
-                                >
-                                  {p.page}
-                                </a>
-                              ) : (
-                                p.page
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                              {fmt(p.sessions)}{" "}
-                              <span className="text-xs">
-                                <Change now={p.sessions} before={p.prevSessions} />
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right tabular-nums">
-                              {pct(p.sessions ? p.engaged / p.sessions : null)}
-                            </td>
-                            <td className="px-4 py-3 text-right tabular-nums">
-                              {fmt(p.keyEvents)}
-                            </td>
-                            <td className="px-4 py-3 text-right tabular-nums">
-                              {pct(
-                                p.keySessions !== undefined
-                                  ? p.sessions
-                                    ? p.keySessions / p.sessions
-                                    : null
-                                  : conversionRate(p.sessions, p.keyEvents),
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-muted-foreground">
-                              {c
-                                ? `${FIELD_LABEL[c.field as ChangeField] ?? c.field}, ${date(c.on)}`
-                                : "None"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {r.organic.pages.length > 25 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll(!showAll)}
-                  className="mt-3 text-sm font-semibold text-brand-orange"
-                >
-                  {showAll ? "Show the top 25" : `Show all ${r.organic.pages.length} pages`}
-                </button>
-              )}
-            </>
           )}
         </>
       )}
