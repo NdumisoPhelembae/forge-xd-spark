@@ -282,6 +282,7 @@ type CalendarRow = {
   status: string;
   angle: string;
   url: string;
+  cluster_id: number | null;
 };
 
 function toItem(r: CalendarRow): CalendarItem {
@@ -301,6 +302,7 @@ function toItem(r: CalendarRow): CalendarItem {
     status: r.status,
     angle: r.angle,
     url: r.url,
+    clusterId: r.cluster_id === null ? null : Number(r.cluster_id),
   })!;
   return { ...clean, id: Number(r.id) };
 }
@@ -331,7 +333,18 @@ function calendarValues(c: NonNullable<ReturnType<typeof cleanCalendarInput>>) {
     c.status,
     c.angle,
     c.url,
+    c.clusterId,
   ];
+}
+
+/** A cluster tag only sticks when the cluster belongs to this site. */
+async function checkCluster(siteId: number, clusterId: number | null): Promise<number | null> {
+  if (!clusterId) return null;
+  const c = await first<{ id: number }>("SELECT id FROM clusters WHERE id = ? AND site_id = ?", [
+    clusterId,
+    siteId,
+  ]);
+  return c ? Number(c.id) : null;
 }
 
 export async function addCalendar(user: User, input: unknown): Promise<number> {
@@ -355,12 +368,13 @@ export async function addCalendar(user: User, input: unknown): Promise<number> {
     "SELECT COUNT(*) AS n FROM calendar_items WHERE site_id = ?",
     [site.id],
   );
+  clean.clusterId = await checkCluster(Number(site.id), clean.clusterId);
   if (Number(count?.n ?? 0) >= MAX_CALENDAR)
     throw new GapError(`The calendar holds ${MAX_CALENDAR} items per site.`);
   const result = await exec(
     `INSERT INTO calendar_items (user_id, site_id, log_id, headline, content_type, source, gap_type, gap_score,
-        focus_keyword, feeds_into, format, priority, sprint, publish_on, status, angle, url)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        focus_keyword, feeds_into, format, priority, sprint, publish_on, status, angle, url, cluster_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [user.id, site.id, clean.logId, ...calendarValues(clean)],
   );
   return Number(result.insertId);
@@ -370,10 +384,11 @@ export async function updateCalendar(user: User, id: number, input: unknown): Pr
   const site = await siteFor(user);
   const clean = cleanCalendarInput(input);
   if (!clean) throw new GapError("Enter a working headline.");
+  clean.clusterId = await checkCluster(Number(site.id), clean.clusterId);
   const result = await exec(
     `UPDATE calendar_items SET headline = ?, content_type = ?, source = ?, gap_type = ?, gap_score = ?,
         focus_keyword = ?, feeds_into = ?, format = ?, priority = ?, sprint = ?, publish_on = ?, status = ?,
-        angle = ?, url = ?
+        angle = ?, url = ?, cluster_id = ?
       WHERE id = ? AND user_id = ? AND site_id = ?`,
     [...calendarValues(clean), id, user.id, site.id],
   );
@@ -417,7 +432,14 @@ export async function inventoryState(user: User): Promise<Inventory> {
 
 // ---------- monthly review (SOP-002 step 14) ----------
 
-export type PageResult = { clicks: number; impressions: number; ctr: number; position: number };
+export type PageResult = {
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+  /** How the piece does for its own focus keyword, from the saved weekly history (last 4 weeks). */
+  keyword?: { clicks: number; impressions: number; position: number } | null;
+};
 
 function pageKey(url: string): string {
   try {
@@ -465,6 +487,23 @@ export async function publishedResults(
       position: Number(r.position ?? 0),
     });
   }
-  for (const i of items) results[i.id] = byPage.get(pageKey(i.url)) ?? null;
+  // The focus keyword's own result, so "published" is judged by the search it was written for.
+  const { lastWeeks, totalsOver } = await import("./page-data.server");
+  const weeks = await lastWeeks(Number(site.id), 4).catch(() => [] as string[]);
+  const queries = weeks.length
+    ? await totalsOver(Number(site.id), "query", weeks).catch(() => new Map())
+    : new Map();
+  for (const i of items) {
+    const page = byPage.get(pageKey(i.url)) ?? null;
+    const q = i.focusKeyword ? queries.get(i.focusKeyword.toLowerCase()) : undefined;
+    const keyword = q
+      ? { clicks: q.clicks, impressions: q.impressions, position: q.position }
+      : null;
+    results[i.id] = page
+      ? { ...page, keyword }
+      : keyword
+        ? { clicks: 0, impressions: 0, ctr: 0, position: 0, keyword }
+        : null;
+  }
   return { startDate, endDate, results };
 }

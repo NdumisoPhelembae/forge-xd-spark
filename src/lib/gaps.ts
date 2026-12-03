@@ -69,6 +69,8 @@ export type CalendarItem = {
   status: (typeof STATUSES)[number];
   angle: string;
   url: string;
+  /** The topic cluster this piece belongs to, if any. */
+  clusterId: number | null;
 };
 
 export function gapScore(e: Pick<LogEntry, "volume" | "pain" | "coverage">): number | null {
@@ -234,6 +236,7 @@ export function cleanCalendarInput(input: unknown): CalendarInput | null {
   if (!headline) return null;
   const gs = Number(d["gapScore"]);
   const logId = Number(d["logId"]);
+  const clusterId = Number(d["clusterId"]);
   return {
     logId: Number.isSafeInteger(logId) && logId > 0 ? logId : null,
     headline,
@@ -253,5 +256,6 @@ export function cleanCalendarInput(input: unknown): CalendarInput | null {
     status: pick(STATUSES, d["status"], "Idea"),
     angle: str(d["angle"], 500),
     url: httpUrl(d["url"]),
+    clusterId: Number.isSafeInteger(clusterId) && clusterId > 0 ? clusterId : null,
   };
 }

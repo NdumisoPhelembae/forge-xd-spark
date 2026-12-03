@@ -73,3 +73,24 @@ export const deleteContentBrief = createServerFn({ method: "POST" })
     await deleteBrief(siteId, data.id);
     return { ok: true };
   });
+
+export const planBrief = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => ({
+    id: Number((data as Record<string, unknown> | null)?.["id"]),
+  }))
+  .handler(async ({ data }): Promise<{ ok: true; calendarId: number } | Fail> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const siteId = await siteOf(user.id);
+    if (!siteId || !Number.isInteger(data.id)) return { ok: false, error: "Not found." };
+    const { briefToCalendar, BriefError } = await import("./server/brief.server");
+    const { GapError } = await import("./server/gaps.server");
+    try {
+      return { ok: true, calendarId: await briefToCalendar(user, siteId, data.id) };
+    } catch (error) {
+      if (error instanceof BriefError || error instanceof GapError)
+        return { ok: false, error: error.message };
+      console.error("Planning a brief failed:", error);
+      return { ok: false, error: "Something went wrong. Please try again." };
+    }
+  });

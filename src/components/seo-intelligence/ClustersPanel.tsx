@@ -286,6 +286,32 @@ function ClusterCard({
         </div>
       )}
 
+      {cluster.planned && cluster.planned.length > 0 && (
+        <div className="mt-5 border-l-2 border-brand-orange/50 pl-4">
+          <p className="text-sm font-semibold">
+            Planned on the calendar: {cluster.planned.length} piece
+            {cluster.planned.length === 1 ? "" : "s"}
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+            {cluster.planned.map((p) => (
+              <li key={p.id}>
+                <a
+                  href="#calendar"
+                  className="font-semibold text-foreground hover:text-brand-orange"
+                >
+                  {p.headline}
+                </a>{" "}
+                · {p.status}
+                {p.publishOn && ` · ${fmtDate(p.publishOn)}`}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Add the address here once a piece is live, so its links are checked with the rest.
+          </p>
+        </div>
+      )}
+
       <form
         className="mt-5"
         onSubmit={async (e) => {

@@ -5,7 +5,12 @@
 import { useRouter } from "@tanstack/react-router";
 import { Check, Copy, FileText, Loader2, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { deleteContentBrief, requestContentBrief, type BriefsState } from "../../lib/brief-api";
+import {
+  deleteContentBrief,
+  planBrief,
+  requestContentBrief,
+  type BriefsState,
+} from "../../lib/brief-api";
 import { briefMarkdown, type ContentBrief } from "../../lib/content-brief";
 import { AskAssistant } from "./AskAssistant";
 
@@ -192,6 +197,8 @@ function BriefView({ brief, site }: { brief: ContentBrief; site: string }) {
 export function BriefsSection({ state, site }: { state: BriefsState | null; site: string }) {
   const router = useRouter();
   const [open, setOpen] = useState<number | null>(null);
+  const [planning, setPlanning] = useState<number | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   const waiting = state?.briefs.some((b) => b.status === "waiting");
   // While a search check is on its way, look again every 30 seconds.
   useEffect(() => {
@@ -233,6 +240,32 @@ export function BriefsSection({ state, site }: { state: BriefsState | null; site
                       : "Open"}
               </span>
               {b.status === "waiting" && <Loader2 size={14} className="animate-spin" />}
+              {b.status === "ready" &&
+                (b.calendarId ? (
+                  <a
+                    href="#calendar"
+                    className="text-sm font-semibold text-muted-foreground hover:text-brand-orange"
+                  >
+                    On the calendar
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={planning === b.id}
+                    onClick={async () => {
+                      setPlanning(b.id);
+                      setPlanError(null);
+                      const r = await planBrief({ data: { id: b.id } }).catch(() => null);
+                      setPlanning(null);
+                      if (!r?.ok)
+                        setPlanError(r?.error ?? "Something went wrong. Please try again.");
+                      await router.invalidate();
+                    }}
+                    className="text-sm font-semibold text-brand-orange disabled:opacity-60"
+                  >
+                    {planning === b.id ? "Adding" : "Add to calendar"}
+                  </button>
+                ))}
               <button
                 type="button"
                 aria-label={`Delete the brief for ${b.keyword}`}

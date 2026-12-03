@@ -4,7 +4,7 @@
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Download, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   CALENDAR_COLUMNS,
   CONTENT_TYPES,
@@ -323,6 +323,7 @@ const blankCal = (): CalDraft => ({
   status: "Idea",
   angle: "",
   url: "",
+  clusterId: null,
 });
 
 function toDraft(i: CalendarItem): CalDraft {
@@ -336,11 +337,13 @@ function CalendarForm({
   duplicate,
   onSubmit,
   onCancel,
+  clusters,
 }: {
   draft: CalDraft;
   setDraft: (d: CalDraft) => void;
   busy: boolean;
   duplicate: boolean;
+  clusters: GapsState["clusters"];
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
 }) {
@@ -469,6 +472,28 @@ function CalendarForm({
           />
         </Field>
       </div>
+      {clusters.length > 0 && (
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <Field
+            label="Topic cluster"
+            hint="The cluster this piece adds to, from the Clusters tab."
+          >
+            <select
+              aria-label="Topic cluster"
+              value={draft.clusterId ?? ""}
+              onChange={(e) => set("clusterId", e.target.value ? Number(e.target.value) : null)}
+              className={INPUT}
+            >
+              <option value="">No cluster</option>
+              {clusters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
       <div className="mt-5 grid gap-5 md:grid-cols-[220px_1fr]">
         <Field label="Status">
           <Select
@@ -511,7 +536,17 @@ function CalendarForm({
 
 export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: () => void }) {
   const router = useRouter();
+  const clusterName = new Map((state.clusters ?? []).map((c) => [c.id, c.name]));
   const [view, setView] = useState<View>("log");
+  // Links from briefs and Clusters land on the calendar.
+  useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash === "#calendar") setView("calendar");
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ReactNode>(null);
@@ -886,6 +921,7 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
               duplicate={draftDuplicate}
               onSubmit={submitCal}
               onCancel={() => setCalDraft(null)}
+              clusters={state.clusters ?? []}
             />
           )}
           {short.length === 0 ? (
@@ -984,6 +1020,7 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
               duplicate={draftDuplicate}
               onSubmit={submitCal}
               onCancel={() => setCalDraft(null)}
+              clusters={state.clusters ?? []}
             />
           )}
           {state.calendar.length === 0 ? (
@@ -1031,6 +1068,27 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
                             {i.contentType} · {i.source} · {i.priority}
                             {i.feedsInto && ` · feeds ${i.feedsInto}`}
                           </p>
+                          {(clusterName.get(i.clusterId ?? 0) ||
+                            (state.briefs ?? {})[i.focusKeyword]) && (
+                            <p className="mt-2 flex flex-wrap gap-2 text-xs">
+                              {clusterName.get(i.clusterId ?? 0) && (
+                                <a
+                                  href="#clusters"
+                                  className="border border-foreground/20 px-2 py-0.5 font-semibold hover:text-brand-orange"
+                                >
+                                  Cluster: {clusterName.get(i.clusterId ?? 0)}
+                                </a>
+                              )}
+                              {(state.briefs ?? {})[i.focusKeyword] && (
+                                <a
+                                  href="#opportunities"
+                                  className="border border-brand-orange/40 px-2 py-0.5 font-semibold text-brand-orange"
+                                >
+                                  Brief ready
+                                </a>
+                              )}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           {i.focusKeyword}
@@ -1079,6 +1137,20 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
                                   {fmtNum(r.impressions)} impressions · position{" "}
                                   {r.position.toFixed(1)}
                                 </p>
+                                {i.focusKeyword && (
+                                  <p className="mt-1 text-muted-foreground">
+                                    {r.keyword ? (
+                                      <>
+                                        <span className="font-semibold text-foreground">
+                                          Position {r.keyword.position.toFixed(1)}
+                                        </span>{" "}
+                                        for {i.focusKeyword}, {fmtNum(r.keyword.clicks)} clicks
+                                      </>
+                                    ) : (
+                                      `Not showing for ${i.focusKeyword} yet`
+                                    )}
+                                  </p>
+                                )}
                               </>
                             ) : (
                               <span className="text-muted-foreground">No search data yet</span>

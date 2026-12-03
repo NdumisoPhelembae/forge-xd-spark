@@ -28,6 +28,8 @@ export type ClusterView = {
   destination: string;
   posts: Array<{ id: number; url: string; title: string; type: PostType }>;
   result: ClusterResult | null;
+  /** Content calendar items tagged with this cluster that are not live yet. */
+  planned?: Array<{ id: number; headline: string; status: string; publishOn: string | null }>;
 };
 
 export function clustersAvailable(plan: PlanId): boolean {
@@ -95,6 +97,18 @@ export async function listClusters(user: User): Promise<ClusterView[]> {
       WHERE cluster_id IN (${list.map(() => "?").join(",")}) ORDER BY id`,
     list.map((c) => c.id),
   );
+  const planned = await rows<{
+    id: number;
+    cluster_id: number;
+    headline: string;
+    status: string;
+    publish_on: Date | string | null;
+  }>(
+    `SELECT id, cluster_id, headline, status, publish_on FROM calendar_items
+      WHERE site_id = ? AND status <> 'Published' AND cluster_id IN (${list.map(() => "?").join(",")})
+      ORDER BY publish_on IS NULL, publish_on, id`,
+    [site.id, ...list.map((c) => c.id)],
+  ).catch(() => []);
   return list.map((c) => {
     let result: ClusterResult | null = null;
     try {
@@ -110,6 +124,19 @@ export async function listClusters(user: User): Promise<ClusterView[]> {
         .filter((p) => Number(p.cluster_id) === Number(c.id))
         .map((p) => ({ id: Number(p.id), url: p.url, title: p.title, type: p.type as PostType })),
       result,
+      planned: planned
+        .filter((p) => Number(p.cluster_id) === Number(c.id))
+        .map((p) => ({
+          id: Number(p.id),
+          headline: p.headline,
+          status: p.status,
+          publishOn: p.publish_on
+            ? (p.publish_on instanceof Date
+                ? p.publish_on.toISOString()
+                : String(p.publish_on)
+              ).slice(0, 10)
+            : null,
+        })),
     };
   });
 }

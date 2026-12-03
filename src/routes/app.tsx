@@ -544,6 +544,7 @@ function Dashboard({
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
     if (hash === "citation") return "geo";
+    if (hash === "calendar") return "gaps";
     // The Google Analytics connection lives in the account menu; Google's sign in returns here.
     if (hash === "analytics") return analytics?.open ? "analytics" : "progress";
     if ((hash === "aivisits" || hash === "landing") && !analytics?.open) return "progress";
@@ -562,6 +563,7 @@ function Dashboard({
     const onHash = () => {
       const hash = window.location.hash.slice(1);
       if (hash === "citation") setTab("geo");
+      else if (hash === "calendar") setTab("gaps");
       else if (
         (TOOL_TABS as string[]).includes(hash) &&
         ((hash !== "aivisits" && hash !== "landing") || analytics?.open)

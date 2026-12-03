@@ -906,6 +906,10 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "043_calendar_cluster",
+    statements: ["ALTER TABLE calendar_items ADD COLUMN cluster_id BIGINT UNSIGNED NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -10,6 +10,10 @@ export type GapsState = {
   calendar: CalendarItem[];
   inventory: Omit<Inventory, "pages">;
   liveConnected: boolean;
+  /** The site's topic clusters, to tag calendar items with. */
+  clusters: Array<{ id: number; name: string }>;
+  /** Ready content briefs by keyword, so a calendar item can point to its brief. */
+  briefs: Record<string, number>;
 };
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -71,14 +75,25 @@ export const getGapsState = createServerFn({ method: "GET" }).handler(
         calendar: [],
         inventory: empty,
         liveConnected: false,
+        clusters: [],
+        briefs: {},
       };
     }
     const sc = await import("./server/search-console.server");
-    const [log, calendar, inventory, connected] = await Promise.all([
+    const { rows } = await import("./server/db.server");
+    const [log, calendar, inventory, connected, clusters, briefs] = await Promise.all([
       mod.listLog(user),
       mod.listCalendar(user),
       mod.inventoryState(user),
       sc.isConnected(user.id),
+      rows<{ id: number; name: string }>(
+        "SELECT id, name FROM clusters WHERE site_id = ? ORDER BY name",
+        [siteId],
+      ).catch(() => []),
+      rows<{ id: number; keyword: string }>(
+        "SELECT id, keyword FROM content_briefs WHERE site_id = ? AND status = 'ready'",
+        [siteId],
+      ).catch(() => []),
     ]);
     return {
       available: true,
@@ -87,6 +102,8 @@ export const getGapsState = createServerFn({ method: "GET" }).handler(
       calendar,
       inventory: { fetchedAt: inventory.fetchedAt, note: inventory.note },
       liveConnected: Boolean(connected && site.gsc_property),
+      clusters: clusters.map((c) => ({ id: Number(c.id), name: c.name })),
+      briefs: Object.fromEntries(briefs.map((b) => [b.keyword.toLowerCase(), Number(b.id)])),
     };
   },
 );

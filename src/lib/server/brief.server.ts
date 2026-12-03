@@ -30,6 +30,8 @@ export type StoredBrief = {
   error: string | null;
   brief: ContentBrief | null;
   updatedAt: string;
+  /** The content calendar item planned from this brief, if any. */
+  calendarId: number | null;
 };
 
 type Row = {
@@ -43,6 +45,7 @@ type Row = {
   data: string | null;
   error: string | null;
   updated_at: Date | string;
+  calendar_id?: number | null;
 };
 
 const toStored = (r: Row): StoredBrief => {
@@ -59,6 +62,7 @@ const toStored = (r: Row): StoredBrief => {
     error: r.error,
     brief,
     updatedAt: new Date(r.updated_at).toISOString(),
+    calendarId: r.calendar_id ? Number(r.calendar_id) : null,
   };
 };
 
@@ -204,7 +208,9 @@ export async function finishWaiting(siteId?: number, fetchPage = fetchPublicPage
 export async function briefsFor(siteId: number): Promise<StoredBrief[]> {
   await finishWaiting(siteId).catch(() => undefined);
   const list = await rows<Row>(
-    "SELECT * FROM content_briefs WHERE site_id = ? ORDER BY updated_at DESC LIMIT 20",
+    `SELECT b.*, (SELECT MIN(c.id) FROM calendar_items c
+        WHERE c.site_id = b.site_id AND c.focus_keyword = b.keyword) AS calendar_id
+      FROM content_briefs b WHERE b.site_id = ? ORDER BY b.updated_at DESC LIMIT 20`,
     [siteId],
   );
   return list.map(toStored);
@@ -212,4 +218,42 @@ export async function briefsFor(siteId: number): Promise<StoredBrief[]> {
 
 export async function deleteBrief(siteId: number, id: number): Promise<void> {
   await exec("DELETE FROM content_briefs WHERE id = ? AND site_id = ?", [id, siteId]);
+}
+
+/** Put a ready brief on the content calendar as an idea, with its keyword, intent and angle. */
+export async function briefToCalendar(
+  user: { id: number; plan: import("../plans").PlanId },
+  siteId: number,
+  id: number,
+): Promise<number> {
+  const row = await first<Row>(
+    `SELECT b.*, (SELECT MIN(c.id) FROM calendar_items c
+        WHERE c.site_id = b.site_id AND c.focus_keyword = b.keyword) AS calendar_id
+      FROM content_briefs b WHERE b.id = ? AND b.site_id = ?`,
+    [id, siteId],
+  );
+  const stored = row ? toStored(row) : null;
+  if (!stored?.brief) throw new BriefError("That brief is not ready yet.");
+  if (stored.calendarId) return stored.calendarId;
+  const b = stored.brief;
+  const { addCalendar } = await import("./gaps.server");
+  const headline = b.yourPage
+    ? `Update ${b.yourPage.url.replace(/^https?:\/\/[^/]+/, "") || "/"} for ${b.keyword}`
+    : b.keyword.charAt(0).toUpperCase() + b.keyword.slice(1);
+  const cover = b.unanswered.length
+    ? `Answer what the top pages skip: ${b.unanswered.slice(0, 2).join(" ")}`
+    : b.mustCover.length
+      ? `Cover ${b.mustCover.slice(0, 3).join(", ")}`
+      : "";
+  return addCalendar(user, {
+    headline,
+    contentType: b.intent === "Transactional" ? "Transactional" : "Informational",
+    source: "Keyword research",
+    focusKeyword: b.keyword,
+    format: "Long-form blog",
+    priority: b.yourPage ? "Quick win" : "Long-term",
+    status: "Idea",
+    angle: cover.slice(0, 500),
+    url: b.yourPage?.url ?? "",
+  });
 }
