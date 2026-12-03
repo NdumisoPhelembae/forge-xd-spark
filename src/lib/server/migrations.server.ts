@@ -885,6 +885,27 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    id: "042_actions_done",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS actions_done (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        action_key VARCHAR(300) NOT NULL,
+        kind VARCHAR(12) NOT NULL,
+        title VARCHAR(300) NOT NULL,
+        page VARCHAR(2048) NULL,
+        keyword VARCHAR(300) NULL,
+        done_on DATE NOT NULL,
+        check_on DATE NOT NULL,
+        before_data TEXT NULL,
+        result TEXT NULL,
+        UNIQUE KEY actions_done_key (site_id, action_key(191)),
+        KEY actions_done_check (check_on),
+        CONSTRAINT actions_done_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

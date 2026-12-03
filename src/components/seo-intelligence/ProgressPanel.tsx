@@ -21,6 +21,7 @@ const KIND: Record<EventKind, { label: string; dot: string; tag: string }> = {
   ctr_result: { label: "CTR result", dot: "fill-brand-ember", tag: "border-brand-ember" },
   brief: { label: "Brief", dot: "fill-brand-silver", tag: "border-foreground/20" },
   published: { label: "Published", dot: "fill-brand-olive", tag: "border-brand-olive" },
+  done: { label: "Done", dot: "fill-foreground", tag: "border-foreground/60" },
 };
 
 function Section({

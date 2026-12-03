@@ -48,6 +48,9 @@ import { OpportunitiesPanel } from "../components/seo-intelligence/Opportunities
 import { ProgressPanel } from "../components/seo-intelligence/ProgressPanel";
 import { UpdatesPanel } from "../components/seo-intelligence/UpdatesPanel";
 import { getUpdatesTab } from "../lib/updates-api";
+import { getThisWeek } from "../lib/actions-api";
+import { ThisWeek } from "../components/seo-intelligence/ThisWeek";
+import type { ThisWeek as ThisWeekState } from "../lib/server/actions.server";
 import type { UpdatesTabState } from "../lib/server/updates-tab.server";
 import { getProgress } from "../lib/progress-api";
 import type { ProgressState } from "../lib/server/progress.server";
@@ -104,6 +107,7 @@ export const Route = createFileRoute("/app")({
         briefs: null as BriefsState | null,
         progress: null as ProgressState | null,
         updatesTab: null as UpdatesTabState | null,
+        thisWeek: null as ThisWeekState | null,
       };
     }
     const [
@@ -129,6 +133,7 @@ export const Route = createFileRoute("/app")({
       briefs,
       progress,
       updatesTab,
+      thisWeek,
     ] = await Promise.all([
       getGapReport(),
       getGeoState(),
@@ -152,6 +157,7 @@ export const Route = createFileRoute("/app")({
       getBriefs(),
       getProgress(),
       getUpdatesTab(),
+      getThisWeek(),
     ]);
     return {
       session,
@@ -177,6 +183,7 @@ export const Route = createFileRoute("/app")({
       briefs,
       progress,
       updatesTab,
+      thisWeek,
     };
   },
   component: AppPage,
@@ -221,6 +228,7 @@ function AppPage() {
     briefs,
     progress,
     updatesTab,
+    thisWeek,
   } = Route.useLoaderData() as {
     session: AppSession;
     report: StoredGapReport | null;
@@ -245,6 +253,7 @@ function AppPage() {
     briefs: BriefsState | null;
     progress: ProgressState | null;
     updatesTab: UpdatesTabState | null;
+    thisWeek: ThisWeekState | null;
   };
   const { error, connected, billing: billingNotice } = Route.useSearch();
   if (session.status === "signed-in")
@@ -274,6 +283,7 @@ function AppPage() {
         briefs={briefs}
         progress={progress}
         updatesTab={updatesTab}
+        thisWeek={thisWeek}
         analyticsNotice={
           connected === "analytics"
             ? "Google Analytics is connected. Choose the property for this site."
@@ -493,6 +503,7 @@ function Dashboard({
   briefs,
   progress,
   updatesTab,
+  thisWeek,
   analyticsNotice,
   appError,
   connectedNotice,
@@ -521,6 +532,7 @@ function Dashboard({
   briefs: BriefsState | null;
   progress: ProgressState | null;
   updatesTab: UpdatesTabState | null;
+  thisWeek: ThisWeekState | null;
   analyticsNotice: string | null;
   appError: string | null;
   connectedNotice: string | null;
@@ -721,6 +733,16 @@ function Dashboard({
               state={updatesTab}
               onUpgrade={() => openTab("billing")}
               onConnect={() => openTab("gap")}
+            />
+          )}
+          {tab === "progress" && thisWeek && (
+            <ThisWeek
+              state={thisWeek}
+              onOpen={(t) => openTab(t)}
+              onRewrite={(keyword) => {
+                setRewriteKeyword(keyword);
+                openTab("ctr");
+              }}
             />
           )}
           {tab === "progress" && progress && (

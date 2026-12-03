@@ -61,6 +61,8 @@ function pathOf(url: string): string {
 /** Everything done on the site in the last 16 months, newest first. */
 export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
   const since = "UTC_DATE() - INTERVAL 480 DAY";
+  const { doneFor } = await import("./actions.server");
+  const done = await doneFor(siteId, 200).catch(() => []);
   const [changes, tests, briefs, published] = await Promise.all([
     rows<{ url: string; field: string; detected_on: Date | string; new_value: string }>(
       `SELECT url, field, detected_on, new_value FROM page_changes
@@ -125,6 +127,12 @@ export async function eventsFor(siteId: number): Promise<ProgressEvent[]> {
       kind: "brief" as const,
       title: `Content brief for "${b.keyword}"`,
       detail: "",
+    })),
+    ...done.map((d) => ({
+      on: d.doneOn,
+      kind: "done" as const,
+      title: `Done: ${d.title}`,
+      detail: d.check.verdict === "waiting" ? "" : d.check.sentence,
     })),
     ...published.map((p) => ({
       on: iso(p.publish_on),
