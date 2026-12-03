@@ -19,6 +19,7 @@ import { getCtrState, type CtrState } from "../lib/ctr";
 import { getGeoState } from "../lib/geo";
 import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
+import { AiSearchPicture } from "../components/seo-intelligence/AiSearchPicture";
 import { getGeoOverview, type GeoOverview } from "../lib/geo-overview-api";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
@@ -575,6 +576,7 @@ function Dashboard({
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [analytics?.open, connector]);
+  const [geoPage, setGeoPage] = useState<string | null>(null);
   function openTab(next: Tab) {
     setTab(next);
     const g = GROUPS.find((x) => x.tabs.includes(next));
@@ -782,11 +784,24 @@ function Dashboard({
               />
             )}
             {(tab === "geo" || tab === "citation") && geo && (
-              <GeoCheckPanel
-                latest={geo.latest}
-                usage={geo.usage}
-                onUpgrade={() => openTab("billing")}
-              />
+              <>
+                <AiSearchPicture
+                  onCheck={(url) => {
+                    setGeoPage(url);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById("geo-page-check")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    );
+                  }}
+                />
+                <GeoCheckPanel
+                  latest={geo.latest}
+                  usage={geo.usage}
+                  onUpgrade={() => openTab("billing")}
+                  pageToCheck={geoPage}
+                />
+              </>
             )}
             {tab === "ctr" && ctr && (
               <CtrPanel
