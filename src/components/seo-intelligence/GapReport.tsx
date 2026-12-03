@@ -1,3 +1,4 @@
+import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import type { SerpFeatures } from "../../lib/serp-features";
@@ -151,7 +152,7 @@ function GapTable({
 
   const header = { sort, onSort };
   return (
-    <>
+    <TopSpotsProvider keywords={rows.map((r) => r.query)}>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground print:hidden">
         <p>
           {isDefault
@@ -186,6 +187,7 @@ function GapTable({
                   Missed leads a month
                 </th>
               )}
+              <TopSpotHeader className="sticky top-0 z-10 border-b border-foreground/15 bg-background px-4 py-3" />
               {adsCpc && (
                 <th
                   scope="col"
@@ -240,6 +242,7 @@ function GapTable({
                     {num(monthly)}
                   </td>
                   {leads && <LeadsCell value={leads[row.query.toLowerCase()]} className={cell} />}
+                  <TopSpotCell keyword={row.query} className={cell} />
                   {adsCpc && (
                     <td
                       className={`${cell} whitespace-nowrap text-right tabular-nums ${
@@ -298,7 +301,8 @@ function GapTable({
           {showAll ? "Show the first 25" : `Show all ${rows.length} keywords`}
         </button>
       )}
-    </>
+      <TopSpotError />
+    </TopSpotsProvider>
   );
 }
 

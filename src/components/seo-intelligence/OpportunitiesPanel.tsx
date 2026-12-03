@@ -11,6 +11,7 @@ import { QUICK_WIN_MIN_IMPRESSIONS } from "../../lib/seo-insights";
 import { AskAssistant } from "./AskAssistant";
 import { PageLink } from "./PageProfile";
 import { Leads } from "./Leads";
+import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { BriefButton, BriefsSection } from "./BriefsSection";
 import type { BriefsState } from "../../lib/brief-api";
 
@@ -163,99 +164,104 @@ export function OpportunitiesPanel({
             {t.quickWins.length === 0 ? (
               <Empty>No searches in positions 4 to 20 with enough impressions right now.</Empty>
             ) : (
-              <div className="mt-4 overflow-x-auto border border-foreground/15 bg-background">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
-                    <tr>
-                      <th className={TH}>Search</th>
-                      <th className={`${TH} text-right`}>Position</th>
-                      <th className={`${TH} text-right`}>Impressions</th>
-                      <th className={`${TH} text-right`}>Clicks</th>
-                      <th className={`${TH} text-right`}>Extra clicks at 3</th>
-                      <th className={TH}>Internal links</th>
-                      <th className={TH}>Brief</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-foreground/10">
-                    {t.quickWins.slice(0, more["wins"] ? 25 : 10).map((q) => (
-                      <Fragment key={q.query}>
-                        <tr className="align-top">
-                          <td className="px-4 py-3">
-                            <p className="font-medium">{q.query}</p>
-                            {q.page && (
-                              <PageLink
-                                url={q.page}
-                                className="mt-1 block max-w-[300px] truncate text-xs text-muted-foreground"
-                              />
-                            )}
-                          </td>
-                          <td className={`${TD} text-right`}>{Number(q.position).toFixed(1)}</td>
-                          <td className={`${TD} text-right`}>{num(q.impressions)}</td>
-                          <td className={`${TD} text-right`}>{num(q.clicks)}</td>
-                          <td className={`${TD} text-right`}>
-                            <span className="font-semibold">+{num(q.gain)}</span>
-                            <Leads page={q.page ?? null} clicks={q.gain} change />
-                          </td>
-                          <td className="px-4 py-3">
-                            {q.links === undefined ? (
-                              <span className="text-xs text-muted-foreground">
-                                Run a site audit
-                              </span>
-                            ) : q.links.length === 0 ? (
-                              <span className="text-xs text-muted-foreground">None found</span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setOpen(open === q.query ? null : q.query)}
-                                aria-expanded={open === q.query}
-                                className="whitespace-nowrap text-sm font-semibold text-brand-orange underline underline-offset-4"
-                              >
-                                {q.links.length} to add
-                              </button>
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <BriefButton keyword={q.query} state={briefs} onError={setError} />
-                          </td>
-                        </tr>
-                        {open === q.query && q.links && q.links.length > 0 && (
-                          <tr>
-                            <td colSpan={7} className="bg-card px-4 py-4">
-                              <p className="text-sm">
-                                Add a link to{" "}
-                                <strong>{q.page ? pathOf(q.page) : "this page"}</strong> with the
-                                anchor text <strong>“{q.query}”</strong> (or close to it) from these
-                                pages
-                                {q.inlinks !== undefined &&
-                                  `. It has ${q.inlinks} internal link${q.inlinks === 1 ? "" : "s"} today`}
-                                :
-                              </p>
-                              <ul className="mt-3 space-y-2">
-                                {q.links.map((l) => (
-                                  <li key={l.from} className="text-sm leading-6">
-                                    <a
-                                      href={l.from}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="font-medium hover:text-brand-orange"
-                                    >
-                                      {l.title || pathOf(l.from)}
-                                    </a>{" "}
-                                    <span className="text-muted-foreground">
-                                      {pathOf(l.from)} · {l.reason}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
+              <TopSpotsProvider keywords={t.quickWins.slice(0, 25).map((q) => q.query)}>
+                <div className="mt-4 overflow-x-auto border border-foreground/15 bg-background">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className={TH}>Search</th>
+                        <th className={`${TH} text-right`}>Position</th>
+                        <th className={`${TH} text-right`}>Impressions</th>
+                        <th className={`${TH} text-right`}>Clicks</th>
+                        <th className={`${TH} text-right`}>Extra clicks at 3</th>
+                        <TopSpotHeader className={TH} />
+                        <th className={TH}>Internal links</th>
+                        <th className={TH}>Brief</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-foreground/10">
+                      {t.quickWins.slice(0, more["wins"] ? 25 : 10).map((q) => (
+                        <Fragment key={q.query}>
+                          <tr className="align-top">
+                            <td className="px-4 py-3">
+                              <p className="font-medium">{q.query}</p>
+                              {q.page && (
+                                <PageLink
+                                  url={q.page}
+                                  className="mt-1 block max-w-[300px] truncate text-xs text-muted-foreground"
+                                />
+                              )}
+                            </td>
+                            <td className={`${TD} text-right`}>{Number(q.position).toFixed(1)}</td>
+                            <td className={`${TD} text-right`}>{num(q.impressions)}</td>
+                            <td className={`${TD} text-right`}>{num(q.clicks)}</td>
+                            <td className={`${TD} text-right`}>
+                              <span className="font-semibold">+{num(q.gain)}</span>
+                              <Leads page={q.page ?? null} clicks={q.gain} change />
+                            </td>
+                            <TopSpotCell keyword={q.query} className="px-4 py-3" />
+                            <td className="px-4 py-3">
+                              {q.links === undefined ? (
+                                <span className="text-xs text-muted-foreground">
+                                  Run a site audit
+                                </span>
+                              ) : q.links.length === 0 ? (
+                                <span className="text-xs text-muted-foreground">None found</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setOpen(open === q.query ? null : q.query)}
+                                  aria-expanded={open === q.query}
+                                  className="whitespace-nowrap text-sm font-semibold text-brand-orange underline underline-offset-4"
+                                >
+                                  {q.links.length} to add
+                                </button>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <BriefButton keyword={q.query} state={briefs} onError={setError} />
                             </td>
                           </tr>
-                        )}
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
-                {moreButton("wins", t.quickWins.length)}
-              </div>
+                          {open === q.query && q.links && q.links.length > 0 && (
+                            <tr>
+                              <td colSpan={8} className="bg-card px-4 py-4">
+                                <p className="text-sm">
+                                  Add a link to{" "}
+                                  <strong>{q.page ? pathOf(q.page) : "this page"}</strong> with the
+                                  anchor text <strong>“{q.query}”</strong> (or close to it) from
+                                  these pages
+                                  {q.inlinks !== undefined &&
+                                    `. It has ${q.inlinks} internal link${q.inlinks === 1 ? "" : "s"} today`}
+                                  :
+                                </p>
+                                <ul className="mt-3 space-y-2">
+                                  {q.links.map((l) => (
+                                    <li key={l.from} className="text-sm leading-6">
+                                      <a
+                                        href={l.from}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-medium hover:text-brand-orange"
+                                      >
+                                        {l.title || pathOf(l.from)}
+                                      </a>{" "}
+                                      <span className="text-muted-foreground">
+                                        {pathOf(l.from)} · {l.reason}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                  {moreButton("wins", t.quickWins.length)}
+                </div>
+                <TopSpotError />
+              </TopSpotsProvider>
             )}
           </Section>
 

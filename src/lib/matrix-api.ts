@@ -146,3 +146,18 @@ export const getIdeas = createServerFn({ method: "POST" }).handler(async () =>
 export const refreshIdeasFn = createServerFn({ method: "POST" }).handler(async () =>
   run(async (user, mod) => ({ state: await mod.refreshIdeas(user) })),
 );
+
+export const getTopSpots = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const k = obj(d)["keywords"];
+    return { keywords: Array.isArray(k) ? k.slice(0, 300).map((x) => String(x ?? "")) : [] };
+  })
+  .handler(async ({ data }): Promise<import("./server/top-spots.server").TopSpots | null> => {
+    const user = await signedInUser();
+    if (!user) return null;
+    const { topSpots } = await import("./server/top-spots.server");
+    return topSpots(user, data.keywords).catch((error) => {
+      console.error("Top spots failed:", error);
+      return null;
+    });
+  });
