@@ -432,6 +432,19 @@ type Tab =
   | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
+// Grouped by the question a site owner asks (Ndumiso, 3 December 2026): six
+// sections, each with its tools; Google updates stands alone; Overview opens first.
+const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
+  { id: "overview", label: "Overview", tabs: ["progress"] },
+  { id: "rankings", label: "Rankings", tabs: ["gap", "opportunities", "matrix", "cannibal"] },
+  { id: "updates", label: "Google updates", tabs: ["updates"] },
+  { id: "content", label: "Content", tabs: ["ctr", "gaps", "clusters"] },
+  { id: "ai", label: "AI search", tabs: ["geo", "analytics"] },
+  { id: "health", label: "Site health", tabs: ["audit", "changes"] },
+];
+const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
+const TAB_LABEL: Partial<Record<Tab, string>> = {};
+
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "gap", label: "Visibility Gap" },
   { id: "opportunities", label: "Opportunities" },
@@ -445,7 +458,9 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "audit", label: "Site audit" },
   { id: "clusters", label: "Clusters" },
   { id: "matrix", label: "Competitors" },
+  { id: "analytics", label: "Analytics" },
 ];
+for (const t of TABS) TAB_LABEL[t.id] = t.label;
 
 function Dashboard({
   user,
@@ -510,23 +525,22 @@ function Dashboard({
     if (billingNotice) return "billing";
     const hash = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
     if (hash === "citation") return "geo";
-    return hash === "geo" ||
-      hash === "ctr" ||
-      hash === "opportunities" ||
-      hash === "progress" ||
-      hash === "updates" ||
-      hash === "audit" ||
-      hash === "matrix" ||
-      hash === "cannibal" ||
-      hash === "billing" ||
-      (hash === "assistants" && connector) ||
-      (hash === "analytics" && analytics?.open)
-      ? hash
-      : "gap";
+    if (hash === "analytics") return analytics?.open ? "analytics" : "progress";
+    if (hash === "assistants") return connector ? "assistants" : "progress";
+    return (TOOL_TABS as string[]).includes(hash) || hash === "billing"
+      ? (hash as Tab)
+      : "progress";
   });
+  const toolTabs = (g: (typeof GROUPS)[number]) =>
+    g.tabs.filter((t) => t !== "analytics" || analytics?.open);
+  const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
+  // The tool last open in each section, so going back to a section returns to it.
+  const [lastIn, setLastIn] = useState<Record<string, Tab>>({});
   function openTab(next: Tab) {
     setTab(next);
-    window.history.replaceState(null, "", next === "gap" ? "/app" : `/app#${next}`);
+    const g = GROUPS.find((x) => x.tabs.includes(next));
+    if (g) setLastIn((m) => ({ ...m, [g.id]: next }));
+    window.history.replaceState(null, "", next === "progress" ? "/app" : `/app#${next}`);
   }
   // Show a billing notice once, then drop it from the address so a refresh
   // does not repeat it.
@@ -598,35 +612,50 @@ function Dashboard({
           {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
           {summary && <FirstSteps steps={summary.checklist} onOpen={(t) => openTab(t)} />}
           {summary && <SiteSummaryRow summary={summary} onOpen={(t) => openTab(t)} />}
-          <div
-            role="tablist"
-            aria-label="Tools"
-            className="mt-10 flex flex-wrap gap-x-7 gap-y-1 border-b border-foreground/15 print:hidden"
-          >
-            {(analytics?.open
-              ? [
-                  ...TABS.slice(0, 6),
-                  { id: "analytics" as Tab, label: "Analytics" },
-                  ...TABS.slice(6),
-                ]
-              : TABS
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => openTab(t.id)}
-                className={`-mb-px border-b-2 pb-3 text-base font-semibold transition-colors ${
-                  tab === t.id
-                    ? "border-brand-orange text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <nav aria-label="Sections" className="mt-10 print:hidden">
+            <div
+              role="tablist"
+              aria-label="Sections"
+              className="flex flex-wrap gap-x-7 gap-y-1 border-b border-foreground/15"
+            >
+              {GROUPS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={group?.id === g.id}
+                  onClick={() => openTab(lastIn[g.id] ?? toolTabs(g)[0]!)}
+                  className={`-mb-px border-b-2 pb-3 text-base font-semibold transition-colors ${
+                    group?.id === g.id
+                      ? "border-brand-orange text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+            {group && toolTabs(group).length > 1 && (
+              <div role="tablist" aria-label="Tools" className="mt-4 flex flex-wrap gap-2">
+                {toolTabs(group).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => openTab(id)}
+                    className={`border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                      tab === id
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-foreground/20 text-muted-foreground hover:border-foreground/50 hover:text-foreground"
+                    }`}
+                  >
+                    {TAB_LABEL[id]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </nav>
           {tab === "matrix" && matrix && (
             <MatrixPanel
               key={matrix.siteUrl ?? "none"}

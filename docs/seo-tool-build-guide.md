@@ -1012,6 +1012,19 @@ coincidence with google update"; free accounts get a glimpse, all paid plans get
 - Progress keeps the dashed update lines on its timeline only.
 - Connector: `google_updates` adds the last 12 months profile and the new per update fields.
 
+### 3.8 Navigation (3 December 2026)
+
+Ndumiso, 3 December 2026, after the UI audit: group the tabs; "Group names: Overview, Rankings,
+Content, AI search, Site health" kept, "should be stand alone 'Google updates'", and "overview its
+best" as the landing page.
+
+- Six sections in one row, the tools of the open section as smaller buttons under it: Overview
+  (Progress), Rankings (Visibility Gap, Opportunities, Competitors, Cannibalisation), Google
+  updates (alone), Content (CTR Optimization, Gaps and calendar, Clusters), AI search (GEO,
+  Analytics when open), Site health (Site audit, Changes). Going back to a section reopens the
+  tool last used in it. `/app` opens Overview; `/app#<tool>` still opens any tool (email links).
+  Team, Branding, Assistants and billing stay in the account menu.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |
