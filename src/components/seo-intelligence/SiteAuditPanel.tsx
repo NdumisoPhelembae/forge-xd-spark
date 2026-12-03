@@ -1,5 +1,6 @@
 // Site audit and SEO Audit Action Memo (ForgeXD SEO Audit SOP). Starts a
 // background crawl, shows progress, and renders the memo for screen and print.
+import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Download, Loader2, Printer, Radar } from "lucide-react";
@@ -54,8 +55,11 @@ function path(url: string) {
 
 const SHOW = 10;
 
-function Group({ group }: { group: IssueGroup }) {
+function Group({ group, earnings = {} }: { group: IssueGroup; earnings?: Record<string, number> }) {
   const [all, setAll] = useState(false);
+  // Pages that earn the most first, so a fix that costs clicks is never buried.
+  const issues = [...group.issues].sort((a, b) => (earnings[b.url] ?? 0) - (earnings[a.url] ?? 0));
+  const earned = group.issues.reduce((s, i) => s + (earnings[i.url] ?? 0), 0);
   return (
     <section className="break-inside-avoid-page border border-foreground/15 p-5 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -63,6 +67,12 @@ function Group({ group }: { group: IssueGroup }) {
           <h4 className="font-display text-xl font-medium">{group.title}</h4>
           <p className="mt-1 text-sm text-muted-foreground">
             {group.issues.length} affected · fix in week {group.week}
+            {earned > 0 && (
+              <span className="font-semibold text-foreground">
+                {" "}
+                · pages earning {earned.toLocaleString("en-GB")} clicks a month
+              </span>
+            )}
           </p>
         </div>
         <SeverityTag severity={group.severity} />
@@ -80,19 +90,19 @@ function Group({ group }: { group: IssueGroup }) {
         </ol>
       </div>
       <ul className="mt-5 divide-y divide-foreground/10 border-t border-foreground/10">
-        {group.issues.map((i, n) => (
+        {issues.map((i, n) => (
           <li
             key={`${i.url}-${n}`}
             className={`py-3 text-sm leading-6 ${!all && n >= SHOW ? "hidden print:block" : ""}`}
           >
-            <a
-              href={i.url}
-              target="_blank"
-              rel="noreferrer"
-              className="break-all font-semibold underline underline-offset-4 hover:text-brand-orange"
-            >
+            <PageLink url={i.url} className="break-all font-semibold">
               {i.url}
-            </a>
+            </PageLink>
+            {earnings[i.url] ? (
+              <p className="font-semibold text-brand-orange">
+                Earns {earnings[i.url]!.toLocaleString("en-GB")} clicks a month
+              </p>
+            ) : null}
             <p className="text-muted-foreground">{i.detail}</p>
             {i.linkedFrom && i.linkedFrom.length > 0 && (
               <p className="break-all text-muted-foreground">
@@ -116,7 +126,15 @@ function Group({ group }: { group: IssueGroup }) {
   );
 }
 
-function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["history"] }) {
+function Memo({
+  audit,
+  history,
+  earnings,
+}: {
+  audit: StoredAudit;
+  history: AuditState["history"];
+  earnings?: Record<string, number> | undefined;
+}) {
   const r = audit.result;
   const plan = actionPlan(r);
   const total = r.summary.counts.Critical + r.summary.counts.High + r.summary.counts.Medium;
@@ -272,7 +290,7 @@ function Memo({ audit, history }: { audit: StoredAudit; history: AuditState["his
           </h4>
           <div className="mt-4 space-y-4">
             {r.groups.map((g) => (
-              <Group key={g.type} group={g} />
+              <Group key={g.type} group={g} earnings={earnings ?? {}} />
             ))}
           </div>
         </section>
@@ -596,7 +614,9 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         )}
       </div>
 
-      {state.latest && <Memo audit={state.latest} history={state.history} />}
+      {state.latest && (
+        <Memo audit={state.latest} history={state.history} earnings={state.earnings} />
+      )}
       {state.indexing && <Indexing data={state.indexing} />}
     </section>
   );

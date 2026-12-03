@@ -660,6 +660,8 @@ export type AuditState = {
   history: Array<CrawlSummary & { counts: AuditResult["summary"]["counts"] | null }>;
   /** Google's own index status for the site's important pages (weekly, with Search Console). */
   indexing?: import("./url-inspection.server").IndexingState | null;
+  /** Clicks a month for each page in the latest audit's issues, from the saved weekly history. */
+  earnings?: Record<string, number>;
 };
 
 export async function auditState(user: User): Promise<AuditState> {
@@ -705,8 +707,20 @@ export async function auditState(user: User): Promise<AuditState> {
     [site.id],
   );
   const { indexingFor } = await import("./url-inspection.server");
+  // What each page with a problem earns, so the fixes that cost money come first.
+  const earnings: Record<string, number> = {};
+  if (latest) {
+    const { pageClicksMonthly, pageKey } = await import("./page-data.server");
+    const clicks = await pageClicksMonthly(Number(site.id)).catch(() => new Map<string, number>());
+    for (const g of latest.result.groups)
+      for (const i of g.issues) {
+        const c = clicks.get(pageKey(i.url));
+        if (c) earnings[i.url] = c;
+      }
+  }
   return {
     ...base,
+    earnings,
     siteUrl: site.url,
     indexing: await indexingFor(Number(site.id)).catch(() => null),
     used: await crawlsThisMonth(Number(site.id)),
