@@ -188,11 +188,18 @@ function Graph({
   const H = 300;
   const P = { l: 12, r: 12, t: 26, b: 30 };
   if (data.length < 2) return null;
+  const DAY = 86_400_000;
   const first = data[0]!.start;
-  const last = data[data.length - 1]!.start;
+  // A weekly point covers its whole week, so the axis runs to the week's last day and each
+  // point sits mid week. Otherwise an update that starts inside the last week is left off.
+  const last = weekly
+    ? new Date(Date.parse(data[data.length - 1]!.start) + 6 * DAY).toISOString().slice(0, 10)
+    : data[data.length - 1]!.start;
   const t0 = Date.parse(first);
   const span = Math.max(1, Date.parse(last) - t0);
   const xAt = (iso: string) => P.l + ((Date.parse(iso) - t0) / span) * (W - P.l - P.r);
+  const xOf = (p: Point) =>
+    weekly ? P.l + ((Date.parse(p.start) + 3 * DAY - t0) / span) * (W - P.l - P.r) : xAt(p.start);
   const scales = new Map(
     METRICS.map((m) => {
       const vals = data.map((p) => p[m.key]).filter((v) => v > 0);
@@ -220,7 +227,7 @@ function Graph({
     let best = 0;
     let gap = Infinity;
     data.forEach((p, i) => {
-      const d = Math.abs(xAt(p.start) - x);
+      const d = Math.abs(xOf(p) - x);
       if (d < gap) {
         gap = d;
         best = i;
@@ -275,7 +282,7 @@ function Graph({
         {METRICS.filter((m) => on.has(m.key)).map((m) => {
           const y = scales.get(m.key)!;
           const d = data
-            .map((p, i) => `${i ? "L" : "M"}${xAt(p.start).toFixed(1)},${y(p[m.key]).toFixed(1)}`)
+            .map((p, i) => `${i ? "L" : "M"}${xOf(p).toFixed(1)},${y(p[m.key]).toFixed(1)}`)
             .join(" ");
           return (
             <path
@@ -305,13 +312,7 @@ function Graph({
           ) : null,
         )}
         {h && (
-          <line
-            x1={xAt(h.start)}
-            x2={xAt(h.start)}
-            y1={P.t}
-            y2={H - P.b}
-            className="stroke-foreground/40"
-          />
+          <line x1={xOf(h)} x2={xOf(h)} y1={P.t} y2={H - P.b} className="stroke-foreground/40" />
         )}
         {ticks.map((p, i) =>
           i % every === 0 ? (
@@ -331,8 +332,8 @@ function Graph({
         <div
           className="pointer-events-none absolute top-8 z-10 min-w-[11rem] border border-foreground/15 bg-card px-3 py-2 text-xs shadow-sm"
           style={{
-            left: `${(xAt(h.start) / W) * 100}%`,
-            transform: xAt(h.start) > W / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
+            left: `${(xOf(h) / W) * 100}%`,
+            transform: xOf(h) > W / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
           }}
         >
           <p className="font-semibold">{weekly ? `Week of ${date(h.start)}` : date(h.start)}</p>
