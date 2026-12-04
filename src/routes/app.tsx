@@ -21,6 +21,7 @@ import { getGscState, type GscState } from "../lib/gsc";
 import { getSitesState, type SitesState } from "../lib/sites";
 import { AiSearchPicture } from "../components/seo-intelligence/AiSearchPicture";
 import { AiAnswersPanel } from "../components/seo-intelligence/AiAnswersPanel";
+import { BacklinksPanel } from "../components/seo-intelligence/BacklinksPanel";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
 import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
@@ -438,6 +439,7 @@ type Tab =
   | "analytics"
   | "aivisits"
   | "aianswers"
+  | "backlinks"
   | "landing"
   | "cannibal"
   | "billing";
@@ -455,6 +457,7 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   { id: "updates", label: "Google updates", tabs: ["updates"] },
   { id: "content", label: "Content", tabs: ["ctr", "gaps", "clusters"] },
   { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aivisits"] },
+  { id: "links", label: "Links", tabs: ["backlinks"] },
   { id: "health", label: "Site health", tabs: ["audit", "changes"] },
 ];
 const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
@@ -475,6 +478,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "clusters", label: "Clusters" },
   { id: "matrix", label: "Competitors" },
   { id: "aianswers", label: "AI answers" },
+  { id: "backlinks", label: "Backlinks" },
   { id: "aivisits", label: "AI visits" },
   { id: "landing", label: "Landing pages" },
 ];
@@ -547,7 +551,7 @@ function Dashboard({
     // The Google Analytics connection lives in the account menu; Google's sign in returns here.
     if (hash === "analytics") return analytics?.open ? "analytics" : "progress";
     if ((hash === "aivisits" || hash === "landing") && !analytics?.open) return "progress";
-    if (hash === "aianswers" && user.plan === "free") return "progress";
+    if ((hash === "aianswers" || hash === "backlinks") && user.plan === "free") return "progress";
     if (hash === "assistants") return connector ? "assistants" : "progress";
     return (TOOL_TABS as string[]).includes(hash) || hash === "billing"
       ? (hash as Tab)
@@ -558,7 +562,7 @@ function Dashboard({
       (t) =>
         ((t !== "aivisits" && t !== "landing") || analytics?.open) &&
         // AI search on Free is the GEO page check only.
-        !((t === "aivisits" || t === "aianswers") && plan.id === "free"),
+        !((t === "aivisits" || t === "aianswers" || t === "backlinks") && plan.id === "free"),
     );
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
@@ -572,7 +576,7 @@ function Dashboard({
       else if (
         (TOOL_TABS as string[]).includes(hash) &&
         ((hash !== "aivisits" && hash !== "landing") || analytics?.open) &&
-        !(hash === "aianswers" && user.plan === "free")
+        !((hash === "aianswers" || hash === "backlinks") && user.plan === "free")
       )
         setTab(hash as Tab);
       else if (hash === "analytics" && analytics?.open) setTab("analytics");
@@ -679,7 +683,7 @@ function Dashboard({
                     aria-label="Sections"
                     className="flex flex-wrap gap-x-7 gap-y-1 border-b border-foreground/15"
                   >
-                    {GROUPS.map((g) => (
+                    {GROUPS.filter((g) => toolTabs(g).length > 0).map((g) => (
                       <button
                         key={g.id}
                         type="button"
@@ -726,6 +730,9 @@ function Dashboard({
                 )}
                 {tab === "analytics" && analytics?.open && (
                   <AnalyticsPanel state={analytics} notice={analyticsNotice} view="settings" />
+                )}
+                {tab === "backlinks" && plan.id !== "free" && (
+                  <BacklinksPanel onUpgrade={() => openTab("billing")} />
                 )}
                 {tab === "aianswers" && plan.id !== "free" && (
                   <AiAnswersPanel onUpgrade={() => openTab("billing")} />

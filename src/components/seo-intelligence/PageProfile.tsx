@@ -189,7 +189,9 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
           </p>
         ) : (
           <>
-            <dl className="mt-6 grid grid-cols-3 gap-px border border-foreground/15 bg-foreground/15">
+            <dl
+              className={`mt-6 grid ${p.linkedFrom !== null ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} gap-px border border-foreground/15 bg-foreground/15`}
+            >
               {[
                 [
                   "Clicks a month",
@@ -200,6 +202,9 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
                   p.indexing ? (p.indexing.verdict === "PASS" ? "Yes" : "No") : "Not checked",
                 ],
                 ["GEO score", p.geo ? `${p.geo.score} / 100` : "Not checked"],
+                ...(p.linkedFrom !== null
+                  ? [["Sites linking", fmtNum(p.linkedFrom)] as [string, string]]
+                  : []),
               ].map(([k, v]) => (
                 <div key={k} className="bg-background p-3">
                   <dt className="text-xs font-bold uppercase text-muted-foreground">{k}</dt>

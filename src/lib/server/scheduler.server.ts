@@ -144,6 +144,14 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("ai_answers", "AI answer tracking failed", error),
       );
+    // Backlinks: due parts for sites that opened the tab (Live calls, approved for backlinks only).
+    await (
+      await import("./backlinks.server")
+    )
+      .refreshAllDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("backlinks", "Backlink refresh failed", error),
+      );
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.

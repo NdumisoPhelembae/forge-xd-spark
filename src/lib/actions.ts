@@ -4,7 +4,7 @@
 // docs/seo-tool-build-guide.md, section 3.9.
 
 export type ActionKind =
-  "rewrite" | "retry" | "links" | "losing" | "at_risk" | "indexing" | "audit";
+  "rewrite" | "retry" | "links" | "losing" | "at_risk" | "indexing" | "audit" | "redirect";
 
 export type Action = {
   /** Stable across weeks, so a done action stays done. */
@@ -18,7 +18,7 @@ export type Action = {
   page: string | null;
   keyword: string | null;
   /** The tool that does it. */
-  tab: "ctr" | "opportunities" | "audit" | "updates";
+  tab: "ctr" | "opportunities" | "audit" | "updates" | "backlinks";
 };
 
 export type DoneCheck = {
@@ -49,6 +49,7 @@ export const KIND_LABEL: Record<ActionKind, string> = {
   at_risk: "At risk in updates",
   indexing: "Indexing",
   audit: "Site audit",
+  redirect: "Broken page with links",
 };
 
 /** Highest value first, one action per page or search, done ones left out. */

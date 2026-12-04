@@ -700,6 +700,25 @@ export async function auditState(user: User): Promise<AuditState> {
       latest = null;
     }
   }
+  // Broken pages other sites link to are worth fixing first: say how many link to each.
+  if (latest) {
+    const { brokenWithLinks } = await import("./backlinks.server");
+    const { pageKey } = await import("./page-data.server");
+    const linked = new Map(
+      (await brokenWithLinks(Number(site.id)).catch(() => [])).map((b) => [
+        pageKey(b.page),
+        b.referringDomains,
+      ]),
+    );
+    if (linked.size)
+      for (const g of latest.result.groups)
+        if (g.type === "broken_page")
+          for (const i of g.issues) {
+            const n = linked.get(pageKey(i.url));
+            if (n)
+              i.detail = `${i.detail} ${n} other site${n === 1 ? " links" : "s link"} here, so redirect it first (see Backlinks).`;
+          }
+  }
   const history = await rows<{ id: number; result_counts: string | null } & CrawlRow>(
     `SELECT id, status, pages_done, page_limit, error, created_at, finished_at, NULL AS result,
             JSON_EXTRACT(result, '$.summary.counts') AS result_counts

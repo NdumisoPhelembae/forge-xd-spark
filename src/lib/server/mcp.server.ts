@@ -665,6 +665,58 @@ async function aiAnswers(user: AppUser, args: Json) {
   };
 }
 
+async function backlinks(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { backlinksState } = await import("./backlinks.server");
+  const b = await backlinksState(user, site.id);
+  if (!b.available) return { site: site.url, note: "Backlinks are on Starter and above." };
+  if (!b.summary && !b.broken.length)
+    return {
+      site: site.url,
+      note: b.gathering
+        ? "Link data is being gathered now. Ask again in a few minutes."
+        : "Not checked yet. Open the Backlinks tab under Links to start.",
+    };
+  const last4 = b.weeks.slice(-4);
+  return {
+    site: site.url,
+    profile: b.summary
+      ? {
+          sitesLinking: b.summary.referringDomains,
+          linksInTotal: b.summary.backlinks,
+          followedSharePercent: b.summary.referringDomains
+            ? Math.round(
+                (1 - b.summary.referringDomainsNofollow / b.summary.referringDomains) * 100,
+              )
+            : null,
+          checkedOn: b.checked.summary ?? null,
+        }
+      : null,
+    lastFourWeeks: {
+      sitesGained: last4.reduce((n, w) => n + w.newDomains, 0),
+      sitesLost: last4.reduce((n, w) => n + w.lostDomains, 0),
+    },
+    brokenPagesWithLinks: b.broken.slice(0, 20).map((x) => ({
+      page: x.page,
+      status: x.status,
+      sitesLinking: x.referringDomains,
+      redirectTo: x.redirectTo,
+    })),
+    newSitesLinking: b.newDomains.slice(0, 15).map((d) => ({ site: d.domain, strength: d.rank })),
+    sitesThatStoppedLinking: b.lostDomains
+      .slice(0, 15)
+      .map((d) => ({ site: d.domain, strength: d.rank, lostOn: d.lostDate })),
+    competitorLinkGap: b.pro
+      ? b.gap
+        ? { competitors: b.gap.competitors, sites: b.gap.list.slice(0, 30).map((d) => d.domain) }
+        : "Not checked yet"
+      : "On Pro and above",
+    mostLinkedPages: b.pro ? b.topPages.slice(0, 10) : "On Pro and above",
+    method:
+      "Strength is the linking site's authority on a 0 to 1,000 scale. Fix broken pages with links first: a 301 redirect to the page that now covers the topic recovers the link value; check the suggested target fits. Competitor gap sites link to every tracked competitor but not to this site, likely spam removed. Never advise disavowing links unless there is a manual action in Search Console.",
+  };
+}
+
 async function weeklyPriorities(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const limits = planFor(user.plan).limits;
@@ -684,6 +736,7 @@ async function weeklyPriorities(user: AppUser, args: Json) {
   const changeList = (Array.isArray(changes["changes"]) ? changes["changes"] : []) as Json[];
   const cannibal = (await safe(() => cannibalisation(user, args))) as Json;
   const ai = (await safe(() => aiAnswers(user, args))) as Json;
+  const links = (await safe(() => backlinks(user, args))) as Json;
   const aiQuestions = (Array.isArray(ai["questions"]) ? ai["questions"] : []) as Json[];
   const today = new Date().toISOString().slice(0, 10);
   return {
@@ -732,6 +785,9 @@ async function weeklyPriorities(user: AppUser, args: Json) {
     cannibalisation: Array.isArray(cannibal["groups"])
       ? (cannibal["groups"] as Json[]).filter((g) => g["verdict"] === "Competing").slice(0, 3)
       : (cannibal["note"] ?? null),
+    brokenPagesWithLinks: Array.isArray(links["brokenPagesWithLinks"])
+      ? (links["brokenPagesWithLinks"] as Json[]).slice(0, 5)
+      : (links["note"] ?? null),
     aiAnswers: aiQuestions.length
       ? {
           thisWeek: ai["thisWeek"] ?? null,
@@ -745,7 +801,7 @@ async function weeklyPriorities(user: AppUser, args: Json) {
       : (ai["note"] ?? null),
     today,
     howToOrder:
-      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve cannibalisation marked Competing. Then, for AI answers that cite other sites instead of this one, make the page that ranks for that topic the clearest answer and run its GEO check.",
+      "Fix Critical audit problems first (they block indexing or cause 404s), redirecting broken pages that other sites link to before other broken pages, then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve cannibalisation marked Competing. Then, for AI answers that cite other sites instead of this one, make the page that ranks for that topic the clearest answer and run its GEO check.",
   };
 }
 
@@ -1098,6 +1154,14 @@ const TOOLS: Tool[] = [
       "From the site's Google Analytics 4 property: visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini and others) and organic search visits, engaged visits and key events per landing page, last 28 days against the 28 before.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: analytics,
+  },
+  {
+    name: "backlinks",
+    title: "Backlinks: who links to the site",
+    description:
+      "The site's link profile (sites linking, links, followed share), sites gained and lost in the last four weeks, broken pages that other sites link to with the page to redirect each to, new and lost linking sites, and on Pro and above the competitor link gap and most linked pages.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: backlinks,
   },
   {
     name: "ai_answers",

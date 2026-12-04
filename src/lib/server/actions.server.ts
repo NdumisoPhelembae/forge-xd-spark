@@ -182,6 +182,28 @@ export async function candidates(
       tab: "audit",
     });
 
+  // Broken pages other sites link to: a 301 brings that link value back.
+  if (planFor(user.plan).id !== "free") {
+    const { brokenWithLinks } = await import("./backlinks.server");
+    for (const b of (await brokenWithLinks(site.id).catch(() => [])).slice(0, 8)) {
+      const to = b.redirectTo ? pathOf(b.redirectTo) : null;
+      out.push({
+        key: `redirect:${pageKey(b.page)}`,
+        kind: "redirect",
+        title: to
+          ? `Redirect ${pathOf(b.page)} to ${to}`
+          : `Redirect ${pathOf(b.page)} to its closest live page`,
+        detail: `${b.referringDomains} other site${b.referringDomains === 1 ? " links" : "s link"} to this page, but it answers with an HTTP ${b.status} error, so that link value is lost. A 301 redirect to the page that now covers the topic gets it back.`,
+        // Each linking site counts, and a broken page with links is worth fixing early.
+        value: 30 + b.referringDomains * 5,
+        valueLabel: `${b.referringDomains} site${b.referringDomains === 1 ? "" : "s"} link to it`,
+        page: b.redirectTo ?? b.page,
+        keyword: null,
+        tab: "backlinks",
+      });
+    }
+  }
+
   // Site audit: Critical and High problems, weighed by what the pages earn.
   if (limits.siteAudit) {
     const latest = await first<{ result: string }>(

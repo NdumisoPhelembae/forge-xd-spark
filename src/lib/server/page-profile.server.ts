@@ -4,8 +4,9 @@
 // problems, indexing, clusters, the latest GEO page check, visits and AI
 // visits (Google Analytics), how it fared in each Google update, and actions.
 // Cannibalisation is left out on purpose. Server only.
+import { backlinksPro } from "../backlinks";
 import { first, rows } from "./db.server";
-import type { PlanId } from "../plans";
+import { planFor, type PlanId } from "../plans";
 import { activeSiteId } from "./sites.server";
 import { pageKey, pathKey, weeklyFor, type Totals } from "./page-data.server";
 
@@ -41,6 +42,8 @@ export type PageProfile = {
     after: number;
   }>;
   actions: Array<{ title: string; doneOn: string; result: string }>;
+  /** Other sites linking to the page (Pro and above, once Backlinks has run). */
+  linkedFrom: number | null;
 };
 
 const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
@@ -285,5 +288,12 @@ export async function pageProfile(
     analytics,
     updates,
     actions,
+    linkedFrom: backlinksPro(planFor(user.plan).id)
+      ? await (
+          await import("./backlinks.server")
+        )
+          .linksToPage(Number(site.id), full)
+          .catch(() => null)
+      : null,
   };
 }

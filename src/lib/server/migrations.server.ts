@@ -1020,6 +1020,21 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Backlinks: the latest result of each part per site (profile, weekly new and
+    // lost, new and lost lists, linked pages with broken ones, competitor gap).
+    id: "048_backlinks",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS backlink_data (
+        site_id BIGINT UNSIGNED NOT NULL,
+        kind VARCHAR(12) NOT NULL,
+        data MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, kind),
+        CONSTRAINT backlink_data_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

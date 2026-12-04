@@ -1174,6 +1174,30 @@ AI Mode). Known check: Pro and above. Free: none.
 - Connector: `ai_answers` tool; `weekly_priorities` lists questions where other sites are cited.
   Reports (1, 3, 6, 12 months): answers that cited the site against the period before.
 
+### 3.14 Backlinks (Ndumiso, 4 December 2026)
+
+Decisions: the Backlinks data is Live only (no queue exists, so Live costs no more); Ndumiso
+approved Live for backlinks alone. Google searches stay on the standard queue. No monthly minimum
+(DataForSEO removed it). Plans: Starter gets the profile, weekly new and lost, the new and lost
+lists and broken pages with links; Pro and above add the competitor link gap and links per page.
+Free: none. Own section, Links, with Backlinks as its first tab. No toxic link score or disavow
+advice: spam scores only filter outreach lists.
+- Table (048): `backlink_data`, the latest result per site and part (summary, timeseries, new,
+  lost, pages, gap).
+- Refresh: the first pull starts when the tab (or the connector) is first opened; then the hourly
+  job refreshes due parts, 10 sites an hour: new and lost counts weekly (a year of weeks), the
+  rest every 30 days. The gap is redone at once when the tracked competitors change. A part that
+  fails is tried again in a day, never hourly, so an error never keeps spending. Every call goes
+  through the monthly budget check.
+- Broken pages with links: the 1,000 most linked pages (domain pages, by referring domains); the
+  top 150 are checked by our own crawler, without following redirects (404, 410 or 5xx is
+  broken); broken pages from the latest site audit are added with their linking sites from bulk
+  referring domains. The redirect target is the live page sharing the most address words (at
+  least a quarter overlap), favouring pages that earn clicks.
+- Used elsewhere: This week action "Redirect /old/ to /new/" (value 30 + 5 per linking site), the
+  site audit's broken page detail says how many sites link there, the page profile shows sites
+  linking (Pro), the connector's `backlinks` tool, and weekly priorities.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |
