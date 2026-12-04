@@ -12,19 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AppRouteImport } from './routes/app'
-import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as TermsRouteImport } from './routes/terms'
-import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as EmbedSeoAuditRouteImport } from './routes/embed.seo-audit'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as ServicesDigitalBusinessLaunchPackageRouteImport } from './routes/services.digital-business-launch-package'
 import { Route as ServicesSeoContentStrategyRouteImport } from './routes/services.seo-content-strategy'
-import { Route as ToolsFreeOnPageSeoAuditToolRouteImport } from './routes/tools.free-on-page-seo-audit-tool'
-import { Route as EmbedSeoAuditRouteImport } from './routes/embed.seo-audit'
 import { Route as ServicesUxUiDesignRouteImport } from './routes/services.ux-ui-design'
 import { Route as ServicesWebDesignDevelopmentRouteImport } from './routes/services.web-design-development'
+import { Route as ToolsFreeOnPageSeoAuditToolRouteImport } from './routes/tools.free-on-page-seo-audit-tool'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -41,14 +41,14 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TermsRoute = TermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeoIntelligenceRoute = SeoIntelligenceRouteImport.update({
@@ -56,9 +56,9 @@ const SeoIntelligenceRoute = SeoIntelligenceRouteImport.update({
   path: '/seo-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
@@ -69,6 +69,11 @@ const BlogIndexRoute = BlogIndexRouteImport.update({
 const BlogSlugRoute = BlogSlugRouteImport.update({
   id: '/blog/$slug',
   path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedSeoAuditRoute = EmbedSeoAuditRouteImport.update({
+  id: '/embed/seo-audit',
+  path: '/embed/seo-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RTokenRoute = RTokenRouteImport.update({
@@ -88,16 +93,6 @@ const ServicesSeoContentStrategyRoute =
     path: '/services/seo-content-strategy',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ToolsFreeOnPageSeoAuditToolRoute = ToolsFreeOnPageSeoAuditToolRouteImport.update({
-  id: '/tools/free-on-page-seo-audit-tool',
-  path: '/tools/free-on-page-seo-audit-tool',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedSeoAuditRoute = EmbedSeoAuditRouteImport.update({
-  id: '/embed/seo-audit',
-  path: '/embed/seo-audit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ServicesUxUiDesignRoute = ServicesUxUiDesignRouteImport.update({
   id: '/services/ux-ui-design',
   path: '/services/ux-ui-design',
@@ -109,41 +104,47 @@ const ServicesWebDesignDevelopmentRoute =
     path: '/services/web-design-development',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsFreeOnPageSeoAuditToolRoute =
+  ToolsFreeOnPageSeoAuditToolRouteImport.update({
+    id: '/tools/free-on-page-seo-audit-tool',
+    path: '/tools/free-on-page-seo-audit-tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
-  '/privacy-policy': typeof PrivacyPolicyRoute
-  '/terms': typeof TermsRoute
-  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
+  '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
-  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/services/ux-ui-design': typeof ServicesUxUiDesignRoute
   '/services/web-design-development': typeof ServicesWebDesignDevelopmentRoute
+  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
   '/blog/': typeof BlogIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
-  '/privacy-policy': typeof PrivacyPolicyRoute
-  '/terms': typeof TermsRoute
-  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
+  '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
-  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/services/ux-ui-design': typeof ServicesUxUiDesignRoute
   '/services/web-design-development': typeof ServicesWebDesignDevelopmentRoute
+  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
   '/blog': typeof BlogIndexRoute
 }
 export interface FileRoutesById {
@@ -151,18 +152,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
-  '/privacy-policy': typeof PrivacyPolicyRoute
-  '/terms': typeof TermsRoute
-  '/seo-intelligence': typeof SeoIntelligenceRoute
   '/contact': typeof ContactRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/seo-intelligence': typeof SeoIntelligenceRoute
+  '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
-  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/services/ux-ui-design': typeof ServicesUxUiDesignRoute
   '/services/web-design-development': typeof ServicesWebDesignDevelopmentRoute
+  '/tools/free-on-page-seo-audit-tool': typeof ToolsFreeOnPageSeoAuditToolRoute
   '/blog/': typeof BlogIndexRoute
 }
 export interface FileRouteTypes {
@@ -171,54 +172,54 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/app'
-    | '/privacy-policy'
-    | '/terms'
-    | '/seo-intelligence'
     | '/contact'
+    | '/privacy-policy'
+    | '/seo-intelligence'
+    | '/terms'
     | '/blog/$slug'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
-    | '/tools/free-on-page-seo-audit-tool'
-    | '/embed/seo-audit'
     | '/services/ux-ui-design'
     | '/services/web-design-development'
+    | '/tools/free-on-page-seo-audit-tool'
     | '/blog/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
     | '/app'
-    | '/privacy-policy'
-    | '/terms'
-    | '/seo-intelligence'
     | '/contact'
+    | '/privacy-policy'
+    | '/seo-intelligence'
+    | '/terms'
     | '/blog/$slug'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
-    | '/tools/free-on-page-seo-audit-tool'
-    | '/embed/seo-audit'
     | '/services/ux-ui-design'
     | '/services/web-design-development'
+    | '/tools/free-on-page-seo-audit-tool'
     | '/blog'
   id:
     | '__root__'
     | '/'
     | '/about'
     | '/app'
-    | '/privacy-policy'
-    | '/terms'
-    | '/seo-intelligence'
     | '/contact'
+    | '/privacy-policy'
+    | '/seo-intelligence'
+    | '/terms'
     | '/blog/$slug'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
-    | '/tools/free-on-page-seo-audit-tool'
-    | '/embed/seo-audit'
     | '/services/ux-ui-design'
     | '/services/web-design-development'
+    | '/tools/free-on-page-seo-audit-tool'
     | '/blog/'
   fileRoutesById: FileRoutesById
 }
@@ -226,18 +227,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AppRoute: typeof AppRoute
-  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
-  TermsRoute: typeof TermsRoute
-  SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   ContactRoute: typeof ContactRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  SeoIntelligenceRoute: typeof SeoIntelligenceRoute
+  TermsRoute: typeof TermsRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  EmbedSeoAuditRoute: typeof EmbedSeoAuditRoute
   RTokenRoute: typeof RTokenRoute
   ServicesDigitalBusinessLaunchPackageRoute: typeof ServicesDigitalBusinessLaunchPackageRoute
   ServicesSeoContentStrategyRoute: typeof ServicesSeoContentStrategyRoute
-  ToolsFreeOnPageSeoAuditToolRoute: typeof ToolsFreeOnPageSeoAuditToolRoute
-  EmbedSeoAuditRoute: typeof EmbedSeoAuditRoute
   ServicesUxUiDesignRoute: typeof ServicesUxUiDesignRoute
   ServicesWebDesignDevelopmentRoute: typeof ServicesWebDesignDevelopmentRoute
+  ToolsFreeOnPageSeoAuditToolRoute: typeof ToolsFreeOnPageSeoAuditToolRoute
   BlogIndexRoute: typeof BlogIndexRoute
 }
 
@@ -264,18 +265,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy-policy': {
       id: '/privacy-policy'
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/terms': {
-      id: '/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/seo-intelligence': {
@@ -285,11 +286,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SeoIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/': {
@@ -304,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/blog/$slug'
       fullPath: '/blog/$slug'
       preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/seo-audit': {
+      id: '/embed/seo-audit'
+      path: '/embed/seo-audit'
+      fullPath: '/embed/seo-audit'
+      preLoaderRoute: typeof EmbedSeoAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$token': {
@@ -327,20 +335,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicesSeoContentStrategyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tools/free-on-page-seo-audit-tool': {
-      id: '/tools/free-on-page-seo-audit-tool'
-      path: '/tools/free-on-page-seo-audit-tool'
-      fullPath: '/tools/free-on-page-seo-audit-tool'
-      preLoaderRoute: typeof ToolsFreeOnPageSeoAuditToolRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/seo-audit': {
-      id: '/embed/seo-audit'
-      path: '/embed/seo-audit'
-      fullPath: '/embed/seo-audit'
-      preLoaderRoute: typeof EmbedSeoAuditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/services/ux-ui-design': {
       id: '/services/ux-ui-design'
       path: '/services/ux-ui-design'
@@ -355,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicesWebDesignDevelopmentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/free-on-page-seo-audit-tool': {
+      id: '/tools/free-on-page-seo-audit-tool'
+      path: '/tools/free-on-page-seo-audit-tool'
+      fullPath: '/tools/free-on-page-seo-audit-tool'
+      preLoaderRoute: typeof ToolsFreeOnPageSeoAuditToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -362,19 +363,19 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AppRoute: AppRoute,
-  PrivacyPolicyRoute: PrivacyPolicyRoute,
-  TermsRoute: TermsRoute,
-  SeoIntelligenceRoute: SeoIntelligenceRoute,
   ContactRoute: ContactRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
+  SeoIntelligenceRoute: SeoIntelligenceRoute,
+  TermsRoute: TermsRoute,
   BlogSlugRoute: BlogSlugRoute,
+  EmbedSeoAuditRoute: EmbedSeoAuditRoute,
   RTokenRoute: RTokenRoute,
   ServicesDigitalBusinessLaunchPackageRoute:
     ServicesDigitalBusinessLaunchPackageRoute,
   ServicesSeoContentStrategyRoute: ServicesSeoContentStrategyRoute,
-  ToolsFreeOnPageSeoAuditToolRoute: ToolsFreeOnPageSeoAuditToolRoute,
-  EmbedSeoAuditRoute: EmbedSeoAuditRoute,
   ServicesUxUiDesignRoute: ServicesUxUiDesignRoute,
   ServicesWebDesignDevelopmentRoute: ServicesWebDesignDevelopmentRoute,
+  ToolsFreeOnPageSeoAuditToolRoute: ToolsFreeOnPageSeoAuditToolRoute,
   BlogIndexRoute: BlogIndexRoute,
 }
 export const routeTree = rootRouteImport
