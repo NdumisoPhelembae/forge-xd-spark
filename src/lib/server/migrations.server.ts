@@ -962,6 +962,64 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE users ADD COLUMN ga_disconnected_at DATETIME NULL",
     ],
   },
+  {
+    // AI answer tracking: the questions a site tracks, each week's answer per
+    // platform, the monthly known check, and the paid data tasks waiting.
+    id: "047_ai_answers",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ai_questions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        question VARCHAR(500) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY ai_questions_unique (site_id, question(190)),
+        CONSTRAINT ai_questions_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_answers (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        question_id BIGINT UNSIGNED NOT NULL,
+        platform VARCHAR(12) NOT NULL,
+        week DATE NOT NULL,
+        cited TINYINT(1) NOT NULL DEFAULT 0,
+        cite_rank SMALLINT NULL,
+        named TINYINT(1) NOT NULL DEFAULT 0,
+        answer MEDIUMTEXT NOT NULL,
+        sources TEXT NOT NULL,
+        fanout TEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        UNIQUE KEY ai_answers_unique (question_id, platform, week),
+        KEY ai_answers_site (site_id, week),
+        CONSTRAINT ai_answers_question_fk FOREIGN KEY (question_id) REFERENCES ai_questions (id) ON DELETE CASCADE,
+        CONSTRAINT ai_answers_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_known (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        model VARCHAR(12) NOT NULL,
+        model_name VARCHAR(80) NOT NULL DEFAULT '',
+        month CHAR(7) NOT NULL,
+        question VARCHAR(500) NOT NULL,
+        knows TINYINT(1) NOT NULL DEFAULT 0,
+        answer MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        UNIQUE KEY ai_known_unique (site_id, model, month, question(150)),
+        CONSTRAINT ai_known_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_tasks (
+        task_id VARCHAR(64) NOT NULL PRIMARY KEY,
+        kind VARCHAR(12) NOT NULL,
+        site_id BIGINT UNSIGNED NOT NULL,
+        question_id BIGINT UNSIGNED NULL,
+        period VARCHAR(10) NOT NULL,
+        question VARCHAR(500) NOT NULL DEFAULT '',
+        model_name VARCHAR(80) NOT NULL DEFAULT '',
+        posted_at DATETIME NOT NULL,
+        KEY ai_tasks_kind (kind, posted_at),
+        KEY ai_tasks_site (site_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

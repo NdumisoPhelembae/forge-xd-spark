@@ -42,6 +42,11 @@ export type MonthlyReport = {
   lost: PageMove[];
   updates: Array<{ title: string; begin: string; sentence: string | null }>;
   next: Array<{ title: string; detail: string; valueLabel: string }>;
+  /** AI answers that cited the site in this period and the one before; null when none were checked. */
+  ai?: {
+    now: { answers: number; cited: number };
+    before: { answers: number; cited: number };
+  } | null;
 };
 
 const ym = (d: string) => d.slice(0, 7);
@@ -178,6 +183,18 @@ export async function monthlyReport(
       ]?.impact;
       return { title: u.title, begin: u.begin, sentence: i ? impactSentence(i) : null };
     });
+
+  // AI answers: answers checked in the period that cited the site, against the period before.
+  const { citationsBetween } = await import("./ai-answers.server");
+  const end = (m: string) => `${shiftMonth(m, 1)}-01`;
+  const aiNow = await citationsBetween(siteId, `${from}-01`, end(month)).catch(() => null);
+  const aiBefore = await citationsBetween(
+    siteId,
+    `${shiftMonth(from, -span)}-01`,
+    end(shiftMonth(month, -span)),
+  ).catch(() => null);
+  base.ai =
+    aiNow && aiNow.answers ? { now: aiNow, before: aiBefore ?? { answers: 0, cited: 0 } } : null;
 
   // What's next: the top of This week.
   const { thisWeek } = await import("./actions.server");

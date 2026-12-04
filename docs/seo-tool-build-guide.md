@@ -1147,6 +1147,33 @@ budget is $0, so every paid call is refused). Free gets:
 Paid plans are to be revised once the new premium features are added, under the rule that a plan
 uses 10 to 15% of its price in paid data at full use, with 20% as the hard cap.
 
+### 3.13 AI answer tracking and what AI knows (Ndumiso, 4 December 2026)
+
+Decisions: LLM Scraper for ChatGPT and Gemini (what people see in the apps, $0.0012 a result page
+in the standard queue), Google AI Mode through the SERP API ($0.0012 standard), no Perplexity (Live
+only, which breaks the standard queue rule), and LLM Responses with web search off for the monthly
+known check. Questions per site: Starter 10 (ChatGPT, Gemini), Pro 25 and Agency/Enterprise 50 (plus
+AI Mode). Known check: Pro and above. Free: none.
+- Tables (047): `ai_questions`, `ai_answers` (one row per question, platform and week, 13 weeks
+  kept), `ai_known` (per site, model, month and question, 13 months kept), `ai_tasks` (waiting
+  standard queue tasks, dropped after 4 days).
+- Hourly job: collect ready tasks per kind (tasks_ready then task_get), then post each site's
+  missing answers for the current week (Monday, UTC) and, for Pro and above, the month's known
+  check. New questions are posted straight away. Every post goes through the monthly budget check.
+  Needs a country (the Visibility Gap or Competitors country); without one nothing is posted.
+- Cited: the site's host (subdomains included) is in the answer's sources; its place in the list
+  is kept. Named: a brand term is in the answer text or brand entities, without a citation.
+- Known check: "What is {brand}?", "What can you tell me about {host}?" and the first tracked
+  question, asked to the newest mid tier model each provider lists for the standard queue (GPT,
+  Claude Sonnet, Gemini Flash), max 1,024 output tokens. "Knows you" when the answer names the brand
+  and does not say it lacks information.
+- Tab: AI answers under AI search (hidden on Free). Questions with suggestions from Search Console,
+  per platform status with the last four weeks, full answer with sources and fan-out searches,
+  weekly trend, most cited sites with competitors marked, fan-out searches to the content plan
+  (Pro, calendar source "AI answers"), and the known check.
+- Connector: `ai_answers` tool; `weekly_priorities` lists questions where other sites are cited.
+  Reports (1, 3, 6, 12 months): answers that cited the site against the period before.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

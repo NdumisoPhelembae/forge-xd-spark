@@ -837,8 +837,18 @@ describe("cannibalisation finder", { skip: !hasDb }, () => {
     const stamp = unique();
     const a = `what is an order block ${stamp}`;
     const b = `how to trade order blocks ${stamp}`;
-    const shared = (i: number) => ({ rank: i + 1, domain: `s${i}.com`, url: `https://s${i}.com/`, title: "" });
-    const own = (p: string, i: number) => ({ rank: i + 1, domain: `${p}${i}.com`, url: `https://${p}${i}.com/`, title: "" });
+    const shared = (i: number) => ({
+      rank: i + 1,
+      domain: `s${i}.com`,
+      url: `https://s${i}.com/`,
+      title: "",
+    });
+    const own = (p: string, i: number) => ({
+      rank: i + 1,
+      domain: `${p}${i}.com`,
+      url: `https://${p}${i}.com/`,
+      title: "",
+    });
     for (const [k, p] of [
       [a, "x"],
       [b, "y"],
@@ -855,8 +865,18 @@ describe("cannibalisation finder", { skip: !hasDb }, () => {
       return new Response(
         JSON.stringify({
           rows: [
-            { keys: ["order block", "https://ob.invalid/what/"], clicks: 20, impressions: 600, position: 4 },
-            { keys: ["order block", "https://ob.invalid/how/"], clicks: 10, impressions: 400, position: 6 },
+            {
+              keys: ["order block", "https://ob.invalid/what/"],
+              clicks: 20,
+              impressions: 600,
+              position: 4,
+            },
+            {
+              keys: ["order block", "https://ob.invalid/how/"],
+              clicks: 10,
+              impressions: 400,
+              position: 6,
+            },
             { keys: [a, "https://ob.invalid/what/"], clicks: 40, impressions: 300, position: 2 },
             { keys: [b, "https://ob.invalid/how/"], clicks: 30, impressions: 250, position: 3 },
           ],

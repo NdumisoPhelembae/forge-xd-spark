@@ -613,6 +613,58 @@ async function analytics(user: AppUser, args: Json) {
   };
 }
 
+async function aiAnswers(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { aiAnswersState } = await import("./ai-answers.server");
+  const { PLATFORM_NAME, MODEL_NAME } = await import("../ai-answers");
+  const s = await aiAnswersState(user, site.id);
+  if (!s.available) return { site: site.url, note: "AI answer tracking is on Starter and above." };
+  if (!s.questions.length)
+    return {
+      site: site.url,
+      note: "No questions tracked yet. Add them in the AI answers tab under AI search.",
+      suggestedQuestions: s.suggestions,
+    };
+  return {
+    site: site.url,
+    week: s.latestWeek,
+    thisWeek: s.headline,
+    questions: s.questions.map((q) => ({
+      question: q.question,
+      results: Object.fromEntries(
+        Object.entries(q.cells).map(([p, c]) => [
+          PLATFORM_NAME[p as keyof typeof PLATFORM_NAME],
+          {
+            status:
+              c!.status === "cited"
+                ? "Cited"
+                : c!.status === "named"
+                  ? "Named, no link"
+                  : "Not there",
+            citedPosition: c!.citeRank,
+            citedLastFourWeeks: `${c!.citedWeeks} of ${c!.weeks}`,
+          },
+        ]),
+      ),
+      citedInstead: q.instead,
+    })),
+    mostCitedSites: s.shareOfVoice.slice(0, 10),
+    aiSearchedFor: s.fanout.slice(0, 15).map((f) => f.query),
+    whatAiKnows: s.knownRows.length
+      ? s.knownRows.map((k) => ({
+          assistant: MODEL_NAME[k.model],
+          question: k.question,
+          knowsTheBrand: k.knows,
+          competitorsNamed: k.competitors,
+        }))
+      : s.known
+        ? "Not checked yet"
+        : "Monthly check on Pro and above",
+    method:
+      "Each tracked question is asked weekly on ChatGPT and Gemini as people see them in the apps, and on Google AI Mode (Pro and above). Cited means the answer links to the site; Named means the brand is mentioned without a link. Judge a question on its last four weeks, because AI answers vary. The known check asks ChatGPT, Claude and Gemini with web search off, so it shows what they learned in training. Found but not known: build brand mentions and reviews. Known but not found: improve the pages, starting with a GEO check of the page that ranks for the topic.",
+  };
+}
+
 async function weeklyPriorities(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const limits = planFor(user.plan).limits;
@@ -631,6 +683,8 @@ async function weeklyPriorities(user: AppUser, args: Json) {
   const changes = (await safe(() => pageChanges(user, args))) as Json;
   const changeList = (Array.isArray(changes["changes"]) ? changes["changes"] : []) as Json[];
   const cannibal = (await safe(() => cannibalisation(user, args))) as Json;
+  const ai = (await safe(() => aiAnswers(user, args))) as Json;
+  const aiQuestions = (Array.isArray(ai["questions"]) ? ai["questions"] : []) as Json[];
   const today = new Date().toISOString().slice(0, 10);
   return {
     site: site.url,
@@ -678,9 +732,20 @@ async function weeklyPriorities(user: AppUser, args: Json) {
     cannibalisation: Array.isArray(cannibal["groups"])
       ? (cannibal["groups"] as Json[]).filter((g) => g["verdict"] === "Competing").slice(0, 3)
       : (cannibal["note"] ?? null),
+    aiAnswers: aiQuestions.length
+      ? {
+          thisWeek: ai["thisWeek"] ?? null,
+          competitorsCitedInstead: aiQuestions
+            .filter(
+              (q) => Array.isArray(q["citedInstead"]) && (q["citedInstead"] as unknown[]).length,
+            )
+            .slice(0, 5)
+            .map((q) => ({ question: q["question"], citedInstead: q["citedInstead"] })),
+        }
+      : (ai["note"] ?? null),
     today,
     howToOrder:
-      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve cannibalisation marked Competing.",
+      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve cannibalisation marked Competing. Then, for AI answers that cite other sites instead of this one, make the page that ranks for that topic the clearest answer and run its GEO check.",
   };
 }
 
@@ -1033,6 +1098,14 @@ const TOOLS: Tool[] = [
       "From the site's Google Analytics 4 property: visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini and others) and organic search visits, engaged visits and key events per landing page, last 28 days against the 28 before.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: analytics,
+  },
+  {
+    name: "ai_answers",
+    title: "AI answers: ChatGPT, Gemini and Google AI Mode",
+    description:
+      "For each question the site tracks: whether this week's ChatGPT, Gemini and Google AI Mode answers cite the site or name the brand, its record over the last four weeks, the sites cited instead, the sites AI cites most, what the AI searched for, and (Pro and above) what ChatGPT, Claude and Gemini know about the brand with web search off.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: aiAnswers,
   },
 ];
 

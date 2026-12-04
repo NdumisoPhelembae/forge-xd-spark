@@ -20,7 +20,12 @@ export const PLATFORM_SUGGESTIONS = [
 ];
 
 export const CONTENT_TYPES = ["Informational", "Consideration", "Transactional"] as const;
-export const SOURCES = ["Social listening gap", "Competitor gap", "Keyword research"] as const;
+export const SOURCES = [
+  "Social listening gap",
+  "Competitor gap",
+  "Keyword research",
+  "AI answers",
+] as const;
 export const GAP_TYPES = ["Untapped", "Dominated", "Defend", "Contest"] as const;
 export const FORMATS = [
   "Long-form blog",

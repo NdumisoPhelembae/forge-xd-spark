@@ -135,6 +135,15 @@ export async function runJobs(): Promise<void> {
           error,
         ),
       );
+    // AI answer tracking: collect finished answers, then post this week's missing ones
+    // and this month's known checks (standard queue only).
+    const ai = await import("./ai-answers.server");
+    await ai
+      .collectAi()
+      .then(() => ai.postDue())
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("ai_answers", "AI answer tracking failed", error),
+      );
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.

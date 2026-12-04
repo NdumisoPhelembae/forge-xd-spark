@@ -466,6 +466,22 @@ export function ReportBody({
         </p>
       )}
 
+      {r.ai && (
+        <>
+          <h3 className={H}>AI answers</h3>
+          <p className="mt-2 text-base">
+            ChatGPT, Gemini and Google AI Mode cited your site in{" "}
+            <span className="font-semibold">
+              {r.ai.now.cited} of {r.ai.now.answers}
+            </span>{" "}
+            answers to the questions you track
+            {r.ai.before.answers > 0
+              ? `, against ${r.ai.before.cited} of ${r.ai.before.answers} ${before(r)}.`
+              : ". There is nothing to compare with yet."}
+          </p>
+        </>
+      )}
+
       <h3 className={H}>Google updates</h3>
       {r.updates.length === 0 ? (
         <p className="mt-2 text-base text-muted-foreground">
