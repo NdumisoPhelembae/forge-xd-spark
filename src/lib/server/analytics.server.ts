@@ -44,7 +44,10 @@ export class AnalyticsError extends Error {
 /** Whether this person sees the Analytics tab. */
 export function analyticsOpen(email: string, plan: PlanId): boolean {
   if (OWNER_EMAILS.includes(email.trim().toLowerCase())) return true;
-  return process.env["GA4_PUBLIC"]?.trim() === "1" && plan !== "free";
+  // Every plan can connect Analytics: it is Google's own data and costs no paid data
+  // (Free since 4 December 2026). Free leaves out AI visits (AI search is the GEO check only).
+  void plan;
+  return process.env["GA4_PUBLIC"]?.trim() === "1";
 }
 
 /** Whether the account's Google connection includes Analytics. */

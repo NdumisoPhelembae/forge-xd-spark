@@ -274,6 +274,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Quick wins, pages losing clicks and rising searches, monthly",
     "Every Google update measured against your clicks",
     "Progress, This week and a monthly report as a PDF",
+    "Google Analytics: landing pages and leads",
     "2 CTR Optimization rewrites a month, measured after 28 days",
     "3 GEO page checks a month",
     "Site audit: 1 crawl a month of up to 500 pages",

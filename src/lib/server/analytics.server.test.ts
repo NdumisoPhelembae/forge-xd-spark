@@ -29,7 +29,11 @@ describe("Google Analytics tab", () => {
     assert.equal(ga4.analyticsOpen("someone@example.com", "agency"), false);
     process.env["GA4_PUBLIC"] = "1";
     assert.equal(ga4.analyticsOpen("someone@example.com", "agency"), true);
-    assert.equal(ga4.analyticsOpen("someone@example.com", "free"), false);
+    assert.equal(
+      ga4.analyticsOpen("someone@example.com", "free"),
+      true,
+      "Free can connect Analytics",
+    );
     if (before === undefined) delete process.env["GA4_PUBLIC"];
     else process.env["GA4_PUBLIC"] = before;
   });

@@ -550,7 +550,12 @@ function Dashboard({
       : "progress";
   });
   const toolTabs = (g: (typeof GROUPS)[number]) =>
-    g.tabs.filter((t) => (t !== "aivisits" && t !== "landing") || analytics?.open);
+    g.tabs.filter(
+      (t) =>
+        ((t !== "aivisits" && t !== "landing") || analytics?.open) &&
+        // AI search on Free is the GEO page check only.
+        !(t === "aivisits" && plan.id === "free"),
+    );
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
   const [lastIn, setLastIn] = useState<Record<string, Tab>>({});

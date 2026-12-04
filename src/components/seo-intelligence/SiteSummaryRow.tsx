@@ -3,6 +3,7 @@
 // it comes from.
 import { fmtNum } from "../../lib/format";
 import type { ReactNode } from "react";
+import { useIsFree } from "./plan-context";
 import type { Metric, SiteSummary } from "../../lib/server/site-summary.server";
 
 type Target = "audit" | "matrix" | "opportunities" | "aivisits";
@@ -85,10 +86,13 @@ export function SiteSummaryRow({
   summary: SiteSummary;
   onOpen: (tab: Target) => void;
 }) {
+  const free = useIsFree();
   if (!summary.siteUrl) return null;
   const a = summary.available;
   return (
-    <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 lg:grid-cols-5 print:hidden">
+    <div
+      className={`mt-8 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 ${free ? "lg:grid-cols-4" : "lg:grid-cols-5"} print:hidden`}
+    >
       <Card
         label="Site Health"
         metric={summary.health}
@@ -124,12 +128,15 @@ export function SiteSummaryRow({
         }
         onOpen={a.trends ? () => onOpen("opportunities") : null}
       />
-      <Card
-        label="AI assistant visits, 28 days"
-        metric={summary.aiVisits}
-        empty={a.analytics ? "Connect Google Analytics to see it." : "Coming soon."}
-        onOpen={a.analytics ? () => onOpen("aivisits") : null}
-      />
+      {/* AI search on Free is the GEO page check only. */}
+      {!free && (
+        <Card
+          label="AI assistant visits, 28 days"
+          metric={summary.aiVisits}
+          empty={a.analytics ? "Connect Google Analytics to see it." : "Coming soon."}
+          onOpen={a.analytics ? () => onOpen("aivisits") : null}
+        />
+      )}
     </div>
   );
 }
