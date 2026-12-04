@@ -406,7 +406,8 @@ export async function latestCannibalisation(
     siteUrl: row.url,
     groups: judged,
     competing: judged.filter((g) => g.verdict === "competing").length,
-    country: Boolean(settings.location),
+    // A result saved before intent was read has no country stored; that is not the user's to fix.
+    country: Boolean(settings.location) || !groups.some((g) => g.pages.some((p) => p.mainQuery)),
     pending: await waitingFor(judged, settings.location ?? null, settings.device ?? null),
     total: Number(settings.total ?? groups.length),
     minImpressions: Number(settings.minImpressions ?? CANNIBAL_DEFAULTS.minImpressions),
