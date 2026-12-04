@@ -606,7 +606,7 @@ function Dashboard({
           <main className="min-h-screen bg-background text-foreground print:bg-white">
             <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground print:hidden">
               <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
-                <Link to="/app" className="flex items-center gap-4">
+                <Link to="/app" search={{ error: undefined, connected: undefined, billing: undefined }} className="flex items-center gap-4">
                   <img
                     src={logoAsset}
                     alt="ForgeXD"
