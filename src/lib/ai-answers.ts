@@ -180,6 +180,9 @@ export function judgeAnswer(p: ParsedAnswer, host: string, brandTerms: string[])
   return { cited: at >= 0, citeRank: at >= 0 ? at + 1 : null, named };
 }
 
+const NOT_ASKED =
+  /\b(pdf|download|login|log in|sign in|signup|sign up|apk|app download|free download)\b/i;
+
 const QUESTION = /^(what|how|why|which|who|where|when|is|are|can|should|does|do|best|top)\b/i;
 
 /**
@@ -192,15 +195,26 @@ export function suggestQuestions(
   existing: string[],
   limit = 20,
 ): string[] {
-  const have = new Set(existing.map((q) => q.trim().toLowerCase()));
+  // Two wordings of one question count once: case, articles and the question mark are ignored.
+  const key = (q: string) =>
+    q
+      .toLowerCase()
+      .replace(/[?.!]/g, "")
+      .replace(/\b(a|an|the)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const have = new Set(existing.map(key));
   const clean = rows
     .filter((r) => r.query && !isBranded(r.query, brandTerms))
+    // Searches for a file or an account are not questions anyone asks an AI.
+    .filter((r) => !NOT_ASKED.test(r.query))
     .filter((r) => r.query.split(/\s+/).length >= 2 && r.query.length <= 120)
     .sort((a, b) => b.impressions - a.impressions);
   const out: string[] = [];
   const add = (q: string) => {
-    const k = q.trim().toLowerCase();
-    if (!k || have.has(k) || out.some((o) => o.toLowerCase() === k)) return;
+    const k = key(q);
+    if (!k || have.has(k)) return;
+    have.add(k);
     out.push(q.trim());
   };
   for (const r of clean) if (QUESTION.test(r.query)) add(asQuestion(r.query));

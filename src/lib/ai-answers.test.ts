@@ -146,6 +146,18 @@ describe("AI answers: questions and the known check", () => {
       "What should I know about order block?",
     ]);
     assert.equal(asQuestion("top forex brokers"), "What are the top forex brokers?");
+    assert.deepEqual(
+      suggestQuestions(
+        [
+          { query: "what is a dealing range in trading", impressions: 90 },
+          { query: "what is dealing range in trading", impressions: 80 },
+          { query: "best fvg trading strategy pdf download", impressions: 70 },
+        ],
+        [],
+        [],
+      ),
+      ["What is a dealing range in trading?"],
+    );
   });
   it("knows the brand only when the answer names it without saying it does not know it", () => {
     assert.equal(
