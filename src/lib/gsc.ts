@@ -54,24 +54,22 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
     const { googleEmails } = await import("./server/accounts.server");
     const emails = connected ? await googleEmails(user.id).catch(() => null) : null;
     const now = new Date();
-    const firstOfNext = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     return {
       available,
       connected,
       property: site?.gsc_property ?? null,
       lastRefresh: last?.toISOString() ?? null,
-      nextRefresh:
-        pullsLeft !== null
-          ? pullsLeft > 0
-            ? null
-            : firstOfNext.toISOString()
-          : last
-            ? new Date(last.getTime() + gsc.REFRESH_DAYS * day).toISOString()
-            : null,
+      // Free updates automatically every 30 days (Ndumiso, 4 December 2026); its one live pull
+      // a month only covers the first report after connecting.
+      nextRefresh: last
+        ? new Date(
+            last.getTime() + (user.plan === "free" ? 30 : gsc.REFRESH_DAYS) * day,
+          ).toISOString()
+        : null,
       // Paid plans update automatically every week, and by hand once a day.
       canRefreshNow:
-        pullsLeft !== null
-          ? pullsLeft > 0
+        user.plan === "free"
+          ? !last && (pullsLeft ?? 0) > 0
           : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
       googleEmail: emails?.searchConsole ?? null,

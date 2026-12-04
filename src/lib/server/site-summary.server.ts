@@ -228,14 +228,16 @@ export async function opportunitiesFor(user: {
     connected: Boolean(site),
     siteUrl: site?.url ?? null,
     stored,
+    // Free refreshes automatically once a month, with no manual update.
     canRefresh:
-      !stored ||
-      // Pulls from before 1 December 2026 lack ranking pages, link ideas and the indexing list.
-      !stored.trends.inspect ||
-      // Pulls from before 2 December 2026 lack the ranking page per keyword for missed leads.
-      !stored.trends.landing ||
-      // Pulls from before 3 December 2026 lack weekly clicks and brand searches (Progress tab).
-      !stored.trends.weekly ||
-      Date.now() - new Date(stored.fetchedAt).getTime() >= 24 * 3_600_000,
+      user.plan !== "free" &&
+      (!stored ||
+        // Pulls from before 1 December 2026 lack ranking pages, link ideas and the indexing list.
+        !stored.trends.inspect ||
+        // Pulls from before 2 December 2026 lack the ranking page per keyword for missed leads.
+        !stored.trends.landing ||
+        // Pulls from before 3 December 2026 lack weekly clicks and brand searches (Progress tab).
+        !stored.trends.weekly ||
+        Date.now() - new Date(stored.fetchedAt).getTime() >= 24 * 3_600_000),
   };
 }

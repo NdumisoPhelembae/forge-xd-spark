@@ -7,7 +7,8 @@ import { liveSite } from "./search-console.server";
 import type { PlanId } from "../plans";
 import type { ProgressEvent } from "../progress";
 
-const REPORT_PLANS: PlanId[] = ["pro", "agency", "enterprise"];
+// Free reads the monthly report only (Ndumiso, 4 December 2026); longer reports are paid.
+const REPORT_PLANS: PlanId[] = ["free", "starter", "pro", "agency", "enterprise"];
 
 export type MonthTotals = {
   clicks: number;
@@ -82,8 +83,9 @@ async function weeksIn(siteId: number, fromMonth: string, toMonth: string): Prom
 export async function monthlyReport(
   user: { id: number; plan: PlanId },
   wanted: string | null,
-  span: Span = 1,
+  wantedSpan: Span = 1,
 ): Promise<MonthlyReport> {
+  const span: Span = user.plan === "free" ? 1 : wantedSpan;
   const site = await liveSite(user.id);
   const base: MonthlyReport = {
     available: REPORT_PLANS.includes(user.plan),

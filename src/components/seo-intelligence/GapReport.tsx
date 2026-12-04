@@ -1,3 +1,4 @@
+import { useIsFree } from "./plan-context";
 import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
@@ -403,6 +404,7 @@ function shortDate(iso: string) {
 }
 
 function SettingsForm({ report }: { report: StoredGapReport }) {
+  const free = useIsFree();
   const router = useRouter();
   const id = useId();
   const [busy, setBusy] = useState(false);
@@ -444,26 +446,30 @@ function SettingsForm({ report }: { report: StoredGapReport }) {
           className={field}
         />
       </div>
-      <div>
-        <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
-          {report.cpc?.available && report.cpc.location !== null
-            ? "Your cost per click for keywords without one (USD)"
-            : "Your average cost per click (USD), optional"}
-        </label>
-        <input
-          id={`${id}-cpc`}
-          name="cpc"
-          type="number"
-          min="0"
-          step="0.01"
-          inputMode="decimal"
-          defaultValue={report.settings.cpc || ""}
-          placeholder={
-            report.cpc?.estimate?.cpc ? `${report.cpc.estimate.cpc.toFixed(2)} (estimated)` : "1.50"
-          }
-          className={field}
-        />
-      </div>
+      {!free && (
+        <div>
+          <label htmlFor={`${id}-cpc`} className="text-sm font-semibold">
+            {report.cpc?.available && report.cpc.location !== null
+              ? "Your cost per click for keywords without one (USD)"
+              : "Your average cost per click (USD), optional"}
+          </label>
+          <input
+            id={`${id}-cpc`}
+            name="cpc"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            defaultValue={report.settings.cpc || ""}
+            placeholder={
+              report.cpc?.estimate?.cpc
+                ? `${report.cpc.estimate.cpc.toFixed(2)} (estimated)`
+                : "1.50"
+            }
+            className={field}
+          />
+        </div>
+      )}
       <div>
         <label htmlFor={`${id}-months`} className="text-sm font-semibold">
           Date range
@@ -696,7 +702,8 @@ function GapReportBody({
   const [brandedOpen, setBrandedOpen] = useState(false);
   // With leads from Google Analytics, leads lead and the Google Ads pricing waits behind a toggle.
   const leadsOk = report.leads?.status === "ok";
-  const [money, setMoney] = useState(!leadsOk);
+  const free = useIsFree();
+  const [money, setMoney] = useState(!leadsOk && !free);
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
@@ -730,7 +737,11 @@ function GapReportBody({
       <dl className="mt-6 hidden grid-cols-4 gap-px border border-foreground/20 bg-foreground/20 print:grid">
         {[
           ["Missed clicks a month", num(analysis.missedClicksPerMonth)],
-          ["Ad value a month", analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add a CPC"],
+          ...(free
+            ? []
+            : [
+                ["Ad value a month", analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add a CPC"],
+              ]),
           ["Keywords to fix", num(analysis.nonBranded.underperforming.length)],
           ...(report.leads?.status === "ok"
             ? [["Missed leads a month", formatLeads(report.leads.perMonth)]]
@@ -798,7 +809,7 @@ function GapReportBody({
         )}
       </ul>
 
-      {rows.length > 0 && leadsOk && (
+      {rows.length > 0 && leadsOk && !free && (
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-foreground/10 pt-4 text-sm print:hidden">
           <button
             type="button"
@@ -832,7 +843,7 @@ function GapReportBody({
           months={months}
           onRewrite={onRewrite}
           restLabel={report.settings.cpc > 0 ? "avg" : "est"}
-          serp={report.serp}
+          serp={free ? undefined : report.serp}
           site={report.site.url}
           leads={report.leads?.status === "ok" ? report.leads.byKeyword : undefined}
         />

@@ -71,8 +71,9 @@ describe("monthly report", { skip: !hasDb }, () => {
     const half = await report.monthlyReport(user, "2026-10", 1);
     assert.equal(half.previous?.days, 2);
 
-    const starter = await report.monthlyReport({ id: userId, plan: "starter" }, null);
-    assert.equal(starter.available, false);
-    assert.equal(starter.month, null);
+    // Free reads the monthly report only.
+    const free = await report.monthlyReport({ id: userId, plan: "free" }, "2026-10", 3);
+    assert.equal(free.available, true);
+    assert.equal(free.span, 1);
   });
 });

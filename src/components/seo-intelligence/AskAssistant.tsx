@@ -3,9 +3,12 @@
 // with the question filled in, or copies it for any other assistant.
 import { Check, Copy, MessageSquare } from "lucide-react";
 import { useState } from "react";
+import { useIsFree } from "./plan-context";
 
 export function AskAssistant({ question, label }: { question: string; label: string }) {
   const [copied, setCopied] = useState(false);
+  // The assistant connector is not on Free, so its questions are not shown there.
+  if (useIsFree()) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 border border-foreground/15 bg-background px-4 py-3">
       <MessageSquare size={16} className="shrink-0 text-brand-orange" />

@@ -70,6 +70,8 @@ export function nudgeFor(r: Omit<AiPageRow, "nudge">): string | null {
 }
 
 export async function aiPicture(user: User): Promise<AiPicture | null> {
+  // AI search on Free is the GEO page check only; this picture uses paid Google search checks.
+  if (user.plan === "free") return null;
   const siteId = await activeSiteId(user.id);
   if (!siteId) return null;
   const site = await first<{ url: string }>("SELECT url FROM sites WHERE id = ?", [siteId]);

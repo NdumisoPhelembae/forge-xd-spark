@@ -64,10 +64,12 @@ export const PLANS: Record<PlanId, Plan> = {
     limits: {
       ...NONE,
       sites: 1,
-      // Free (Ndumiso, 30 November 2026): live Search Console once a month, 2 CTR rewrites,
-      // 1 GEO check, 1 GEO site scan and 1 site audit of 20 pages a month, PDF report.
-      geoChecksPerMonth: 1,
-      crawlPagesPerCrawl: 20,
+      // Free (Ndumiso, 4 December 2026): Search Console refreshed automatically once a month,
+      // Opportunities monthly, Google updates without the client report, the monthly report,
+      // 2 CTR rewrites, 3 GEO page checks and 1 site audit of up to 500 pages a month.
+      // Nothing that costs paid data.
+      geoChecksPerMonth: 3,
+      crawlPagesPerCrawl: 500,
       crawlsPerMonth: 1,
       teamSeats: 1,
       historyMonths: "latest",
@@ -267,14 +269,14 @@ export function geoAllowance(plan: Plan): number {
 /** Plan features as shown to people, on the landing page and in /app. */
 export const PLAN_FEATURES: Record<PlanId, string[]> = {
   free: [
-    "1 site",
-    "Visibility Gap from Search Console (1 live update a month) or CSV, with PDF",
-    "Branded split, and missed clicks as ad spend at your own cost per click",
-    "2 CTR Optimization rewrites a month",
-    "1 GEO page check a month",
-    "Site audit: 1 crawl a month of up to 20 pages",
-    "A glimpse of how Google updates affected you",
-    "Your Search Console history saved from the day you connect",
+    "1 site, with your Search Console connected",
+    "Visibility Gap, refreshed automatically every month",
+    "Quick wins, pages losing clicks and rising searches, monthly",
+    "Every Google update measured against your clicks",
+    "Progress, This week and a monthly report as a PDF",
+    "2 CTR Optimization rewrites a month, measured after 28 days",
+    "3 GEO page checks a month",
+    "Site audit: 1 crawl a month of up to 500 pages",
   ],
   starter: [
     "1 site",
@@ -289,7 +291,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Weekly change tracking on your top 10 pages",
     "20 GEO page checks a month",
     "Site audit: 2 crawls a month of up to 100 pages",
-    "PDF and CSV export, every report kept",
+    "PDF and CSV export, 12 months of report history",
   ],
   pro: [
     "Up to 3 sites",
@@ -306,7 +308,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "10 sites",
     "Everything in Pro, on every site",
     "1,000 competitor keywords, 3 competitors per site, up to 5 countries",
-    "36 months of competitor history",
+    "16 months of report history, 36 months of competitor history",
     "White label PDF reports",
     "100 content briefs a month",
     "3 team seats (you and 2 team members)",

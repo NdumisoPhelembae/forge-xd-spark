@@ -13,6 +13,7 @@ import { PageLink } from "./PageProfile";
 import { Leads } from "./Leads";
 import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { BriefButton, BriefsSection } from "./BriefsSection";
+import { useIsFree } from "./plan-context";
 import type { BriefsState } from "../../lib/brief-api";
 
 const num = (n: number) => n.toLocaleString("en-GB");
@@ -71,6 +72,7 @@ export function OpportunitiesPanel({
   onAssistants: (() => void) | null;
 }) {
   const router = useRouter();
+  const free = useIsFree();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -138,10 +140,10 @@ export function OpportunitiesPanel({
           <div className="mt-6 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
             <span>
               {shortDate(t.window.start)} to {shortDate(t.window.end)} against{" "}
-              {shortDate(t.window.previousStart)} to {shortDate(t.window.previousEnd)}. Updated
-              weekly.
+              {shortDate(t.window.previousStart)} to {shortDate(t.window.previousEnd)}. Updated{" "}
+              {free ? "every month" : "weekly"}.
             </span>
-            {state.canRefresh && (
+            {state.canRefresh && !free && (
               <button
                 type="button"
                 disabled={busy}
@@ -154,7 +156,8 @@ export function OpportunitiesPanel({
             )}
           </div>
 
-          <BriefsSection state={briefs} site={site} />
+          {/* Briefs use paid Google search checks, so Free does not get them. */}
+          {!free && <BriefsSection state={briefs} site={site} />}
 
           <Section
             eyebrow="Quick ranking wins"
@@ -176,7 +179,7 @@ export function OpportunitiesPanel({
                         <th className={`${TH} text-right`}>Extra clicks at 3</th>
                         <TopSpotHeader className={TH} />
                         <th className={TH}>Internal links</th>
-                        <th className={TH}>Brief</th>
+                        {!free && <th className={TH}>Brief</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-foreground/10">
@@ -223,13 +226,15 @@ export function OpportunitiesPanel({
                                 </button>
                               )}
                             </td>
-                            <td className="px-4 py-3">
-                              <BriefButton keyword={q.query} state={briefs} onError={setError} />
-                            </td>
+                            {!free && (
+                              <td className="px-4 py-3">
+                                <BriefButton keyword={q.query} state={briefs} onError={setError} />
+                              </td>
+                            )}
                           </tr>
                           {open === q.query && q.links && q.links.length > 0 && (
                             <tr>
-                              <td colSpan={8} className="bg-card px-4 py-4">
+                              <td colSpan={free ? 7 : 8} className="bg-card px-4 py-4">
                                 <p className="text-sm">
                                   Add a link to{" "}
                                   <strong>{q.page ? pathOf(q.page) : "this page"}</strong> with the
@@ -346,7 +351,7 @@ export function OpportunitiesPanel({
                       <th className={`${TH} text-right`}>Impressions</th>
                       <th className={`${TH} text-right`}>Before</th>
                       <th className={`${TH} text-right`}>Position</th>
-                      <th className={TH}>Brief</th>
+                      {!free && <th className={TH}>Brief</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-foreground/10">
@@ -365,9 +370,11 @@ export function OpportunitiesPanel({
                         </td>
                         <td className={`${TD} text-right`}>{num(r.impressionsBefore)}</td>
                         <td className={`${TD} text-right`}>{Number(r.position).toFixed(1)}</td>
-                        <td className="px-4 py-3">
-                          <BriefButton keyword={r.query} state={briefs} onError={setError} />
-                        </td>
+                        {!free && (
+                          <td className="px-4 py-3">
+                            <BriefButton keyword={r.query} state={briefs} onError={setError} />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -377,40 +384,42 @@ export function OpportunitiesPanel({
             )}
           </Section>
 
-          <section className="mt-10">
-            <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>
-            <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
-              With the ForgeXD MCP Connector added to your assistant, these questions are answered
-              from your own data.
-              {onAssistants && (
-                <>
-                  {" "}
-                  <button type="button" onClick={onAssistants} className="underline">
-                    Set up the ForgeXD MCP Connector
-                  </button>
-                  .
-                </>
-              )}
-            </p>
-            <div className="mt-4 space-y-3">
-              <AskAssistant
-                label="Plan this week's fixes"
-                question={`Using ForgeXD, what should I fix this week on ${site}? Start with weekly priorities, then give me the steps in order.`}
-              />
-              <AskAssistant
-                label="Rewrite the biggest CTR gap"
-                question={`Using ForgeXD, take the keyword with the most missed clicks on ${site}, get its rewrite context and draft a new title and meta description that pass every check, then save it as a draft.`}
-              />
-              <AskAssistant
-                label="Push quick wins into the top three"
-                question={`Using ForgeXD, take the top quick ranking wins for ${site} and tell me, for each, which page ranks and what to add or link to move it into the top three.`}
-              />
-              <AskAssistant
-                label="Recover a page that lost clicks"
-                question={`Using ForgeXD, look at the opportunities, page changes and site audit for ${site}. Which pages lost clicks, what changed on them, and what should I do to recover the traffic?`}
-              />
-            </div>
-          </section>
+          {!free && (
+            <section className="mt-10">
+              <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>
+              <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+                With the ForgeXD MCP Connector added to your assistant, these questions are answered
+                from your own data.
+                {onAssistants && (
+                  <>
+                    {" "}
+                    <button type="button" onClick={onAssistants} className="underline">
+                      Set up the ForgeXD MCP Connector
+                    </button>
+                    .
+                  </>
+                )}
+              </p>
+              <div className="mt-4 space-y-3">
+                <AskAssistant
+                  label="Plan this week's fixes"
+                  question={`Using ForgeXD, what should I fix this week on ${site}? Start with weekly priorities, then give me the steps in order.`}
+                />
+                <AskAssistant
+                  label="Rewrite the biggest CTR gap"
+                  question={`Using ForgeXD, take the keyword with the most missed clicks on ${site}, get its rewrite context and draft a new title and meta description that pass every check, then save it as a draft.`}
+                />
+                <AskAssistant
+                  label="Push quick wins into the top three"
+                  question={`Using ForgeXD, take the top quick ranking wins for ${site} and tell me, for each, which page ranks and what to add or link to move it into the top three.`}
+                />
+                <AskAssistant
+                  label="Recover a page that lost clicks"
+                  question={`Using ForgeXD, look at the opportunities, page changes and site audit for ${site}. Which pages lost clicks, what changed on them, and what should I do to recover the traffic?`}
+                />
+              </div>
+            </section>
+          )}
         </>
       )}
       {error && (

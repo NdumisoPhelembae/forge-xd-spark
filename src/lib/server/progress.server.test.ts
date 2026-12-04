@@ -104,6 +104,6 @@ describe("progress", { skip: !hasDb }, () => {
     assert.equal((await progress.progressFor({ id: userId, plan: "starter" })).goal, null);
 
     const free = await progress.progressFor({ id: userId, plan: "free" });
-    assert.equal(free.available, false);
+    assert.equal(free.available, true, "Progress is on Free");
   });
 });

@@ -1114,6 +1114,23 @@ Ndumiso: "now audit for accuracy and consistent of both text, claim and capabili
   reports and matrix history on Pro; 36 months of competitor history on Agency (not 16). The
   Enterprise line no longer promises daily tracking.
 
+### 3.12 The free plan (locked in by Ndumiso, 4 December 2026)
+
+Rule: Free shows value from the person's own Google data and never costs paid data (its paid data
+budget is $0, so every paid call is refused). Free gets:
+- Overview: Progress and This week; Reports in monthly length only, Download PDF, no share or email.
+- Visibility Gap refreshed automatically every 30 days (its one live pull a month covers the first
+  report after connecting; no Update now after that). Hidden: cost per click, ad value, Top spot,
+  the AI Overview and People also ask tags.
+- Opportunities refreshed every 30 days, without briefs, Top spot or Track it, and no manual update.
+- Google updates in full, without the client report and without the competitor and AI Overview
+  parts of each update.
+- AI search: the GEO page check only, 3 a month (no AI search picture, no AI visits).
+- Site audit: 1 crawl a month of up to 500 pages. 2 CTR rewrites a month.
+- No MCP connector, and no "Ask your assistant" questions.
+Paid plans are to be revised once the new premium features are added, under the rule that a plan
+uses 10 to 15% of its price in paid data at full use, with 20% as the hard cap.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

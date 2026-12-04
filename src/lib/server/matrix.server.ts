@@ -41,8 +41,12 @@ export function matrixAvailable(plan: PlanId): boolean {
   return planFor(plan).limits.competitorKeywords > 0;
 }
 
-/** Internal monthly budget per account (guide: Agency $25). */
+/**
+ * Internal monthly paid data budget per account (guide: Agency $25). Free is $0: nothing on
+ * Free may cost paid data (Ndumiso, 4 December 2026). Paid plans are to be revised.
+ */
 export function monthlyBudget(plan: PlanId): number {
+  if (plan === "free") return 0;
   return plan === "agency" || plan === "enterprise" ? 25 : 5;
 }
 

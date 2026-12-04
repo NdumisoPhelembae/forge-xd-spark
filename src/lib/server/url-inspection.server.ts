@@ -136,7 +136,8 @@ export async function inspectDue(batch = 3, fetcher: typeof fetch = fetch): Prom
     [INSPECT_DAYS, batch],
   );
   for (const d of due) {
-    if (!trendsAvailable(planFor(d.plan).id)) continue;
+    // The indexing check stays on paid plans.
+    if (!planFor(d.plan).limits.cannibalisation) continue;
     await inspectSite(Number(d.user_id), Number(d.id), fetcher).catch((error) => {
       if (!(error instanceof GscError)) console.error("URL inspection failed:", error);
     });

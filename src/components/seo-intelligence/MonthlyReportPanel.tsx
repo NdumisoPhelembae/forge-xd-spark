@@ -1,7 +1,7 @@
 // The monthly client report: pick a month, read it, print it as a PDF.
 // Where you were, what we did, what happened, Google updates, what's next.
 import { ArrowRight, Download, Link2, Loader2, Lock, Mail } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useContext, useEffect, useState, type FormEvent } from "react";
 import { getMonthlyReport } from "../../lib/monthly-report-api";
 import { saveNote } from "../../lib/updates-api";
 import { monthName, periodName } from "../../lib/report-period";
@@ -13,6 +13,7 @@ import {
 } from "../../lib/report-share-api";
 import type { ShareRow } from "../../lib/server/report-share.server";
 import { useConfirm } from "./ConfirmDialog";
+import { PlanContext } from "./plan-context";
 import type { MonthTotals, MonthlyReport, PageMove } from "../../lib/server/monthly-report.server";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { PrintHeader } from "./ReportBrand";
@@ -514,6 +515,8 @@ export function MonthlyReportPanel({
   const [month, setMonth] = useState<string | null>(null);
   const [span, setSpan] = useState<1 | 3 | 6 | 12>(1);
   const [version, setVersion] = useState(0);
+  const plan = useContext(PlanContext);
+  const free = plan === "free";
   const [r, setR] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -549,29 +552,33 @@ export function MonthlyReportPanel({
           <h2 className="mt-3 font-display text-3xl font-medium">Your SEO in one report</h2>
           <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
             Where the site was, what was done, what happened to its pages, Google updates and what
-            comes next. SEO is a long game, so pick a month, 3, 6 or 12 months, then download it as
-            a PDF, share a link or email it to a client.
+            comes next.{" "}
+            {free
+              ? "Pick a month and download it as a PDF."
+              : "SEO is a long game, so pick a month, 3, 6 or 12 months, then download it as a PDF."}
           </p>
         </div>
         {r?.available && r.months.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Report length">
-              {([1, 3, 6, 12] as const).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={span === n}
-                  onClick={() => setSpan(n)}
-                  className={`border px-3 py-1.5 text-sm font-semibold ${
-                    span === n
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-foreground/25 hover:border-foreground/60"
-                  }`}
-                >
-                  {SPAN_LABEL[n]}
-                </button>
-              ))}
-            </div>
+            {!free && (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Report length">
+                {([1, 3, 6, 12] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={span === n}
+                    onClick={() => setSpan(n)}
+                    className={`border px-3 py-1.5 text-sm font-semibold ${
+                      span === n
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-foreground/25 hover:border-foreground/60"
+                    }`}
+                  >
+                    {SPAN_LABEL[n]}
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="text-sm font-semibold" htmlFor="report-month">
               {span === 1 ? "Month" : "Ending"}
             </label>
@@ -621,7 +628,10 @@ export function MonthlyReportPanel({
         </p>
       ) : (
         <>
-          <ShareBar month={r.month} span={r.span} />
+          {/* Sharing by link and email is on Pro and above. */}
+          {(plan === "pro" || plan === "agency" || plan === "enterprise") && (
+            <ShareBar month={r.month} span={r.span} />
+          )}
           <div className={loading ? "opacity-60" : ""}>
             <ReportBody r={r} onLogged={() => setVersion((v) => v + 1)} />
           </div>

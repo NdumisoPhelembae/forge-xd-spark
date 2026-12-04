@@ -40,6 +40,8 @@ const iso = (v: Date | string | null) =>
   v === null ? null : v instanceof Date ? v.toISOString() : new Date(v).toISOString();
 
 export async function createShare(user: User, month: string | null, span: Span): Promise<ShareRow> {
+  if (user.plan === "free" || user.plan === "starter")
+    throw new ShareError("Sharing reports by link and email is on Pro and above.");
   const site = await liveSite(user.id);
   if (!site) throw new ShareError("Connect Search Console for this site first.");
   const { monthlyReport } = await import("./monthly-report.server");

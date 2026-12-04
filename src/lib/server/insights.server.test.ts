@@ -87,8 +87,7 @@ describe("opportunities and site summary", { skip: !hasDb }, () => {
       return Response.json({ rows });
     }) as typeof fetch;
 
-    assert.equal(trends.trendsAvailable("free"), false);
-    await assert.rejects(trends.refreshTrends(userId, "free", siteId, f));
+    assert.equal(trends.trendsAvailable("free"), true, "Opportunities are on Free, monthly");
     const stored = await trends.refreshTrends(userId, "starter", siteId, f);
     assert.equal(calls.length, 4); // plus one query and page request, answered before logging
     assert.ok(calls.some((c) => c.start === stored.trends.window.previousStart));

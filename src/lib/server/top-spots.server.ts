@@ -22,6 +22,8 @@ export async function topSpots(
   raw: string[],
 ): Promise<TopSpots> {
   const empty: TopSpots = { spots: {}, tracked: [], canTrack: false };
+  // Top spot comes from paid Google search checks, so Free does not get it.
+  if (user.plan === "free") return empty;
   const siteId = await activeSiteId(user.id);
   if (!siteId) return empty;
   const site = await first<{ url: string }>("SELECT url FROM sites WHERE id = ?", [siteId]);

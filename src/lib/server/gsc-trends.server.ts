@@ -22,10 +22,18 @@ import { day, gsc, GscError, LAG_DAYS, liveSite } from "./search-console.server"
 
 export const TRENDS_DAYS = 28;
 export const TRENDS_REFRESH_DAYS = 7;
+/** Free plans refresh once a month (Ndumiso, 4 December 2026). */
+export const FREE_REFRESH_DAYS = 30;
+
+export function trendsRefreshDays(plan: PlanId): number {
+  return plan === "free" ? FREE_REFRESH_DAYS : TRENDS_REFRESH_DAYS;
+}
 const ROWS = 25000;
 
-export function trendsAvailable(plan: PlanId): boolean {
-  return planFor(plan).limits.cannibalisation;
+export function trendsAvailable(_plan: PlanId): boolean {
+  // Opportunities run on Search Console alone (no paid data), so every plan has them.
+  // Free refreshes monthly, paid plans weekly (trendsRefreshDays).
+  return true;
 }
 
 export type StoredTrends = { trends: Trends; fetchedAt: string };
@@ -247,17 +255,18 @@ export async function latestTrends(siteId: number): Promise<StoredTrends | null>
   }
 }
 
-/** Weekly refresh for connected sites on plans that include it, oldest first. */
+/** Weekly refresh for connected sites (monthly on Free), oldest first. */
 export async function refreshDueTrends(batch = 20, fetcher: typeof fetch = fetch): Promise<void> {
   const due = await rows<{ id: number; user_id: number; plan: string }>(
     `SELECT s.id, s.user_id, u.plan FROM sites s
        JOIN users u ON u.id = s.user_id
        LEFT JOIN gsc_trends t ON t.site_id = s.id
       WHERE s.gsc_property IS NOT NULL
-        AND (t.fetched_at IS NULL OR t.fetched_at < UTC_TIMESTAMP() - INTERVAL ? DAY)
+        AND (t.fetched_at IS NULL OR t.fetched_at < UTC_TIMESTAMP() - INTERVAL
+             (CASE WHEN u.plan = 'free' THEN ? ELSE ? END) DAY)
       ORDER BY t.fetched_at IS NOT NULL, t.fetched_at
       LIMIT ?`,
-    [TRENDS_REFRESH_DAYS, batch],
+    [FREE_REFRESH_DAYS, TRENDS_REFRESH_DAYS, batch],
   );
   for (const d of due) {
     const plan = planFor(d.plan).id;

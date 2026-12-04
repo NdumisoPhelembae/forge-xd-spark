@@ -1,4 +1,4 @@
-// Integration test for the Google updates tab: free glimpse against full
+// Integration test for the Google updates tab: Free gets it all except the client report
 // access, and notes on the graph. Skipped without a database.
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
@@ -19,7 +19,7 @@ describe("Google updates tab", { skip: !hasDb }, () => {
     await database.closeDatabase();
   });
 
-  it("gives free plans a glimpse and keeps notes", async () => {
+  it("gives every plan the full history, the client report from Pro, and keeps notes", async () => {
     const sub = `ut${unique()}`;
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "T" });
     await accounts.saveGoogleConnection(userId, {
@@ -43,9 +43,9 @@ describe("Google updates tab", { skip: !hasDb }, () => {
       );
 
     const free = await tab.updatesTabFor({ id: userId, plan: "free" });
-    assert.equal(free.access, "glimpse");
-    assert.equal(free.report, false);
-    assert.ok(free.days.length <= 184, "6 months only");
+    assert.equal(free.access, "full");
+    assert.equal(free.report, false, "no client report on Free");
+    assert.equal(free.days.length, 363);
     const pro = await tab.updatesTabFor({ id: userId, plan: "pro" });
     assert.equal(pro.access, "full");
     assert.equal(pro.report, true);

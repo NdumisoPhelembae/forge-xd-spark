@@ -1,8 +1,8 @@
 // The Google updates tab: the site's saved Search Console history for the
 // graph, every Google update with this site's before and after, and notes on
-// the graph. Free plans get a glimpse (6 months, the latest update, one line
-// of the profile); every paid plan gets all of it; Pro and up add the client
-// report. Server only.
+// the graph. Every plan gets all of it (Free since 4 December 2026), except
+// that Free leaves out the competitor and AI Overview parts (they come from paid
+// Google search checks) and the client report, which is Pro and up. Server only.
 import { background, exec, first, rows } from "./db.server";
 import type { PlanId } from "../plans";
 import { liveSite } from "./search-console.server";
@@ -33,7 +33,7 @@ export type UpdatesTabState = {
 };
 
 const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
-const FULL_PLANS: PlanId[] = ["starter", "pro", "agency", "enterprise"];
+const FULL_PLANS: PlanId[] = ["free", "starter", "pro", "agency", "enterprise"];
 const REPORT_PLANS: PlanId[] = ["pro", "agency", "enterprise"];
 
 export async function notesFor(siteId: number): Promise<Note[]> {
@@ -94,6 +94,22 @@ export async function updatesTabFor(user: { id: number; plan: PlanId }): Promise
       updates: updates.updates.map((u) => (u.id === latest ? u : { ...u, impact: null })),
     };
   }
+  // Competitor moves and AI Overview changes come from paid Google search checks.
+  if (user.plan === "free" && shown)
+    shown = {
+      ...shown,
+      updates: shown.updates.map((u) =>
+        u.impact
+          ? {
+              ...u,
+              impact: {
+                ...u.impact,
+                impact: { ...u.impact.impact, competitors: null, aiOverview: null },
+              },
+            }
+          : u,
+      ),
+    };
   return {
     ...base,
     days,

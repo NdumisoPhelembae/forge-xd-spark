@@ -362,7 +362,7 @@ export async function lastLiveRefresh(
   return row?.at ? new Date(row.at) : null;
 }
 
-/** Sites whose live report is due for the weekly refresh, oldest first. */
+/** Sites whose live report is due for its refresh (weekly, monthly on Free), oldest first. */
 export async function dueForRefresh(
   limit = 20,
 ): Promise<Array<{ id: number; plan: PlanId; siteId: number }>> {
@@ -374,8 +374,8 @@ export async function dueForRefresh(
                    WHERE kind = 'visibility_gap' AND source = 'search_console' GROUP BY site_id) r
          ON r.site_id = s.id
       WHERE s.gsc_property IS NOT NULL
-        AND u.plan IN ('starter', 'pro', 'agency', 'enterprise')
-        AND (r.last IS NULL OR r.last < UTC_TIMESTAMP() - INTERVAL ? DAY)
+        AND (r.last IS NULL OR r.last < UTC_TIMESTAMP() - INTERVAL
+             (CASE WHEN u.plan = 'free' THEN 30 ELSE ? END) DAY)
       ORDER BY r.last LIMIT ?`,
     [REFRESH_DAYS, limit],
   );

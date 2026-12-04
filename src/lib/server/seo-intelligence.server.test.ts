@@ -38,11 +38,11 @@ describe("crypto", () => {
 
 describe("plans", () => {
   it("matches the build guide", () => {
-    assert.equal(plans.PLANS.free.limits.geoChecksPerMonth, 1);
+    assert.equal(plans.PLANS.free.limits.geoChecksPerMonth, 3);
     assert.equal(plans.PLANS.free.limits.livePullsPerMonth, 1);
     assert.equal(plans.PLANS.free.limits.ctrPerMonth, 2);
     assert.equal(plans.PLANS.free.limits.citationPerMonth, 1);
-    assert.equal(plans.PLANS.free.limits.crawlPagesPerCrawl, 20);
+    assert.equal(plans.PLANS.free.limits.crawlPagesPerCrawl, 500);
     assert.equal(plans.PLANS.starter.limits.crawlPagesPerCrawl, 100);
     assert.equal(plans.PLANS.starter.limits.citationPerMonth, 4);
     assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
@@ -372,13 +372,15 @@ describe("GEO page checks", { skip: !hasDb }, () => {
     assert.equal(bad.ok, false);
     assert.equal(bad.usage.used, 0);
 
-    await usage.consume(userId, "geo_check", 1);
+    await usage.consume(userId, "geo_check", 3);
+    await usage.consume(userId, "geo_check", 3);
+    await usage.consume(userId, "geo_check", 3);
     const blocked = await geoModule.startGeoCheck(user, "https://example.com/", fingerprint);
     assert.equal(blocked.ok, false);
     assert.equal(!blocked.ok && blocked.limitReached, true);
-    assert.deepEqual(blocked.usage, { used: 1, limit: 1 });
+    assert.deepEqual(blocked.usage, { used: 3, limit: 3 });
 
-    await usage.refund(userId, "geo_check");
+    for (let i = 0; i < 3; i += 1) await usage.refund(userId, "geo_check");
     assert.equal(await usage.usageFor(userId, "geo_check"), 0);
 
     const result = {
