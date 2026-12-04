@@ -22,6 +22,7 @@ import { getSitesState, type SitesState } from "../lib/sites";
 import { AiSearchPicture } from "../components/seo-intelligence/AiSearchPicture";
 import { AiAnswersPanel } from "../components/seo-intelligence/AiAnswersPanel";
 import { BacklinksPanel } from "../components/seo-intelligence/BacklinksPanel";
+import { MentionsPanel, ReviewsPanel } from "../components/seo-intelligence/SocialListeningPanels";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
 import { ChangesPanel } from "../components/seo-intelligence/ChangesPanel";
@@ -440,6 +441,9 @@ type Tab =
   | "aivisits"
   | "aianswers"
   | "backlinks"
+  | "mentions"
+  | "reviews"
+  | "listening"
   | "landing"
   | "cannibal"
   | "billing";
@@ -457,10 +461,20 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   { id: "updates", label: "Google updates", tabs: ["updates"] },
   { id: "content", label: "Content", tabs: ["ctr", "gaps", "clusters"] },
   { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aivisits"] },
+  { id: "social", label: "Social listening", tabs: ["mentions", "reviews", "listening"] },
   { id: "links", label: "Links", tabs: ["backlinks"] },
   { id: "health", label: "Site health", tabs: ["audit", "changes"] },
 ];
 const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
+// Paid data tools Free does not see at all (the free plan, locked 4 December 2026).
+const FREE_HIDDEN: Tab[] = [
+  "aivisits",
+  "aianswers",
+  "backlinks",
+  "mentions",
+  "reviews",
+  "listening",
+];
 const TAB_LABEL: Partial<Record<Tab, string>> = {};
 
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -473,7 +487,10 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
   { id: "geo", label: "GEO" },
-  { id: "gaps", label: "Gaps and calendar" },
+  { id: "gaps", label: "Content calendar" },
+  { id: "mentions", label: "Mentions" },
+  { id: "reviews", label: "Reviews" },
+  { id: "listening", label: "Listening log" },
   { id: "audit", label: "Site audit" },
   { id: "clusters", label: "Clusters" },
   { id: "matrix", label: "Competitors" },
@@ -551,7 +568,7 @@ function Dashboard({
     // The Google Analytics connection lives in the account menu; Google's sign in returns here.
     if (hash === "analytics") return analytics?.open ? "analytics" : "progress";
     if ((hash === "aivisits" || hash === "landing") && !analytics?.open) return "progress";
-    if ((hash === "aianswers" || hash === "backlinks") && user.plan === "free") return "progress";
+    if (FREE_HIDDEN.includes(hash as Tab) && user.plan === "free") return "progress";
     if (hash === "assistants") return connector ? "assistants" : "progress";
     return (TOOL_TABS as string[]).includes(hash) || hash === "billing"
       ? (hash as Tab)
@@ -562,7 +579,7 @@ function Dashboard({
       (t) =>
         ((t !== "aivisits" && t !== "landing") || analytics?.open) &&
         // AI search on Free is the GEO page check only.
-        !((t === "aivisits" || t === "aianswers" || t === "backlinks") && plan.id === "free"),
+        !(FREE_HIDDEN.includes(t) && plan.id === "free"),
     );
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
@@ -576,7 +593,7 @@ function Dashboard({
       else if (
         (TOOL_TABS as string[]).includes(hash) &&
         ((hash !== "aivisits" && hash !== "landing") || analytics?.open) &&
-        !((hash === "aianswers" || hash === "backlinks") && user.plan === "free")
+        !(FREE_HIDDEN.includes(hash as Tab) && user.plan === "free")
       )
         setTab(hash as Tab);
       else if (hash === "analytics" && analytics?.open) setTab("analytics");
@@ -816,6 +833,20 @@ function Dashboard({
                     state={gaps}
                     onUpgrade={() => openTab("billing")}
                   />
+                )}
+                {tab === "listening" && gaps && plan.id !== "free" && (
+                  <GapsPanel
+                    key={`listening-${gaps.siteUrl ?? "none"}`}
+                    state={gaps}
+                    mode="listening"
+                    onUpgrade={() => openTab("billing")}
+                  />
+                )}
+                {tab === "mentions" && plan.id !== "free" && (
+                  <MentionsPanel onUpgrade={() => openTab("billing")} />
+                )}
+                {tab === "reviews" && plan.id !== "free" && (
+                  <ReviewsPanel onUpgrade={() => openTab("billing")} />
                 )}
                 {(tab === "geo" || tab === "citation") && geo && (
                   <>

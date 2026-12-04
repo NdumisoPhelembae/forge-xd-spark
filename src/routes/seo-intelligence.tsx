@@ -132,7 +132,7 @@ const STAGES = [
     points: [
       "CTR Optimization log",
       "28 day before and after check",
-      "Content gap tracker and calendar",
+      "Social listening and the content calendar",
     ],
   },
 ];

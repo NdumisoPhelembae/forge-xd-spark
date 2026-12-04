@@ -534,19 +534,23 @@ function CalendarForm({
 
 // ---------- panel ----------
 
-export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: () => void }) {
+/**
+ * Ndumiso, 4 December 2026: the Listening Log and Gap Shortlist live under
+ * Social listening ("listening"); the content calendar stays under Content
+ * ("calendar"). One panel, two modes, so both share the same data and forms.
+ */
+export function GapsPanel({
+  state,
+  onUpgrade,
+  mode = "calendar",
+}: {
+  state: GapsState;
+  onUpgrade: () => void;
+  mode?: "listening" | "calendar";
+}) {
   const router = useRouter();
   const clusterName = new Map((state.clusters ?? []).map((c) => [c.id, c.name]));
-  const [view, setView] = useState<View>("log");
-  // Links from briefs and Clusters land on the calendar.
-  useEffect(() => {
-    const onHash = () => {
-      if (window.location.hash === "#calendar") setView("calendar");
-    };
-    onHash();
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  const [view, setView] = useState<View>(mode === "calendar" ? "calendar" : "log");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ReactNode>(null);
@@ -655,7 +659,13 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
     if (r) {
       setCalDraft(null);
       setNotice(null);
-      if (!id) setView("calendar");
+      if (!id) {
+        if (mode === "calendar") setView("calendar");
+        else
+          setNotice(
+            <Notice>Added to your content calendar. You will find it under Content.</Notice>,
+          );
+      }
     }
   }
 
@@ -665,45 +675,52 @@ export function GapsPanel({ state, onUpgrade }: { state: GapsState; onUpgrade: (
       (i) => i.id !== calDraft.id && i.focusKeyword === calDraft.focusKeyword.trim().toLowerCase(),
     );
 
-  const tabs: Array<{ id: View; label: string }> = [
-    { id: "log", label: `Listening log (${state.log.length})` },
-    { id: "shortlist", label: `Gap shortlist (${short.length})` },
-    { id: "calendar", label: `Content calendar (${state.calendar.length})` },
-  ];
+  const tabs: Array<{ id: View; label: string }> =
+    mode === "listening"
+      ? [
+          { id: "log", label: `Listening log (${state.log.length})` },
+          { id: "shortlist", label: `Gap shortlist (${short.length})` },
+        ]
+      : [{ id: "calendar", label: `Content calendar (${state.calendar.length})` }];
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">
-        Gap tracker and content calendar
+        {mode === "listening" ? "Listening log and gap shortlist" : "Content calendar"}
       </p>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        What your audience asks, turned into what {state.siteUrl} publishes
+        {mode === "listening"
+          ? `What your audience asks, scored for ${state.siteUrl}`
+          : `What ${state.siteUrl} publishes next`}
       </h2>
       <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-        Your weekly listening routine: note what people ask and what competitors do, score each idea
-        out of 15, and the best ones move into the content calendar.
+        {mode === "listening"
+          ? "Your weekly listening routine: mentions and forum questions are logged for you each week, and you add what you find by hand. Score each idea out of 15, and the best ones move into the content calendar."
+          : "Ideas from the gap shortlist, content briefs, clusters and AI answers, planned and tracked here until they are published, with their results after."}
       </p>
-      <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3">
-        {[
-          [
-            "Monday",
-            "Brand and competitor check: alerts digest, brand searches on Reddit and communities, competitor launches.",
-          ],
-          [
-            "Wednesday",
-            "Audience question harvest: Reddit, Quora, AlsoAsked. Each question is checked against your site as you log it.",
-          ],
-          [
-            "Friday",
-            `Score the gaps and move everything at ${SHORTLIST_SCORE} or more into the calendar with a one line angle.`,
-          ],
-        ].map(([dayName, text]) => (
-          <div key={dayName} className="bg-card p-4">
-            <p className="text-sm font-semibold">{dayName}</p>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p>
-          </div>
-        ))}
-      </div>
+      {mode === "listening" && (
+        <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-3">
+          {[
+            [
+              "Monday",
+              "Brand and competitor check: new web mentions are logged for you. Add what you see on Reddit, Facebook groups and other communities.",
+            ],
+            [
+              "Wednesday",
+              "Audience question harvest: forum questions on your topics are logged for you, minus ones your site already covers. Add Reddit, Quora and AlsoAsked finds by hand.",
+            ],
+            [
+              "Friday",
+              `Score the gaps and move everything at ${SHORTLIST_SCORE} or more into the calendar with a one line angle.`,
+            ],
+          ].map(([dayName, text]) => (
+            <div key={dayName} className="bg-card p-4">
+              <p className="text-sm font-semibold">{dayName}</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div
         role="tablist"

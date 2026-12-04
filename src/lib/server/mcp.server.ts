@@ -717,6 +717,58 @@ async function backlinks(user: AppUser, args: Json) {
   };
 }
 
+async function socialListening(user: AppUser, args: Json) {
+  const site = await needSite(user, args);
+  const { listeningState } = await import("./listening.server");
+  const { SOURCE_NAME } = await import("../listening");
+  const l = await listeningState(user, site.id);
+  if (!l.available) return { site: site.url, note: "Social listening is on Pro and above." };
+  const who = (s: string) => (s === "you" ? "this site" : s);
+  return {
+    site: site.url,
+    brand: l.brand,
+    competitors: l.competitors,
+    coreTopics: l.settings.topics,
+    lastChecked: l.lastRun,
+    mentionsLast30Days: l.mentions.slice(0, 30).map((m) => ({
+      about: who(m.subject),
+      title: m.title,
+      url: m.url,
+      site: m.domain,
+      tone: m.tone,
+      published: m.published,
+      inListeningLog: m.logged,
+    })),
+    forumQuestionsLast30Days: l.questions.slice(0, 30).map((q) => ({
+      topic: q.subject,
+      question: q.title,
+      url: q.url,
+      loggedAsGap: q.logged,
+    })),
+    toneThisMonth: l.tone.map((t) => ({ about: who(t.subject), ...t.split })),
+    ratings: l.totals.map((t) => ({
+      about: who(t.subject),
+      where: SOURCE_NAME[t.source],
+      matchedAs: t.title,
+      rating: t.rating,
+      reviews: t.reviews,
+    })),
+    unansweredNegativeReviews: l.unanswered.slice(0, 10).map((r) => ({
+      where: SOURCE_NAME[r.source],
+      rating: r.rating,
+      text: r.text,
+    })),
+    competitorPainPoints: l.painPoints.slice(0, 20).map((r) => ({
+      competitor: r.subject,
+      where: SOURCE_NAME[r.source],
+      rating: r.rating,
+      text: r.text,
+    })),
+    method:
+      "SOP-002 automated. Monday: new web mentions (news, blogs, forums) of the brand and each tracked competitor, logged as Brand or Competitor. Wednesday: new forum questions on the core topics, skipped when the site already covers them, logged as Gaps with suggested pain and volume scores; competitor coverage is scored by hand on Friday, and gaps at 10 or more go to the content calendar. Closed communities such as Facebook groups are not searchable and stay manual. Reviews are checked monthly; competitors' 1 and 2 star reviews are pain points to answer with content.",
+  };
+}
+
 async function weeklyPriorities(user: AppUser, args: Json) {
   const site = await needSite(user, args);
   const limits = planFor(user.plan).limits;
@@ -1154,6 +1206,14 @@ const TOOLS: Tool[] = [
       "From the site's Google Analytics 4 property: visits from AI assistants (ChatGPT, Perplexity, Claude, Gemini and others) and organic search visits, engaged visits and key events per landing page, last 28 days against the 28 before.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: analytics,
+  },
+  {
+    name: "social_listening",
+    title: "Social listening: mentions, forum questions and reviews",
+    description:
+      "SOP-002 automated: the last 30 days of web mentions of the brand and competitors with their tone, forum questions on the core topics (and which were logged as gaps), this month's tone split, review ratings from Google, Trustpilot, Tripadvisor, the App Store and Google Play, unanswered negative reviews, and competitors' 1 and 2 star reviews as pain points.",
+    inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
+    run: socialListening,
   },
   {
     name: "backlinks",

@@ -1035,6 +1035,91 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Social listening: per site settings (topics, review profiles), web mentions and
+    // forum questions found each week, the monthly tone overview, reviews and their
+    // totals, review tasks waiting in the standard queue, and which runs are done.
+    id: "049_social_listening",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS listening_settings (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        topics TEXT NOT NULL,
+        profiles TEXT NOT NULL,
+        updated_at DATETIME NOT NULL,
+        CONSTRAINT listening_settings_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_mentions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        kind VARCHAR(12) NOT NULL,
+        subject VARCHAR(200) NOT NULL,
+        url VARCHAR(1000) NOT NULL,
+        domain VARCHAR(200) NOT NULL,
+        title VARCHAR(300) NOT NULL,
+        snippet VARCHAR(500) NOT NULL,
+        page_type VARCHAR(40) NOT NULL,
+        tone VARCHAR(10) NULL,
+        emotions VARCHAR(100) NOT NULL DEFAULT '',
+        published DATE NULL,
+        found_on DATE NOT NULL,
+        log_id BIGINT UNSIGNED NULL,
+        UNIQUE KEY listening_mentions_unique (site_id, url(190)),
+        KEY listening_mentions_found (site_id, found_on),
+        CONSTRAINT listening_mentions_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_tone (
+        site_id BIGINT UNSIGNED NOT NULL,
+        subject VARCHAR(150) NOT NULL,
+        month CHAR(7) NOT NULL,
+        data TEXT NOT NULL,
+        PRIMARY KEY (site_id, subject, month),
+        CONSTRAINT listening_tone_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_review_totals (
+        site_id BIGINT UNSIGNED NOT NULL,
+        subject VARCHAR(150) NOT NULL,
+        source VARCHAR(12) NOT NULL,
+        title VARCHAR(200) NOT NULL DEFAULT '',
+        rating DOUBLE NULL,
+        reviews INT NULL,
+        fetched_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, subject, source),
+        CONSTRAINT listening_review_totals_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_reviews (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        subject VARCHAR(200) NOT NULL,
+        source VARCHAR(12) NOT NULL,
+        review_id VARCHAR(120) NOT NULL,
+        rating DOUBLE NULL,
+        text TEXT NOT NULL,
+        answered TINYINT(1) NOT NULL DEFAULT 0,
+        published DATE NULL,
+        author VARCHAR(120) NOT NULL DEFAULT '',
+        log_id BIGINT UNSIGNED NULL,
+        fetched_at DATETIME NOT NULL,
+        UNIQUE KEY listening_reviews_unique (site_id, source, subject(80), review_id(100)),
+        CONSTRAINT listening_reviews_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_tasks (
+        task_id VARCHAR(64) NOT NULL PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        source VARCHAR(12) NOT NULL,
+        subject VARCHAR(200) NOT NULL,
+        posted_at DATETIME NOT NULL,
+        KEY listening_tasks_source (source, posted_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS listening_runs (
+        site_id BIGINT UNSIGNED NOT NULL,
+        kind VARCHAR(12) NOT NULL,
+        period VARCHAR(10) NOT NULL,
+        ran_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, kind, period),
+        CONSTRAINT listening_runs_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

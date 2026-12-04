@@ -1198,6 +1198,37 @@ advice: spam scores only filter outreach lists.
   site audit's broken page detail says how many sites link there, the page profile shows sites
   linking (Pro), the connector's `backlinks` tool, and weekly priorities.
 
+### 3.15 Social listening (Ndumiso, 4 December 2026)
+
+Decisions: its own section, Social listening (not under Links), with three tabs: Mentions,
+Reviews and Listening log. The Listening Log and Gap Shortlist moved here from "Gaps and
+calendar"; the content calendar stays under Content, renamed Content calendar (one panel,
+`GapsPanel`, in two modes). Pro and above; Starter sees an upgrade note; Free does not see the
+section. Content Analysis is Live only (no queue exists), approved like backlinks. Reviews use
+the standard queue. All five review sources from the start, because clients are coming.
+- SOP-002 automated: Monday, new web mentions (news, blogs, forums) of the brand and each
+  tracked competitor (up to 3), last 7 days, logged as Brand (up to 20 a week) or Competitor (5
+  each), negative first; the site's own pages and a competitor's own site never count.
+  Wednesday, new forum questions on up to 5 core topics (suggested from Clusters), skipped when
+  the site already covers them (sitemap and ranking searches), logged as Gap (SOP step 10) with
+  suggested pain (how often similar questions came up in 30 days) and search volume potential
+  (the site's own impressions on similar searches); competitor coverage stays the person's call
+  on Friday. Up to 15 a week. Closed communities (Facebook groups) are not searchable and stay
+  manual, which the tab says.
+- Monthly: the tone split (positive, neutral, negative, most common feeling) for the brand and
+  each competitor, and reviews: Google (business name and town), Trustpilot (domain),
+  Tripadvisor (page address), App Store (app id), Google Play (app id), newest first, one billing
+  block each. Ratings table with the matched business name to confirm; your 1 and 2 star reviews
+  with no reply; competitors' 1 and 2 star reviews as pain points with Log as gap.
+- Tables (049): `listening_settings`, `listening_mentions`, `listening_tone`,
+  `listening_review_totals`, `listening_reviews`, `listening_tasks`, `listening_runs`. Mentions and
+  reviews are kept 13 months.
+- Running: the first visit sets the site up and starts Monday's check; saving new topics or review
+  places reruns that part now. Hourly job: collect reviews, then up to 10 sites with something
+  due. A failure waits a day ("failed" run marker), never hourly. Every call goes through the
+  monthly budget check. About $1.30 a site a month.
+- Connector: `social_listening` tool.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

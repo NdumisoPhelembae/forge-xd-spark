@@ -152,6 +152,15 @@ export async function runJobs(): Promise<void> {
       .catch(async (error) =>
         (await import("./mail.server")).alert("backlinks", "Backlink refresh failed", error),
       );
+    // Social listening: collect reviews, then each set-up site's weekly mentions and
+    // questions and monthly tone and reviews.
+    await (
+      await import("./listening.server")
+    )
+      .runAllDue()
+      .catch(async (error) =>
+        (await import("./mail.server")).alert("listening", "Social listening failed", error),
+      );
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.

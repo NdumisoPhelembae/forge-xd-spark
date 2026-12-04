@@ -127,7 +127,7 @@ async function rankingQueries(userId: number, siteId: number) {
   return (report?.rows ?? []).map((r) => ({ query: r.query, position: r.position }));
 }
 
-async function coverageFor(user: User, site: { id: number; url: string }, topic: string) {
+export async function coverageFor(user: User, site: { id: number; url: string }, topic: string) {
   const [inventory, queries] = await Promise.all([
     inventoryFor(site).catch(() => ({ pages: [] as string[] })),
     rankingQueries(user.id, site.id),
@@ -187,7 +187,15 @@ export async function listLog(user: User): Promise<LogEntry[]> {
 }
 
 export async function addLog(user: User, input: unknown): Promise<LogEntry> {
-  const site = await siteFor(user);
+  return addLogForSite(user, await siteFor(user), input);
+}
+
+/** Logs an entry for a given site (used by the weekly social listening job too). */
+export async function addLogForSite(
+  user: User,
+  site: { id: number; url: string },
+  input: unknown,
+): Promise<LogEntry> {
   const clean = cleanLogInput(input, today());
   if (!clean) throw new GapError("Enter the topic or question.");
   const count = await first<{ n: number }>(
