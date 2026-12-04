@@ -340,8 +340,8 @@ function Memo({
         <p className="mt-8 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base leading-7">
           Keyphrase cannibalisation:{" "}
           {r.cannibalisation.count === 0
-            ? "no searches split between pages"
-            : `${r.cannibalisation.count} search${r.cannibalisation.count === 1 ? "" : "es"} split between pages`}{" "}
+            ? "no pages competing for the same search"
+            : `${r.cannibalisation.count} search${r.cannibalisation.count === 1 ? " has" : "es have"} pages competing for it`}{" "}
           in the last check ({longDate(r.cannibalisation.checkedAt)}). The Cannibalisation tab lists
           them with fixes. Resolve these before optimising the pages involved.
         </p>

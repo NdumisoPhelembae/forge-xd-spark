@@ -770,6 +770,17 @@ describe("cannibalisation finder", { skip: !hasDb }, () => {
     const starts: number[] = [];
     const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as { startRow: number; dimensions: string[] };
+      if (body.dimensions[0] === "date") {
+        // Google swaps the first page every day: clear proof the two pages compete.
+        return new Response(
+          JSON.stringify({
+            rows: [1, 2, 3, 4].map((d) => ({
+              keys: [`2026-11-0${d}`, "lot size", `https://gt.invalid/${d % 2 ? "a" : "b"}/`],
+              position: 3,
+            })),
+          }),
+        );
+      }
       assert.deepEqual(body.dimensions, ["query", "page"]);
       starts.push(body.startRow);
       return new Response(
@@ -800,11 +811,65 @@ describe("cannibalisation finder", { skip: !hasDb }, () => {
     assert.equal(latest?.siteUrl, "gt.invalid");
     assert.equal(latest?.groups.length, 1);
     assert.equal(latest?.groups[0]?.pages[0]?.main, true);
+    assert.equal(latest?.groups[0]?.swaps, 3);
+    assert.equal(latest?.groups[0]?.verdict, "competing");
+    assert.equal(latest?.competing, 1);
     const count = await database.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM reports WHERE user_id = ? AND kind = 'cannibalisation'",
       [userId],
     );
     assert.equal(Number(count?.n), 1);
+  });
+
+  it("leaves pages with different intents alone, using stored Google results", async () => {
+    const sub = unique();
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "O" });
+    await accounts.saveGoogleConnection(userId, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: "x",
+      expiresIn: 3600,
+    });
+    await database.exec(
+      "INSERT INTO sites (user_id, url, gsc_property, cpc_location) VALUES (?, 'ob.invalid', 'sc-domain:ob.invalid', 2710)",
+      [userId],
+    );
+    const stamp = unique();
+    const a = `what is an order block ${stamp}`;
+    const b = `how to trade order blocks ${stamp}`;
+    const shared = (i: number) => ({ rank: i + 1, domain: `s${i}.com`, url: `https://s${i}.com/`, title: "" });
+    const own = (p: string, i: number) => ({ rank: i + 1, domain: `${p}${i}.com`, url: `https://${p}${i}.com/`, title: "" });
+    for (const [k, p] of [
+      [a, "x"],
+      [b, "y"],
+    ] as const) {
+      const items = Array.from({ length: 10 }, (_, i) => (i < 2 ? shared(i) : own(p, i)));
+      await database.exec(
+        "INSERT INTO dfs_serp (keyword, location, device, items, info, fetched_at) VALUES (?, 2710, 'mobile', ?, '{\"depth\":40}', UTC_TIMESTAMP())",
+        [k, JSON.stringify(items)],
+      );
+    }
+    const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { dimensions: string[] };
+      if (body.dimensions[0] === "date") return new Response(JSON.stringify({ rows: [] }));
+      return new Response(
+        JSON.stringify({
+          rows: [
+            { keys: ["order block", "https://ob.invalid/what/"], clicks: 20, impressions: 600, position: 4 },
+            { keys: ["order block", "https://ob.invalid/how/"], clicks: 10, impressions: 400, position: 6 },
+            { keys: [a, "https://ob.invalid/what/"], clicks: 40, impressions: 300, position: 2 },
+            { keys: [b, "https://ob.invalid/how/"], clicks: 30, impressions: 250, position: 3 },
+          ],
+        }),
+      );
+    }) as typeof fetch;
+    await cannibalModule.runCannibalisation(userId, "pro", fetcher);
+    const latest = await cannibalModule.latestCannibalisation(userId);
+    const group = latest?.groups.find((g) => g.query === "order block");
+    assert.equal(group?.verdict, "different");
+    assert.equal(group?.overlap, 2);
+    assert.equal(latest?.competing, 0);
+    assert.equal(latest?.country, true);
   });
 });
 

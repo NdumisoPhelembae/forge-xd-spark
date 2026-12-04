@@ -322,7 +322,7 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     speed: speed.results,
     speedCheckedAt: speed.checkedAt,
     speedNote: speed.note,
-    cannibalisation: cannibal ? { count: cannibal.total, checkedAt: cannibal.createdAt } : null,
+    cannibalisation: cannibal ? { count: cannibal.competing, checkedAt: cannibal.createdAt } : null,
     ai: { blocked: aiBlocked, llmsTxt },
   });
   await exec(

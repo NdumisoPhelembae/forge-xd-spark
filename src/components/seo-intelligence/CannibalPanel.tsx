@@ -3,7 +3,7 @@ import { Download, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runCannibal, type CannibalState } from "../../lib/cannibal";
 import { downloadCsv, fileSafe } from "../../lib/csv";
-import type { CannibalGroup } from "../../lib/cannibalisation";
+import { VERDICT_ORDER, type CannibalGroup, type Verdict } from "../../lib/cannibalisation";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => fmtDate(iso);
@@ -20,9 +20,72 @@ function path(url: string): string {
   }
 }
 
-function Group({ group }: { group: CannibalGroup }) {
+const VERDICTS: Record<Verdict, { label: string; tab: string; badge: string; empty: string }> = {
+  competing: {
+    label: "Competing",
+    tab: "Competing",
+    badge: "border-brand-orange text-brand-orange",
+    empty: "No pages are competing for the same search.",
+  },
+  watch: {
+    label: "Watch",
+    tab: "Watch",
+    badge: "border-foreground/40 text-foreground",
+    empty: "Nothing to watch right now.",
+  },
+  different: {
+    label: "Different intent",
+    tab: "Different intent",
+    badge: "border-brand-olive text-brand-olive",
+    empty: "No searches where the pages answer different questions.",
+  },
+  low: {
+    label: "Not competing",
+    tab: "Not competing",
+    badge: "border-foreground/25 text-muted-foreground",
+    empty: "Nothing here.",
+  },
+};
+
+const INTENT: Record<string, string> = {
+  informational: "Informational",
+  navigational: "Navigational",
+  commercial: "Commercial",
+  transactional: "Transactional",
+};
+
+function Action({ group }: { group: CannibalGroup }) {
   const main = group.pages.find((p) => p.main);
   const others = group.pages.filter((p) => !p.main);
+  if (!main) return null;
+  const one = others.length === 1;
+  if (group.verdict === "competing")
+    return (
+      <>
+        Make <strong className="font-semibold">{path(main.page)}</strong> the only page for this
+        search. If {one ? "the other page adds" : "the other pages add"} nothing new, merge{" "}
+        {one ? "it" : "them"} into the main page with a 301 redirect. If{" "}
+        {one ? "it covers" : "they cover"} something different, rewrite {one ? "its" : "their"}{" "}
+        title and headings to target that search instead, and link to the main page with "
+        {group.query}" as the link text. Never remove a page without a 301.
+      </>
+    );
+  if (group.verdict === "different")
+    return (
+      <>
+        Leave both pages. Link each one to the other, so Google sees how they relate, and keep each
+        title focused on its own question.
+      </>
+    );
+  if (group.verdict === "watch")
+    return <>No change for now. This is checked again with next week&apos;s update.</>;
+  return <>Nothing to do. The lower page is not taking clicks from the main one.</>;
+}
+
+function Group({ group }: { group: CannibalGroup }) {
+  const others = group.pages.filter((p) => !p.main);
+  const v = VERDICTS[group.verdict ?? "watch"];
+  const intents = Object.entries(group.intents ?? {});
   return (
     <li className="border border-foreground/15 bg-card">
       <div className="flex flex-wrap items-start justify-between gap-4 p-5">
@@ -34,21 +97,30 @@ function Group({ group }: { group: CannibalGroup }) {
             impressions went to the {others.length === 1 ? "other page" : "other pages"}
           </p>
         </div>
-        <span
-          className={`border px-2.5 py-1 text-xs font-bold uppercase ${
-            group.severity === "high"
-              ? "border-brand-orange text-brand-orange"
-              : "border-foreground/40 text-foreground"
-          }`}
-        >
-          {group.severity === "high" ? "Strong split" : "Some overlap"}
+        <span className={`border px-2.5 py-1 text-xs font-bold uppercase ${v.badge}`}>
+          {v.label}
         </span>
       </div>
+      {group.reason && (
+        <p className="border-t border-foreground/10 px-5 py-3 text-base leading-7">
+          {group.reason}
+        </p>
+      )}
+      {intents.length > 0 && (
+        <p className="flex flex-wrap gap-2 px-5 pb-3 text-xs text-muted-foreground">
+          {intents.map(([q, label]) => (
+            <span key={q} className="border border-foreground/15 px-2 py-1">
+              {q}: <span className="font-semibold text-foreground">{INTENT[label] ?? label}</span>
+            </span>
+          ))}
+        </p>
+      )}
       <div className="overflow-x-auto border-t border-foreground/10">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="text-xs font-bold uppercase text-muted-foreground">
             <tr>
               <th className="px-5 py-2">Page</th>
+              <th className="px-5 py-2">Earns most from</th>
               <th className="px-5 py-2 text-right">Share of impressions</th>
               <th className="px-5 py-2 text-right">Clicks</th>
               <th className="px-5 py-2 text-right">Position</th>
@@ -72,6 +144,7 @@ function Group({ group }: { group: CannibalGroup }) {
                     </span>
                   )}
                 </td>
+                <td className="px-5 py-3 text-muted-foreground">{p.mainQuery ?? "Not known"}</td>
                 <td className="px-5 py-3 text-right">
                   <span className="inline-flex items-center gap-3">
                     <span className="hidden h-1.5 w-24 bg-foreground/10 sm:inline-block">
@@ -90,15 +163,10 @@ function Group({ group }: { group: CannibalGroup }) {
           </tbody>
         </table>
       </div>
-      {main && (
-        <p className="border-t border-foreground/10 px-5 py-4 text-base leading-7">
-          Make <strong className="font-semibold">{path(main.page)}</strong> the only page for this
-          search. Link {others.length === 1 ? "the other page" : "the other pages"} to it with "
-          {group.query}" as the link text, and refocus {others.length === 1 ? "it" : "them"} on a
-          different keyword. If a page adds nothing new, merge it into the main page with a 301
-          redirect. Never remove a page without one.
-        </p>
-      )}
+      <p className="border-t border-foreground/10 px-5 py-4 text-base leading-7">
+        <span className="font-semibold">What to do: </span>
+        <Action group={group} />
+      </p>
     </li>
   );
 }
@@ -116,6 +184,13 @@ export function CannibalPanel({
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const latest = state.latest;
+  const all = latest?.groups ?? [];
+  const counts = Object.fromEntries(
+    VERDICT_ORDER.map((v) => [v, all.filter((g) => (g.verdict ?? "watch") === v).length]),
+  ) as Record<Verdict, number>;
+  const [tab, setTab] = useState<Verdict>(
+    () => VERDICT_ORDER.find((v) => counts[v] > 0) ?? "competing",
+  );
 
   async function run() {
     setBusy(true);
@@ -137,9 +212,9 @@ export function CannibalPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const groups = latest?.groups ?? [];
+  const groups = all.filter((g) => (g.verdict ?? "watch") === tab);
   const visible = showAll ? groups : groups.slice(0, 20);
-  const split = groups.reduce((sum, g) => sum + g.splitImpressions, 0);
+  const competing = latest?.competing ?? 0;
 
   return (
     <section className="mt-10 space-y-6">
@@ -147,14 +222,16 @@ export function CannibalPanel({
         <p className="text-xs font-bold uppercase text-brand-orange">Cannibalisation</p>
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           {latest
-            ? groups.length
-              ? `${num(latest.total)} search${latest.total === 1 ? " is" : "es are"} split between pages`
-              : "No searches are split between pages"
+            ? competing
+              ? `${num(competing)} search${competing === 1 ? " has" : "es have"} pages competing for it`
+              : "No pages are competing for the same search"
             : "Find pages competing for the same search"}
         </h2>
         <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
-          One keyword, one page. When two pages rank for the same search, Google splits the clicks
-          and the authority between them, and both rank lower than one strong page would.
+          Two pages showing for the same words are not always a problem. Pages compete when Google
+          treats them as answers to one question: they earn most from the same search, Google keeps
+          swapping them, or Google shows mostly the same results for each page&apos;s main search.
+          Pages that answer different questions are left alone.
         </p>
 
         {!state.available ? (
@@ -184,9 +261,10 @@ export function CannibalPanel({
           <div className="mt-8 flex flex-wrap items-center gap-5">
             {latest && (
               <p className="text-base text-muted-foreground">
-                {latest.siteUrl} · last 90 days · checked {date(latest.createdAt)} · searches with{" "}
-                {num(latest.minImpressions)}+ impressions, brand searches left out
-                {groups.length > 0 && ` · ${num(split)} impressions on second pages`}
+                {latest.siteUrl} · last 90 days · checked {date(latest.createdAt)} ·{" "}
+                {num(latest.total)} search{latest.total === 1 ? "" : "es"} with{" "}
+                {num(latest.minImpressions)}+ impressions showing more than one page, brand searches
+                left out
               </p>
             )}
             {state.canRefresh ? (
@@ -204,7 +282,7 @@ export function CannibalPanel({
                 Checked again automatically every week. You can check by hand again tomorrow.
               </p>
             )}
-            {latest && groups.length > 0 && (
+            {latest && all.length > 0 && (
               <button
                 type="button"
                 onClick={() =>
@@ -212,20 +290,24 @@ export function CannibalPanel({
                     `cannibalisation-${fileSafe(latest.siteUrl)}-${latest.createdAt.slice(0, 10)}.csv`,
                     [
                       "Search",
-                      "Split",
+                      "Verdict",
+                      "Why",
                       "Page",
                       "Main page",
+                      "Earns most from",
                       "Share of impressions",
                       "Impressions",
                       "Clicks",
                       "Position",
                     ],
-                    groups.flatMap((g) =>
+                    all.flatMap((g) =>
                       g.pages.map((p) => [
                         g.query,
-                        g.severity === "high" ? "Strong split" : "Some overlap",
+                        VERDICTS[g.verdict ?? "watch"].label,
+                        g.reason ?? "",
                         p.page,
                         p.main ? "Yes" : "",
+                        p.mainQuery ?? "",
                         `${Math.round(p.share * 100)}%`,
                         p.impressions,
                         p.clicks,
@@ -251,6 +333,54 @@ export function CannibalPanel({
           </p>
         )}
       </div>
+
+      {latest && all.length > 0 && !latest.country && (
+        <p className="border-l-2 border-brand-orange bg-card px-4 py-3 text-base leading-7">
+          Choose your country in the Visibility Gap settings, so the next check can compare
+          Google&apos;s results. Until then, searches without other evidence stay under Watch.
+        </p>
+      )}
+      {latest && latest.country && latest.pending > 0 && (
+        <p className="border-l-2 border-foreground/30 bg-card px-4 py-3 text-base leading-7">
+          Google&apos;s results for {num(latest.pending)} search{latest.pending === 1 ? "" : "es"}{" "}
+          are being compared. This usually takes a few minutes; reload the page to see them.
+        </p>
+      )}
+      {latest && latest.country && counts.watch > latest.pending && (
+        <p className="border-l-2 border-foreground/30 bg-card px-4 py-3 text-base leading-7">
+          {num(counts.watch - latest.pending)} search
+          {counts.watch - latest.pending === 1 ? " is" : "es are"} on Watch until Google&apos;s
+          results can be compared. Each check compares up to your plan&apos;s monthly allowance, and
+          the rest follow with the next weekly update.
+        </p>
+      )}
+
+      {all.length > 0 && (
+        <div role="tablist" className="flex flex-wrap gap-2">
+          {VERDICT_ORDER.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={tab === v}
+              onClick={() => {
+                setTab(v);
+                setShowAll(false);
+              }}
+              className={`border px-4 py-2 text-sm font-semibold transition-colors ${
+                tab === v
+                  ? "border-brand-orange bg-brand-orange text-primary-foreground"
+                  : "border-foreground/25 hover:border-brand-orange hover:text-brand-orange"
+              }`}
+            >
+              {VERDICTS[v].tab} ({num(counts[v])})
+            </button>
+          ))}
+        </div>
+      )}
+      {all.length > 0 && visible.length === 0 && (
+        <p className="text-base text-muted-foreground">{VERDICTS[tab].empty}</p>
+      )}
 
       {visible.length > 0 && (
         <>

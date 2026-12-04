@@ -286,7 +286,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Every Google update measured against your clicks",
     "Google Ads cost per click on your top 10 keywords to fix",
     "CTR Optimization log with 28 day check",
-    "Cannibalisation finder",
+    "Cannibalisation finder that reads search intent",
     "Google Analytics: landing pages, leads and AI assistant visits",
     "10 content briefs a month",
     "Weekly change tracking on your top 10 pages",

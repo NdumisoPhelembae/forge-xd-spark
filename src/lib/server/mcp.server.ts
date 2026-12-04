@@ -492,21 +492,32 @@ async function cannibalisation(user: AppUser, args: Json) {
     site: site.url,
     checkedOn: result.createdAt,
     searchesWithSeveralPages: result.total,
+    competing: result.competing,
     groups: result.groups.slice(0, 25).map((g) => ({
       search: g.query,
+      verdict:
+        g.verdict === "competing"
+          ? "Competing"
+          : g.verdict === "different"
+            ? "Different intent"
+            : g.verdict === "low"
+              ? "Not competing"
+              : "Watch",
+      why: g.reason ?? null,
+      intents: g.intents ?? null,
       impressions: g.impressions,
       clicks: g.clicks,
-      severity: g.severity === "high" ? "Strong split" : "Split",
       pages: g.pages.map((p) => ({
         page: p.page,
         main: p.main,
+        earnsMostFrom: p.mainQuery ?? null,
         sharePercent: pct(p.share),
         position: round(p.position),
         clicks: p.clicks,
       })),
     })),
     method:
-      "Keyword Mapping Playbook: one page per search. Link the other pages to the main page with the search as anchor text, refocus them, or merge with a 301 redirect.",
+      "Pages only compete when Google treats them as one question: both earn most from the same search, Google swapped which page it shows first on 3 or more days in the last 28, or the two main searches share 4 or more of Google's top 10 results. Pages below position 20 are not competing. Only Competing needs action: merge with a 301 redirect, or retarget the weaker page and link it to the main page. Different intent means leave both and link them to each other. Never recommend merging a Different intent or Watch pair.",
   };
 }
 
@@ -665,11 +676,11 @@ async function weeklyPriorities(user: AppUser, args: Json) {
       })
       .slice(0, 5),
     cannibalisation: Array.isArray(cannibal["groups"])
-      ? (cannibal["groups"] as Json[]).filter((g) => g["severity"] === "Strong split").slice(0, 3)
+      ? (cannibal["groups"] as Json[]).filter((g) => g["verdict"] === "Competing").slice(0, 3)
       : (cannibal["note"] ?? null),
     today,
     howToOrder:
-      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve strong cannibalisation splits.",
+      "Fix Critical audit problems first (they block indexing or cause 404s), then High. Next, rewrite title and meta for the biggest Visibility Gap keywords not already in a running CTR test (check each draft with check_ctr_rewrite), and redo tests marked Needs a second rewrite. Look into page changes that lost clicks. Then resolve cannibalisation marked Competing.",
   };
 }
 
@@ -992,7 +1003,7 @@ const TOOLS: Tool[] = [
     name: "cannibalisation",
     title: "Keyword cannibalisation",
     description:
-      "Searches where two or more of the site's pages compete for the same impressions, with the main page and each page's share.",
+      "Searches where two or more of the site's pages show, each with a verdict (Competing, Watch, Different intent, Not competing), the evidence, each page's main search and share. Only Competing needs action.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: cannibalisation,
   },

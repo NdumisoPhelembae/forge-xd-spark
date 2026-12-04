@@ -546,3 +546,35 @@ export async function rankedKeywords(
       url: String(i.ranked_serp_element?.serp_item?.url ?? "").slice(0, 600),
     }));
 }
+
+/**
+ * The main intent of each search (informational, navigational, commercial,
+ * transactional), from Labs Search Intent. One task for up to 1,000 searches.
+ */
+export async function searchIntents(
+  userId: number,
+  monthlyBudget: number,
+  keywords: string[],
+  f: typeof fetch = fetch,
+): Promise<Map<string, string>> {
+  const list = [...new Set(keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].slice(
+    0,
+    1000,
+  );
+  const out = new Map<string, string>();
+  if (!list.length) return out;
+  await checkBudget(userId, monthlyBudget, 0.012 + list.length * 0.00012);
+  const { cost, tasks } = await dfs(
+    "/dataforseo_labs/google/search_intent/live",
+    [{ keywords: list, language_code: "en" }],
+    f,
+  );
+  await recordSpend(userId, cost);
+  const items = ((tasks[0]?.result?.[0] as { items?: unknown[] } | undefined)?.items ??
+    []) as Array<{ keyword?: string; keyword_intent?: { label?: string | null } | null }>;
+  for (const i of items) {
+    const label = i.keyword_intent?.label;
+    if (i.keyword && label) out.set(i.keyword.toLowerCase(), String(label).slice(0, 20));
+  }
+  return out;
+}

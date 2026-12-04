@@ -11,7 +11,8 @@ export type Metric =
   | "ctr_test"
   | "citation"
   | "brief"
-  | "report_email";
+  | "report_email"
+  | "cannibal_serp";
 
 /** Calendar month in UTC, e.g. "2026-11". */
 export function currentPeriod(now = new Date()): string {

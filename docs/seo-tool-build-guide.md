@@ -209,6 +209,22 @@ The tool checks the minimum. The production target belongs to the Content Produc
   merges with a 301; it never suggests removing a page without one. Runs on first visit,
   weekly with the live refresh, and by hand once a day; only the latest result is kept.
   Code: `src/lib/cannibalisation.ts`, `src/lib/server/cannibal.server.ts`.
+- Intent aware verdicts (Ndumiso, 4 December 2026: "what is an order block" and "how to
+  trade order blocks" must not be flagged; overlap line 4 of 10 approved). Every group gets
+  one verdict, worked out when the result is read so Google results that arrive later count:
+  - Not competing: the main page or every other page averages below position 20.
+  - Competing: the main page and its strongest rival in the top 20 earn the most from the
+    same search (from the same Search Console pull), or Google changed which page it showed
+    first on 3 or more days in the last 28 (date, query and page pull for up to 150 close
+    searches), or the two main searches share 4 or more of Google's top 10 results.
+  - Different intent: the two main searches share 3 or fewer of the top 10. Leave both,
+    link them to each other.
+  - Watch: no evidence yet (results not compared, no country set, or allowance used up).
+  Google results come from the standard queue only, stored results reused for 30 days, in
+  the site's chosen country and the Competitors tab's device. Monthly allowance of searches
+  compared (usage metric `cannibal_serp`): Starter 50, Pro 150, Agency and Enterprise 500 per
+  site. Intent labels (Labs Search Intent, one task per run) are shown as tags. Paid steps
+  never stop the free tests. The headline count and the site audit count only Competing.
 
 ### 2.8 Competitor gap types (Competitor Keyword Matrix and course notes)
 
