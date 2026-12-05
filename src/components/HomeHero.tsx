@@ -9,16 +9,16 @@ import signatureBackground from "../assets/forgexd-signature-background.webp";
  */
 const SLIDES = [
   {
+    src: signatureBackground,
+    alt: "ForgeXD geometric signature pattern",
+  },
+  {
     src: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Inclusive-Geometric-Design-Collaboration.webp",
     alt: "A diverse team planning a digital project together around a table of sketches and sticky notes",
   },
   {
     src: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Creative-Team-Collaboration-with-Mandala-Graphics.webp",
     alt: "A creative team collaborating in front of mandala inspired graphics",
-  },
-  {
-    src: signatureBackground,
-    alt: "ForgeXD geometric signature pattern",
   },
 ];
 
