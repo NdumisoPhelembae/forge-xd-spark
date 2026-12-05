@@ -617,7 +617,11 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
             {months.map((m, i) => (
               <span key={m.start} className="flex-1 text-center">
                 {i % 2 === 0 || months.length <= 8 ? month(m.start) : ""}
-                {m.days < 28 && months.length <= 8 && <span className="block">{m.days} days</span>}
+                {m.days < 28 && months.length <= 8 && (
+                  <span className="block">
+                    {m.days} day{m.days === 1 ? "" : "s"}
+                  </span>
+                )}
               </span>
             ))}
           </div>
@@ -627,8 +631,8 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
               : firstFull && lastFull && firstFull !== lastFull
                 ? `From ${num(firstFull.clicks)} brand clicks in ${month(firstFull.start)} to ${num(lastFull.clicks)} in ${month(lastFull.start)}.`
                 : ""}{" "}
-            Solid bars are whole months. Outlined bars are part months, so they are not a fair
-            comparison yet.
+            Solid bars are whole months. Outlined bars are part months: the month still running, or
+            the month your Search Console data starts in. Compare solid bars only.
           </p>
         </div>
       )}
