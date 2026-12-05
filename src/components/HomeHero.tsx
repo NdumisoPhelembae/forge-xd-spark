@@ -12,10 +12,6 @@ const SLIDES = [
     alt: "A diverse team planning a digital project together around a table of sketches and sticky notes",
   },
   {
-    src: "https://cms.forgexd.co.za/wp-content/uploads/2026/11/Creative-Team-Collaboration-with-Mandala-Graphics.png",
-    alt: "A creative team collaborating in front of African geometric artwork",
-  },
-  {
     src: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Creative-Team-Collaboration-with-Mandala-Graphics.webp",
     alt: "A creative team collaborating in front of mandala inspired graphics",
   },
