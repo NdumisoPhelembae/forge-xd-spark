@@ -1165,6 +1165,22 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // The "What this means for you" explanation saved per site and tab, with a
+    // hash of the data it was written from, so it is rewritten only when that changes.
+    id: "052_ai_insights",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ai_insights (
+        site_id BIGINT UNSIGNED NOT NULL,
+        tab VARCHAR(20) NOT NULL,
+        data_hash CHAR(64) NOT NULL,
+        text TEXT NOT NULL,
+        written_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, tab),
+        CONSTRAINT ai_insights_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

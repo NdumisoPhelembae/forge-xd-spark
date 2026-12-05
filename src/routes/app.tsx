@@ -22,6 +22,7 @@ import { getSitesState, type SitesState } from "../lib/sites";
 import { AiSearchPicture } from "../components/seo-intelligence/AiSearchPicture";
 import { AiAnswersPanel } from "../components/seo-intelligence/AiAnswersPanel";
 import { BacklinksPanel } from "../components/seo-intelligence/BacklinksPanel";
+import { TabInsight } from "../components/seo-intelligence/TabInsight";
 import { MentionsPanel, ReviewsPanel } from "../components/seo-intelligence/SocialListeningPanels";
 import { getChangesState } from "../lib/changes-api";
 import type { ChangesState } from "../lib/server/page-watch.server";
@@ -467,6 +468,25 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
 ];
 const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
 // Paid data tools Free does not see at all (the free plan, locked 4 December 2026).
+// Tabs with "What this means for you" and "Ask about this" (5 December 2026).
+const INSIGHT_TABS: Tab[] = [
+  "progress",
+  "gap",
+  "opportunities",
+  "landing",
+  "matrix",
+  "cannibal",
+  "updates",
+  "ctr",
+  "aianswers",
+  "aivisits",
+  "mentions",
+  "reviews",
+  "listening",
+  "backlinks",
+  "audit",
+  "changes",
+];
 const FREE_HIDDEN: Tab[] = [
   "aivisits",
   "aianswers",
@@ -738,6 +758,7 @@ function Dashboard({
                     </div>
                   )}
                 </nav>
+                {INSIGHT_TABS.includes(tab) && plan.id !== "free" && <TabInsight tab={tab} />}
                 {tab === "matrix" && matrix && (
                   <MatrixPanel
                     key={matrix.siteUrl ?? "none"}
