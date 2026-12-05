@@ -1,4 +1,5 @@
 import { fmtDate } from "../../lib/format";
+import { AiCreditsCard } from "./AiCreditsCard";
 import { Check, FileText, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -385,6 +386,7 @@ export function BillingPanel({
           waiting={Boolean(sub.scheduled)}
         />
       )}
+      <AiCreditsCard />
       {sub && <Invoices />}
       {change && (
         <ChangePlanDialog

@@ -1251,6 +1251,28 @@ Rule: paid data (and AI) aim for 10 to 15% of a plan's price at full use, never 
 - Full use cost, monthly: Starter about $1.25 (6.6%), Pro about $8.25 (14.0%), Agency about $35
   (15.6%), including the planned AI credits and built-in AI layer.
 
+### 3.17 AI credits and the Claude API (Ndumiso, 5 December 2026)
+
+Decisions: built-in intelligence that makes a result more correct (cannibalisation verdicts,
+listening themes, pain points, report summaries, the "What this means" box on each tab) is part
+of every paid plan and never uses credits, so the product is equally right for everyone. Credits
+pay only for what people ask for. No open chat box: "Ask about this" sees only its tab's data.
+Free has no AI.
+- Credits: 1 credit is about $0.002 of AI cost. Monthly allowance (Starter 150, Pro 400, Agency
+  and Enterprise 1,500), about 1.5% of each price, used first and reset on the 1st. Top-up: 2,000
+  credits for $20 (AI cost 20% of the price), added to the subscription's next invoice as a Stripe
+  invoice item; credits usable at once; one unpaid top-up at a time; settled by the `invoice.paid`
+  webhook; top-up credits end when the subscription ends. Each feature has a ceiling checked
+  before the call; the actual cost is charged after (`src/lib/ai-credits.ts`,
+  `src/lib/server/ai-credits.server.ts`, tables 051).
+- Models (prices checked 5 December 2026): Sonnet 5.5 ($2 in, $10 out per million tokens) for
+  writing people will publish; Haiku 5.5 ($0.10 in, $0.50 out) for sorting and grouping.
+- Client: `src/lib/server/claude.server.ts`. Key in `ANTHROPIC_API_KEY` (environment only);
+  service-wide daily cap `CLAUDE_DAILY_LIMIT_USD` (default $10). The rulebook
+  (`src/lib/ai-rulebook.ts`, a placeholder from the SOPs until Ndumiso writes his) and each
+  feature's instructions are sent first and cached.
+- Stripe: the webhook endpoint must also send `invoice.paid`.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

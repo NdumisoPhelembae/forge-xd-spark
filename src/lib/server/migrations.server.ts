@@ -1130,6 +1130,41 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE listening_settings ADD COLUMN enabled TINYINT(1) NOT NULL DEFAULT 1",
     ],
   },
+  {
+    // AI credits (5 December 2026): each account's monthly allowance used and
+    // top-up balance, every credit movement, and the service's AI spend per day.
+    id: "051_ai_credits",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ai_credit_state (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        month CHAR(7) NOT NULL,
+        allowance_used INT NOT NULL DEFAULT 0,
+        topup INT NOT NULL DEFAULT 0,
+        CONSTRAINT ai_credit_state_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS ai_credit_ledger (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NULL,
+        kind VARCHAR(12) NOT NULL,
+        feature VARCHAR(40) NOT NULL DEFAULT '',
+        credits INT NOT NULL,
+        cost_usd DECIMAL(10,6) NOT NULL DEFAULT 0,
+        tokens_in INT NOT NULL DEFAULT 0,
+        tokens_out INT NOT NULL DEFAULT 0,
+        invoice_item VARCHAR(64) NULL,
+        paid TINYINT(1) NULL,
+        created_at DATETIME NOT NULL,
+        KEY ai_credit_ledger_user (user_id, created_at),
+        KEY ai_credit_ledger_item (invoice_item),
+        CONSTRAINT ai_credit_ledger_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS claude_spend (
+        day DATE NOT NULL PRIMARY KEY,
+        cost DECIMAL(10,6) NOT NULL DEFAULT 0
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

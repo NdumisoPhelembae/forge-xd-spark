@@ -807,6 +807,11 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
         AND COALESCE(scheduled_addon_sites, 0) = ? AND COALESCE(scheduled_addon_keywords, 0) = ?))`,
     [userId, sub["schedule"] ? 0 : 1, plan, interval, addons.sites, addons.keywords],
   );
+  // Top-up credits roll over only while the subscription is active.
+  if (status === "canceled" || status === "incomplete_expired" || status === "unpaid") {
+    const { clearTopupOnEnd } = await import("./ai-credits.server");
+    await clearTopupOnEnd(userId);
+  }
   await exec("UPDATE users SET plan = ? WHERE id = ?", [
     ACTIVE.has(status) ? plan : "free",
     userId,
@@ -841,6 +846,8 @@ const HANDLED = new Set([
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
+  // AI credit top-ups are settled when the invoice that carries them is paid.
+  "invoice.paid",
 ]);
 
 export async function handleWebhook(payload: string, signature: string | null): Promise<number> {
@@ -859,7 +866,10 @@ export async function handleWebhook(payload: string, signature: string | null): 
 
   try {
     const object = ((event["data"] as StripeObject | undefined)?.["object"] ?? {}) as StripeObject;
-    if (type === "checkout.session.completed") {
+    if (type === "invoice.paid") {
+      const { settleInvoice } = await import("./ai-credits.server");
+      await settleInvoice(object);
+    } else if (type === "checkout.session.completed") {
       const subscriptionId = object["subscription"];
       if (typeof subscriptionId === "string") {
         // Read the subscription fresh, so the newest state always wins.
