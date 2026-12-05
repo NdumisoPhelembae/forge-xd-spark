@@ -46,7 +46,8 @@ export type MonthlyReport = {
   ai?: {
     now: { answers: number; cited: number };
     before: { answers: number; cited: number };
-  } | null;
+  } | null; /** The AI summary, kept on shared copies so clients see it too. */
+  summary?: import("../ai-layer").ReportSummary | null;
 };
 
 const ym = (d: string) => d.slice(0, 7);

@@ -3,6 +3,7 @@
 // and the Reviews tab (ratings, unanswered negative reviews, competitors' pain
 // points). Both write into the Listening Log, the third tab of the section.
 import { useEffect, useState, type ReactNode } from "react";
+import { PainPointGroups, QuestionThemes, ReviewReplyButton } from "./AiReads";
 import { Loader2, Plus, X } from "lucide-react";
 import {
   getListening,
@@ -449,6 +450,8 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
         )}
       </div>
 
+      <QuestionThemes />
+
       <div className={card}>
         <p className={label}>Questions asked on forums, last 30 days</p>
         {state.questions.length === 0 ? (
@@ -664,12 +667,15 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
                     {r.published && ` · ${fmtDate(r.published)}`}
                   </p>
                   <p className="mt-1 leading-6">{r.text || "No text, rating only."}</p>
+                  {r.text && <ReviewReplyButton reviewId={r.id} />}
                 </li>
               ))}
             </ul>
           </>
         )}
       </div>
+
+      <PainPointGroups />
 
       <div className={card}>
         <p className={label}>Competitors&apos; pain points</p>

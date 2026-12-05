@@ -13,6 +13,7 @@ import {
 } from "../../lib/brief-api";
 import { briefMarkdown, type ContentBrief } from "../../lib/content-brief";
 import { AskAssistant } from "./AskAssistant";
+import { BriefWriteupBox } from "./AiReads";
 
 export function BriefButton({
   keyword,
@@ -80,7 +81,15 @@ const List = ({ items }: { items: string[] }) => (
   </ul>
 );
 
-function BriefView({ brief, site }: { brief: ContentBrief; site: string }) {
+function BriefView({
+  brief,
+  site,
+  briefId,
+}: {
+  brief: ContentBrief;
+  site: string;
+  briefId?: number;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="border-t border-foreground/10 px-5 py-5">
@@ -182,6 +191,7 @@ function BriefView({ brief, site }: { brief: ContentBrief; site: string }) {
           {copied ? "Copied" : "Copy brief as Markdown"}
         </button>
       </div>
+      {briefId !== undefined && <BriefWriteupBox briefId={briefId} />}
       <div className="mt-4">
         <AskAssistant
           label="Write it with your assistant"
@@ -278,7 +288,7 @@ export function BriefsSection({ state, site }: { state: BriefsState | null; site
                 <Trash2 size={14} />
               </button>
             </div>
-            {open === b.id && b.brief && <BriefView brief={b.brief} site={site} />}
+            {open === b.id && b.brief && <BriefView brief={b.brief} site={site} briefId={b.id} />}
           </li>
         ))}
       </ul>

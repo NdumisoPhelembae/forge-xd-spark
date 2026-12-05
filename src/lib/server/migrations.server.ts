@@ -1191,6 +1191,24 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE ai_credit_state ADD COLUMN topup_blocked VARCHAR(16) NULL",
     ],
   },
+  {
+    // Saved AI reads and write-ups, per site: cannibalisation Watch reads,
+    // listening themes, pain points, report summaries (built in), and brief
+    // write-ups, why cited and review replies (paid for with credits, so kept).
+    id: "054_ai_reads",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ai_reads (
+        site_id BIGINT UNSIGNED NOT NULL,
+        kind VARCHAR(20) NOT NULL,
+        subject VARCHAR(190) NOT NULL,
+        data_hash CHAR(64) NOT NULL,
+        text MEDIUMTEXT NOT NULL,
+        written_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, kind, subject),
+        CONSTRAINT ai_reads_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

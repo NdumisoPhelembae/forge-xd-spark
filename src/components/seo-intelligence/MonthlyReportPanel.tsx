@@ -3,6 +3,10 @@
 import { ArrowRight, Download, Link2, Loader2, Lock, Mail } from "lucide-react";
 import { useContext, useEffect, useState, type FormEvent } from "react";
 import { getMonthlyReport } from "../../lib/monthly-report-api";
+import { getReportSummary } from "../../lib/ai-layer-api";
+import type { ReportSummary } from "../../lib/ai-layer";
+import { ReportSummaryBox } from "./AiReads";
+import { useAiOn } from "./useAiOn";
 import { saveNote } from "../../lib/updates-api";
 import { monthName, periodName } from "../../lib/report-period";
 import {
@@ -413,14 +417,19 @@ function ShareBar({ month, span }: { month: string; span: number }) {
 export function ReportBody({
   r,
   onLogged,
+  summary,
 }: {
   r: MonthlyReport;
   /** Shows "Log work" (the tab only, never on a shared link). */
   onLogged?: () => void;
+  /** The AI summary in the tab ("loading" while it is written); shared copies carry their own. */
+  summary?: ReportSummary | null | "loading" | undefined;
 }) {
   if (!r.now) return null;
+  const shown = summary === undefined ? (r.summary ?? null) : summary;
   return (
     <>
+      {shown && <ReportSummaryBox summary={shown === "loading" ? undefined : shown} />}
       <h3 className={H}>Where you were, {periodName(r)}</h3>
       <p className="mt-2 text-sm text-muted-foreground">
         Google search only, {r.now.days} days of saved Search Console data.
@@ -550,6 +559,27 @@ export function MonthlyReportPanel({
       live = false;
     };
   }, [month, span, version]);
+
+  // The AI summary, loaded after the report so the report never waits for it.
+  const aiOn = useAiOn();
+  const [summaries, setSummaries] = useState<Record<string, ReportSummary | null>>({});
+  const key = r?.month ? `${r.span}:${r.month}` : null;
+  useEffect(() => {
+    if (!aiOn || !key || key in summaries || !r) return;
+    let live = true;
+    getReportSummary({ data: { month: r.month, span: r.span } })
+      .then((s) => live && setSummaries((m) => ({ ...m, [key]: s.summary })))
+      .catch(() => live && setSummaries((m) => ({ ...m, [key]: null })));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiOn, key]);
+  const summaryFor = (rep: MonthlyReport): ReportSummary | null | "loading" => {
+    if (!aiOn || !rep.month) return null;
+    const k = `${rep.span}:${rep.month}`;
+    return k in summaries ? summaries[k]! : "loading";
+  };
   const site = r?.siteUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") ?? "";
   const cta =
     "mt-6 inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-brand-ember";
@@ -649,7 +679,7 @@ export function MonthlyReportPanel({
             <ShareBar month={r.month} span={r.span} />
           )}
           <div className={loading ? "opacity-60" : ""}>
-            <ReportBody r={r} onLogged={() => setVersion((v) => v + 1)} />
+            <ReportBody r={r} onLogged={() => setVersion((v) => v + 1)} summary={summaryFor(r)} />
           </div>
         </>
       )}

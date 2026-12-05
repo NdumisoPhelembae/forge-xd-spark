@@ -49,6 +49,10 @@ export async function createShare(user: User, month: string | null, span: Span):
   if (!report.available) throw new ShareError("Shared reports are on Pro and above.");
   if (!report.month || !report.now)
     throw new ShareError("There is no whole month of data to share yet.");
+  // The AI summary goes on the shared copy when AI is on for the account.
+  const { reportSummary } = await import("./ai-layer.server");
+  report.summary =
+    (await reportSummary(user, report.month, span).catch(() => null))?.summary ?? null;
   const { brandingFor } = await import("./branding.server");
   const { leadRatesFor } = await import("./missed-leads.server");
   const data: SharedReport = {

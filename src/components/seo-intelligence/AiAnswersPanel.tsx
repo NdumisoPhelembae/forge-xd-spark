@@ -15,6 +15,7 @@ import { MODEL_NAME, PLATFORM_NAME, type Platform } from "../../lib/ai-answers";
 import type { AiAnswersState, PlatformCell } from "../../lib/server/ai-answers.server";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { monthName } from "../../lib/report-period";
+import { WhyCitedBox } from "./AiReads";
 
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
@@ -51,7 +52,17 @@ function Cell({ cell, onOpen }: { cell: PlatformCell | undefined; onOpen: () => 
   );
 }
 
-function Detail({ id, platform }: { id: number; platform: Platform }) {
+function Detail({
+  id,
+  platform,
+  cited,
+  site,
+}: {
+  id: number;
+  platform: Platform;
+  cited: boolean;
+  site: string | null;
+}) {
   const [data, setData] = useState<Awaited<ReturnType<typeof getAiAnswer>> | undefined>();
   useEffect(() => {
     let live = true;
@@ -65,51 +76,61 @@ function Detail({ id, platform }: { id: number; platform: Platform }) {
   if (data === undefined)
     return <p className="text-sm text-muted-foreground">Loading the answer…</p>;
   if (!data) return <p className="text-sm text-muted-foreground">No answer saved yet.</p>;
+  const ownHost = (site ?? "")
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .split("/")[0];
+  const others = data.sources.some(
+    (s) => s.domain.replace(/^www\./, "").toLowerCase() !== ownHost?.toLowerCase(),
+  );
   return (
-    <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
-      <div>
-        <p className="text-xs font-bold uppercase text-muted-foreground">
-          {PLATFORM_NAME[platform]}, week of {fmtDate(data.week)}
-        </p>
-        <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap border border-foreground/10 bg-background p-4 text-sm leading-6">
-          {data.answer || "The answer had no text."}
+    <>
+      <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
+        <div>
+          <p className="text-xs font-bold uppercase text-muted-foreground">
+            {PLATFORM_NAME[platform]}, week of {fmtDate(data.week)}
+          </p>
+          <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap border border-foreground/10 bg-background p-4 text-sm leading-6">
+            {data.answer || "The answer had no text."}
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-bold uppercase text-muted-foreground">Sources cited</p>
+          {data.sources.length ? (
+            <ol className="mt-2 space-y-1 text-sm">
+              {data.sources.map((s, i) => (
+                <li key={`${s.url}${i}`} className="break-all">
+                  {i + 1}.{" "}
+                  <a
+                    href={s.url || `https://${s.domain}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-brand-orange"
+                  >
+                    {s.domain}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">No sources were cited.</p>
+          )}
+          {data.fanout.length > 0 && (
+            <>
+              <p className="mt-4 text-xs font-bold uppercase text-muted-foreground">
+                What it searched for
+              </p>
+              <ul className="mt-2 space-y-1 text-sm">
+                {data.fanout.map((q) => (
+                  <li key={q}>{q}</li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       </div>
-      <div>
-        <p className="text-xs font-bold uppercase text-muted-foreground">Sources cited</p>
-        {data.sources.length ? (
-          <ol className="mt-2 space-y-1 text-sm">
-            {data.sources.map((s, i) => (
-              <li key={`${s.url}${i}`} className="break-all">
-                {i + 1}.{" "}
-                <a
-                  href={s.url || `https://${s.domain}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-brand-orange"
-                >
-                  {s.domain}
-                </a>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">No sources were cited.</p>
-        )}
-        {data.fanout.length > 0 && (
-          <>
-            <p className="mt-4 text-xs font-bold uppercase text-muted-foreground">
-              What it searched for
-            </p>
-            <ul className="mt-2 space-y-1 text-sm">
-              {data.fanout.map((q) => (
-                <li key={q}>{q}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-    </div>
+      {!cited && others && <WhyCitedBox questionId={id} platform={platform} site={site} />}
+    </>
   );
 }
 
@@ -352,7 +373,12 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                           colSpan={state.platforms.length + 3}
                           className="bg-background px-4 py-5"
                         >
-                          <Detail id={q.id} platform={open.platform} />
+                          <Detail
+                            id={q.id}
+                            platform={open.platform}
+                            cited={q.cells[open.platform]?.status === "cited"}
+                            site={state.siteUrl ?? null}
+                          />
                         </td>
                       </tr>
                     )}

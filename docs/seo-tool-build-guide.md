@@ -1288,6 +1288,37 @@ Free has no AI.
   feature's instructions are sent first and cached.
 - Stripe: the webhook endpoint must also send `invoice.paid`.
 
+
+#### The rest of the AI layer (built 5 December 2026)
+
+Built in, no credits, written by the cheaper model, saved in `ai_reads` (migration 054) with a
+hash of what each was written from:
+- Cannibalisation Watch read: for searches on Watch, reads both pages' title, H1, H2 and H3
+  headings and opening text, and says what each page is for, whether they answer the same
+  question, and what to do. The verdict stays with the code; the read only advises. The first
+  five Watch searches are read when the tab opens, the rest on request. Redone at most every 30
+  days unless the pages change.
+- Social listening: the month's forum questions grouped into themes with an angle (SOP-002 angle
+  formula), and each competitor's 1 and 2 star reviews grouped into pain points with what to
+  show instead. The AI returns ids only; the tool rebuilds every group from the real items, so
+  counts and quotes cannot be invented. Weekly at most.
+- Report summary: a headline and up to four points at the top of the 1, 3, 6 and 12 month
+  report, written from facts the tool formats itself (changes worked out in code). Any figure
+  not in those facts is dropped. Kept on shared report links.
+
+With credits (better model), charged at actual cost, saved so opening again is free, nothing
+charged when the AI fails:
+- Brief write-up: H1, angle, opening paragraph, outline with H2 and H3, questions to answer,
+  copyable as Markdown. Figures must come from the brief.
+- Why they're cited and you're not: in AI answers, when the site is not cited, reads the answer
+  and up to two cited pages (and the person's own page, if given) and lists what the cited pages
+  do and what to change.
+- Review reply drafts on the site's own unanswered 1 and 2 star reviews: under 90 words, no
+  promises, [contact details] placeholder, copy to post on the review site.
+Code: `src/lib/ai-layer.ts`, `src/lib/server/ai-layer.server.ts`,
+`src/lib/server/ai-writeups.server.ts`, `src/lib/ai-layer-api.ts`,
+`src/components/seo-intelligence/AiReads.tsx`.
+
 ### 3.18 The AI layer, first part (5 December 2026)
 
 - "What this means for you" on 16 tabs (`INSIGHT_TABS` in `app.tsx`): Haiku 5.5 writes a headline,

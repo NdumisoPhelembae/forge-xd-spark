@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { runCannibal, type CannibalState } from "../../lib/cannibal";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { VERDICT_ORDER, type CannibalGroup, type Verdict } from "../../lib/cannibalisation";
+import { getWatchReads } from "../../lib/ai-layer-api";
+import type { WatchRead } from "../../lib/ai-layer";
+import { WatchReadBox } from "./AiReads";
+import { useAiOn } from "./useAiOn";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => fmtDate(iso);
@@ -82,7 +86,15 @@ function Action({ group }: { group: CannibalGroup }) {
   return <>Nothing to do. The lower page is not taking clicks from the main one.</>;
 }
 
-function Group({ group }: { group: CannibalGroup }) {
+function Group({
+  group,
+  read,
+  onRead,
+}: {
+  group: CannibalGroup;
+  read?: { value: WatchRead | null | undefined; loading: boolean };
+  onRead?: () => void;
+}) {
   const others = group.pages.filter((p) => !p.main);
   const v = VERDICTS[group.verdict ?? "watch"];
   const intents = Object.entries(group.intents ?? {});
@@ -167,6 +179,7 @@ function Group({ group }: { group: CannibalGroup }) {
         <span className="font-semibold">What to do: </span>
         <Action group={group} />
       </p>
+      {read && onRead && <WatchReadBox read={read.value} loading={read.loading} onRead={onRead} />}
     </li>
   );
 }
@@ -214,6 +227,29 @@ export function CannibalPanel({
 
   const groups = all.filter((g) => (g.verdict ?? "watch") === tab);
   const visible = showAll ? groups : groups.slice(0, 20);
+
+  // AI reads for searches on Watch: the first five load on their own, the rest on request.
+  const aiOn = useAiOn();
+  const [reads, setReads] = useState<Record<string, WatchRead | null>>({});
+  const [reading, setReading] = useState<Set<string>>(new Set());
+  async function readPages(queries: string[]) {
+    const want = queries
+      .map((q) => q.toLowerCase())
+      .filter((q) => !(q in reads) && !reading.has(q));
+    if (!want.length) return;
+    setReading((r) => new Set([...r, ...want]));
+    const res = await getWatchReads({ data: { queries: want } }).catch(() => null);
+    setReading((r) => new Set([...r].filter((q) => !want.includes(q))));
+    setReads((old) => {
+      const next = { ...old };
+      for (const q of want) next[q] = res?.reads[q] ?? null;
+      return next;
+    });
+  }
+  useEffect(() => {
+    if (aiOn && tab === "watch") void readPages(groups.slice(0, 5).map((g) => g.query));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiOn, tab]);
   const competing = latest?.competing ?? 0;
 
   return (
@@ -385,9 +421,22 @@ export function CannibalPanel({
       {visible.length > 0 && (
         <>
           <ul className="space-y-4">
-            {visible.map((group) => (
-              <Group key={group.query} group={group} />
-            ))}
+            {visible.map((group) => {
+              const q = group.query.toLowerCase();
+              const watch = aiOn && group.verdict === "watch";
+              return (
+                <Group
+                  key={group.query}
+                  group={group}
+                  {...(watch
+                    ? {
+                        read: { value: reads[q], loading: reading.has(q) },
+                        onRead: () => void readPages([group.query]),
+                      }
+                    : {})}
+                />
+              );
+            })}
           </ul>
           {groups.length > 20 && (
             <button
