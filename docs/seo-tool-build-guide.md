@@ -1266,7 +1266,18 @@ Free has no AI.
   succeeds. A declined card voids the invoice and adds nothing; a payment still confirming is added
   once by the `invoice.paid` webhook. Top-up credits never expire, including after the
   subscription ends. (The first build billed top-ups on the next renewal, so a customer could
-  cancel and keep used credits unpaid; fixed the same day.) Each feature has a ceiling checked
+  cancel and keep used credits unpaid; fixed the same day.)
+- Top-up safety (Ndumiso, 5 December 2026). Credits are added only when Stripe's own copy of the
+  invoice shows it paid in full, in US dollars, by the buyer's customer account; a webhook body is
+  never trusted on its own (on top of the signature check, 5 minute replay window and once per
+  event). If the pay call errors, Stripe is asked what happened before anything is undone: paid
+  adds the credits, void removes the record, unknown keeps it for the webhook. A refund
+  (`charge.refunded`) takes back the refunded share of that top-up's unused credits, counted per
+  top-up so a repeated report takes nothing more. A dispute (`charge.dispute.*`) takes back all
+  of that top-up's unused credits and pauses top-ups; won or closed with a warning lifts the pause,
+  lost keeps it until ForgeXD clears `ai_credit_state.topup_blocked`. The owner is emailed on each
+  dispute change. Plan credits and the subscription are left alone. Ndumiso wants refunds handled
+  before they reach Stripe; that policy is still to be discussed (migration 053). Each feature has a ceiling checked
   before the call; the actual cost is charged after (`src/lib/ai-credits.ts`,
   `src/lib/server/ai-credits.server.ts`, tables 051).
 - Models (prices checked 5 December 2026): Sonnet 5.5 ($2 in, $10 out per million tokens) for

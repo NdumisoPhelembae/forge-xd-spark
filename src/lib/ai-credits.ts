@@ -40,7 +40,10 @@ export const FEATURE_ESTIMATE: Record<AiFeature, number> = {
   review_reply: 3,
 };
 
-export const FEATURE_NAME: Record<AiFeature | "topup" | "allowance", string> = {
+export const FEATURE_NAME: Record<
+  AiFeature | "topup" | "allowance" | "refund" | "dispute",
+  string
+> = {
   ask: "Ask about this",
   rewrite: "Title and meta rewrite",
   brief: "Brief write-up",
@@ -48,6 +51,8 @@ export const FEATURE_NAME: Record<AiFeature | "topup" | "allowance", string> = {
   review_reply: "Review reply draft",
   topup: "Top-up",
   allowance: "Monthly credits",
+  refund: "Top-up refunded",
+  dispute: "Top-up disputed",
 };
 
 /** Credits for an AI cost: rounded up, at least 1. */

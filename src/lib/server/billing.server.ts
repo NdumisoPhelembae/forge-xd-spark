@@ -843,8 +843,13 @@ const HANDLED = new Set([
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
-  // AI credit top-ups are settled when the invoice that carries them is paid.
+  // AI credit top-ups: added when their invoice is paid, taken back on a
+  // refund or a dispute.
   "invoice.paid",
+  "charge.refunded",
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
 ]);
 
 export async function handleWebhook(payload: string, signature: string | null): Promise<number> {
@@ -866,6 +871,12 @@ export async function handleWebhook(payload: string, signature: string | null): 
     if (type === "invoice.paid") {
       const { settleInvoice } = await import("./ai-credits.server");
       await settleInvoice(object);
+    } else if (type === "charge.refunded") {
+      const { topupRefunded } = await import("./ai-credits.server");
+      await topupRefunded(object);
+    } else if (type.startsWith("charge.dispute.")) {
+      const { topupDisputed } = await import("./ai-credits.server");
+      await topupDisputed(object);
     } else if (type === "checkout.session.completed") {
       const subscriptionId = object["subscription"];
       if (typeof subscriptionId === "string") {

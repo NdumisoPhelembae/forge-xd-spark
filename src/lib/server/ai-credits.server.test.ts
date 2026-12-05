@@ -1,7 +1,8 @@
 // Integration test for AI credits: allowance before top-ups, the monthly reset,
 // a top-up charged at once on its own invoice (fake Stripe), a declined card
-// adding nothing, a pending payment settled once by the webhook, and top-up
-// credits staying when the subscription ends. Skipped without a database.
+// adding nothing, a lost answer checked with Stripe, a pending payment settled
+// once by a checked webhook, refunds and disputes taking credits back, and
+// top-up credits staying when the subscription ends. Skipped without a database.
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { randomBytes } from "node:crypto";
@@ -14,6 +15,73 @@ const accounts = await import("./accounts.server");
 const credits = await import("./ai-credits.server");
 
 const unique = () => `${Date.now()}${Math.random().toString().slice(2, 8)}`;
+
+type FakeInvoice = { status: string; customer: string; amount: number };
+
+/** A small stand-in for Stripe's API, enough for top-ups, refunds and disputes. */
+function fakeStripe(sub: string) {
+  const state = {
+    sent: [] as string[],
+    payAs: "paid" as "paid" | "open" | "declined" | "charged_then_lost" | "unreachable",
+    invoices: new Map<string, FakeInvoice>(),
+    charges: new Map<string, { invoice: string; amount: number; amount_refunded: number }>(),
+    disputes: new Map<string, { status: string }>(),
+  };
+  let n = 0;
+  const view = (id: string) => {
+    const i = state.invoices.get(id)!;
+    return {
+      id,
+      status: i.status,
+      customer: i.customer,
+      currency: "usd",
+      amount_paid: i.status === "paid" ? i.amount : 0,
+    };
+  };
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const path = new URL(String(input)).pathname;
+    state.sent.push(`${method} ${path} ${String(init?.body ?? "")}`);
+    const fail = () =>
+      Response.json({ error: { type: "api_error", message: "fail" } }, { status: 500 });
+    if (path.startsWith("/v1/subscriptions/"))
+      return Response.json({ id: `sub_${sub}`, default_payment_method: "pm_card" });
+    if (path === "/v1/invoices" && method === "POST") {
+      const id = `in_${sub}_${++n}`;
+      state.invoices.set(id, { status: "draft", customer: `cus_${sub}`, amount: 2000 });
+      return Response.json({ id });
+    }
+    const inv = path.match(/^\/v1\/invoices\/([^/]+)(?:\/(\w+))?$/);
+    if (inv) {
+      const [, id, action] = inv as unknown as [string, string, string | undefined];
+      const i = state.invoices.get(id)!;
+      if (state.payAs === "unreachable" && action !== "finalize")
+        throw new TypeError("fetch failed");
+      if (!action) return Response.json(view(id));
+      if (action === "finalize") i.status = "open";
+      if (action === "void") i.status = "void";
+      if (action === "pay") {
+        if (state.payAs === "declined")
+          return Response.json(
+            { error: { type: "card_error", message: "declined" } },
+            { status: 402 },
+          );
+        if (state.payAs === "charged_then_lost") {
+          i.status = "paid";
+          return fail();
+        }
+        if (state.payAs === "paid") i.status = "paid";
+      }
+      return Response.json(view(id));
+    }
+    const ch = path.match(/^\/v1\/charges\/(.+)$/);
+    if (ch) return Response.json({ id: ch[1], ...state.charges.get(ch[1]!) });
+    const dp = path.match(/^\/v1\/disputes\/(.+)$/);
+    if (dp) return Response.json({ id: dp[1], ...state.disputes.get(dp[1]!) });
+    return Response.json({ id: "ok" });
+  }) as typeof fetch;
+  return state;
+}
 
 describe("AI credits", { skip: !hasDb }, () => {
   const realFetch = globalThis.fetch;
@@ -42,25 +110,8 @@ describe("AI credits", { skip: !hasDb }, () => {
       [userId, `sub_${sub}`, `cus_${sub}`],
     );
     process.env["STRIPE_SECRET_KEY"] = "sk_test_fake";
-    const sent: string[] = [];
-    let payAs: "paid" | "open" | "declined" = "paid";
-    let n = 0;
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const path = new URL(String(input)).pathname;
-      sent.push(`${init?.method ?? "GET"} ${path} ${String(init?.body ?? "")}`);
-      if (path.startsWith("/v1/subscriptions/"))
-        return Response.json({ id: `sub_${sub}`, default_payment_method: "pm_card" });
-      if (path === "/v1/invoices") return Response.json({ id: `in_${sub}_${++n}` });
-      if (path.endsWith("/pay")) {
-        if (payAs === "declined")
-          return Response.json(
-            { error: { type: "card_error", message: "declined" } },
-            { status: 402 },
-          );
-        return Response.json({ status: payAs });
-      }
-      return Response.json({ id: "ok" });
-    }) as typeof fetch;
+    const stripe = fakeStripe(sub);
+    const sent = stripe.sent;
 
     // Paid at once: credits added, on its own invoice, nothing on the subscription.
     assert.equal(await credits.buyTopup(user), 2000);
@@ -80,29 +131,76 @@ describe("AI credits", { skip: !hasDb }, () => {
     );
 
     // Declined: the invoice is voided and no credits are added.
-    payAs = "declined";
+    stripe.payAs = "declined";
     sent.length = 0;
     await assert.rejects(credits.buyTopup(user), /did not go through/);
-    assert.ok(sent.some((l) => l.startsWith(`POST /v1/invoices/in_${sub}_2/void`)));
+    assert.equal(stripe.invoices.get(`in_${sub}_2`)?.status, "void");
     assert.equal((await credits.balanceFor(user)).topup, 2000);
     assert.equal((await credits.balanceFor(user)).pendingTopup, false);
 
-    // Still confirming: nothing yet, another buy is held, the webhook adds it once.
-    payAs = "open";
+    // The card was charged but the answer was lost: Stripe is asked, credits added.
+    stripe.payAs = "charged_then_lost";
+    assert.equal(await credits.buyTopup(user), 2000);
+    assert.equal(stripe.invoices.get(`in_${sub}_3`)?.status, "paid");
+    assert.equal((await credits.balanceFor(user)).topup, 4000);
+
+    // Still confirming: nothing yet, another buy is held.
+    stripe.payAs = "open";
     assert.equal(await credits.buyTopup(user), 0);
     assert.equal((await credits.balanceFor(user)).pendingTopup, true);
     await assert.rejects(credits.buyTopup(user), /still going through/);
+    // A webhook saying "paid" adds nothing while Stripe's own copy is unpaid.
     assert.equal(
-      await credits.settleInvoice({ id: `in_${sub}_3`, metadata: { kind: "ai_credits" } }),
+      await credits.settleInvoice({
+        id: `in_${sub}_4`,
+        status: "paid",
+        metadata: { kind: "ai_credits" },
+      }),
+      0,
+    );
+    // Once Stripe's copy is paid, the webhook adds it, once.
+    stripe.invoices.get(`in_${sub}_4`)!.status = "paid";
+    assert.equal(
+      await credits.settleInvoice({ id: `in_${sub}_4`, metadata: { kind: "ai_credits" } }),
       2000,
     );
     assert.equal(
-      await credits.settleInvoice({ id: `in_${sub}_3`, metadata: { kind: "ai_credits" } }),
+      await credits.settleInvoice({ id: `in_${sub}_4`, metadata: { kind: "ai_credits" } }),
       0,
     );
     assert.equal(await credits.settleInvoice({ id: `in_${sub}_9`, metadata: {} }), 0);
+    // Paid by another customer, or for less: never added.
+    stripe.payAs = "open";
+    await database.exec(
+      "UPDATE ai_credit_ledger SET created_at = created_at - INTERVAL 1 HOUR WHERE user_id = ?",
+      [userId],
+    );
+    assert.equal(await credits.buyTopup(user), 0);
+    Object.assign(stripe.invoices.get(`in_${sub}_5`)!, { status: "paid", customer: "cus_other" });
+    assert.equal(
+      await credits.settleInvoice({ id: `in_${sub}_5`, metadata: { kind: "ai_credits" } }),
+      0,
+    );
+    Object.assign(stripe.invoices.get(`in_${sub}_5`)!, { customer: `cus_${sub}`, amount: 500 });
+    assert.equal(
+      await credits.settleInvoice({ id: `in_${sub}_5`, metadata: { kind: "ai_credits" } }),
+      0,
+    );
+    await database.exec(
+      "UPDATE ai_credit_ledger SET created_at = created_at - INTERVAL 1 HOUR WHERE user_id = ?",
+      [userId],
+    );
+
+    // Stripe cannot be reached at all: the purchase record is kept for the webhook.
+    stripe.payAs = "unreachable";
+    await assert.rejects(credits.buyTopup(user), /could not confirm/);
+    assert.equal((await credits.balanceFor(user)).pendingTopup, true);
     let b = await credits.balanceFor(user);
-    assert.deepEqual([b.topup, b.pendingTopup], [4000, false]);
+    assert.equal(b.topup, 6000);
+    await database.exec(
+      "UPDATE ai_credit_ledger SET created_at = created_at - INTERVAL 1 HOUR WHERE user_id = ?",
+      [userId],
+    );
     await database.exec("UPDATE ai_credit_state SET topup = 2000 WHERE user_id = ?", [userId]);
 
     // Use more than the allowance left: 140 from the allowance, the rest from the top-up.
@@ -129,6 +227,58 @@ describe("AI credits", { skip: !hasDb }, () => {
     await database.exec("UPDATE ai_credit_state SET topup = 500 WHERE user_id = ?", [userId]);
     await database.exec("UPDATE subscriptions SET status = 'canceled' WHERE user_id = ?", [userId]);
     assert.equal((await credits.balanceFor(user)).topup, 500);
+    delete process.env["STRIPE_SECRET_KEY"];
+  });
+
+  it("takes back top-up credits after a refund or a dispute, and pauses top-ups on a dispute", async () => {
+    const sub = `cd${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "D" });
+    const user = { id: userId, plan: "pro" as const };
+    await database.exec(
+      `INSERT INTO subscriptions (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, livemode)
+        VALUES (?, 'stripe', ?, ?, 'pro', 'month', 'active', 0)`,
+      [userId, `sub_${sub}`, `cus_${sub}`],
+    );
+    process.env["STRIPE_SECRET_KEY"] = "sk_test_fake";
+    const stripe = fakeStripe(sub);
+    assert.equal(await credits.buyTopup(user), 2000);
+    assert.equal(await credits.buyTopup(user), 2000);
+    const balance = async () => (await credits.balanceFor(user)).topup;
+
+    // Half of the first top-up refunded: 1,000 taken back; reported again, nothing more.
+    stripe.charges.set("ch_1", { invoice: `in_${sub}_1`, amount: 2000, amount_refunded: 1000 });
+    assert.equal(await credits.topupRefunded({ id: "ch_1" }), 1000);
+    assert.equal(await credits.topupRefunded({ id: "ch_1" }), 0);
+    assert.equal(await balance(), 3000);
+    // The rest refunded later: the other 1,000.
+    stripe.charges.get("ch_1")!.amount_refunded = 2000;
+    assert.equal(await credits.topupRefunded({ id: "ch_1" }), 1000);
+    assert.equal(await balance(), 2000);
+    // A charge that is not a top-up is ignored.
+    stripe.charges.set("ch_x", { invoice: "in_subscription", amount: 5900, amount_refunded: 5900 });
+    assert.equal(await credits.topupRefunded({ id: "ch_x" }), 0);
+
+    // A dispute on the second top-up: its credits go and top-ups pause.
+    await database.exec("UPDATE ai_credit_state SET topup = 1500 WHERE user_id = ?", [userId]);
+    stripe.charges.set("ch_2", { invoice: `in_${sub}_2`, amount: 2000, amount_refunded: 0 });
+    stripe.disputes.set("dp_1", { status: "needs_response" });
+    assert.equal(await credits.topupDisputed({ id: "dp_1", charge: "ch_2" }), true);
+    let b = await credits.balanceFor(user);
+    assert.deepEqual([b.topup, b.topupBlocked, b.monthly], [0, true, 400]);
+    await assert.rejects(credits.buyTopup(user), /paused/);
+    const history = await credits.ledgerFor(user);
+    assert.equal(history[0]?.kind, "clawback");
+    assert.equal(history[0]?.credits, -1500);
+
+    // Won: top-ups open again (the credits stay gone; the money came back to us).
+    stripe.disputes.set("dp_1", { status: "won" });
+    await credits.topupDisputed({ id: "dp_1", charge: "ch_2" });
+    assert.equal((await credits.balanceFor(user)).topupBlocked, false);
+    // Lost: paused until ForgeXD clears it.
+    stripe.disputes.set("dp_1", { status: "lost" });
+    await credits.topupDisputed({ id: "dp_1", charge: "ch_2" });
+    b = await credits.balanceFor(user);
+    assert.deepEqual([b.topupBlocked, b.topup], [true, 0]);
     delete process.env["STRIPE_SECRET_KEY"];
   });
 

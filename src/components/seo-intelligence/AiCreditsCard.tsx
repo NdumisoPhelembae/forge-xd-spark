@@ -83,13 +83,19 @@ export function AiCreditsCard() {
           </p>
           <button
             type="button"
-            disabled={busy || !state.canBuy || b.pendingTopup}
+            disabled={busy || !state.canBuy || b.pendingTopup || b.topupBlocked}
             onClick={() => void buy()}
             className="mt-3 inline-flex items-center gap-2 bg-brand-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 size={14} className="animate-spin" />} Buy {fmtNum(TOPUP.credits)}{" "}
             credits
           </button>
+          {b.topupBlocked && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Top-ups are paused because of a payment dispute. Email hello@forgexd.co.za to sort it
+              out.
+            </p>
+          )}
           {b.pendingTopup && (
             <p className="mt-2 text-xs text-muted-foreground">
               Your last top-up payment is still going through. The credits appear once it does.
@@ -116,7 +122,7 @@ export function AiCreditsCard() {
               >
                 <span>
                   {FEATURE_NAME[h.feature as keyof typeof FEATURE_NAME] ?? h.feature}
-                  {h.kind === "expire" && " (ended with the plan)"}
+                  {h.kind === "clawback" && " (taken back after a refund or dispute)"}
                   {h.kind === "topup" && h.paid === false && " (payment pending)"}
                   <span className="ml-2 text-xs text-muted-foreground">{fmtDate(h.when)}</span>
                 </span>

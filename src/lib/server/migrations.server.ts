@@ -1181,6 +1181,16 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Refunds and chargebacks on AI credit top-ups: how many of a top-up's
+    // credits have been taken back, and a block on buying more while a
+    // dispute is open or after one is lost.
+    id: "053_topup_clawback",
+    statements: [
+      "ALTER TABLE ai_credit_ledger ADD COLUMN clawed INT NOT NULL DEFAULT 0",
+      "ALTER TABLE ai_credit_state ADD COLUMN topup_blocked VARCHAR(16) NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
