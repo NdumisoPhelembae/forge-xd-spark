@@ -99,3 +99,49 @@ export const deleteCtrDraft = createServerFn({ method: "POST" })
     await deleteDraft(user.id, data.id);
     return { ok: true };
   });
+
+/** Three AI rewrite options that pass every check (uses credits). */
+export const writeCtrOptions = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => (data ?? {}) as Record<string, unknown>)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      | {
+          ok: true;
+          options: Array<{ title: string; meta: string; angle: string }>;
+          credits: number;
+        }
+      | Fail
+    > => {
+      const user = await signedInUser();
+      if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+      const mod = await import("./server/ctr-ai.server");
+      const { CreditError } = await import("./server/ai-credits.server");
+      const { ClaudeError } = await import("./server/claude.server");
+      const s = (k: string) => (typeof data[k] === "string" ? (data[k] as string) : "");
+      const n = (k: string) => (typeof data[k] === "number" ? (data[k] as number) : undefined);
+      try {
+        const r = await mod.writeRewrites(user, {
+          keyword: s("keyword"),
+          pageUrl: s("pageUrl"),
+          oldTitle: s("oldTitle"),
+          oldMeta: s("oldMeta"),
+          position: n("position"),
+          ctr: n("ctr"),
+          expectedCtr: n("expectedCtr") ?? null,
+          impressions: n("impressions"),
+        });
+        return { ok: true, ...r };
+      } catch (error) {
+        if (
+          error instanceof mod.CtrAiError ||
+          error instanceof CreditError ||
+          error instanceof ClaudeError
+        )
+          return { ok: false, error: error.message };
+        console.error("AI rewrite failed:", error);
+        return { ok: false, error: "That did not work. No credits were used." };
+      }
+    },
+  );

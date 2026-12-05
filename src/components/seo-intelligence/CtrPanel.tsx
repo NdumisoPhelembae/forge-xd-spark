@@ -18,8 +18,11 @@ import {
   deleteCtrTest,
   prepareCtrRewrite,
   startCtrTest,
+  writeCtrOptions,
   type CtrState,
 } from "../../lib/ctr";
+import { FEATURE_ESTIMATE } from "../../lib/ai-credits";
+import { useIsFree } from "./plan-context";
 import { downloadCsv } from "../../lib/csv";
 import {
   allPass,
@@ -87,6 +90,39 @@ function Editor({
   const [error, setError] = useState<string | null>(null);
   const checks = checkRewrite({ keyword: start.keyword, oldTitle, oldMeta, newTitle, newMeta });
   const ready = allPass(checks);
+  const free = useIsFree();
+  const [ai, setAi] = useState<{
+    busy: boolean;
+    options: Array<{ title: string; meta: string; angle: string }> | null;
+    error: string | null;
+    credits: number;
+  }>({ busy: false, options: null, error: null, credits: 0 });
+
+  async function writeWithAi() {
+    setAi({ busy: true, options: null, error: null, credits: 0 });
+    const r = await writeCtrOptions({
+      data: {
+        keyword: start.keyword,
+        pageUrl: start.pageUrl,
+        oldTitle,
+        oldMeta,
+        position: start.position,
+        ctr: start.ctr,
+        expectedCtr: start.expectedCtr,
+        impressions: start.impressions,
+      },
+    }).catch(() => ({ ok: false as const, error: "That did not work. No credits were used." }));
+    if (!r.ok) setAi({ busy: false, options: null, error: r.error, credits: 0 });
+    else
+      setAi({
+        busy: false,
+        options: r.options,
+        error: r.options.length
+          ? null
+          : "No option passed every check this time. Try again, or write your own.",
+        credits: r.credits,
+      });
+  }
 
   async function save() {
     setBusy(true);
@@ -199,6 +235,49 @@ function Editor({
         </div>
         <div>
           <p className="text-xs font-bold uppercase text-brand-orange">Your rewrite</p>
+          {!free && (
+            <div className="mt-3 border border-foreground/15 bg-background p-3">
+              <button
+                type="button"
+                disabled={ai.busy}
+                onClick={() => void writeWithAi()}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-brand-orange underline underline-offset-4 disabled:opacity-50"
+              >
+                {ai.busy && <Loader2 size={14} className="animate-spin" />}
+                Write 3 options with AI (about {FEATURE_ESTIMATE.rewrite} credits)
+              </button>
+              {ai.error && <p className="mt-2 text-sm text-muted-foreground">{ai.error}</p>}
+              {ai.options && ai.options.length > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {ai.options.map((o) => (
+                    <li key={o.title} className="border-t border-foreground/10 pt-3 text-sm">
+                      {o.angle && (
+                        <p className="text-xs font-bold uppercase text-muted-foreground">
+                          {o.angle}
+                        </p>
+                      )}
+                      <p className="mt-1 font-semibold">{o.title}</p>
+                      <p className="mt-1 text-muted-foreground">{o.meta}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewTitle(o.title);
+                          setNewMeta(o.meta);
+                        }}
+                        className="mt-2 text-sm font-semibold text-brand-orange underline underline-offset-4"
+                      >
+                        Use this
+                      </button>
+                    </li>
+                  ))}
+                  <li className="text-xs text-muted-foreground">
+                    Every option passed the checks below. {ai.credits} credit
+                    {ai.credits === 1 ? "" : "s"} used. You can edit before saving.
+                  </li>
+                </ul>
+              )}
+            </div>
+          )}
           <label htmlFor={`${id}-nt`} className="mt-4 flex justify-between text-sm font-semibold">
             New title {counter(newTitle.trim().length, TITLE_MIN, TITLE_MAX)}
           </label>

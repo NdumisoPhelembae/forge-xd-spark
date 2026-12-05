@@ -1273,6 +1273,24 @@ Free has no AI.
   feature's instructions are sent first and cached.
 - Stripe: the webhook endpoint must also send `invoice.paid`.
 
+### 3.18 The AI layer, first part (5 December 2026)
+
+- "What this means for you" on 16 tabs (`INSIGHT_TABS` in `app.tsx`): Haiku 5.5 writes a headline,
+  up to 3 points and one first step from the tab's own data, which is the connector's summary of
+  that tab (`TAB_TOOL` in `insight.server.ts`). Saved in `ai_insights` with a hash of the data;
+  rewritten only when the data changes and at most once a day per tab. Any point whose figures do
+  not appear in the data is dropped; a headline with an invented figure keeps the saved version.
+  Built in, no credits. Haiku keeps it near $0.25 a site a month; Sonnet would be about four times.
+- "Ask about this" on the same tabs: Sonnet 5.5 answers from that tab's data only (sent in the
+  cached system prompt, so follow ups are cheap), last 4 turns kept, about 10 credits a question.
+- CTR Optimization: "Write 3 options with AI" in the rewrite editor (Sonnet, about 5 credits).
+  Facts sent: keyword, page, current title and meta, position, CTR, benchmark, impressions and the
+  titles Google shows now when stored. Every option is checked with the editor's own rules
+  (`checkRewrite`); failures get one retry with what they broke; only passing options are shown;
+  "Use this" fills the fields for editing before saving.
+- Still to build: cannibalisation Watch reads, listening themes and pain points, report summary
+  (built in); brief write-ups, why they are cited, review reply drafts (credits).
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |
