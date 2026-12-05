@@ -57,3 +57,12 @@ export const logListeningReview = createServerFn({ method: "POST" })
     const mod = await import("./server/listening.server");
     return guard(() => mod.logReview(user, Number(data.id)));
   });
+
+export const setListeningOn = createServerFn({ method: "POST" })
+  .inputValidator((d: { on: boolean }) => d)
+  .handler(async ({ data }): Promise<Result> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const mod = await import("./server/listening.server");
+    return guard(() => mod.setListening(user, Boolean(data.on)));
+  });

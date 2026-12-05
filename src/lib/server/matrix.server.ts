@@ -19,7 +19,7 @@ import {
   type Intent,
   type MatrixRow,
 } from "../matrix";
-import { planFor, type PlanId } from "../plans";
+import { PLANS, planFor, type PlanId } from "../plans";
 import { activeSiteId } from "./sites.server";
 import * as dfs from "./dataforseo.server";
 
@@ -45,9 +45,16 @@ export function matrixAvailable(plan: PlanId): boolean {
  * Internal monthly paid data budget per account (guide: Agency $25). Free is $0: nothing on
  * Free may cost paid data (Ndumiso, 4 December 2026). Paid plans are to be revised.
  */
+/**
+ * The paid data hard cap a month: 20% of the plan's monthly price (Ndumiso's
+ * rule, 4 December 2026: aim for 10 to 15%, never above 20%). Add-on packs raise
+ * it by 20% of their price, inside checkBudget.
+ */
 export function monthlyBudget(plan: PlanId): number {
   if (plan === "free") return 0;
-  return plan === "agency" || plan === "enterprise" ? 25 : 5;
+  if (plan === "enterprise") return monthlyBudget("agency");
+  const price = PLANS[plan].monthlyUsd ?? 0;
+  return Math.round(price * 0.2 * 100) / 100;
 }
 
 /**
@@ -655,7 +662,8 @@ export async function keywordSerp(user: User, keywordId: number, country: number
 
 // ---------- keyword ideas from competitors' rankings ----------
 
-const IDEAS_DAYS = 30;
+// Every 60 days from 5 December 2026 (was 30), inside the spending rule.
+const IDEAS_DAYS = 60;
 const IDEAS_PER_COMPETITOR = 500;
 const OWN_KEYWORDS = 1000;
 const MAX_IDEAS = 1500;

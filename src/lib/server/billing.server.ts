@@ -4,6 +4,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { exec, first } from "./db.server";
 import {
+  LEGACY_ADDON_UNIT,
   ADDONS,
   NO_ADDONS,
   PLANS,
@@ -126,14 +127,26 @@ export function planFromLookupKey(key: unknown): { plan: PaidPlan; interval: Int
 }
 
 export function addonLookupKey(kind: AddonId, interval: Interval): string {
-  const amount = interval === "month" ? ADDONS[kind].monthlyUsd : ADDONS[kind].yearlyUsd;
-  return `seo_intelligence_addon_${kind}_${interval}_usd_${amount}`;
+  const a = ADDONS[kind];
+  const amount = interval === "month" ? a.monthlyUsd : a.yearlyUsd;
+  // The pack size is in the key from 5 December 2026, so a pack keeps the size it was bought at.
+  return `seo_intelligence_addon_${kind}_x${a.unit}_${interval}_usd_${amount}`;
 }
 
-export function addonFromLookupKey(key: unknown): { kind: AddonId; interval: Interval } | null {
+export function addonFromLookupKey(
+  key: unknown,
+): { kind: AddonId; interval: Interval; unit: number } | null {
   if (typeof key !== "string") return null;
-  const match = key.match(/^seo_intelligence_addon_(sites|keywords)_(month|year)_usd_\d+$/);
-  return match ? { kind: match[1] as AddonId, interval: match[2] as Interval } : null;
+  const match = key.match(
+    /^seo_intelligence_addon_(sites|keywords)(?:_x(\d+))?_(month|year)_usd_\d+$/,
+  );
+  if (!match) return null;
+  const kind = match[1] as AddonId;
+  return {
+    kind,
+    interval: match[3] as Interval,
+    unit: match[2] ? Number(match[2]) : LEGACY_ADDON_UNIT[kind],
+  };
 }
 
 const priceCache = new Map<string, string>();
@@ -219,6 +232,16 @@ export function addonsOf(items: StripeObject[]): Addons {
   return out;
 }
 
+/** Extra sites and keywords the packs give, each pack at the size it was bought at. */
+export function addonExtraOf(items: StripeObject[]): Addons {
+  const out: Addons = { ...NO_ADDONS };
+  for (const item of items) {
+    const addon = addonFromLookupKey(lookupOf(item));
+    if (addon) out[addon.kind] += Number(item["quantity"] ?? 1) * addon.unit;
+  }
+  return out;
+}
+
 export type Target = { plan: PaidPlan; interval: Interval; addons: Addons };
 
 /** What the subscription costs each period once the change is in place, in cents. */
@@ -230,14 +253,51 @@ export function amountCents(target: Target): number {
   return Math.round(total * 100);
 }
 
+/**
+ * The price to use for the plan line: the subscription's own price when the
+ * plan and period stay the same, so a subscriber keeps the price they signed up
+ * at (prices rose on 5 December 2026), otherwise today's price.
+ */
+async function planPrice(items: StripeObject[], target: Target): Promise<string> {
+  const plan = planItemOf(items);
+  const now = planFromLookupKey(plan ? lookupOf(plan) : undefined);
+  const id = ((plan?.["price"] ?? {}) as StripeObject)["id"];
+  if (now && now.plan === target.plan && now.interval === target.interval && typeof id === "string")
+    return id;
+  return priceFor(target.plan, target.interval);
+}
+
+/**
+ * The price for an add-on line: the existing pack's own price when its quantity
+ * and period stay the same, so a pack keeps the size it was bought at;
+ * otherwise today's pack.
+ */
+async function addonPrice(
+  items: StripeObject[],
+  kind: AddonId,
+  quantity: number,
+  interval: Interval,
+): Promise<string> {
+  const existing = items.filter((i) => addonFromLookupKey(lookupOf(i))?.kind === kind);
+  const only = existing.length === 1 ? existing[0]! : null;
+  const info = only ? addonFromLookupKey(lookupOf(only)) : null;
+  const id = ((only?.["price"] ?? {}) as StripeObject)["id"];
+  if (
+    only &&
+    info?.interval === interval &&
+    Number(only["quantity"] ?? 1) === quantity &&
+    typeof id === "string"
+  )
+    return id;
+  return addonPriceFor(kind, interval);
+}
+
 /** Item changes that turn the current subscription into the target. */
 async function itemUpdates(items: StripeObject[], target: Target): Promise<StripeObject[]> {
   const plan = planItemOf(items);
   if (!plan || typeof plan["id"] !== "string")
     throw new BillingError("That subscription cannot be changed.");
-  const updates: StripeObject[] = [
-    { id: plan["id"], price: await priceFor(target.plan, target.interval) },
-  ];
+  const updates: StripeObject[] = [{ id: plan["id"], price: await planPrice(items, target) }];
   for (const kind of Object.keys(ADDONS) as AddonId[]) {
     const quantity = target.addons[kind];
     const existing = items.filter((i) => addonFromLookupKey(lookupOf(i))?.kind === kind);
@@ -245,7 +305,7 @@ async function itemUpdates(items: StripeObject[], target: Target): Promise<Strip
     if (first && quantity > 0)
       updates.push({
         id: first["id"],
-        price: await addonPriceFor(kind, target.interval),
+        price: await addonPrice(items, kind, quantity, target.interval),
         quantity,
       });
     else if (first) updates.push({ id: first["id"], deleted: "true" });
@@ -257,14 +317,12 @@ async function itemUpdates(items: StripeObject[], target: Target): Promise<Strip
 }
 
 /** The target as schedule phase items (price and quantity only). */
-async function phaseItems(target: Target): Promise<StripeObject[]> {
-  const out: StripeObject[] = [
-    { price: await priceFor(target.plan, target.interval), quantity: 1 },
-  ];
+async function phaseItems(items: StripeObject[], target: Target): Promise<StripeObject[]> {
+  const out: StripeObject[] = [{ price: await planPrice(items, target), quantity: 1 }];
   for (const kind of Object.keys(ADDONS) as AddonId[])
     if (target.addons[kind] > 0)
       out.push({
-        price: await addonPriceFor(kind, target.interval),
+        price: await addonPrice(items, kind, target.addons[kind], target.interval),
         quantity: target.addons[kind],
       });
   return out;
@@ -546,7 +604,7 @@ export async function changeToTarget(
       proration_behavior: "none",
       phases: [
         { items: current, start_date: start, end_date: end },
-        { items: await phaseItems(to), iterations: 1 },
+        { items: await phaseItems(items, to), iterations: 1 },
       ],
       metadata: { user_id: userId, plan: to.plan, interval: to.interval },
     });
@@ -712,17 +770,19 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
   const status = String(sub["status"] ?? "incomplete");
   const periodEnd = Number(sub["current_period_end"] ?? planItem?.["current_period_end"]);
   const addons = addonsAllowed(plan) ? addonsOf(items) : { ...NO_ADDONS };
+  const extra = addonsAllowed(plan) ? addonExtraOf(items) : { ...NO_ADDONS };
   const end = Number.isFinite(periodEnd) && periodEnd > 0 ? new Date(periodEnd * 1000) : null;
 
   await exec(
     `INSERT INTO subscriptions
-       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end, livemode, addon_sites, addon_keywords)
-     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (user_id, provider, subscription_id, customer_id, plan, billing_interval, status, current_period_end, cancel_at_period_end, livemode, addon_sites, addon_keywords, addon_sites_extra, addon_keywords_extra)
+     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE provider = VALUES(provider), subscription_id = VALUES(subscription_id),
        customer_id = VALUES(customer_id), plan = VALUES(plan), billing_interval = VALUES(billing_interval),
        status = VALUES(status), current_period_end = VALUES(current_period_end),
        cancel_at_period_end = VALUES(cancel_at_period_end), livemode = VALUES(livemode),
-       addon_sites = VALUES(addon_sites), addon_keywords = VALUES(addon_keywords)`,
+       addon_sites = VALUES(addon_sites), addon_keywords = VALUES(addon_keywords),
+       addon_sites_extra = VALUES(addon_sites_extra), addon_keywords_extra = VALUES(addon_keywords_extra)`,
     [
       userId,
       String(sub["id"]),
@@ -735,6 +795,8 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
       sub["livemode"] ? 1 : 0,
       addons.sites,
       addons.keywords,
+      extra.sites,
+      extra.keywords,
     ],
   ); // A scheduled downgrade is finished once Stripe has no schedule left, or the
   // subscription is already on the scheduled plan.

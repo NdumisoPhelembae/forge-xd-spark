@@ -9,7 +9,7 @@
 import { exec, first, rows } from "./db.server";
 import * as dfs from "./dataforseo.server";
 import { activeSiteId } from "./sites.server";
-import { planFor, type PlanId } from "../plans";
+import { listeningSites, planFor, type PlanId } from "../plans";
 import { siteHost, weekOf } from "../ai-answers";
 import { brandFromUrl, parseBrandTerms } from "../visibility-gap";
 import {
@@ -183,10 +183,54 @@ async function linkLog(siteId: number, url: string, logId: number): Promise<void
   ]);
 }
 
+// ---------- seats: sites with social listening on (Pro 1, Agency 5) ----------
+
+/** The account's sites with social listening on, oldest first. */
+async function enabledSites(userId: number): Promise<number[]> {
+  return (
+    await rows<{ site_id: number }>(
+      `SELECT l.site_id FROM listening_settings l JOIN sites s ON s.id = l.site_id
+        WHERE s.user_id = ? AND l.enabled = 1 ORDER BY l.site_id`,
+      [userId],
+    )
+  ).map((r) => Number(r.site_id));
+}
+
+/**
+ * Whether this site's checks may run: on, and within the plan's seats. After a
+ * downgrade, the oldest sites keep running and the rest pause until switched.
+ */
+async function seated(site: SiteRow): Promise<boolean> {
+  const on = await enabledSites(site.user_id);
+  const limit = listeningSites(planFor(site.plan).id);
+  return on.slice(0, limit).includes(Number(site.id));
+}
+
+export async function setListening(user: User, on: boolean): Promise<void> {
+  const limit = listeningSites(planFor(user.plan).id);
+  if (!limit) throw new ListeningError("Social listening is on Pro and above.");
+  const siteId = await activeSiteId(user.id);
+  if (!siteId) throw new ListeningError("Add a site first.");
+  if (on) {
+    const used = (await enabledSites(user.id)).filter((id) => id !== siteId);
+    if (used.length >= limit)
+      throw new ListeningError(
+        `Your plan includes social listening on ${limit} site${limit === 1 ? "" : "s"}. Switch it off on another site first.`,
+      );
+  }
+  await exec(
+    `INSERT INTO listening_settings (site_id, topics, profiles, updated_at, enabled)
+      VALUES (?, '[]', '{}', UTC_TIMESTAMP(), ?)
+      ON DUPLICATE KEY UPDATE enabled = VALUES(enabled)`,
+    [siteId, on ? 1 : 0],
+  );
+  if (on) startFirst(siteId);
+}
+
 /** Monday: new web mentions of the brand and each competitor, logged as Brand or Competitor. */
 export async function runMentions(siteId: number, f: typeof fetch = fetch): Promise<number> {
   const site = await siteRow(siteId);
-  if (!site || !listeningAvailable(planFor(site.plan).id)) return 0;
+  if (!site || !listeningAvailable(planFor(site.plan).id) || !(await seated(site))) return 0;
   const week = weekOf();
   if (await ran(siteId, "mentions", week)) return 0;
   const { addLogForSite } = await import("./gaps.server");
@@ -239,7 +283,7 @@ export async function runMentions(siteId: number, f: typeof fetch = fetch): Prom
 /** Wednesday: forum questions on the core topics the site does not cover yet, logged as Gaps. */
 export async function runQuestions(siteId: number, f: typeof fetch = fetch): Promise<number> {
   const site = await siteRow(siteId);
-  if (!site || !listeningAvailable(planFor(site.plan).id)) return 0;
+  if (!site || !listeningAvailable(planFor(site.plan).id) || !(await seated(site))) return 0;
   const settings = await settingsFor(siteId);
   const topics = (settings?.topics ?? []).slice(0, MAX_TOPICS);
   const week = weekOf();
@@ -301,7 +345,7 @@ export async function runQuestions(siteId: number, f: typeof fetch = fetch): Pro
 /** Monthly: positive, neutral and negative split for the brand and each competitor. */
 export async function runTone(siteId: number, f: typeof fetch = fetch): Promise<number> {
   const site = await siteRow(siteId);
-  if (!site || !listeningAvailable(planFor(site.plan).id)) return 0;
+  if (!site || !listeningAvailable(planFor(site.plan).id) || !(await seated(site))) return 0;
   const m = month();
   if (await ran(siteId, "tone", m)) return 0;
   let n = 0;
@@ -387,7 +431,7 @@ function reviewBody(
 /** Monthly: posts a review task for every profile the site has set. */
 export async function postReviews(siteId: number, f: typeof fetch = fetch): Promise<number> {
   const site = await siteRow(siteId);
-  if (!site || !listeningAvailable(planFor(site.plan).id)) return 0;
+  if (!site || !listeningAvailable(planFor(site.plan).id) || !(await seated(site))) return 0;
   const m = month();
   if (await ran(siteId, "reviews", m)) return 0;
   const settings = await settingsFor(siteId);
@@ -550,7 +594,7 @@ export async function runAllDue(batch = 10, f: typeof fetch = fetch): Promise<vo
   const m = month();
   const due = await rows<{ site_id: number }>(
     `SELECT l.site_id FROM listening_settings l JOIN sites s ON s.id = l.site_id JOIN users u ON u.id = s.user_id
-      WHERE u.plan IN ('pro', 'agency', 'enterprise')
+      WHERE u.plan IN ('pro', 'agency', 'enterprise') AND l.enabled = 1
         AND (NOT EXISTS (SELECT 1 FROM listening_runs r WHERE r.site_id = l.site_id AND r.kind = 'mentions' AND r.period = ?)
           OR NOT EXISTS (SELECT 1 FROM listening_runs r WHERE r.site_id = l.site_id AND r.kind = 'tone' AND r.period = ?)
           OR NOT EXISTS (SELECT 1 FROM listening_runs r WHERE r.site_id = l.site_id AND r.kind = 'reviews' AND r.period = ?)
@@ -569,6 +613,12 @@ export async function saveSettings(user: User, input: unknown): Promise<void> {
     throw new ListeningError("Social listening is on Pro and above.");
   const siteId = await activeSiteId(user.id);
   if (!siteId) throw new ListeningError("Add a site first.");
+  const current = await first<{ enabled: number }>(
+    "SELECT enabled FROM listening_settings WHERE site_id = ?",
+    [siteId],
+  );
+  if (current && !current.enabled)
+    throw new ListeningError("Social listening is off for this site. Switch it on first.");
   const d = (input ?? {}) as { topics?: unknown; profiles?: unknown };
   const topics = (Array.isArray(d.topics) ? d.topics : [])
     .map((t) => (typeof t === "string" ? t.trim().replace(/\s+/g, " ").slice(0, 80) : ""))
@@ -700,6 +750,8 @@ export type ListeningState = {
   unanswered: ReviewRow[];
   painPoints: ReviewRow[];
   reviewsWaiting: number;
+  /** Sites with social listening on, against the plan's allowance, and whether this one is on. */
+  seats: { limit: number; used: number; on: boolean };
 };
 
 export async function listeningState(user: User, forSite?: number): Promise<ListeningState> {
@@ -720,6 +772,7 @@ export async function listeningState(user: User, forSite?: number): Promise<List
     unanswered: [],
     painPoints: [],
     reviewsWaiting: 0,
+    seats: { limit: listeningSites(plan), used: 0, on: false },
   };
   if (!empty.available) return empty;
   const siteId = forSite ?? (await activeSiteId(user.id));
@@ -727,6 +780,19 @@ export async function listeningState(user: User, forSite?: number): Promise<List
   const site = await siteRow(siteId);
   if (!site) return empty;
   let settings = await settingsFor(siteId);
+  const on = await enabledSites(user.id);
+  const seats = { limit: listeningSites(plan), used: on.length, on: false };
+  const row = await first<{ enabled: number }>(
+    "SELECT enabled FROM listening_settings WHERE site_id = ?",
+    [siteId],
+  );
+  // Off for this site, or no seat left for a site never set up: show the switch, run nothing.
+  if ((row && !row.enabled) || (!row && on.length >= seats.limit))
+    return { ...empty, siteUrl: site.url, brand: await nameFor(site, YOU), seats };
+  if (row && !on.slice(0, seats.limit).includes(siteId))
+    return { ...empty, siteUrl: site.url, brand: await nameFor(site, YOU), seats };
+  seats.on = true;
+  if (!row) seats.used += 1;
   // The first visit sets the site up and starts Monday's check straight away.
   if (!settings) {
     await exec(
@@ -879,5 +945,6 @@ export async function listeningState(user: User, forSite?: number): Promise<List
       .filter((r) => r.subject !== YOU && isLow({ ...r, id: String(r.id), author: "" }))
       .slice(0, 60),
     reviewsWaiting: Number(waiting?.n ?? 0),
+    seats,
   };
 }

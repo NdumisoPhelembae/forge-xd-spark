@@ -4,7 +4,12 @@
 // points). Both write into the Listening Log, the third tab of the section.
 import { useEffect, useState, type ReactNode } from "react";
 import { Loader2, Plus, X } from "lucide-react";
-import { getListening, logListeningReview, saveListening } from "../../lib/listening-api";
+import {
+  getListening,
+  logListeningReview,
+  saveListening,
+  setListeningOn,
+} from "../../lib/listening-api";
 import type { ListeningState, MentionRow } from "../../lib/server/listening.server";
 import {
   MAX_TOPICS,
@@ -70,6 +75,79 @@ function Message({ children, tone = "plain" }: { children: ReactNode; tone?: "pl
     >
       {children}
     </p>
+  );
+}
+
+/**
+ * Social listening is switched on per site (Pro 1 site, Agency 5). This shows
+ * when it is off here, with the switch, or why it cannot be switched on.
+ */
+function Seat({ state, reload }: { state: ListeningState; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { limit, used } = state.seats;
+  const free = used < limit;
+  async function switchOn() {
+    setBusy(true);
+    setError(null);
+    const r = await setListeningOn({ data: { on: true } }).catch(() => ({
+      ok: false as const,
+      error: "That did not work. Please try again.",
+    }));
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+    else await reload();
+  }
+  return (
+    <section className={`mt-10 ${card}`}>
+      <p className={label}>Social listening</p>
+      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        Social listening is off for {state.siteUrl}
+      </h2>
+      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        Your plan includes social listening on {limit} site{limit === 1 ? "" : "s"}, and{" "}
+        {used === 0 ? "none are" : `${used} ${used === 1 ? "is" : "are"}`} switched on.{" "}
+        {free
+          ? "Switch it on here to start the weekly checks for this site."
+          : `To use it here, open one of your other sites and switch it off there first.`}
+      </p>
+      {free && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void switchOn()}
+          className={`${primary} mt-6`}
+        >
+          {busy && <Loader2 size={16} className="animate-spin" />} Switch on for this site
+        </button>
+      )}
+      {error && <Message tone="warn">{error}</Message>}
+    </section>
+  );
+}
+
+function SwitchOff({ reload }: { reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        if (
+          !window.confirm(
+            "Switch off social listening for this site? Weekly checks stop; what was found stays.",
+          )
+        )
+          return;
+        setBusy(true);
+        await setListeningOn({ data: { on: false } }).catch(() => null);
+        setBusy(false);
+        await reload();
+      }}
+      className="mt-4 text-sm text-muted-foreground underline underline-offset-4 hover:text-brand-orange"
+    >
+      Switch off for this site
+    </button>
   );
 }
 
@@ -197,6 +275,12 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
           </Message>
         )}
         {error && <Message tone="warn">{error}</Message>}
+        {state.seats.limit > 1 && (
+          <p className="text-sm text-muted-foreground">
+            On for {state.seats.used} of your {state.seats.limit} sites.
+          </p>
+        )}
+        {state.seats.limit > 1 && <SwitchOff reload={load} />}
       </div>
 
       <div className={card}>

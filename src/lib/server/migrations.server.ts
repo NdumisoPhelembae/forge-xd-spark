@@ -1120,6 +1120,16 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Plan revision (5 December 2026): add-on packs keep the size they were bought
+    // at, and social listening is switched on per site (Pro 1, Agency 5).
+    id: "050_plan_revision",
+    statements: [
+      "ALTER TABLE subscriptions ADD COLUMN addon_sites_extra INT NULL",
+      "ALTER TABLE subscriptions ADD COLUMN addon_keywords_extra INT NULL",
+      "ALTER TABLE listening_settings ADD COLUMN enabled TINYINT(1) NOT NULL DEFAULT 1",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

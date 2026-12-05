@@ -9,8 +9,9 @@ import { exec, first, rows } from "./db.server";
 import * as dfs from "./dataforseo.server";
 import { planFor, type PlanId } from "../plans";
 
-export const MENTIONS_REFRESH_DAYS = 30;
-export const MENTIONS_MANUAL_DAYS = 7;
+// Every 90 days from 5 December 2026 (was 30): AI answers now tracks citations weekly.
+export const MENTIONS_REFRESH_DAYS = 90;
+export const MENTIONS_MANUAL_DAYS = 30;
 /** Three requests at $0.10 plus up to 10 rows each. */
 const ESTIMATE = 0.35;
 

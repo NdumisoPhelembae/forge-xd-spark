@@ -1229,6 +1229,28 @@ the standard queue. All five review sources from the start, because clients are 
   monthly budget check. About $1.30 a site a month.
 - Connector: `social_listening` tool.
 
+### 3.16 Plan revision (Ndumiso, 5 December 2026)
+
+Rule: paid data (and AI) aim for 10 to 15% of a plan's price at full use, never above 20%.
+- Prices: Pro $59 a month ($590 a year), was $49; Agency $225 ($2,250 a year), was $199.
+  Starter stays $19. Stripe prices carry the amount in their lookup key, so existing subscribers
+  keep the price they signed up at: a change that keeps the same plan and period keeps the
+  subscription's own price, and an add-on line whose quantity stays the same keeps its own price.
+- Add-ons: 3 sites for $49 (was 5), 250 competitor keywords for $25 (was 500 for $15). New add-on
+  lookup keys carry the pack size (`_x3_`); keys without it are the old sizes (5 sites, 500
+  keywords). The webhook stores the extra sites and keywords each pack gives
+  (`subscriptions.addon_sites_extra`, `addon_keywords_extra`), so old packs keep their size.
+- Spending cap a month: 20% of the plan's monthly price (Starter $3.80, Pro $11.80, Agency and
+  Enterprise $45), plus 20% of each add-on pack's price.
+- Agency: 500 competitor keywords (was 1,000; keywords already tracked stay), AI answers 30
+  questions per site (was 50), 50 cannibalisation result comparisons per site (was 500).
+- Keyword ideas every 60 days (was 30); AI mentions every 90 days (was 30), by hand every 30.
+- Social listening is switched on per site: Pro 1 site, Agency and Enterprise 5
+  (`listening_settings.enabled`). The first site opened takes a seat; others show a switch.
+  After a downgrade the oldest sites keep running and the rest pause.
+- Full use cost, monthly: Starter about $1.25 (6.6%), Pro about $8.25 (14.0%), Agency about $35
+  (15.6%), including the planned AI credits and built-in AI layer.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

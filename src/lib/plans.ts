@@ -123,8 +123,9 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "pro",
     name: "Pro",
     job: "Build authority",
-    monthlyUsd: 49,
-    yearlyUsd: 490,
+    // $59 from 5 December 2026 (was $49), with AI credits and social listening.
+    monthlyUsd: 59,
+    yearlyUsd: 590,
     limits: {
       sites: 3,
       geoChecksPerMonth: "full",
@@ -156,15 +157,15 @@ export const PLANS: Record<PlanId, Plan> = {
     id: "agency",
     name: "Agency",
     job: "Run it for clients",
-    // $199 and 10 sites from 30 November 2026 (was $179 and 15 sites).
-    monthlyUsd: 199,
-    yearlyUsd: 1990,
+    // $225 from 5 December 2026 (was $199; $179 and 15 sites before 30 November).
+    monthlyUsd: 225,
+    yearlyUsd: 2250,
     limits: {
       sites: 10,
       geoChecksPerMonth: "full",
       crawlPagesPerCrawl: 500,
       crawlsPerMonth: 4,
-      competitorKeywords: 1000,
+      competitorKeywords: 500,
       competitorKeywordsPerSite: 150,
       competitorsPerSite: 3,
       teamSeats: 3,
@@ -199,7 +200,7 @@ export const PLANS: Record<PlanId, Plan> = {
       geoChecksPerMonth: "full",
       crawlPagesPerCrawl: 500,
       crawlsPerMonth: 4,
-      competitorKeywords: 1000,
+      competitorKeywords: 500,
       competitorKeywordsPerSite: 150,
       competitorsPerSite: 3,
       teamSeats: 3,
@@ -232,13 +233,15 @@ export const ADDONS: Record<
   AddonId,
   { name: string; unit: number; noun: string; monthlyUsd: number; yearlyUsd: number }
 > = {
-  sites: { name: "Extra sites", unit: 5, noun: "sites", monthlyUsd: 49, yearlyUsd: 490 },
+  // 3 sites for $49 from 5 December 2026 (was 5). Packs bought before keep their size.
+  sites: { name: "Extra sites", unit: 3, noun: "sites", monthlyUsd: 49, yearlyUsd: 490 },
   keywords: {
     name: "Extra competitor keywords",
-    unit: 500,
+    // 250 for $25 from 5 December 2026 (was 500 for $15). Packs bought before keep their size.
+    unit: 250,
     noun: "competitor keywords",
-    monthlyUsd: 15,
-    yearlyUsd: 150,
+    monthlyUsd: 25,
+    yearlyUsd: 250,
   },
 };
 
@@ -246,6 +249,19 @@ export const ADDONS: Record<
 export const MAX_ADDON_PACKS = 10;
 
 export const NO_ADDONS: Addons = { sites: 0, keywords: 0 };
+
+/** Pack sizes before 5 December 2026, kept for packs bought then (their prices have no size in the key). */
+export const LEGACY_ADDON_UNIT: Record<AddonId, number> = { sites: 5, keywords: 500 };
+
+/**
+ * Sites with social listening switched on (Ndumiso, 5 December 2026): Pro on 1
+ * site, Agency on 5, so the plan stays inside the spending rule.
+ */
+export function listeningSites(plan: PlanId): number {
+  if (plan === "pro") return 1;
+  if (plan === "agency" || plan === "enterprise") return 5;
+  return 0;
+}
 
 export function addonsAllowed(plan: PlanId): boolean {
   return plan === "agency" || plan === "enterprise";
@@ -305,7 +321,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "AI answers: 25 questions weekly on ChatGPT, Gemini and Google AI Mode",
     "What AI knows about you: monthly check on ChatGPT, Claude and Gemini",
     "Competitor link gap and your most linked pages",
-    "Social listening: weekly brand, competitor and forum question tracking, logged for you",
+    "Social listening on 1 site: weekly brand, competitor and forum question tracking, logged for you",
     "Reviews from Google, Trustpilot, Tripadvisor, the App Store and Google Play",
     "Listening Log, gap shortlist and content calendar",
     "30 content briefs a month",
@@ -315,13 +331,14 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   agency: [
     "10 sites",
     "Everything in Pro, on every site",
-    "1,000 competitor keywords, 3 competitors per site, up to 5 countries",
-    "AI answers: 50 questions per site, weekly",
+    "500 competitor keywords, 3 competitors per site, up to 5 countries",
+    "AI answers: 30 questions per site, weekly",
+    "Social listening on 5 sites of your choice",
     "16 months of report history, 36 months of competitor history",
     "White label PDF reports",
     "100 content briefs a month",
     "3 team seats (you and 2 team members)",
-    "Add 5 sites for $49 or 500 keywords for $15 a month",
+    "Add 3 sites for $49 or 250 keywords for $25 a month",
   ],
   enterprise: [
     "More sites, keywords and seats than Agency",

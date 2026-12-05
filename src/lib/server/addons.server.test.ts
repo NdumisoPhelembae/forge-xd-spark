@@ -19,16 +19,27 @@ const item = (id: string, key: string, quantity = 1) => ({
   price: { id: `price_${key}`, lookup_key: key, recurring: { interval: "month" } },
 });
 const AGENCY = "seo_intelligence_agency_month_usd_199";
-const SITES = "seo_intelligence_addon_sites_month_usd_49";
+const SITES = "seo_intelligence_addon_sites_x3_month_usd_49";
+// A pack bought before 5 December 2026: 5 sites, with no size in its key.
+const LEGACY_SITES = "seo_intelligence_addon_sites_month_usd_49";
 
 describe("add-on pack prices and items", () => {
   it("keeps add-on and plan lookup keys apart", () => {
     assert.equal(billing.addonLookupKey("sites", "month"), SITES);
     assert.equal(
       billing.addonLookupKey("keywords", "year"),
-      "seo_intelligence_addon_keywords_year_usd_150",
+      "seo_intelligence_addon_keywords_x250_year_usd_250",
     );
-    assert.deepEqual(billing.addonFromLookupKey(SITES), { kind: "sites", interval: "month" });
+    assert.deepEqual(billing.addonFromLookupKey(SITES), {
+      kind: "sites",
+      interval: "month",
+      unit: 3,
+    });
+    assert.deepEqual(billing.addonFromLookupKey(LEGACY_SITES), {
+      kind: "sites",
+      interval: "month",
+      unit: 5,
+    });
     assert.equal(billing.planFromLookupKey(SITES), null);
     assert.equal(billing.addonFromLookupKey(AGENCY), null);
   });
@@ -37,12 +48,15 @@ describe("add-on pack prices and items", () => {
     const items = [item("si_sites", SITES, 2), item("si_plan", AGENCY)];
     assert.equal(billing.planItemOf(items as never)?.["id"], "si_plan");
     assert.deepEqual(billing.addonsOf(items as never), { sites: 2, keywords: 0 });
+    // Each pack counts at the size it was bought at.
+    const mixed = [item("a", SITES, 2), item("b", LEGACY_SITES, 1), item("p", AGENCY)];
+    assert.deepEqual(billing.addonExtraOf(mixed as never), { sites: 11, keywords: 0 });
   });
 
   it("adds the packs to the price, monthly or yearly", () => {
     const packs = { sites: 1, keywords: 2 };
-    assert.equal(billing.amountCents({ plan: "agency", interval: "month", addons: packs }), 27800);
-    assert.equal(billing.amountCents({ plan: "agency", interval: "year", addons: packs }), 278000);
+    assert.equal(billing.amountCents({ plan: "agency", interval: "month", addons: packs }), 32400);
+    assert.equal(billing.amountCents({ plan: "agency", interval: "year", addons: packs }), 324000);
   });
 
   it("adds packs now and removes them at renewal", () => {
@@ -129,7 +143,7 @@ describe("add-on packs against a fake Stripe", { skip: !hasDb }, () => {
     await billing.applySubscription(subscription());
     assert.equal(await addons.siteLimit(userId, "agency"), 10);
 
-    // One pack of 5 sites, now, charged for the rest of the period.
+    // One pack of 3 sites, now, charged for the rest of the period.
     await billing.changeToTarget(userId, {
       plan: "agency",
       interval: "month",
@@ -145,8 +159,10 @@ describe("add-on packs against a fake Stripe", { skip: !hasDb }, () => {
     assert.equal(form.get("proration_behavior"), "always_invoice");
     assert.equal(form.get("payment_behavior"), "error_if_incomplete");
     assert.deepEqual((await billing.subscriptionFor(userId))!.addons, { sites: 1, keywords: 0 });
-    assert.equal(await addons.siteLimit(userId, "agency"), 15);
-    assert.equal(await addons.keywordPool(userId, "agency"), 1000);
+    assert.equal(await addons.siteLimit(userId, "agency"), 13);
+    assert.equal(await addons.keywordPool(userId, "agency"), 500);
+    // The pack raises the paid data cap by 20% of its price.
+    assert.equal(Math.round((await addons.addonBudget(userId)) * 100) / 100, 9.8);
     assert.equal(await addons.siteLimit(userId, "pro"), 3);
 
     // Removing it waits for renewal: today's items, then the plan alone.
@@ -166,6 +182,11 @@ describe("add-on packs against a fake Stripe", { skip: !hasDb }, () => {
     const info = (await billing.subscriptionFor(userId))!;
     assert.deepEqual(info.scheduled?.addons, { sites: 0, keywords: 0 });
     // Packs stay until the renewal date.
+    assert.equal(await addons.siteLimit(userId, "agency"), 13);
+
+    // A pack bought at the old size keeps 5 sites.
+    items = [item("si_plan", AGENCY), item("si_old", LEGACY_SITES, 1)];
+    await billing.applySubscription(subscription());
     assert.equal(await addons.siteLimit(userId, "agency"), 15);
     delete process.env["STRIPE_SECRET_KEY"];
   });

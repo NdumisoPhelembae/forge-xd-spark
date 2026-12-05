@@ -104,7 +104,7 @@ const AUDIENCES = [
   {
     who: "Agencies and freelancers",
     plan: "Agency",
-    copy: "10 client sites, 3 team seats and PDF reports under your own brand. Add 5 sites or 500 keywords whenever you need them.",
+    copy: "10 client sites, 3 team seats and PDF reports under your own brand. Add 3 sites or 250 keywords whenever you need them.",
   },
 ];
 
@@ -239,7 +239,7 @@ const FAQS = [
   },
   {
     q: "Can agencies use it for clients?",
-    a: "Yes. The Agency plan covers 10 sites, 3 team seats and PDF reports with your agency's logo, name and colour. Add 5 more sites for $49 a month or 500 competitor keywords for $15 a month.",
+    a: "Yes. The Agency plan covers 10 sites, 3 team seats and PDF reports with your agency's logo, name and colour. Add 3 more sites for $49 a month or 250 competitor keywords for $25 a month.",
   },
   {
     q: "Why do results take 28 days to measure?",
@@ -600,7 +600,7 @@ function SeoIntelligencePage() {
           </div>
           <p className="mt-6 max-w-3xl text-sm leading-6 text-muted-foreground">
             Paid plans start from your free account: sign in with Google, then upgrade under Plan
-            and billing. Agency can add 5 sites for $49 or 500 competitor keywords for $15 a month.
+            and billing. Agency can add 3 sites for $49 or 250 competitor keywords for $25 a month.
           </p>
         </div>
       </section>

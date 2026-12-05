@@ -21,13 +21,13 @@ export const MODEL_NAME: Record<KnownModel, string> = {
   gemini: "Gemini",
 };
 
-/** Questions tracked per site (Ndumiso: 10, 25 and 50). */
+/** Questions tracked per site (Ndumiso: 10, 25 and 50; Agency 30 from 5 December 2026). */
 export const QUESTION_LIMIT: Record<PlanId, number> = {
   free: 0,
   starter: 10,
   pro: 25,
-  agency: 50,
-  enterprise: 50,
+  agency: 30,
+  enterprise: 30,
 };
 
 export function platformsFor(plan: PlanId): Platform[] {

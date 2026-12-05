@@ -47,14 +47,15 @@ export type CannibalResult = {
 /**
  * Google result comparisons a month for the intent check: two searches per
  * flagged pair, standard queue only. About $0.003 each, so Starter's worst
- * case is $0.15 and Agency's $1.50 per site.
+ * case is $0.15 and Agency's $0.15 per site.
  */
 export const SERP_CHECKS: Record<PlanId, number> = {
   free: 0,
   starter: 50,
   pro: 150,
-  agency: 500,
-  enterprise: 500,
+  // 50 per site on Agency from 5 December 2026 (was 500): the free tests settle most first.
+  agency: 50,
+  enterprise: 50,
 };
 /** Stored Google results are reused for this many days. */
 const SERP_REUSE_DAYS = 30;

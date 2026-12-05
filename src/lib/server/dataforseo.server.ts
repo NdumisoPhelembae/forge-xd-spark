@@ -124,7 +124,10 @@ export async function checkBudget(
     );
     throw new DfsError("Competitor data has reached today's limit. Refreshes continue tomorrow.");
   }
-  if ((await spentThisMonth(userId)) + estimate > monthly) {
+  // Add-on packs raise the cap by 20% of their price.
+  const { addonBudget } = await import("./addons.server");
+  const cap = monthly + (await addonBudget(userId).catch(() => 0));
+  if ((await spentThisMonth(userId)) + estimate > cap) {
     throw new DfsError(
       "This account has used its competitor data budget for the month. Refreshes continue on the 1st.",
     );

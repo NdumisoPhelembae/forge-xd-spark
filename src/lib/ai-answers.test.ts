@@ -24,7 +24,7 @@ describe("AI answers: plans", () => {
     assert.deepEqual(platformsFor("pro"), ["chatgpt", "gemini", "ai_mode"]);
     assert.equal(QUESTION_LIMIT.starter, 10);
     assert.equal(QUESTION_LIMIT.pro, 25);
-    assert.equal(QUESTION_LIMIT.agency, 50);
+    assert.equal(QUESTION_LIMIT.agency, 30);
     assert.equal(knownFor("starter"), false);
     assert.equal(knownFor("pro"), true);
     assert.equal(knownFor("agency"), true);

@@ -48,9 +48,17 @@ describe("plans", () => {
     assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
     assert.equal(plans.PLANS.pro.limits.competitorKeywords, 50);
     assert.equal(plans.PLANS.agency.limits.sites, 10);
-    assert.equal(plans.PLANS.agency.monthlyUsd, 199);
-    assert.equal(plans.PLANS.agency.yearlyUsd, 1990);
-    assert.equal(plans.PLANS.agency.limits.competitorKeywords, 1000);
+    // Plan revision, 5 December 2026.
+    assert.equal(plans.PLANS.pro.monthlyUsd, 59);
+    assert.equal(plans.PLANS.pro.yearlyUsd, 590);
+    assert.equal(plans.PLANS.agency.monthlyUsd, 225);
+    assert.equal(plans.PLANS.agency.yearlyUsd, 2250);
+    assert.equal(plans.PLANS.agency.limits.competitorKeywords, 500);
+    assert.equal(plans.ADDONS.sites.unit, 3);
+    assert.equal(plans.ADDONS.keywords.unit, 250);
+    assert.equal(plans.ADDONS.keywords.monthlyUsd, 25);
+    assert.equal(plans.listeningSites("pro"), 1);
+    assert.equal(plans.listeningSites("agency"), 5);
     assert.equal(plans.planFor("nonsense").id, "free");
   });
 });
@@ -418,7 +426,12 @@ describe("billing helpers", () => {
   });
   it("round trips plan lookup keys and reflects the price", () => {
     const key = billing.lookupKey("pro", "year");
-    assert.equal(key, "seo_intelligence_pro_year_usd_490");
+    assert.equal(key, "seo_intelligence_pro_year_usd_590");
+    // A subscriber on the old price is still recognised as Pro.
+    assert.deepEqual(billing.planFromLookupKey("seo_intelligence_pro_year_usd_490"), {
+      plan: "pro",
+      interval: "year",
+    });
     assert.deepEqual(billing.planFromLookupKey(key), { plan: "pro", interval: "year" });
     assert.equal(billing.planFromLookupKey("something_else"), null);
   });
