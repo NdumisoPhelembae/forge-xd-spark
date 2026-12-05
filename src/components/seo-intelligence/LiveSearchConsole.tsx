@@ -216,6 +216,13 @@ export function LiveSearchConsole({
             <span className="h-2 w-2 rounded-full bg-brand-olive" aria-hidden /> Live from Search
             Console
           </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Property:{" "}
+            {state.property?.startsWith("sc-domain:")
+              ? `${state.property.slice(10)} (domain property)`
+              : state.property}
+            {state.historyFrom && ` · data saved from ${date(state.historyFrom)}`}
+          </p>
           {state.googleEmail && (
             <p className="mt-1 text-sm text-muted-foreground">
               Connected with the Google account {state.googleEmail}

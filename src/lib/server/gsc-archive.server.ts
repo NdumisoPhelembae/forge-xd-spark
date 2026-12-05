@@ -205,7 +205,13 @@ export async function archiveSite(siteId: number, f: typeof fetch = fetch): Prom
       [siteId],
     );
   } else if (!state.daily_at || Date.now() - new Date(state.daily_at).getTime() >= 20 * 3_600_000) {
-    await saveDays(site, day(LAG_DAYS + 6), lastSettled, f);
+    // The saved history starts well after Google's 16 months: ask for it all again once a day.
+    // Search Console may not have had it the first time (it can lag, or a fill can be cut short);
+    // rows already saved are simply updated.
+    const start = await archiveStart(siteId);
+    const fullFrom = day(LAG_DAYS + BACKFILL_DAYS - 1);
+    const short = !start || Date.parse(start) - Date.parse(fullFrom) > 30 * 86_400_000;
+    await saveDays(site, short ? fullFrom : day(LAG_DAYS + 6), lastSettled, f);
     await exec("UPDATE gsc_archive_state SET daily_at = UTC_TIMESTAMP() WHERE site_id = ?", [
       siteId,
     ]);

@@ -114,5 +114,19 @@ describe("Search Console archive", { skip: !hasDb }, () => {
     );
     assert.equal(Number(again?.n), 10);
     assert.equal(await archive.archiveStart(siteId), days[0]?.date);
+
+    // A history that starts well after Google's 16 months is asked for again in full with
+    // the daily top up, so a short first fill heals itself.
+    await database.exec("DELETE FROM gsc_daily WHERE site_id = ? AND day < ?", [
+      siteId,
+      days[days.length - 20]!.date,
+    ]);
+    await database.exec(
+      "UPDATE gsc_archive_state SET daily_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE site_id = ?",
+      [siteId],
+    );
+    await archive.archiveSite(siteId, f);
+    assert.equal(await archive.archiveStart(siteId), days[0]?.date);
+    assert.equal((await archive.dailyTotals(siteId, "2000-01-01")).length, archive.BACKFILL_DAYS);
   });
 });

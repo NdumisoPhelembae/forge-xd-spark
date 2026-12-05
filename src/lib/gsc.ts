@@ -13,6 +13,8 @@ export type GscState = {
   pullsLeft: number | null;
   /** The Google account that granted Search Console, when it differs from the sign in it still shows. */
   googleEmail?: string | null;
+  /** The first day of Search Console data saved for this site. */
+  historyFrom?: string | null;
 };
 
 export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
@@ -73,6 +75,13 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
           : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
       googleEmail: emails?.searchConsole ?? null,
+      historyFrom: site
+        ? await (
+            await import("./server/gsc-archive.server")
+          )
+            .archiveStart(Number(site.id))
+            .catch(() => null)
+        : null,
     };
   },
 );
