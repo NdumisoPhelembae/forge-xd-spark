@@ -671,9 +671,9 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
 | Live Search Console (built in Phase 4) | Starter and above. Connect at `/app/auth/google?connect=search-console` (refused below Starter, and flagged if the user unticks the Search Console box). The user picks one property per site (domain properties listed first). Each pull is web search, query dimension, the last 90 settled days (ending 2 days ago), top 5,000 queries, saved as a Visibility Gap report with source `search_console` and the user's previous brand names and CPC. Refresh: automatic every 7 days by an hourly in-process job (`scheduler.server.ts`, started on the first request), 20 sites an hour, oldest first, so each site keeps the weekday it was connected and any backlog simply waits for the next hour. Paid plans can also Update now by hand once every 24 hours, because Search Console's data changes daily (Ndumiso, 30 November 2026: don't be strict, the Search Console API allows 30,000,000 queries a day per project; a short lived weekly only rule was reverted the same day). The cannibalisation check follows the same rule. Free keeps its one live update a month. Tokens refresh automatically; if Google says access was removed, the connection is deleted and the user is asked to reconnect. Disconnect revokes the token at Google. The same job deletes reports past each plan's history (12 months Starter and Pro, 16 Agency) and old device fingerprints. Needs the Google Search Console API enabled in the Google Cloud project |
 | History and exports (built in Phase 4) | Paid plans pick any kept Visibility Gap report from a "Report from" list (past reports are read only) and see missed clicks a month report by report. Exports: Visibility Gap fix list, CTR Optimization log and cannibalisation results as CSV (Excel ready, formula safe), and the Visibility Gap report as a branded PDF through the browser's Save as PDF, with the full list and the three headline numbers. Free sees an upgrade note instead |
 | Not built | Domain age, DNS lookup and mobile friendliness checks |
-| AI | No AI built into the app (each question would cost ForgeXD). Instead, an MCP connector (built 1 December 2026, section 3.4) lets each user's own assistant read their data. CTR rewrites stay rule-checked: assistants check drafts with the SOP-003 rules and rewrites are only saved in the app, which runs the same checks. Citation Readiness was replaced by AI visibility (section 2.11) |
+| AI | Since 5 December 2026 the app has its own AI layer: built-in reads on every paid plan and on-demand features paid with AI credits (section 3.17). Before that there was no AI in the app; the MCP connector (built 1 December 2026, section 3.4) lets each user's own assistant read their data. CTR rewrites stay rule-checked: assistants check drafts with the SOP-003 rules and rewrites are only saved in the app, which runs the same checks. Citation Readiness was replaced by AI visibility (section 2.11) |
 | Pricing frame | Free plan, paid tiers up to about $200 a month, custom Enterprise |
-| Tier names and prices | Free $0. Starter $19 a month or $190 a year. Pro $49 a month or $490 a year. Agency $199 a month or $1,990 a year (from 30 November 2026; was $179). The pricing page has a Monthly / Yearly switch, opening on Monthly; existing subscribers keep the price they signed up at. Enterprise custom. Annual billing gives 2 months free. Features per tier are in section 3.1 |
+| Tier names and prices | Free $0. Starter $19 a month or $190 a year. Pro $59 a month or $590 a year. Agency $225 a month or $2,250 a year (from 5 December 2026; Pro was $49 and Agency $199, and Agency $179 before 30 November 2026). The pricing page has a Monthly / Yearly switch, opening on Monthly; existing subscribers keep the price they signed up at. Enterprise custom. Annual billing gives 2 months free. Features per tier are in section 3.1 |
 | Visibility Gap Calculator | Needs an account (it handles the user's own Search Console data). No usage limit on any plan, because it costs nothing to run. CSV upload is available on every plan, paid ones included, alongside the live Search Console connection |
 | Two separate products | The free on-page audit tool and its widget stay as they are, with their own purpose. The new SEO tool (Free, Starter, Pro, Agency, Enterprise) is built separately and has its own free tier. Do not mix features or limits between them. The new tool has no embeddable widget |
 | GEO checks | Free: 1 check a month (changed from 2 on 30 November 2026), Starter 20, Pro and above unlimited. Counted on the server (hashed IP plus a device signature, deleted after 30 days), so clearing the cache or switching browser does not reset it |
@@ -1336,8 +1336,8 @@ Code: `src/lib/ai-layer.ts`, `src/lib/server/ai-layer.server.ts`,
   titles Google shows now when stored. Every option is checked with the editor's own rules
   (`checkRewrite`); failures get one retry with what they broke; only passing options are shown;
   "Use this" fills the fields for editing before saving.
-- Still to build: cannibalisation Watch reads, listening themes and pain points, report summary
-  (built in); brief write-ups, why they are cited, review reply drafts (credits).
+- The rest of the AI layer (Watch reads, listening themes and pain points, report summaries,
+  brief write-ups, why cited, review replies) is built: see "The rest of the AI layer" above.
 
 ## 4. Method to feature map
 
@@ -1419,7 +1419,8 @@ competitors are. What does cost is changing the country or device (every keyword
 bought again), which the monthly spending budget already caps. Dropped by Ndumiso the same day
 ("it was my idea anyway"): competitors can be swapped any time.
 
-Add-on packs (built 30 November 2026, Agency): +5 sites for $49 a month ($490 a year) and +500
+Add-on packs (built 30 November 2026, Agency; resized 5 December 2026 to +3 sites for $49 and
++250 keywords for $25 a month, with packs bought before keeping their old size): originally +5 sites for $49 a month ($490 a year) and +500
 competitor keywords for $15 a month ($150 a year), up to 10 packs of each, billed with the plan
 and on the same interval (Stripe needs every line of a subscription on one interval). Each pack
 kind is one subscription line with a quantity, priced by lookup key like the plans
