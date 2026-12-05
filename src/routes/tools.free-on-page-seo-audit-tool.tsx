@@ -24,7 +24,7 @@ import {
 
 const PATH = "/tools/free-on-page-seo-audit-tool";
 const HERO_IMAGE =
-  "https://cms.forgexd.co.za/wp-content/uploads/2026/11/Creative-Team-Collaboration-with-Mandala-Graphics.png";
+  "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Creative-Team-Collaboration-with-Mandala-Graphics.webp";
 const TITLE = "Free On-Page SEO Audit Tool - No Sign Up | ForgeXD";
 const DESCRIPTION =
   "Use our free on-page SEO audit tool to check any page in seconds. Paste content, upload a file or enter a URL and get a scored audit with clear fixes.";

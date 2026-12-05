@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Check, ChevronLeft, DollarSign, Globe, ListChecks, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import logoAsset from "../assets/forgexd-logo-cropped.png";
+import logoAsset from "../assets/forgexd-logo-cropped.webp";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";

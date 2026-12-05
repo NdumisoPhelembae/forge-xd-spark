@@ -2,7 +2,7 @@
 // report branding show their own name, logo and colour; everyone else shows
 // ForgeXD. Screen views are unchanged: these only appear in print.
 import { useContext } from "react";
-import logoAsset from "../../assets/forgexd-logo-cropped.png";
+import logoAsset from "../../assets/forgexd-logo-cropped.webp";
 import { BrandingContext } from "./branding-context";
 
 export function PrintHeader({

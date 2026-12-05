@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import logoAsset from "../assets/forgexd-logo-cropped.png";
+import logoAsset from "../assets/forgexd-logo-cropped.webp";
 
 const NAV_ITEMS = [
   { label: "Services", href: "/#services" },

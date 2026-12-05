@@ -1,8 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { FooterLinks } from "../components/FooterLinks";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight } from "lucide-react";
-import logoAsset from "../assets/forgexd-logo-cropped.png";
-import signaturePattern from "../assets/forgexd-signature-pattern.png";
+import logoAsset from "../assets/forgexd-logo-cropped.webp";
+import signaturePattern from "../assets/forgexd-signature-pattern.webp";
 import showcaseImage from "../assets/ux-ui-showcase.jpg";
 import { canonicalLink, socialMeta, serviceSchema } from "../lib/site";
 

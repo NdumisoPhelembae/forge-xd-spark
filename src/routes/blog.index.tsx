@@ -6,7 +6,7 @@ import { SiteHeader } from "../components/SiteHeader";
 import { NewsletterSignup } from "../components/NewsletterSignup";
 import { categories, formatDate } from "../lib/blog";
 import { getBlogPosts } from "../lib/wordpress";
-import signaturePattern from "../assets/forgexd-signature-pattern.png";
+import signaturePattern from "../assets/forgexd-signature-pattern.webp";
 import { canonicalLink, socialMeta } from "../lib/site";
 
 export const Route = createFileRoute("/blog/")({

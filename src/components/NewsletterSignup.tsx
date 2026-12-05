@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
-import signaturePattern from "../assets/forgexd-signature-pattern.png";
+import signaturePattern from "../assets/forgexd-signature-pattern.webp";
 import { subscribeToNewsletter } from "../lib/newsletter";
 
 export function NewsletterSignup({
