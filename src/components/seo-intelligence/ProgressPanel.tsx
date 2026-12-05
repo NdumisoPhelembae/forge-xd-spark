@@ -602,7 +602,11 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
             {months.map((m) => (
               <div key={m.start} className="flex h-full flex-1 flex-col justify-end">
                 <div
-                  className={m.days >= 28 ? "bg-brand-olive" : "bg-brand-olive/40"}
+                  className={
+                    m.days >= 28
+                      ? "bg-brand-olive"
+                      : "border-2 border-b-0 border-dashed border-brand-olive bg-brand-olive/10"
+                  }
                   style={{ height: `${Math.max(1, (m.clicks / max) * 100)}%` }}
                   title={`${month(m.start)}: ${num(m.clicks)} brand clicks${m.days < 28 ? ` (${m.days} days only)` : ""}`}
                 />
@@ -613,6 +617,7 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
             {months.map((m, i) => (
               <span key={m.start} className="flex-1 text-center">
                 {i % 2 === 0 || months.length <= 8 ? month(m.start) : ""}
+                {m.days < 28 && months.length <= 8 && <span className="block">{m.days} days</span>}
               </span>
             ))}
           </div>
@@ -622,7 +627,8 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
               : firstFull && lastFull && firstFull !== lastFull
                 ? `From ${num(firstFull.clicks)} brand clicks in ${month(firstFull.start)} to ${num(lastFull.clicks)} in ${month(lastFull.start)}.`
                 : ""}{" "}
-            Lighter bars are part months.
+            Solid bars are whole months. Outlined bars are part months, so they are not a fair
+            comparison yet.
           </p>
         </div>
       )}

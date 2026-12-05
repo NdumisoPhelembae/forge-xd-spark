@@ -22,6 +22,7 @@ import {
   MIN_MOVER_CLICKS,
   seasonalChange,
   UPDATE_WINDOW_DAYS,
+  updateWindows,
   verdictOf,
   type Mover,
   type Split,
@@ -938,12 +939,15 @@ function UpdateCard({
   locked,
   onUpgrade,
   print,
+  dataFrom,
 }: {
   u: Update;
   weeks: Point[];
   locked: boolean;
   onUpgrade: () => void;
   print: boolean;
+  /** Set when the site's Search Console data starts after the days this update is compared with. */
+  dataFrom: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const impact = u.impact?.impact ?? null;
@@ -1039,9 +1043,11 @@ function UpdateCard({
             </>
           ) : (
             <p className="text-muted-foreground">
-              {firstRead > 0
-                ? `First read in ${days(firstRead)}, once a week of data has settled.`
-                : "Measuring now. Refresh the page in a minute."}
+              {dataFrom
+                ? `Your Search Console data for this site starts on ${date(dataFrom)}, after the days this update is compared with, so it cannot be measured.`
+                : firstRead > 0
+                  ? `First read in ${days(firstRead)}, once a week of data has settled.`
+                  : "Measuring now. Refresh the page in a minute."}
             </p>
           )}
         </div>
@@ -1142,7 +1148,17 @@ export function UpdatesPanel({
     return d.toISOString().slice(0, 10);
   }, [lastDay, months]);
   const shown = state.days.filter((d) => d.date >= from);
-  const data = useMemo(() => points(shown, weekly), [shown, weekly]);
+  // Under 8 weeks of data, weekly points are too few to read: draw days instead.
+  const fewWeeks = weekly && points(shown, true).length < 8;
+  const byWeek = weekly && !fewWeeks;
+  const data = useMemo(() => points(shown, byWeek), [shown, byWeek]);
+  const lastSettled = state.updates?.lastSettled ?? lastDay;
+  /** The data start date, when it is after the days an update is compared with. */
+  const noData = (u: Update): string | null => {
+    if (u.impact || !state.archiveFrom) return null;
+    const w = updateWindows(u.begin, lastSettled);
+    return w && w.before.start < state.archiveFrom ? state.archiveFrom : null;
+  };
   const allWeeks = useMemo(() => points(state.days, true), [state.days]);
   const typeOk = (u: Update) => kinds.size === 0 || kinds.has(u.kind);
   const bandUpdates = all.filter(typeOk);
@@ -1269,7 +1285,7 @@ export function UpdatesPanel({
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 print:hidden">
             {RANGES.map((r) => {
-              const allowed = full || r <= 6;
+              const allowed = full ? r <= (state.maxMonths ?? Infinity) : r <= 6;
               return (
                 <button
                   key={r}
@@ -1279,7 +1295,7 @@ export function UpdatesPanel({
                   className={chip(months === r)}
                   title={
                     allowed && r > archiveMonths + 1
-                      ? `${Math.round(archiveMonths)} months saved so far; this fills in as the tool keeps saving`
+                      ? `${Math.max(1, Math.round(archiveMonths))} month${Math.max(1, Math.round(archiveMonths)) === 1 ? "" : "s"} saved so far; this fills in as the tool keeps saving`
                       : undefined
                   }
                 >
@@ -1324,14 +1340,16 @@ export function UpdatesPanel({
                 on={on}
                 updates={bandUpdates}
                 notes={state.notes}
-                weekly={weekly}
+                weekly={byWeek}
                 onBand={jump}
               />
               <p className="text-xs leading-5 text-muted-foreground">
                 Each line has its own scale so they can be compared; hover for the numbers. Position
                 is drawn upside down, so up is better.{" "}
                 {months > archiveMonths + 1 &&
-                  `Search Console only has ${Math.round(archiveMonths)} months of data for this site, so that is all the graph can show. The tool now saves your data every day, so longer views fill in over time.`}
+                  state.archiveFrom &&
+                  `Search Console has data for this site from ${date(state.archiveFrom)}, so that is all the graph can show. The tool saves your data every day, so longer views fill in over time.`}
+                {fewWeeks && " Shown by day until there are 8 weeks of data."}
               </p>
               {full && <Notes notes={state.notes} />}
             </>
@@ -1402,6 +1420,7 @@ export function UpdatesPanel({
                     }
                     onUpgrade={onUpgrade}
                     print={print}
+                    dataFrom={noData(u)}
                   />
                 ))}
               </ul>

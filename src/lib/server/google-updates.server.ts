@@ -413,11 +413,20 @@ export async function impactsFor(siteId: number): Promise<Record<string, StoredI
  * Measures the updates a site still needs: never measured, or an early read
  * older than a day. A few at a time, newest first.
  */
+/** Free plans see Google updates from the last 12 months (Ndumiso, 5 December 2026). */
+export const FREE_UPDATE_MONTHS = 12;
+
+export function monthsAgo(months: number, from = new Date()): string {
+  const d = new Date(from);
+  d.setUTCMonth(d.getUTCMonth() - months);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function fillSite(
   siteId: number,
   limit = 3,
   f: typeof fetch = fetch,
-  latestOnly = false,
+  free = false,
 ): Promise<number> {
   const site = await first<Site>(
     "SELECT id, user_id, url, gsc_property, ga4_property FROM sites WHERE id = ? AND gsc_property IS NOT NULL",
@@ -427,10 +436,12 @@ export async function fillSite(
   const stored = await impactsFor(siteId);
   let measured = 0;
   const list = await recentUpdates();
-  // Free plans see the latest update that can be measured.
-  const candidates = latestOnly
-    ? list.filter((u) => updateWindows(u.begin, day(LAG_DAYS))).slice(0, 1)
-    : list;
+  // Free plans see the last 12 months of updates.
+  const candidates = free ? list.filter((u) => u.begin >= monthsAgo(FREE_UPDATE_MONTHS)) : list;
+  // An update can only be measured when the site's Search Console data covers the days before it.
+  const { archiveStart } = await import("./gsc-archive.server");
+  const dataFrom = await archiveStart(siteId);
+  if (!dataFrom) return 0;
   for (const u of candidates) {
     if (measured >= limit) break;
     const s = stored[u.id];
@@ -442,7 +453,8 @@ export async function fillSite(
       (s.impact.windows.final || Date.now() - new Date(s.computedAt).getTime() < 24 * 3_600_000)
     )
       continue;
-    if (!updateWindows(u.begin, day(LAG_DAYS))) continue;
+    const w = updateWindows(u.begin, day(LAG_DAYS));
+    if (!w || w.before.start < dataFrom) continue;
     await measureUpdate(site, u, f);
     measured += 1;
   }
@@ -460,8 +472,7 @@ export async function refreshDueUpdates(batch = 5, f: typeof fetch = fetch): Pro
   let budget = batch;
   for (const s of sites) {
     if (budget <= 0) break;
-    const full = planFor(s.plan).limits.cannibalisation;
-    budget -= await fillSite(Number(s.id), 2, f, !full).catch(() => 1);
+    budget -= await fillSite(Number(s.id), 2, f, s.plan === "free").catch(() => 1);
   }
   await sendUpdateEmails().catch((error) => console.error("Google update emails failed:", error));
 }
@@ -561,13 +572,12 @@ export async function updatesFor(user: { id: number; plan: PlanId }): Promise<Up
   const lastSettled = day(LAG_DAYS);
   const { daysToFinal } = await import("../google-updates");
   // Fill gaps in the background, so the tab opens straight away.
-  const full = planFor(user.plan).limits.cannibalisation;
   const missing = updates.some(
     (u) =>
       updateWindows(u.begin, lastSettled) &&
       (!impacts[u.id]?.impact.windows.final || impacts[u.id]?.impact.sections === undefined),
   );
-  if (missing) background(() => fillSite(Number(site.id), full ? 20 : 1, fetch, !full));
+  if (missing) background(() => fillSite(Number(site.id), 20, fetch, user.plan === "free"));
   return {
     lastSettled,
     updates: updates.map((u) => ({

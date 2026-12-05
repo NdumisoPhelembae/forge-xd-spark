@@ -693,7 +693,7 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
 | Branded split, missed clicks as ad spend | Yes (own CPC) | Yes, Google Ads CPC on the top 10 keywords | Same | Same | Same |
 | CTR Optimization log, 28-day check (SOP-003) | 2 rewrites a month | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
-| GEO page checks | 1 per month, plus 1 GEO site scan | 20 per month, plus 4 GEO site scans | Unlimited site scans, plus AI mentions | Full | Full |
+| GEO page checks | 5 per month (Free, from 5 December 2026), plus 1 GEO site scan | 20 per month, plus 4 GEO site scans | Unlimited site scans, plus AI mentions | Full | Full |
 | Site audit and SEO Audit Action Memo | 20 pages, 1 crawl a month | 100 pages, 2 crawls a month | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
@@ -1018,9 +1018,12 @@ coincidence with google update"; free accounts get a glimpse, all paid plans get
   between the last snapshot before the update and the last in its window), and AI Overviews on
   tracked keywords before and after (weekly results checks). Reads from before this redo themselves.
 - Units: position shows "up 1.4" or "down 1.4" places, CTR the change in points, dates as 24 Sep.
-- Plans: free gets 6 months of the graph, the latest update's result and one line of the profile,
-  the rest locked; Starter and up get everything; the client report (print to PDF with the brand
-  header) is Pro and up. Free sites have only their latest update measured.
+- Plans: Free gets the last 12 months: the graph, every update in that period measured, and the
+  profile (Ndumiso, 5 December 2026; before that Free had 6 months and only the latest update).
+  Starter and up get everything saved; the client report (print to PDF with the brand header) is
+  Pro and up. On every plan, an update is only measured when the site's saved Search Console data
+  starts before the days it is compared with; otherwise its card says so, instead of "measuring".
+  Under 8 weeks of data, the graph draws days instead of weeks.
 - Alerts: an email when Google starts an update (each connected account, within 4 days of the
   start), the early read after a week, and the full read at 56 days, only for updates from the last
   70 days so measuring history never sends mail (`google_update` email kind). The weekly digest

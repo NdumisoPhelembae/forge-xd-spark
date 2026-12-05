@@ -114,6 +114,36 @@ describe("Google updates", { skip: !hasDb }, () => {
     const again = await updates.impactsFor(siteId);
     assert.equal(again[id]?.computedAt, stored[id]?.computedAt);
 
+    // A site whose Search Console data starts after the days before the update:
+    // the update is not measured (it would compare against nothing).
+    const sub2 = `gu${unique()}`;
+    const user2 = await accounts.upsertGoogleUser({
+      sub: sub2,
+      email: `${sub2}@example.com`,
+      name: "V",
+    });
+    await accounts.saveGoogleConnection(user2, {
+      accessToken: "token",
+      refreshToken: "refresh",
+      scope: "openid https://www.googleapis.com/auth/webmasters.readonly",
+      expiresIn: 3600,
+    });
+    const site2 = await sites.addSite(user2, "free", `https://gu${unique()}.example.com`);
+    await database.exec("UPDATE sites SET gsc_property = ? WHERE id = ?", [`${siteUrl}/`, site2]);
+    await database.exec(
+      "INSERT INTO gsc_daily (site_id, day, clicks, impressions, ctr, position) VALUES (?, ?, 10, 100, 0.1, 5)",
+      [site2, daysAgo(20)],
+    );
+    await updates.fillSite(site2, 20, gsc, true);
+    assert.equal((await updates.impactsFor(site2))[id], undefined);
+    // Once the data reaches back far enough, Free measures it too (last 12 months).
+    await database.exec(
+      "INSERT INTO gsc_daily (site_id, day, clicks, impressions, ctr, position) VALUES (?, ?, 10, 100, 0.1, 5)",
+      [site2, daysAgo(200)],
+    );
+    await updates.fillSite(site2, 20, gsc, true);
+    assert.equal((await updates.impactsFor(site2))[id]?.impact.after.clicks, 1200);
+
     await database.exec("DELETE FROM google_updates WHERE id = ?", [id]);
   });
 });

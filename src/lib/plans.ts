@@ -66,9 +66,9 @@ export const PLANS: Record<PlanId, Plan> = {
       sites: 1,
       // Free (Ndumiso, 4 December 2026): Search Console refreshed automatically once a month,
       // Opportunities monthly, Google updates without the client report, the monthly report,
-      // 2 CTR rewrites, 3 GEO page checks and 1 site audit of up to 500 pages a month.
+      // 2 CTR rewrites, 5 GEO page checks (3 until 5 December 2026) and 1 site audit of up to 500 pages a month.
       // Nothing that costs paid data.
-      geoChecksPerMonth: 3,
+      geoChecksPerMonth: 5,
       crawlPagesPerCrawl: 500,
       crawlsPerMonth: 1,
       teamSeats: 1,
@@ -292,7 +292,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Progress, This week and a monthly report as a PDF",
     "Google Analytics: landing pages and leads",
     "2 CTR Optimization rewrites a month, measured after 28 days",
-    "3 GEO page checks a month",
+    "5 GEO page checks a month",
     "Site audit: 1 crawl a month of up to 500 pages",
   ],
   starter: [

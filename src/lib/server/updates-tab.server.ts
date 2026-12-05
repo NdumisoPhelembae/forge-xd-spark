@@ -26,6 +26,8 @@ export type UpdatesTabState = {
   archiveFrom: string | null;
   /** The first fill is still running. */
   loading: boolean;
+  /** The longest view the plan shows, in months; null for no limit. Free: 12. */
+  maxMonths: number | null;
   updates: UpdatesView | null;
   notes: Note[];
   /** Free plans: one line from the profile, the rest locked. */
@@ -55,6 +57,7 @@ export async function updatesTabFor(user: { id: number; plan: PlanId }): Promise
     days: [],
     archiveFrom: null,
     loading: false,
+    maxMonths: user.plan === "free" ? 12 : null,
     updates: null,
     notes: [],
     teaser: null,
@@ -69,15 +72,21 @@ export async function updatesTabFor(user: { id: number; plan: PlanId }): Promise
     if (!state) background(() => archive.archiveSite(siteId));
     base.loading = true;
   }
+  const { updatesFor, monthsAgo, FREE_UPDATE_MONTHS } = await import("./google-updates.server");
+  // Free shows the last 12 months; paid plans everything saved.
+  const earliest = base.maxMonths ? monthsAgo(FREE_UPDATE_MONTHS) : null;
   const sixMonthsAgo = new Date(Date.now() - 183 * 86_400_000).toISOString().slice(0, 10);
-  const days = from ? await archive.dailyTotals(siteId, full ? from : sixMonthsAgo) : [];
-  const { updatesFor } = await import("./google-updates.server");
+  const start = !full ? sixMonthsAgo : earliest && from && earliest > from ? earliest : from;
+  const days = from && start ? await archive.dailyTotals(siteId, start) : [];
   const updates = await updatesFor(user).catch((error) => {
     console.error("Google updates failed:", error);
     return null;
   });
   let teaser: string | null = null;
-  let shown = updates;
+  let shown =
+    updates && earliest
+      ? { ...updates, updates: updates.updates.filter((u) => u.begin >= earliest) }
+      : updates;
   if (!full && updates) {
     const profile = updateProfile(
       updates.updates.map((u) => ({ ...u, impact: u.impact?.impact ?? null })),
