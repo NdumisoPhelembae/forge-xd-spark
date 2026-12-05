@@ -16,8 +16,8 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import logoAsset from "../assets/forgexd-logo-cropped.webp";
-import signaturePattern from "../assets/forgexd-signature-pattern.webp";
+import logoAsset from "../assets/forgexd-logo-cropped.png";
+import signaturePattern from "../assets/forgexd-signature-pattern.png";
 import showcaseImage from "../assets/web-design-showcase.jpg";
 import { canonicalLink, socialMeta, serviceSchema } from "../lib/site";
 

@@ -1,8 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { FooterLinks } from "../components/FooterLinks";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import logoAsset from "../assets/forgexd-logo-cropped.webp";
-import signaturePattern from "../assets/forgexd-signature-pattern.webp";
+import logoAsset from "../assets/forgexd-logo-cropped.png";
+import signaturePattern from "../assets/forgexd-signature-pattern.png";
 import heroImage from "../assets/about-hero.jpg";
 import { canonicalLink, socialMeta, personSchema } from "../lib/site";
 
@@ -271,7 +271,7 @@ function About() {
         <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-2 lg:items-center lg:gap-20">
           <div className="relative">
             <img
-              src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/Inclusive-Geometric-Design-Collaboration.webp"
+              src="https://cms.forgexd.co.za/wp-content/uploads/2026/11/Inclusive-Geometric-Design-Collaboration.png"
               alt="Team collaborating over an inclusive geometric design"
               loading="lazy"
               width={1536}
