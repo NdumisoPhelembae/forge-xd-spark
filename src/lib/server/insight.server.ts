@@ -82,16 +82,17 @@ export function numbersIn(text: string): string[] {
 }
 
 /**
- * Whether every number in a text appears in the data. Small counting words
- * (1 to 12) and years are allowed, since sentences need them.
+ * Whether every number in a text appears in the data as a whole number (not
+ * inside a longer one). Small counting words (1 to 12) and years are allowed,
+ * since sentences need them.
  */
 export function numbersGrounded(text: string, data: string): boolean {
-  const plain = data.replace(/,/g, "");
+  const known = new Set(numbersIn(data).map((n) => Number(n)));
   return numbersIn(text).every((n) => {
     const v = Number(n);
     if (Number.isInteger(v) && v >= 0 && v <= 12) return true;
     if (/^20\d\d$/.test(n)) return true;
-    return plain.includes(n) || plain.includes(String(v));
+    return known.has(v);
   });
 }
 

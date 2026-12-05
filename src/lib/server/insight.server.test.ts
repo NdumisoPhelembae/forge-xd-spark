@@ -25,6 +25,11 @@ describe("grounded figures", () => {
     assert.equal(insight.numbersGrounded("Your share is 14.5%", data), true);
     assert.equal(insight.numbersGrounded("You gained 340 links", data), false);
     assert.deepEqual(insight.numbersIn("1,200 clicks and 3.5%"), ["1200", "3.5"]);
+    // A figure inside a longer number in the data does not count as found.
+    assert.equal(
+      insight.numbersGrounded("You gained 340 links", '{"site":"x1765340912.example"}'),
+      false,
+    );
   });
 });
 

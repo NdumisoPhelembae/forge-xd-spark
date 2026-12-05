@@ -69,7 +69,7 @@ describe("AI credits", { skip: !hasDb }, () => {
 
     // The paid invoice settles the top-up, so another can be bought.
     assert.equal(
-      await credits.settleInvoice({ lines: { data: [{ invoice_item: "ii_test_1" }] } }),
+      await credits.settleInvoice({ lines: { data: [{ invoice_item: `ii_${sub}` }] } }),
       1,
     );
     assert.equal((await credits.balanceFor(user)).unpaidTopup, false);
