@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import signatureBackground from "../assets/forgexd-signature-background.webp";
+import { ArrowUpRight } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
+import { HomeHero } from "../components/HomeHero";
 import { SiteHeader } from "../components/SiteHeader";
 import { canonicalLink, socialMeta } from "../lib/site";
 
@@ -53,7 +53,7 @@ function Index() {
     },
     {
       number: "04",
-      title: "Digital Business Launch Package",
+      title: "Digital Business Launch",
       description:
         "Everything you need to establish your digital foundation and take your business from idea to online presence.",
       href: "/services/digital-business-launch-package",
@@ -69,70 +69,34 @@ function Index() {
 
   return (
     <main className="overflow-hidden bg-background text-foreground">
-      <section className="relative bg-brand-ink text-primary-foreground">
-        <img
-          className="absolute inset-0 h-full w-full object-cover opacity-75"
-          src={signatureBackground}
-          alt="ForgeXD geometric signature pattern"
-        />
-        <div className="signature-overlay absolute inset-0" />
-
-        <SiteHeader />
-
-        <div
-          id="top"
-          className="relative z-10 mx-auto max-w-[1400px] px-5 pb-[9svh] pt-[7svh] md:px-10 md:pt-[9svh] lg:px-16"
-        >
-          <div className="max-w-4xl">
-            <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-              We shape digital experiences for what’s next.
-            </h1>
-            <div className="mt-8 flex flex-col items-start justify-between gap-7 md:flex-row md:items-end">
-              <p className="max-w-xl text-base leading-7 text-primary-foreground/68 md:text-lg">
-                We turn business challenges and ambitious ideas into purposeful digital experiences,
-                bringing strategy, design, technology and growth together to move your business
-                forward.
-              </p>
-              <a
-                href="#services"
-                className="flex items-center gap-3 text-sm font-semibold uppercase text-primary-foreground"
-              >
-                Explore our work{" "}
-                <span className="flex h-10 w-10 items-center justify-center bg-brand-orange">
-                  <ArrowDownRight size={18} />
-                </span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HomeHero header={<SiteHeader />} />
 
       <section id="services" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 grid gap-6 md:grid-cols-2 md:items-end">
-            <div>
-              <p className="mb-4 text-xs font-bold uppercase text-brand-orange">What we do</p>
-              <h2 className="font-display text-4xl font-medium md:text-6xl">
-                Built to create
-                <br />
-                momentum.
-              </h2>
-            </div>
-            <p className="max-w-lg text-base leading-7 text-muted-foreground md:justify-self-end">
+          <div className="mb-14">
+            <p className="mb-6 text-xs font-medium uppercase tracking-[0.02em] text-brand-orange md:text-sm">
+              What we do
+            </p>
+            <h2 className="font-display text-4xl font-semibold leading-tight md:text-6xl">
+              Built to create Momentum
+            </h2>
+            <p className="mt-7 max-w-[600px] text-base leading-[1.45] text-foreground/85 md:text-lg">
               From the first challenge to what comes next, we connect strategy, design and
               technology to turn ambitious ideas into meaningful digital progress.
             </p>
           </div>
-          <div className="border-t border-foreground/20">
+          <div>
             {services.map(({ number, title, description, href }) => {
               const rowClassName =
-                "service-link group grid gap-4 border-b border-foreground/20 py-8 md:grid-cols-[80px_1fr_1fr_40px] md:items-center";
+                "service-link group grid gap-3 border-b border-foreground/15 py-8 last:border-b-0 md:grid-cols-[65px_1fr_1fr_56px] md:items-center md:gap-4";
               const row = (
                 <>
-                  <span className="text-xs font-bold text-brand-orange">{number}</span>
-                  <h3 className="font-display text-2xl font-medium md:text-3xl">{title}</h3>
-                  <p className="max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
-                  <ArrowUpRight className="service-arrow text-brand-olive" size={24} />
+                  <span className="text-sm font-medium text-brand-orange">{number}</span>
+                  <h3 className="font-display text-2xl font-semibold md:text-3xl">{title}</h3>
+                  <p className="max-w-[540px] text-sm leading-[1.45] text-foreground">
+                    {description}
+                  </p>
+                  <ArrowUpRight className="service-arrow text-foreground" size={20} />
                 </>
               );
               if (href === "/services/web-design-development")

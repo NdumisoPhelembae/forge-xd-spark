@@ -211,6 +211,40 @@
   );
 }
 
+/* Home hero: dark overlay that deepens towards the text side. */
+.hero-overlay {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-brand-ink) 90%, transparent) 0%,
+      color-mix(in oklab, var(--color-brand-ink) 78%, transparent) 35%,
+      color-mix(in oklab, var(--color-brand-ink) 52%, transparent) 65%,
+      color-mix(in oklab, var(--color-brand-ink) 38%, transparent) 100%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in oklab, var(--color-brand-ink) 45%, transparent) 0%,
+      transparent 30%
+    );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-slide {
+    transform: scale(1.08);
+  }
+  .hero-slide-active {
+    animation: hero-drift 8s ease-out forwards;
+  }
+  @keyframes hero-drift {
+    from {
+      transform: scale(1.08) translateX(1.5%);
+    }
+    to {
+      transform: scale(1.02) translateX(0);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .service-arrow {
     transition: transform 180ms ease;
