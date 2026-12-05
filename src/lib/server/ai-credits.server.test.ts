@@ -46,7 +46,7 @@ describe("AI credits", { skip: !hasDb }, () => {
       sent.push(
         `${init?.method ?? "GET"} ${new URL(String(input)).pathname} ${String(init?.body ?? "")}`,
       );
-      return Response.json({ id: "ii_test_1" });
+      return Response.json({ id: `ii_${sub}` });
     }) as typeof fetch;
     assert.equal(await credits.buyTopup(user), 2000);
     assert.match(sent[0]!, /POST \/v1\/invoiceitems/);
