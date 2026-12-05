@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
+import signatureBackground from "../assets/forgexd-signature-background.webp";
 
 /**
  * Home hero: the text and buttons stay fixed while the background slides
@@ -14,6 +15,10 @@ const SLIDES = [
   {
     src: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Creative-Team-Collaboration-with-Mandala-Graphics.webp",
     alt: "A creative team collaborating in front of mandala inspired graphics",
+  },
+  {
+    src: signatureBackground,
+    alt: "ForgeXD geometric signature pattern",
   },
 ];
 
