@@ -88,7 +88,7 @@ function About() {
 
         <header className="relative z-10 mx-auto flex max-w-[1400px] items-center justify-between px-5 py-6 md:px-10 lg:px-16">
           <Link to="/" aria-label="ForgeXD home">
-            <img src={logoAsset} alt="ForgeXD logo" className="h-11 w-auto md:h-[50px]" />
+            <img src={logoAsset} alt="ForgeXD logo" className="h-[50px] w-auto md:h-[60px]" />
           </Link>
           <Link
             to="/"
