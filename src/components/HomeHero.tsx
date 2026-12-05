@@ -94,21 +94,6 @@ export function HomeHero({ header }: { header: ReactNode }) {
           </div>
         </div>
       </div>
-
-      <div className="absolute inset-x-0 bottom-6 z-10 flex justify-center gap-[9px]">
-        {SLIDES.map((slide, index) => (
-          <button
-            key={slide.src}
-            type="button"
-            onClick={() => setActive(index)}
-            aria-label={`Show slide ${index + 1} of ${SLIDES.length}`}
-            aria-current={index === active}
-            className={`h-[26px] w-[26px] rounded-full transition-colors ${
-              index === active ? "bg-brand-orange" : "bg-white/55 hover:bg-white/80"
-            }`}
-          />
-        ))}
-      </div>
     </section>
   );
 }
