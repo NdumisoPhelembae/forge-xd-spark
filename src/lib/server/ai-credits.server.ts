@@ -1,8 +1,9 @@
 // AI credits (rules: src/lib/ai-credits.ts). Each account has a monthly
 // allowance, used first and reset on the 1st, and a top-up balance that rolls
-// over while the subscription is active. Every movement is in the ledger.
-// Top-ups go on the subscription's next invoice (no separate card charge);
-// only one unpaid top-up at a time. Server only.
+// over and never expires. Every movement is in the ledger. A top-up is an
+// add-on, not part of the subscription: the card is charged at once on its
+// own invoice, and the credits are added only once that payment succeeds.
+// Server only.
 import { exec, first, rows } from "./db.server";
 import { planFor, type PlanId } from "../plans";
 import {
@@ -17,6 +18,9 @@ import {
 export class CreditError extends Error {}
 
 type User = { id: number; plan: PlanId };
+
+/** A top-up payment older than this without an answer no longer blocks a new one. */
+const PENDING_MINUTES = 15;
 
 const month = () => new Date().toISOString().slice(0, 7);
 
@@ -37,8 +41,8 @@ export type Balance = {
   monthlyLeft: number;
   topup: number;
   total: number;
-  /** A top-up waiting for its invoice to be paid. */
-  unpaidTopup: boolean;
+  /** A top-up payment still being processed. */
+  pendingTopup: boolean;
   resetsOn: string;
 };
 
@@ -55,7 +59,7 @@ export async function balanceFor(user: User): Promise<Balance> {
       monthlyLeft: 0,
       topup: 0,
       total: 0,
-      unpaidTopup: false,
+      pendingTopup: false,
       resetsOn,
     };
   await ensure(user.id);
@@ -63,8 +67,10 @@ export async function balanceFor(user: User): Promise<Balance> {
     "SELECT allowance_used, topup FROM ai_credit_state WHERE user_id = ?",
     [user.id],
   );
-  const unpaid = await first<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM ai_credit_ledger WHERE user_id = ? AND kind = 'topup' AND paid = 0",
+  const pending = await first<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM ai_credit_ledger
+      WHERE user_id = ? AND kind = 'topup' AND paid = 0
+        AND created_at > UTC_TIMESTAMP() - INTERVAL ${PENDING_MINUTES} MINUTE`,
     [user.id],
   );
   const monthlyLeft = Math.max(0, monthly - Number(s?.allowance_used ?? 0));
@@ -75,7 +81,7 @@ export async function balanceFor(user: User): Promise<Balance> {
     monthlyLeft,
     topup,
     total: monthlyLeft + topup,
-    unpaidTopup: Number(unpaid?.n ?? 0) > 0,
+    pendingTopup: Number(pending?.n ?? 0) > 0,
     resetsOn,
   };
 }
@@ -156,8 +162,11 @@ export async function ledgerFor(
 }
 
 /**
- * Buys a top-up: 2,000 credits for $20, added to the subscription's next
- * invoice. The credits can be used straight away. One unpaid top-up at a time.
+ * Buys a top-up: 2,000 credits for $20, charged to the card on file at once,
+ * on its own invoice (not the subscription's). The credits are added only when
+ * the payment succeeds; a declined card voids the invoice and adds nothing.
+ * Returns the credits added, or 0 when the payment is still being confirmed
+ * (the invoice.paid webhook adds them then).
  */
 export async function buyTopup(user: User): Promise<number> {
   if (!aiAvailable(planFor(user.plan).id)) throw new CreditError("AI features are on paid plans.");
@@ -168,73 +177,114 @@ export async function buyTopup(user: User): Promise<number> {
   if (!sub || !["active", "trialing"].includes(sub.status))
     throw new CreditError("Top-ups need an active subscription.");
   const b = await balanceFor(user);
-  if (b.unpaidTopup)
-    throw new CreditError(
-      "Your last top-up is waiting for its invoice to be paid. You can buy another once it is.",
-    );
-  const { stripe } = await import("./billing.server");
-  const item = await stripe(
+  if (b.pendingTopup)
+    throw new CreditError("Your last top-up payment is still going through. Try again shortly.");
+  const { stripe, BillingError } = await import("./billing.server");
+  const card = await cardOnFile(sub.subscription_id, sub.customer_id);
+  if (!card) throw new CreditError("Add a card in Plan and billing before buying credits.");
+  const description = `AI credits: ${TOPUP.credits.toLocaleString("en-US")}`;
+  const metadata = { user_id: String(user.id), kind: "ai_credits" };
+  const key = `ai-topup-${user.id}-${Date.now()}`;
+  const invoice = await stripe(
+    "POST",
+    "/invoices",
+    {
+      customer: sub.customer_id,
+      collection_method: "charge_automatically",
+      auto_advance: "false",
+      pending_invoice_items_behavior: "exclude",
+      default_payment_method: card,
+      description,
+      metadata,
+    },
+    `${key}-invoice`,
+  );
+  const invoiceId = String(invoice["id"] ?? "");
+  await stripe(
     "POST",
     "/invoiceitems",
     {
       customer: sub.customer_id,
-      subscription: sub.subscription_id,
+      invoice: invoiceId,
       amount: TOPUP.usd * 100,
       currency: "usd",
-      description: `AI credits: ${TOPUP.credits.toLocaleString("en-US")}`,
-      metadata: { user_id: String(user.id), kind: "ai_credits" },
+      description,
+      metadata,
     },
-    `ai-topup-${user.id}-${Date.now()}`,
+    `${key}-item`,
   );
-  await ensure(user.id);
-  await exec("UPDATE ai_credit_state SET topup = topup + ? WHERE user_id = ?", [
-    TOPUP.credits,
-    user.id,
-  ]);
   await exec(
     `INSERT INTO ai_credit_ledger (user_id, kind, feature, credits, invoice_item, paid, created_at)
       VALUES (?, 'topup', 'topup', ?, ?, 0, UTC_TIMESTAMP())`,
-    [user.id, TOPUP.credits, String(item["id"] ?? "")],
+    [user.id, TOPUP.credits, invoiceId],
   );
-  return TOPUP.credits;
+  let paid: Record<string, unknown>;
+  try {
+    await stripe("POST", `/invoices/${invoiceId}/finalize`, { auto_advance: "false" });
+    paid = await stripe("POST", `/invoices/${invoiceId}/pay`, { payment_method: card });
+  } catch (error) {
+    // Declined, or the bank wants a check we cannot do here: nothing is owed.
+    await stripe("POST", `/invoices/${invoiceId}/void`).catch(() => undefined);
+    await exec(
+      "DELETE FROM ai_credit_ledger WHERE invoice_item = ? AND kind = 'topup' AND paid = 0",
+      [invoiceId],
+    );
+    if (error instanceof BillingError)
+      throw new CreditError(
+        "The payment did not go through, so no credits were added and nothing was charged. Check your card in Plan and billing and try again.",
+      );
+    throw error;
+  }
+  return paid["status"] === "paid" ? grantTopup(invoiceId) : 0;
 }
 
-/** From the Stripe webhook: a paid invoice settles the top-ups it carried. */
-export async function settleInvoice(invoice: Record<string, unknown>): Promise<number> {
-  const lines = ((invoice["lines"] as { data?: unknown[] } | undefined)?.data ?? []) as Array<
-    Record<string, unknown>
-  >;
-  // Older Stripe API versions put the item on the line; newer ones under parent.
-  const itemOf = (line: Record<string, unknown>): string | null => {
-    if (typeof line["invoice_item"] === "string") return line["invoice_item"];
-    const parent = (line["parent"] ?? {}) as Record<string, unknown>;
-    const details = (parent["invoice_item_details"] ?? {}) as Record<string, unknown>;
-    return typeof details["invoice_item"] === "string" ? details["invoice_item"] : null;
-  };
-  let n = 0;
-  for (const id of lines.map(itemOf).filter((v): v is string => Boolean(v))) {
-    const r = await exec(
-      "UPDATE ai_credit_ledger SET paid = 1 WHERE invoice_item = ? AND kind = 'topup'",
-      [id],
-    );
-    n += r.affectedRows;
-  }
-  return n;
+/** The subscription's card, else the customer's default card. */
+async function cardOnFile(subscriptionId: string, customerId: string): Promise<string | null> {
+  const { stripe } = await import("./billing.server");
+  const idOf = (v: unknown): string | null =>
+    typeof v === "string"
+      ? v
+      : v && typeof v === "object"
+        ? String((v as { id?: unknown }).id ?? "") || null
+        : null;
+  const sub = await stripe("GET", `/subscriptions/${subscriptionId}`);
+  const fromSub = idOf(sub["default_payment_method"]);
+  if (fromSub) return fromSub;
+  const customer = await stripe("GET", `/customers/${customerId}`);
+  return idOf(
+    (customer["invoice_settings"] as Record<string, unknown> | undefined)?.[
+      "default_payment_method"
+    ],
+  );
+}
+
+/** Adds a paid top-up's credits, once, however many times it is reported paid. */
+async function grantTopup(invoiceId: string): Promise<number> {
+  const row = await first<{ user_id: number; credits: number }>(
+    "SELECT user_id, credits FROM ai_credit_ledger WHERE invoice_item = ? AND kind = 'topup'",
+    [invoiceId],
+  );
+  if (!row) return 0;
+  const r = await exec(
+    "UPDATE ai_credit_ledger SET paid = 1 WHERE invoice_item = ? AND kind = 'topup' AND paid = 0",
+    [invoiceId],
+  );
+  if (r.affectedRows !== 1) return 0;
+  await ensure(Number(row.user_id));
+  await exec("UPDATE ai_credit_state SET topup = topup + ? WHERE user_id = ?", [
+    Number(row.credits),
+    Number(row.user_id),
+  ]);
+  return Number(row.credits);
 }
 
 /**
- * Top-up credits only roll over while the subscription is active: when it
- * ends, the balance goes (Ndumiso, 5 December 2026).
+ * From the Stripe webhook: a paid top-up invoice adds its credits, if the
+ * purchase did not already. Other invoices are ignored.
  */
-export async function clearTopupOnEnd(userId: number): Promise<void> {
-  const s = await first<{ topup: number }>("SELECT topup FROM ai_credit_state WHERE user_id = ?", [
-    userId,
-  ]);
-  if (!s || Number(s.topup) <= 0) return;
-  await exec("UPDATE ai_credit_state SET topup = 0 WHERE user_id = ?", [userId]);
-  await exec(
-    `INSERT INTO ai_credit_ledger (user_id, kind, feature, credits, created_at)
-      VALUES (?, 'expire', 'topup', ?, UTC_TIMESTAMP())`,
-    [userId, -Number(s.topup)],
-  );
+export async function settleInvoice(invoice: Record<string, unknown>): Promise<number> {
+  const id = invoice["id"];
+  const meta = (invoice["metadata"] ?? {}) as Record<string, unknown>;
+  if (typeof id !== "string" || meta["kind"] !== "ai_credits") return 0;
+  return grantTopup(id);
 }

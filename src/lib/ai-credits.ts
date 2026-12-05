@@ -2,8 +2,8 @@
 // themes, summaries) is part of every paid plan and never uses credits. Credits
 // pay for what people ask for: Ask about this, rewrites, brief write-ups and the
 // like. Each plan includes a monthly allowance worth about 1.5% of its price;
-// top-ups are 2,000 credits for $20 (AI cost about 20% of the price), added to
-// the subscription's next invoice. Pure, safe on client and server.
+// top-ups are 2,000 credits for $20 (AI cost about 20% of the price), an add-on
+// charged at once on its own invoice; top-up credits never expire. Pure, safe on client and server.
 import type { PlanId } from "./plans";
 
 /** One credit is about this much AI cost, in US dollars. */

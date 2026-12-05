@@ -1260,9 +1260,13 @@ pay only for what people ask for. No open chat box: "Ask about this" sees only i
 Free has no AI.
 - Credits: 1 credit is about $0.002 of AI cost. Monthly allowance (Starter 150, Pro 400, Agency
   and Enterprise 1,500), about 1.5% of each price, used first and reset on the 1st. Top-up: 2,000
-  credits for $20 (AI cost 20% of the price), added to the subscription's next invoice as a Stripe
-  invoice item; credits usable at once; one unpaid top-up at a time; settled by the `invoice.paid`
-  webhook; top-up credits end when the subscription ends. Each feature has a ceiling checked
+  credits for $20 (AI cost 20% of the price). A top-up is an add-on, not part of the subscription
+  (Ndumiso, 5 December 2026): the card on file is charged at once on its own Stripe invoice
+  (`pending_invoice_items_behavior=exclude`), and the credits are added only when that payment
+  succeeds. A declined card voids the invoice and adds nothing; a payment still confirming is added
+  once by the `invoice.paid` webhook. Top-up credits never expire, including after the
+  subscription ends. (The first build billed top-ups on the next renewal, so a customer could
+  cancel and keep used credits unpaid; fixed the same day.) Each feature has a ceiling checked
   before the call; the actual cost is charged after (`src/lib/ai-credits.ts`,
   `src/lib/server/ai-credits.server.ts`, tables 051).
 - Models (prices checked 5 December 2026): Sonnet 5.5 ($2 in, $10 out per million tokens) for

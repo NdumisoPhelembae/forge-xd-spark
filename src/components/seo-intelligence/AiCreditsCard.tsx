@@ -1,5 +1,5 @@
 // AI credits in Plan and billing: what is left this month, top-up credits,
-// buying a top-up (added to the next invoice) and the usage history.
+// buying a top-up (charged at once, credits added once paid) and the usage history.
 import { useEffect, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { buyCredits, getCredits, type CreditsState } from "../../lib/ai-credits-api";
@@ -20,7 +20,7 @@ export function AiCreditsCard() {
   async function buy() {
     if (
       !window.confirm(
-        `Add ${fmtNum(TOPUP.credits)} AI credits for $${TOPUP.usd}? The charge is added to your next invoice, and the credits can be used now.`,
+        `Buy ${fmtNum(TOPUP.credits)} AI credits for $${TOPUP.usd}? Your card on file is charged now, and the credits are added as soon as the payment goes through. Top-up credits never expire.`,
       )
     )
       return;
@@ -28,13 +28,16 @@ export function AiCreditsCard() {
     setMessage(null);
     const r = await buyCredits().catch(() => ({
       ok: false as const,
-      error: "The top-up did not go through. Nothing was added to your invoice.",
+      error: "The top-up did not go through, and you were not charged. Please try again.",
     }));
     setBusy(false);
     if (!r.ok) setMessage({ text: r.error, warn: true });
     else {
       setMessage({
-        text: `${fmtNum(TOPUP.credits)} credits added. $${TOPUP.usd} is on your next invoice.`,
+        text:
+          r.added > 0
+            ? `Payment received. ${fmtNum(r.added)} credits added.`
+            : "Your bank is still confirming the payment. The credits appear here once it goes through.",
         warn: false,
       });
       await load();
@@ -69,25 +72,27 @@ export function AiCreditsCard() {
         <div className="border border-foreground/15 bg-background p-4">
           <p className="text-xs font-bold uppercase text-muted-foreground">Top-up credits</p>
           <p className="mt-2 font-display text-2xl tabular-nums">{fmtNum(b.topup)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Kept while your plan is active.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Never expire. Used after this month&apos;s.
+          </p>
         </div>
         <div className="border border-foreground/15 bg-background p-4">
           <p className="text-xs font-bold uppercase text-muted-foreground">Top up</p>
           <p className="mt-2 text-sm leading-6">
-            {fmtNum(TOPUP.credits)} credits for ${TOPUP.usd}, added to your next invoice.
+            {fmtNum(TOPUP.credits)} credits for ${TOPUP.usd}, charged now to your card on file.
           </p>
           <button
             type="button"
-            disabled={busy || !state.canBuy || b.unpaidTopup}
+            disabled={busy || !state.canBuy || b.pendingTopup}
             onClick={() => void buy()}
             className="mt-3 inline-flex items-center gap-2 bg-brand-orange px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy && <Loader2 size={14} className="animate-spin" />} Buy {fmtNum(TOPUP.credits)}{" "}
             credits
           </button>
-          {b.unpaidTopup && (
+          {b.pendingTopup && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Your last top-up is on your next invoice. You can buy another once it is paid.
+              Your last top-up payment is still going through. The credits appear once it does.
             </p>
           )}
         </div>
@@ -112,7 +117,7 @@ export function AiCreditsCard() {
                 <span>
                   {FEATURE_NAME[h.feature as keyof typeof FEATURE_NAME] ?? h.feature}
                   {h.kind === "expire" && " (ended with the plan)"}
-                  {h.kind === "topup" && h.paid === false && " (on your next invoice)"}
+                  {h.kind === "topup" && h.paid === false && " (payment pending)"}
                   <span className="ml-2 text-xs text-muted-foreground">{fmtDate(h.when)}</span>
                 </span>
                 <span className={`tabular-nums ${h.credits > 0 ? "text-brand-olive" : ""}`}>

@@ -40,21 +40,20 @@ export const getCredits = createServerFn({ method: "GET" }).handler(
 );
 
 export const buyCredits = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+  async (): Promise<{ ok: true; added: number } | { ok: false; error: string }> => {
     const user = await signedInUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
     const credits = await import("./server/ai-credits.server");
     const billing = await import("./server/billing.server");
     if (!billing.canPurchase(user.email)) return { ok: false, error: "Top-ups open soon." };
     try {
-      await credits.buyTopup(user);
-      return { ok: true };
+      return { ok: true, added: await credits.buyTopup(user) };
     } catch (error) {
       if (error instanceof credits.CreditError) return { ok: false, error: error.message };
       console.error("AI credit top-up failed:", error);
       return {
         ok: false,
-        error: "The top-up did not go through. Nothing was added to your invoice.",
+        error: "The top-up did not go through, and you were not charged. Please try again.",
       };
     }
   },

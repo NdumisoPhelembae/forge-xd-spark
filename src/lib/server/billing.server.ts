@@ -807,11 +807,8 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
         AND COALESCE(scheduled_addon_sites, 0) = ? AND COALESCE(scheduled_addon_keywords, 0) = ?))`,
     [userId, sub["schedule"] ? 0 : 1, plan, interval, addons.sites, addons.keywords],
   );
-  // Top-up credits roll over only while the subscription is active.
-  if (status === "canceled" || status === "incomplete_expired" || status === "unpaid") {
-    const { clearTopupOnEnd } = await import("./ai-credits.server");
-    await clearTopupOnEnd(userId);
-  }
+  // Top-up credits are paid for on their own and never expire: they stay
+  // when a subscription ends, ready if the customer comes back.
   await exec("UPDATE users SET plan = ? WHERE id = ?", [
     ACTIVE.has(status) ? plan : "free",
     userId,
