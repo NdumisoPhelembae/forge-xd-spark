@@ -37,7 +37,7 @@ export function HomeHero({ header }: { header: ReactNode }) {
 
   return (
     <section
-      className="relative flex min-h-svh flex-col overflow-hidden bg-brand-ink text-white"
+      className="relative overflow-hidden bg-brand-ink text-white"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel"
@@ -64,17 +64,17 @@ export function HomeHero({ header }: { header: ReactNode }) {
 
       <div
         id="top"
-        className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 flex-col justify-center px-5 pb-28 pt-12 md:px-10 md:pt-16 lg:px-16"
+        className="relative z-10 mx-auto max-w-[1400px] px-5 pb-[9svh] pt-[5svh] md:px-10 md:pt-[6svh] lg:px-16"
       >
-        <div className="max-w-[820px]">
+        <div className="max-w-5xl">
           <h1 className="font-display text-[2.6rem] font-bold leading-[1.12] tracking-[-0.01em] md:text-6xl lg:text-[4.5rem]">
             We Shape Digital Experiences for what’s Next
           </h1>
-          <p className="mt-8 max-w-[680px] text-base leading-[1.45] text-white md:text-xl">
+          <p className="mt-6 max-w-[680px] text-base leading-[1.45] text-white md:text-lg">
             We turn business challenges and ambitious ideas into purposeful digital experiences,
             bringing strategy, design, technology and growth together to move your business forward.
           </p>
-          <div className="mt-14 flex flex-wrap items-center gap-5 md:mt-20 md:gap-[39px]">
+          <div className="mt-8 flex flex-wrap items-center gap-5 md:gap-[39px]">
             <a
               href="#services"
               className="box-border flex h-[46px] items-center gap-2 border border-[#7C845E] p-[10px] text-base font-semibold text-white transition-colors hover:border-brand-orange md:text-lg"
@@ -95,7 +95,7 @@ export function HomeHero({ header }: { header: ReactNode }) {
         </div>
       </div>
 
-      <div className="absolute inset-x-0 bottom-8 z-10 flex justify-center gap-[9px]">
+      <div className="absolute inset-x-0 bottom-6 z-10 flex justify-center gap-[9px]">
         {SLIDES.map((slide, index) => (
           <button
             key={slide.src}
