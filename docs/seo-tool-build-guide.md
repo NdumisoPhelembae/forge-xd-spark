@@ -1276,8 +1276,10 @@ Free has no AI.
   top-up so a repeated report takes nothing more. A dispute (`charge.dispute.*`) takes back all
   of that top-up's unused credits and pauses top-ups; won or closed with a warning lifts the pause,
   lost keeps it until ForgeXD clears `ai_credit_state.topup_blocked`. The owner is emailed on each
-  dispute change. Plan credits and the subscription are left alone. Ndumiso wants refunds handled
-  before they reach Stripe; that policy is still to be discussed (migration 053). Each feature has a ceiling checked
+  dispute change. Plan credits and the subscription are left alone. Refunds (Ndumiso, 5 December 2026): no
+  special system. Responsive customer support, and refund straight away when a customer asks,
+  so it never becomes a dispute. A refund made in Stripe takes back the refunded share of the
+  top-up automatically (migration 053). Each feature has a ceiling checked
   before the call; the actual cost is charged after (`src/lib/ai-credits.ts`,
   `src/lib/server/ai-credits.server.ts`, tables 051).
 - Models (prices checked 5 December 2026): Sonnet 5.5 ($2 in, $10 out per million tokens) for
