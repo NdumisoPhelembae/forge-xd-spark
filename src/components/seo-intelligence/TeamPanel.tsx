@@ -201,7 +201,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Who can work in your account
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Team members use every tool on every site of your account. Billing and the Search Console
         connection stay with you.
       </p>

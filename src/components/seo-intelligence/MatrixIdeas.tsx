@@ -59,7 +59,7 @@ export function MatrixIdeas({
       <p className="flex items-center gap-2 font-display text-xl font-medium">
         <Lightbulb size={20} className="text-brand-orange" /> Keyword ideas from your competitors
       </p>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
         The searches your competitors rank for in the top 20, with your own position when you have
         one. Searches where they rank and you do not are the gaps to look at first. Pulled once a
         month.

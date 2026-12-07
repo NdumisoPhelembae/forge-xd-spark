@@ -238,10 +238,8 @@ export function AnalyticsPanel({
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
       {confirmDialog}
       <p className="text-xs font-bold uppercase text-brand-orange">{copy.eyebrow}</p>
-      <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
-        {copy.title}
-      </h2>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">{copy.intro}</p>
+      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">{copy.title}</h2>
+      <p className="mt-4 text-base leading-7 text-muted-foreground">{copy.intro}</p>
 
       {notice && view === "settings" && state.connected && !state.property && (
         <p role="status" className="mt-6 flex items-start gap-2 text-base leading-7">
@@ -265,7 +263,7 @@ export function AnalyticsPanel({
             <p className="font-display text-xl">
               {state.connected ? "Choose your Analytics property" : "Connect Google Analytics"}
             </p>
-            <p className="mt-2 max-w-2xl text-base text-muted-foreground">
+            <p className="mt-2 text-base text-muted-foreground">
               {view === "ai"
                 ? "AI visits come from your Google Analytics 4 property."
                 : "Landing pages come from your Google Analytics 4 property."}{" "}
@@ -301,7 +299,7 @@ export function AnalyticsPanel({
               />
             </div>
 
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               A floor, not the full picture: visits from an assistant's app or a copied link often
               arrive with no referrer and count as Direct, and clicks from Google's AI Overviews
               count as Google organic.
@@ -355,7 +353,7 @@ export function AnalyticsPanel({
                 <p className="font-display text-lg">
                   No visits from AI assistants in these 56 days
                 </p>
-                <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
+                <p className="mx-auto mt-2 text-base text-muted-foreground">
                   The GEO page check shows what makes a page easier for assistants to cite.
                 </p>
               </div>
@@ -436,7 +434,7 @@ export function AnalyticsPanel({
               />
             </div>
             {r.propertyKeyEvents === 0 && (
-              <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+              <p className="mt-4 text-sm text-muted-foreground">
                 Mark your enquiry, sign up or purchase events as key events in Google Analytics
                 (Admin, Events) to see which pages bring leads.
               </p>
@@ -446,7 +444,7 @@ export function AnalyticsPanel({
               r.organic.keySessions / r.organic.sessions > 0.5 && (
                 <p
                   role="note"
-                  className="mt-4 max-w-3xl border-l-2 border-brand-orange pl-4 text-sm text-foreground"
+                  className="mt-4 border-l-2 border-brand-orange pl-4 text-sm text-foreground"
                 >
                   These are not leads yet. {pct(r.organic.keySessions / r.organic.sessions)} of
                   visits trigger a key event, so at least one key event fires on ordinary visits
@@ -543,7 +541,7 @@ export function AnalyticsPanel({
         state.canConnect ? (
           <div className="mt-8 border border-foreground/15 bg-background p-6">
             <p className="font-display text-xl">Connect Google Analytics</p>
-            <p className="mt-2 max-w-2xl text-base text-muted-foreground">
+            <p className="mt-2 text-base text-muted-foreground">
               Pick the Google account that has your Analytics, even if it is not the one you signed
               in with or the one you used for Search Console. Google will ask you to allow read only
               access. We never change anything in Analytics, and you can disconnect at any time.

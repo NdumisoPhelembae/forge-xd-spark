@@ -32,7 +32,7 @@ export function SpendCard() {
     <section className="mt-8 border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">Owner only</p>
       <h2 className="mt-2 font-display text-2xl font-medium">What paid data and AI cost</h2>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
         Across every account. Only you see this.
       </p>
       <div className="mt-6 grid gap-6 md:grid-cols-2">

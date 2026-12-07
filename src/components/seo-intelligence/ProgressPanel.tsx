@@ -42,7 +42,7 @@ function Section({
     <section className="mt-12 border-t border-foreground/10 pt-8 first:mt-8 first:border-t-0 first:pt-0">
       <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
       <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">{intro}</p>
+      <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
   );
@@ -90,10 +90,7 @@ function GoalForm({
 
   const field = "mt-1 w-full border border-foreground/25 bg-background px-3 py-2.5 text-base";
   return (
-    <form
-      onSubmit={submit}
-      className="mt-6 max-w-3xl border border-foreground/15 bg-background p-5"
-    >
+    <form onSubmit={submit} className="mt-6 border border-foreground/15 bg-background p-5">
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="text-sm font-semibold">
           Grow
@@ -195,7 +192,7 @@ function GoalCard({ state }: { state: ProgressState }) {
     await router.invalidate();
   }
   return (
-    <div className="mt-6 max-w-3xl border border-foreground/15 bg-background p-5">
+    <div className="mt-6 border border-foreground/15 bg-background p-5">
       {confirmDialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -689,7 +686,7 @@ export function ProgressPanel({
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">Progress</p>
       <h2 className="mt-3 font-display text-3xl font-medium">What you did, and what happened</h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Your goal, every change you made marked on your clicks from Google, and whether more people
         are searching for your brand.
       </p>

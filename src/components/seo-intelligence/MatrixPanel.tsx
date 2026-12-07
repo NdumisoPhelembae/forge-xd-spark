@@ -584,7 +584,7 @@ export function MatrixPanel({
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Where competitors beat you, and where nobody is winning yet
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Weekly positions for your keywords against up to 3 competitors, each labelled Dominated,
           Untapped, Defend or Contest with a priority and a strategy, and saved so you can see how
           you have moved over the months.
@@ -874,7 +874,7 @@ export function MatrixPanel({
                           competitors={comps}
                         />
                         {r.gap && (
-                          <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {gapExplained(r, comps)?.detail}
                           </p>
                         )}

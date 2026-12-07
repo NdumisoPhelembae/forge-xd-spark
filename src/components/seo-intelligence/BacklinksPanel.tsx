@@ -120,7 +120,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           {s ? `${fmtNum(s.referringDomains)} sites link to you` : "The sites that link to you"}
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Links from other sites tell Google and AI assistants that your pages are worth trusting.
           This tab shows who links to you, which links you are losing, and where links already point
           at your site but land on a broken page. Those are the quickest to win back.
@@ -163,7 +163,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
             ? `${fmtNum(state.broken.length)} broken page${state.broken.length === 1 ? " has" : "s have"} links from other sites`
             : "No broken pages with links found"}
         </h3>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        <p className="mt-3 text-base leading-7 text-muted-foreground">
           When a page another site links to is gone, the value of that link is lost. A 301 redirect
           to the page that now covers the topic gets it back. The suggestion matches the words in
           the address and favours pages that earn clicks; check it fits before you redirect.
@@ -295,7 +295,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
           </p>
         ) : (
           <>
-            <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+            <p className="mt-3 text-base leading-7 text-muted-foreground">
               These sites link to{" "}
               {state.gap.competitors.join(", ").replace(/, ([^,]*)$/, " and $1")}
               {state.gap.competitors.length > 1 ? " (all of them)" : ""}, but not to you. A site
@@ -350,7 +350,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
       {state.pro && state.topPages.length > 0 && (
         <div className={card}>
           <p className={label}>Your most linked pages</p>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+          <p className="mt-3 text-base leading-7 text-muted-foreground">
             The pages other sites link to most. Link from these to the pages you want to rank, so
             some of their authority passes on.
           </p>

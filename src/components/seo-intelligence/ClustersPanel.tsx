@@ -466,7 +466,7 @@ export function ClustersPanel({
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Is every post pulling buyers toward your offer?
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Checks each content cluster against the ForgeXD Topical Authority Playbook: the six
           decision driving post types, links between the posts, a link from every post to the
           destination page, and a destination page that converts instead of sending buyers back.
@@ -488,7 +488,7 @@ export function ClustersPanel({
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Clusters on {state.siteUrl}
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         A cluster is a group of articles on one topic that all link to the page that sells your
         offer. Build one per offer, with posts on cost, comparisons, questions, examples and lists.
         The articles bring visitors in; the offer page turns them into customers, so it does not

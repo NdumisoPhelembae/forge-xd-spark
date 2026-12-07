@@ -174,7 +174,7 @@ export function ClusterSuggestions({
   return (
     <div className="mt-8 border border-brand-orange/40 bg-background p-5 md:p-6">
       <p className="font-display text-xl font-medium">Not sure what clusters you have?</p>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
         We read your latest site audit, find the pages that sell an offer, and group your articles
         around them by topic and by the links already between them. Check each suggestion before you
         create it: rules get most groupings right, not all of them.

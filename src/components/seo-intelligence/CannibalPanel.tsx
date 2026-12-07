@@ -263,7 +263,7 @@ export function CannibalPanel({
               : "No pages are competing for the same search"
             : "Find pages competing for the same search"}
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Two pages showing for the same words are not always a problem. Pages compete when Google
           treats them as answers to one question: they earn most from the same search, Google keeps
           swapping them, or Google shows mostly the same results for each page&apos;s main search.

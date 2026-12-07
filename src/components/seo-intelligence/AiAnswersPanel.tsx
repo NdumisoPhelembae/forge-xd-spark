@@ -200,7 +200,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           See whether ChatGPT and Gemini cite you
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Track the questions your customers ask AI assistants, every week. Starter tracks 10
           questions on ChatGPT and Gemini.
         </p>
@@ -224,7 +224,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
             ? `Cited in ${fmtNum(h.cited)} of ${fmtNum(h.answers)} AI answers this week`
             : "What AI assistants say when people ask about your topic"}
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Every week, each question you track is asked on{" "}
           {state.platforms
             .map((p) => PLATFORM_NAME[p])
@@ -431,7 +431,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
       {h && state.shareOfVoice.length > 0 && (
         <div className={card}>
           <p className={label}>Who AI cites most</p>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+          <p className="mt-3 text-base leading-7 text-muted-foreground">
             The sites cited most across this week&apos;s answers. Competitors you track are marked.
           </p>
           <ul className="mt-6 space-y-3">
@@ -465,7 +465,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
       {state.fanout.length > 0 && (
         <div className={card}>
           <p className={label}>What AI searched for</p>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+          <p className="mt-3 text-base leading-7 text-muted-foreground">
             Before answering, ChatGPT runs its own searches. These are the ones it ran for your
             questions in the last four weeks. Ranking for them is how you get cited.
           </p>
@@ -509,7 +509,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
         <h3 className="mt-4 font-display text-xl font-medium md:text-2xl">
           The brand as ChatGPT, Claude and Gemini know it, with web search off
         </h3>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        <p className="mt-3 text-base leading-7 text-muted-foreground">
           With no web search, an AI answers only from what it learned in training. Known means it
           already knows your brand: that builds slowly, from being mentioned widely across the web.
           Cited above means it finds your pages when it searches. If you are found but not known,

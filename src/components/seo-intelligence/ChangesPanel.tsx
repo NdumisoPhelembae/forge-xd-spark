@@ -64,10 +64,10 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
   return (
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">Page changes</p>
-      <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
+      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">
         What changed on your top pages, and what it did to clicks
       </h2>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-4 text-base leading-7 text-muted-foreground">
         Every week the tool checks your top {state.limit || 10} pages for changes, such as a new
         title, a redirect or a page that stopped loading. Two weeks after a change, it shows what
         happened to that page's clicks. Search Console does not record changes, so this is the only
@@ -100,7 +100,7 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
           {state.changes.length === 0 ? (
             <div className="mt-8 border border-dashed border-foreground/20 px-6 py-10 text-center">
               <p className="font-display text-xl">No changes found yet</p>
-              <p className="mx-auto mt-2 max-w-xl text-base text-muted-foreground">
+              <p className="mx-auto mt-2 text-base text-muted-foreground">
                 When a title, status code, redirect or internal links change on one of your top
                 pages, it shows here with the date we noticed it.
               </p>

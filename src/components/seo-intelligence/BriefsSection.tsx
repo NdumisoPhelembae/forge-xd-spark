@@ -238,7 +238,7 @@ export function BriefsSection({ state, site }: { state: BriefsState | null; site
   return (
     <section className="mt-10">
       <p className="text-xs font-bold uppercase text-brand-orange">Content briefs</p>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
         What to write or update for a search, from the pages ranking now. {state.left} of{" "}
         {state.limit} briefs left this month.
       </p>

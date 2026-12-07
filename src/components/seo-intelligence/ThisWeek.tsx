@@ -60,7 +60,7 @@ export function ThisWeek({
       <h2 className="mt-3 font-display text-3xl font-medium">
         What to do next, worth the most first
       </h2>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         Gathered from every tool and ranked by the clicks a month at stake. Mark one done when you
         have made the change: it goes on your timeline and is checked 28 days later.
       </p>

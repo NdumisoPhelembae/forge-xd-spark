@@ -47,10 +47,10 @@ export function AssistantsPanel({
     <section className="mt-6 border border-foreground/15 bg-card p-6 md:p-10">
       {confirmDialog}
       <p className="text-xs font-bold uppercase text-brand-orange">ForgeXD MCP Connector</p>
-      <h2 className="mt-3 max-w-3xl font-display text-3xl font-medium leading-tight">
+      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">
         Ask your AI assistant about your SEO
       </h2>
-      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-4 text-base leading-7 text-muted-foreground">
         Connect SEO Intelligence to Claude, or any assistant that supports MCP connectors, with the
         ForgeXD MCP Connector. Then ask in your own words. The assistant reads your Visibility Gap,
         CTR tests, page changes, site audit, cannibalisation, competitors and Google Analytics, and

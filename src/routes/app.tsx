@@ -351,7 +351,7 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
           <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/80">
             UNDERSTAND. ANALYSE. OPTIMISE.
           </p>
-          <p className="mt-6 max-w-md text-lg leading-8 text-primary-foreground/72">
+          <p className="mt-6 text-lg leading-8 text-primary-foreground/72">
             Turn website content into actionable SEO insights. Identify weaknesses, uncover
             optimisation opportunities and prioritise improvements that matter.
           </p>

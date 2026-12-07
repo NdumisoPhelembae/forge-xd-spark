@@ -99,7 +99,7 @@ function Admin({ overview: o }: { overview: AdminOverview }) {
       <h1 className="mt-2 font-display text-4xl font-medium md:text-5xl">
         {o.users.total.toLocaleString("en-US")} account{o.users.total === 1 ? "" : "s"}
       </h1>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         {o.users.new7} new this week, {o.users.new30} in the last 30 days. {o.users.active7} used
         the app this week.
       </p>

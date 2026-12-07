@@ -578,7 +578,7 @@ export function GapsPanel({
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Turn what your audience asks into what you publish
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           The ForgeXD social listening process: log brand mentions, competitor moves and audience
           questions, check each one against your existing content, score the gaps and move the best
           ones straight into your content calendar.
@@ -693,7 +693,7 @@ export function GapsPanel({
           ? `What your audience asks, scored for ${state.siteUrl}`
           : `What ${state.siteUrl} publishes next`}
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         {mode === "listening"
           ? "Your weekly listening routine: mentions and forum questions are logged for you each week, and you add what you find by hand. Score each idea out of 15, and the best ones move into the content calendar."
           : "Ideas from the gap shortlist, content briefs, clusters and AI answers, planned and tracked here until they are published, with their results after."}
@@ -929,7 +929,7 @@ export function GapsPanel({
 
       {view === "shortlist" && (
         <div className="mt-6">
-          <p className="max-w-3xl text-base leading-7 text-muted-foreground">
+          <p className="text-base leading-7 text-muted-foreground">
             Gaps scoring {SHORTLIST_SCORE} or more out of 15, highest first. These are ready for the
             next content sprint.
             {unscored > 0 && ` ${unscored} gap${unscored === 1 ? " is" : "s are"} not scored yet.`}
@@ -1010,7 +1010,7 @@ export function GapsPanel({
       {view === "calendar" && (
         <div className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-2xl text-base leading-7 text-muted-foreground">
+            <p className="text-base leading-7 text-muted-foreground">
               Same columns as the ForgeXD SEO Content Calendar. Export it to share with writers.
             </p>
             <div className="flex flex-wrap gap-3">
@@ -1231,7 +1231,7 @@ export function GapsPanel({
 
           <div className="mt-10 border-t border-foreground/10 pt-6">
             <p className="text-xs font-bold uppercase text-brand-orange">Monthly review</p>
-            <p className="mt-2 max-w-3xl text-base leading-7">
+            <p className="mt-2 text-base leading-7">
               Which published topics are earning clicks? Use this to keep the alert terms and
               platforms that surface real value, and drop the noise.
             </p>

@@ -440,7 +440,7 @@ function AddonPanel({
     <div className="border border-foreground/15 bg-card p-6 md:p-10">
       <p className="text-xs font-bold uppercase text-brand-orange">Agency add-ons</p>
       <h2 className="mt-3 font-display text-2xl font-medium">Add-on packs</h2>
-      <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         Grow past the plan without moving to Enterprise. Packs are billed{" "}
         {interval === "month" ? "monthly" : "yearly"} with your plan. Adding a pack charges the
         difference for the rest of this period; removing one takes effect at your renewal date.

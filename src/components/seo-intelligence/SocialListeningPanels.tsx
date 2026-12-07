@@ -55,7 +55,7 @@ function Upgrade({ onUpgrade, title }: { onUpgrade: () => void; title: string })
     <section className={`mt-10 ${card}`}>
       <p className={label}>Social listening</p>
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">{title}</h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Every week the tool searches news, blogs and forums for your brand, your competitors and the
         questions your audience asks, and logs what it finds. Reviews from Google, Trustpilot,
         Tripadvisor, the App Store and Google Play show your reputation and your competitors&apos;
@@ -105,7 +105,7 @@ function Seat({ state, reload }: { state: ListeningState; reload: () => Promise<
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Social listening is off for {state.siteUrl}
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Your plan includes social listening on {limit} site{limit === 1 ? "" : "s"}, and{" "}
         {used === 0 ? "none are" : `${used} ${used === 1 ? "is" : "are"}`} switched on.{" "}
         {free
@@ -249,7 +249,7 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
             ? `${fmtNum(state.mentions.filter((m) => m.kind === "brand").length)} new mentions of ${state.brand || "you"} in the last 30 days`
             : "What people say about you and your competitors"}
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Every Monday the tool searches news, blogs and forums for new mentions of{" "}
           {state.brand || "your brand"}
           {state.competitors.length ? " and each competitor you track" : ""}, and every Wednesday
@@ -286,7 +286,7 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
 
       <div className={card}>
         <p className={label}>Your core topics</p>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        <p className="mt-3 text-base leading-7 text-muted-foreground">
           Up to {MAX_TOPICS} topics your audience asks about. Each week the tool finds new forum
           questions on them, skips the ones your site already answers, and logs the rest as gaps
           with a suggested pain and volume score. You score competitor coverage on Friday.
@@ -368,7 +368,7 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
       {state.tone.length > 0 && (
         <div className={card}>
           <p className={label}>Tone this month</p>
-          <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+          <p className="mt-3 text-base leading-7 text-muted-foreground">
             How pages across the web talk about each brand. AI assistants weigh what people say
             about a brand before they recommend it.
           </p>
@@ -540,7 +540,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           What customers say about you and your competitors
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Your ratings show your reputation, and AI assistants read them before recommending a
           business. Your competitors&apos; 1 and 2 star reviews are pain points nobody is answering:
           log them as gaps and write the content that answers them. Checked once a month.
@@ -557,7 +557,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
 
       <div className={card}>
         <p className={label}>Where to read reviews</p>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        <p className="mt-3 text-base leading-7 text-muted-foreground">
           Fill in only the places each business has reviews. Leave the rest empty.
           {state.competitors.length === 0 &&
             " Add competitors in the Competitors tab to compare their reviews too."}
@@ -655,7 +655,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
           </p>
         ) : (
           <>
-            <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+            <p className="mt-3 text-base leading-7 text-muted-foreground">
               A calm, helpful reply shows future customers, and AI assistants, that you deal with
               problems. Reply on the review site itself.
             </p>
@@ -687,7 +687,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
           </p>
         ) : (
           <>
-            <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+            <p className="mt-3 text-base leading-7 text-muted-foreground">
               What your competitors&apos; unhappy customers wish they had. Log one as a gap and it
               goes to your Listening Log with the review as the angle, ready for Friday&apos;s
               scoring.

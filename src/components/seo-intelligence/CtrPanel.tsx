@@ -556,7 +556,7 @@ export function CtrPanel({
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Rewrite the titles losing clicks, then measure what changed
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           CTR is the share of people who see your page in Google and click it. Pick a keyword that
           is missing clicks, rewrite the page&apos;s title and description, and publish them. The
           tool then compares the {TEST_DAYS} days after the change with the {TEST_DAYS} days before,

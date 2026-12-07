@@ -388,7 +388,7 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
     <div className="mt-10 border-t border-foreground/10 pt-8 print:hidden">
       <p className="text-xs font-bold uppercase text-brand-orange">Indexing</p>
       <h3 className="mt-2 font-display text-2xl font-medium">Is Google indexing your pages?</h3>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
         Google's own answer from Search Console, checked weekly for your most important pages: pages
         with no impressions in 28 days first, then your top pages and quick win pages. A page Google
         has not indexed cannot rank. Checked {longDate(data.checkedOn)}.
@@ -517,7 +517,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Find what is holding the whole site back
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           A crawl of up to 500 pages that finds broken pages, broken and redirected internal links,
           missing titles and descriptions, and slow pages, then turns them into the ForgeXD SEO
           Audit Action Memo with a four week fix plan.
@@ -546,7 +546,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Technical audit of {state.siteUrl}
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Crawls up to {state.pageLimit} pages, starting with your homepage and sitemap, and checks
           page speed on your most visited pages. A crawl takes a few minutes; you can leave this
           page while it runs.

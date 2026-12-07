@@ -52,7 +52,7 @@ export function AiCreditsCard() {
       <h2 className="mt-3 font-display text-2xl font-medium">
         {fmtNum(b.total)} credit{b.total === 1 ? "" : "s"} left
       </h2>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         The AI that makes the tool smarter (cannibalisation verdicts, listening themes, report
         summaries and the explanation at the top of each tab) is part of your plan and never uses
         credits. Credits are for what you ask for: questions about a tab, title rewrites, brief

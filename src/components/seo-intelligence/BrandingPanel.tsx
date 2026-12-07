@@ -56,7 +56,7 @@ export function BrandingPanel({
         <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
           Your brand on every report
         </h2>
-        <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Agency puts your name, logo and colour on the Visibility Gap and Site audit PDFs instead
           of ForgeXD, so you can send them to clients as your own.
         </p>
@@ -94,7 +94,7 @@ export function BrandingPanel({
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Your brand on every report
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         When you or your team use Save as PDF on the Visibility Gap or Site audit, the report
         carries your name, logo and colour, and ForgeXD does not appear.
       </p>

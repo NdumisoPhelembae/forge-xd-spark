@@ -31,7 +31,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Where AI answers show up for your pages, and whether they cite you
       </h2>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         An AI Overview is the AI answer Google shows above its results. Being cited in it is the new
         top spot.{" "}
         {data.searchesChecked > 0

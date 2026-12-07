@@ -137,7 +137,7 @@ export function QuestionThemes() {
       <p className={aiLabel}>
         <Sparkles size={14} /> This month&apos;s question themes
       </p>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         The questions below, grouped by AI, with an angle for each theme. Counts are the questions
         found, not guesses.
       </p>
@@ -196,7 +196,7 @@ export function PainPointGroups() {
       <p className={aiLabel}>
         <Sparkles size={14} /> What competitors&apos; customers complain about most
       </p>
-      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
         Their 1 and 2 star reviews, grouped by AI. Each group says how many reviews share it, and
         what you could show on your own site to win those customers.
       </p>

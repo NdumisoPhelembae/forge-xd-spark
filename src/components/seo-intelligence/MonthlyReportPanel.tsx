@@ -596,7 +596,7 @@ export function MonthlyReportPanel({
         <div>
           <p className="text-xs font-bold uppercase text-brand-orange">Reports</p>
           <h2 className="mt-3 font-display text-3xl font-medium">Your SEO in one report</h2>
-          <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+          <p className="mt-3 text-lg leading-8 text-muted-foreground">
             Where the site was, what was done, what happened to its pages, Google updates and what
             comes next.{" "}
             {free
@@ -668,7 +668,7 @@ export function MonthlyReportPanel({
           Connect Search Console to build reports <ArrowRight size={16} />
         </button>
       ) : !r.month || !r.now ? (
-        <p className="mt-8 max-w-3xl text-base leading-7 text-muted-foreground">
+        <p className="mt-8 text-base leading-7 text-muted-foreground">
           The first report shows once a whole month of Search Console data is saved. Saving starts
           when a site is connected and goes back up to 16 months.
         </p>

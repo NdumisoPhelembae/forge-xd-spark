@@ -43,7 +43,7 @@ function Section({
     <section className="mt-10">
       <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
       <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">{intro}</p>
+      <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
   );
@@ -111,7 +111,7 @@ export function OpportunitiesPanel({
       <h2 className="mt-3 font-display text-3xl font-medium">
         Quick wins, pages losing clicks and rising searches
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Searches close to page one, pages losing clicks and searches getting more popular, comparing
         the last 28 days with the 28 before. The Visibility Gap fixes clicks on searches you already
         rank well for; this finds where to rank higher next.
@@ -387,7 +387,7 @@ export function OpportunitiesPanel({
           {!free && (
             <section className="mt-10">
               <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>
-              <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+              <p className="mt-2 text-base leading-7 text-muted-foreground">
                 With the ForgeXD MCP Connector added to your assistant, these questions are answered
                 from your own data.
                 {onAssistants && (

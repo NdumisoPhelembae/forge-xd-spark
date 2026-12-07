@@ -451,7 +451,7 @@ function Notes({ notes }: { notes: UpdatesTabState["notes"] }) {
         <ChevronDown size={14} className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <div className="mt-3 max-w-2xl border border-foreground/15 bg-background p-4">
+        <div className="mt-3 border border-foreground/15 bg-background p-4">
           <p className="text-sm text-muted-foreground">
             Mark things the tool cannot see, such as a site move, a redesign or a campaign. They
             show as black dots on the graph.
@@ -1117,7 +1117,7 @@ function Section({
     <section className="mt-12 border-t border-foreground/10 pt-8 break-inside-avoid-page">
       <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
       <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
-      <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">{intro}</p>
+      <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
   );
@@ -1221,7 +1221,7 @@ export function UpdatesPanel({
           <h2 className="mt-3 font-display text-3xl font-medium">
             How Google&apos;s updates have treated you
           </h2>
-          <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+          <p className="mt-3 text-lg leading-8 text-muted-foreground">
             Your clicks, impressions, CTR and position over time, with every Google update shaded
             where it rolled out. Below it, what the updates add up to for your site, and each update
             in detail.
@@ -1371,7 +1371,7 @@ export function UpdatesPanel({
                 </div>
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
                   {state.teaser && (
-                    <p className="max-w-xl font-display text-xl font-medium">{state.teaser}</p>
+                    <p className="font-display text-xl font-medium">{state.teaser}</p>
                   )}
                   <button type="button" onClick={onUpgrade} className={cta}>
                     See your full update profile on Starter <ArrowRight size={16} />

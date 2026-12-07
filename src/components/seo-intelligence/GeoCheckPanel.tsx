@@ -164,7 +164,7 @@ export function GeoCheckPanel({
       <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
         Is this page ready to be cited by AI search?
       </h2>
-      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
         GEO means getting your pages quoted in AI answers, like Google&apos;s AI Overviews and
         ChatGPT. This checks one page for what those tools look for: a direct answer at the top, a
         short summary list, headings written as questions, specific facts, and tidy page details.
