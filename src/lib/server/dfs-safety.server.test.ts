@@ -93,7 +93,7 @@ describe("paid data safety", { skip: !hasDb }, () => {
       await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /Internal error/);
     assert.equal(calls, dfs.OUTAGE_FAILURES);
     // Paused: a paid call does not reach the provider at all.
-    await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /paused/);
+    await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /unavailable right now/);
     assert.equal(calls, dfs.OUTAGE_FAILURES);
     // Reading results already paid for still goes ahead.
     const up = (async () =>

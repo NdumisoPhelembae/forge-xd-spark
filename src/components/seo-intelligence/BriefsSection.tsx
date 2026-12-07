@@ -26,6 +26,8 @@ export function BriefButton({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  // The error shows right under the button that was clicked, not elsewhere on the page.
+  const [error, setError] = useState<string | null>(null);
   if (!state?.available) return null;
   const existing = state.briefs.find((b) => b.keyword === keyword.toLowerCase());
   if (existing?.status === "ready")
@@ -42,25 +44,37 @@ export function BriefButton({
       <span className="whitespace-nowrap text-xs text-muted-foreground">Brief on its way</span>
     );
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          const r = await requestContentBrief({ data: { keyword } });
-          if (!r.ok) onError(r.error);
-          await router.invalidate();
-        } catch {
-          onError("Something went wrong. Please try again.");
-        } finally {
-          setBusy(false);
-        }
-      }}
-      className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-orange underline underline-offset-4 disabled:opacity-60"
-    >
-      {busy ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Get a brief
-    </button>
+    <span className="inline-block">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            const r = await requestContentBrief({ data: { keyword } });
+            if (!r.ok) {
+              setError(r.error);
+              onError(r.error);
+            }
+            await router.invalidate();
+          } catch {
+            setError("Something went wrong. Please try again.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-brand-orange underline underline-offset-4 disabled:opacity-60"
+      >
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}{" "}
+        {busy ? "Requesting" : "Get a brief"}
+      </button>
+      {error && (
+        <span role="alert" className="mt-1 block max-w-56 text-xs leading-5 text-destructive">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
 

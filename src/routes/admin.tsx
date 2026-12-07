@@ -143,9 +143,46 @@ function Admin({ overview: o }: { overview: AdminOverview }) {
         </section>
       </div>
 
+      <SystemStatus o={o} />
       <Users />
       <SpendCard />
     </>
+  );
+}
+
+function SystemStatus({ o }: { o: AdminOverview }) {
+  const paused = o.dataHealth.pausedUntil;
+  const money = /payment|balance|fund|limit|402|40200|40210|insufficient/i.test(
+    o.dataHealth.lastError ?? "",
+  );
+  return (
+    <section className={`mt-6 ${card}`}>
+      <p className={label}>System</p>
+      <ul className="mt-4 space-y-3 text-base leading-7">
+        <li className={paused ? "text-destructive" : ""}>
+          <span className="font-semibold">Competitor data: </span>
+          {paused
+            ? `paused until ${new Date(paused).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })} after repeated failures.`
+            : o.dataHealth.failures > 0
+              ? `working, ${o.dataHealth.failures} recent failure${o.dataHealth.failures === 1 ? "" : "s"}.`
+              : "working."}
+          {o.dataHealth.lastError && (paused || o.dataHealth.failures > 0) && (
+            <span className="block text-sm text-muted-foreground">
+              Last error from the provider: {o.dataHealth.lastError}
+              {money &&
+                ". This looks like the data account's balance or spending limit: top it up or raise the limit in its dashboard."}
+            </span>
+          )}
+        </li>
+        <li className={o.backup.offsite ? "" : "text-destructive"}>
+          <span className="font-semibold">Backups: </span>
+          {o.backup.lastAt ? `last one ${ago(o.backup.lastAt)}` : "none yet"}
+          {o.backup.offsite
+            ? ", copied offsite."
+            : ", kept on this server only. Set up offsite storage so a server failure cannot lose them."}
+        </li>
+      </ul>
+    </section>
   );
 }
 

@@ -82,7 +82,7 @@ export async function dfs(
   // A paid call waits while the provider is paused after an outage; reading
   // results that are already paid for still goes ahead.
   if (body && (await pausedUntil()))
-    throw new DfsError("Competitor data is paused for a short while. It resumes on its own.");
+    throw new DfsError("Competitor data is unavailable right now. Please try again in an hour.");
   const auth = Buffer.from(
     `${process.env["DATAFORSEO_LOGIN"]!.trim()}:${process.env["DATAFORSEO_PASSWORD"]!.trim()}`,
   ).toString("base64");

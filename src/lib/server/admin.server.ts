@@ -28,6 +28,9 @@ export type AdminOverview = {
   signups: Array<{ day: string; users: number }>;
   connected: { searchConsole: number; analytics: number; sites: number };
   cost: { dataMonthUsd: number; aiMonthUsd: number };
+  /** Paid data health: paused until, failures in a row, the last error from the provider. */
+  dataHealth: { pausedUntil: string | null; failures: number; lastError: string | null };
+  backup: { lastAt: string | null; offsite: boolean };
 };
 
 const month = () => new Date().toISOString().slice(0, 7);
@@ -92,7 +95,23 @@ export async function adminOverview(): Promise<AdminOverview> {
     "SELECT SUM(cost) AS c FROM claude_spend WHERE DATE_FORMAT(day, '%Y-%m') = ?",
     [month()],
   );
+  const health = await first<{
+    paused_until: Date | string | null;
+    failures: number;
+    last_error: string | null;
+  }>("SELECT paused_until, failures, last_error FROM dfs_health WHERE id = 1").catch(() => null);
+  const { lastBackup } = await import("./backup.server");
+  const backup = await lastBackup().catch(() => null);
   return {
+    dataHealth: {
+      pausedUntil:
+        health?.paused_until && new Date(health.paused_until).getTime() > Date.now()
+          ? new Date(health.paused_until).toISOString()
+          : null,
+      failures: Number(health?.failures ?? 0),
+      lastError: health?.last_error ?? null,
+    },
+    backup: { lastAt: backup?.at ?? null, offsite: Boolean(backup?.offsite) },
     users: {
       total: Number(u?.total ?? 0),
       new7: Number(u?.new7 ?? 0),
