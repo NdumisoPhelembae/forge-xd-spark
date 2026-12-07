@@ -327,7 +327,19 @@ function GoogleMark() {
 function SignIn({ unavailable, error }: { unavailable: boolean; error: string | undefined }) {
   return (
     <main className="grid min-h-screen bg-background text-foreground lg:grid-cols-2">
-      <section className="flex flex-col justify-between bg-brand-ink p-8 text-primary-foreground md:p-12 lg:p-16">
+      <section className="relative isolate flex flex-col justify-between overflow-hidden bg-brand-ink p-8 text-primary-foreground md:p-12 lg:p-16">
+        {/* Background photo, darkened so the text stays readable. */}
+        <img
+          src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/Diverse-Team-Collaboration-in-a-Modern-Office.webp"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 -z-20 h-full w-full object-cover"
+          fetchPriority="high"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-gradient-to-t from-brand-ink via-brand-ink/80 to-brand-ink/45"
+        />
         <Link to="/" aria-label="ForgeXD home">
           <img src={logoAsset} alt="ForgeXD" width={160} height={67} className="h-12 w-auto" />
         </Link>
