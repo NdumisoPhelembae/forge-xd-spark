@@ -281,7 +281,9 @@ function Setup({
   }) => void;
   onCancel: (() => void) | null;
 }) {
-  const [location, setLocation] = useState(state.settings?.location ?? 2710);
+  const [location, setLocation] = useState(
+    state.settings?.location ?? state.suggestedLocation ?? COUNTRIES[0].code,
+  );
   const [device, setDevice] = useState<Device>(state.settings?.device ?? "mobile");
   const [extras, setExtras] = useState<number[]>(state.settings?.extraLocations ?? []);
   const keywordCount = state.rows.length;

@@ -640,7 +640,9 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
   const estimate = report.cpc?.estimate ?? null;
   const router = useRouter();
   const state = report.cpc!;
-  const [location, setLocation] = useState<number>(state.location ?? COUNTRIES[0].code);
+  const [location, setLocation] = useState<number>(
+    state.location ?? state.suggested ?? COUNTRIES[0].code,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(state.location === null);

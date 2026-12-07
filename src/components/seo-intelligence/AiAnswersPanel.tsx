@@ -296,7 +296,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
               id="ai-question"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="A question your customers ask, for example: What is the best forex course in South Africa?"
+              placeholder="A question your customers ask, for example: What is the best forex course for beginners?"
               maxLength={300}
               className="min-w-[280px] flex-1 border border-foreground/25 bg-background px-4 py-3 text-base"
             />

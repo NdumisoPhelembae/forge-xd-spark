@@ -458,6 +458,8 @@ export type MatrixState = {
   configured: boolean;
   siteUrl: string | null;
   settings: Settings | null;
+  /** The country the site's search impressions come from most: the default before setup. */
+  suggestedLocation?: number | null;
   /** The country the table shows, the main one unless another was chosen. */
   viewing: number | null;
   extraCountries: number;
@@ -515,6 +517,10 @@ export async function matrixState(
     : null;
   if (!site || !base.available) return { ...base, siteUrl: site?.url ?? null };
   const settings = await settingsFor(Number(site.id));
+  if (!settings) {
+    const { mainCountry } = await import("./gsc-archive.server");
+    base.suggestedLocation = await mainCountry(Number(site.id));
+  }
   const viewing =
     settings && country && allLocations(settings).includes(country)
       ? country

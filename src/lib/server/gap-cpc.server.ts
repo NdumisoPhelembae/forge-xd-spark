@@ -22,6 +22,8 @@ export type CpcState = {
   location: number | null;
   /** Listed keywords still waiting for a price. */
   waiting: number;
+  /** The country the site's search impressions come from most: the default to offer. */
+  suggested?: number | null;
   /**
    * The site's estimated cost per click in that country, used for keywords with
    * no Google Ads price when no average is typed. null until it has been worked out.
@@ -400,7 +402,10 @@ export async function cpcState(report: StoredGapReport | null, plan: PlanId): Pr
   const available = planFor(plan).limits.autoCpc;
   if (!available || !report) return { available, location: null, waiting: 0 };
   const location = await cpcLocation(report.site.id);
-  if (location === null) return { available, location, waiting: 0 };
+  if (location === null) {
+    const { mainCountry } = await import("./gsc-archive.server");
+    return { available, location, waiting: 0, suggested: await mainCountry(report.site.id) };
+  }
   // Queued keywords with no price row yet; a price of zero means Google Ads has none.
   const row = await first<{ n: number }>(
     `SELECT COUNT(*) AS n FROM cpc_keywords c

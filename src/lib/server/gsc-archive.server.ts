@@ -57,6 +57,26 @@ async function insertMany(sql: string, values: unknown[][], update: string): Pro
   }
 }
 
+/**
+ * The country a site's search impressions come from most over the last 90 days,
+ * as a tracked country code, or null. Used as the default country, so no market
+ * is assumed (ForgeXD sells worldwide).
+ */
+export async function mainCountry(siteId: number): Promise<number | null> {
+  const { countryForIso3 } = await import("../matrix");
+  const list = await rows<{ item: string; n: number }>(
+    `SELECT item, SUM(impressions) AS n FROM gsc_daily_split
+      WHERE site_id = ? AND dim = 'country' AND day >= UTC_DATE() - INTERVAL 90 DAY
+      GROUP BY item ORDER BY n DESC LIMIT 5`,
+    [siteId],
+  ).catch(() => []);
+  for (const r of list) {
+    const code = countryForIso3(r.item);
+    if (code) return code;
+  }
+  return null;
+}
+
 /** Daily totals, and daily clicks by device and by top country, for a date range. */
 async function saveDays(s: Site, start: string, end: string, f: typeof fetch): Promise<number> {
   const [totals, devices, countries] = await Promise.all([

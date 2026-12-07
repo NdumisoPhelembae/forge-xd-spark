@@ -9,20 +9,27 @@ export const INTENTS = ["Transactional", "Informational", "Navigational"] as con
 export type Intent = (typeof INTENTS)[number];
 export type Priority = "High" | "Mid" | "Low";
 
+// ForgeXD sells worldwide: the first country is only a fallback. The default for
+// a site is the country its Search Console impressions come from most (mainCountry).
 export const COUNTRIES = [
-  { code: 2710, name: "South Africa" },
-  { code: 2826, name: "United Kingdom" },
-  { code: 2840, name: "United States" },
-  { code: 2036, name: "Australia" },
-  { code: 2124, name: "Canada" },
-  { code: 2372, name: "Ireland" },
-  { code: 2554, name: "New Zealand" },
-  { code: 2566, name: "Nigeria" },
-  { code: 2404, name: "Kenya" },
-  { code: 2288, name: "Ghana" },
-  { code: 2356, name: "India" },
-  { code: 2784, name: "United Arab Emirates" },
+  { code: 2840, name: "United States", iso3: "usa" },
+  { code: 2826, name: "United Kingdom", iso3: "gbr" },
+  { code: 2124, name: "Canada", iso3: "can" },
+  { code: 2036, name: "Australia", iso3: "aus" },
+  { code: 2372, name: "Ireland", iso3: "irl" },
+  { code: 2554, name: "New Zealand", iso3: "nzl" },
+  { code: 2356, name: "India", iso3: "ind" },
+  { code: 2784, name: "United Arab Emirates", iso3: "are" },
+  { code: 2710, name: "South Africa", iso3: "zaf" },
+  { code: 2566, name: "Nigeria", iso3: "nga" },
+  { code: 2404, name: "Kenya", iso3: "ken" },
+  { code: 2288, name: "Ghana", iso3: "gha" },
 ] as const;
+
+/** The country code for a Search Console country (three letters), if it is one we track. */
+export function countryForIso3(iso3: string): number | null {
+  return COUNTRIES.find((c) => c.iso3 === iso3.toLowerCase())?.code ?? null;
+}
 export type Device = "mobile" | "desktop";
 
 /** What each gap type means for you, in plain words (the framework names read both ways). */
