@@ -55,25 +55,38 @@ export function renderEmail(opts: {
     "",
     ...opts.paragraphs.flatMap((p) => [p.startsWith("## ") ? p.slice(3).toUpperCase() : p, ""]),
     ...(opts.button ? [`${opts.button.label}: ${opts.button.url}`, ""] : []),
-    "ForgeXD SEO Intelligence",
+    "Ndumiso Khoza",
+    "Founder, ForgeXD",
+    "",
+    "ForgeXD SEO Intelligence · forgexd.co.za · hello@forgexd.co.za",
     ...(opts.footer ? ["", opts.footer] : []),
   ].join("\n");
+  const site = appUrl("/").replace(/\/$/, "");
   const html = `<!doctype html><html><body style="margin:0;background:#f7f5f0;font-family:Arial,Helvetica,sans-serif;color:#1c1917">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e7e2d8">
-<tr><td style="background:#171311;padding:20px 28px;color:#ffffff;font-size:14px;font-weight:bold;letter-spacing:.04em">FORGEXD <span style="color:#e8501a">SEO INTELLIGENCE</span></td></tr>
-<tr><td style="padding:28px">
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${escapeHtml(opts.heading)}</h1>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e7e2d8">
+<tr><td style="background:#161210;padding:0;line-height:0"><a href="${site}/app"><img src="${site}/email/forgexd-email-header.png" width="560" alt="ForgeXD SEO Intelligence" style="display:block;width:100%;max-width:560px;height:auto;border:0;color:#ffffff;font-size:16px;font-weight:bold;line-height:1.4"></a></td></tr>
+<tr><td style="padding:32px 28px 8px">
+<p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#e85410">SEO Intelligence</p>
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#161210">${escapeHtml(opts.heading)}</h1>
 ${opts.paragraphs
   .map((p) =>
     p.startsWith("## ")
-      ? `<h2 style="margin:24px 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#e8501a">${escapeHtml(p.slice(3))}</h2>`
+      ? `<h2 style="margin:24px 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#e85410">${escapeHtml(p.slice(3))}</h2>`
       : `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#44403c">${escapeHtml(p)}</p>`,
   )
   .join("\n")}
-${opts.button ? `<p style="margin:24px 0 8px"><a href="${escapeHtml(opts.button.url)}" style="display:inline-block;background:#e8501a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:14px 22px">${escapeHtml(opts.button.label)}</a></p>` : ""}
+${opts.button ? `<p style="margin:24px 0 8px"><a href="${escapeHtml(opts.button.url)}" style="display:inline-block;background:#e85410;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:14px 22px">${escapeHtml(opts.button.label)}</a></p>` : ""}
 </td></tr>
-${opts.footer ? `<tr><td style="padding:16px 28px;border-top:1px solid #e7e2d8;font-size:12px;line-height:1.5;color:#78716c">${escapeHtml(opts.footer)}</td></tr>` : ""}
+<tr><td style="padding:24px 28px 28px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-left:3px solid #e85410;padding:2px 0 2px 14px">
+<p style="margin:0;font-size:15px;font-weight:bold;color:#161210">Ndumiso Khoza</p>
+<p style="margin:2px 0 0;font-size:13px;color:#78716c">Founder, ForgeXD</p>
+</td></tr></table></td></tr>
+<tr><td style="background:#161210;padding:0;line-height:0"><img src="${site}/email/forgexd-email-strip.png" width="560" alt="" style="display:block;width:100%;max-width:560px;height:auto;border:0"></td></tr>
+<tr><td style="background:#161210;padding:18px 28px 22px;font-size:12px;line-height:1.6;color:#a8a29e">
+<span style="color:#ffffff;font-weight:bold">ForgeXD</span> · Forge What's Next.<br>
+<a href="${site}" style="color:#e85410;text-decoration:none">forgexd.co.za</a> · <a href="mailto:hello@forgexd.co.za" style="color:#e85410;text-decoration:none">hello@forgexd.co.za</a>${opts.footer ? `<br>${escapeHtml(opts.footer)}` : ""}
+</td></tr>
 </table></td></tr></table></body></html>`;
   return { text, html };
 }
