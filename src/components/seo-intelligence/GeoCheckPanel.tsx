@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import { saveGeo, startGeo } from "../../lib/geo";
 import { analyseGeo, type GeoResult, type Rating } from "../../lib/geo-check";
 import type { GeoUsage, StoredGeoCheck } from "../../lib/server/geo.server";
+import { ErrorMessage } from "./Patterns";
 
 const RATING_LABEL: Record<Rating, string> = {
   weak: "Weak",
@@ -222,14 +223,7 @@ export function GeoCheckPanel({
         </form>
       )}
 
-      {error && !limitReached && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && !limitReached && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
 
       {shown && <GeoResultView result={shown.result} checkedAt={shown.createdAt} />}
     </section>

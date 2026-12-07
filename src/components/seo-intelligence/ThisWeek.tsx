@@ -9,6 +9,7 @@ import { markActionDone, undoAction } from "../../lib/actions-api";
 import type { ThisWeek as ThisWeekState } from "../../lib/server/actions.server";
 import { fmtDate } from "../../lib/format";
 import { usePageProfile } from "./PageProfile";
+import { ErrorMessage } from "./Patterns";
 
 const VERDICT = {
   better: "text-brand-olive",
@@ -64,14 +65,7 @@ export function ThisWeek({
         Gathered from every tool and ranked by the clicks a month at stake. Mark one done when you
         have made the change: it goes on your timeline and is checked 28 days later.
       </p>
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       {list.length === 0 ? (
         <p className="mt-6 border border-foreground/15 bg-background px-4 py-3 text-base">
           Nothing pressing right now. Connect Search Console and run a site audit so the tools have

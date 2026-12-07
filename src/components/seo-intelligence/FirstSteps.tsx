@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChecklistStep } from "../../lib/server/site-summary.server";
 import { listAnalyticsProperties, chooseAnalyticsProperty } from "../../lib/analytics-api";
 import { PropertyPicker } from "./LiveSearchConsole";
+import { ErrorMessage } from "./Patterns";
 
 const KEY = "fx_first_steps_closed";
 
@@ -239,11 +240,7 @@ function AnalyticsPicker({ onCancel }: { onCancel: () => void }) {
           </div>
         </>
       )}
-      {error && (
-        <p role="alert" className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </div>
   );
 }

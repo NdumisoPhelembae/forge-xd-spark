@@ -15,6 +15,7 @@ import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./To
 import { BriefButton, BriefsSection } from "./BriefsSection";
 import { useIsFree } from "./plan-context";
 import type { BriefsState } from "../../lib/brief-api";
+import { ErrorMessage } from "./Patterns";
 
 const num = (n: number) => n.toLocaleString("en-GB");
 const shortDate = (iso: string) => fmtDate(iso, false);
@@ -422,11 +423,7 @@ export function OpportunitiesPanel({
           )}
         </>
       )}
-      {error && (
-        <p role="alert" className="mt-4 border-l-2 border-brand-orange px-4 py-3 text-base">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </section>
   );
 }

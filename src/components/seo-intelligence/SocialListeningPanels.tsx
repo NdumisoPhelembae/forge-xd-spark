@@ -20,6 +20,7 @@ import {
   type ReviewSource,
 } from "../../lib/listening";
 import { fmtDate, fmtNum } from "../../lib/format";
+import { Callout, calloutAction, ErrorMessage } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
 const label = "text-xs font-bold uppercase text-brand-orange";
@@ -69,13 +70,12 @@ function Upgrade({ onUpgrade, title }: { onUpgrade: () => void; title: string })
 }
 
 function Message({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "warn" }) {
-  return (
-    <p
-      role={tone === "warn" ? "alert" : undefined}
-      className={`mt-4 border-l-2 ${tone === "warn" ? "border-brand-orange" : "border-foreground/30"} bg-background px-4 py-3 text-base leading-7`}
-    >
+  return tone === "warn" ? (
+    <ErrorMessage>{children}</ErrorMessage>
+  ) : (
+    <Callout kind="note" className="mt-4">
       {children}
-    </p>
+    </Callout>
   );
 }
 
@@ -271,9 +271,16 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
           </Message>
         )}
         {!state.competitors.length && (
-          <Message>
-            Add competitors in the Competitors tab to track what is said about them too.
-          </Message>
+          <Callout
+            kind="insight"
+            className="mt-4"
+            title="Track what is said about your competitors too"
+            action={
+              <a href="/app#matrix" className={calloutAction}>
+                Add competitors
+              </a>
+            }
+          />
         )}
         {error && <Message tone="warn">{error}</Message>}
         {state.seats.limit > 1 && (

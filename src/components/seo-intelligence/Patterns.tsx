@@ -50,7 +50,8 @@ export function Callout({
   className = "",
 }: {
   kind: CalloutKind;
-  title: ReactNode;
+  /** Leave out for a one line note: the text then reads at full strength. */
+  title?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
   details?: ReactNode;
@@ -68,16 +69,20 @@ export function Callout({
         <div className="flex min-w-0 flex-1 basis-80 gap-3">
           {s.icon}
           <div className="min-w-0">
-            <p className="text-base font-semibold leading-6">
-              {s.label && (
-                <span className={kind === "fix" ? "text-brand-ember" : "text-amber-800"}>
-                  {s.label}:{" "}
-                </span>
-              )}
-              {title}
-            </p>
+            {title && (
+              <p className="text-base font-semibold leading-6">
+                {s.label && (
+                  <span className={kind === "fix" ? "text-brand-ember" : "text-amber-800"}>
+                    {s.label}:{" "}
+                  </span>
+                )}
+                {title}
+              </p>
+            )}
             {children && (
-              <div className="mt-1 text-base leading-7 text-muted-foreground">{children}</div>
+              <div className={`text-base leading-7 ${title ? "mt-1 text-muted-foreground" : ""}`}>
+                {children}
+              </div>
             )}
           </div>
         </div>
@@ -205,5 +210,23 @@ export function MethodNotes({
         ))}
       </ul>
     </details>
+  );
+}
+
+/** Something went wrong with what the user just did: red, next to the control. */
+export function ErrorMessage({
+  children,
+  className = "mt-4",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      role="alert"
+      className={`border border-destructive/40 bg-destructive/5 px-4 py-3 text-base text-destructive ${className}`}
+    >
+      {children}
+    </p>
   );
 }

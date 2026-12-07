@@ -22,6 +22,7 @@ import {
   type Addons,
   type PlanId,
 } from "../../lib/plans";
+import { ErrorMessage } from "./Patterns";
 
 type PaidId = "starter" | "pro" | "agency";
 const PAID: PaidId[] = ["starter", "pro", "agency"];
@@ -646,14 +647,7 @@ function AddonDialog({
           </dl>
         )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="mt-6">{error}</ErrorMessage>}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <button
@@ -818,14 +812,7 @@ function ChangePlanDialog({
           </dl>
         )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="mt-6">{error}</ErrorMessage>}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <button

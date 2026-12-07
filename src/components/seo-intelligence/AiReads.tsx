@@ -17,6 +17,7 @@ import type { ListeningReads } from "../../lib/server/ai-layer.server";
 import { FEATURE_ESTIMATE } from "../../lib/ai-credits";
 import { fmtDate } from "../../lib/format";
 import { useAiOn } from "./useAiOn";
+import { ErrorMessage } from "./Patterns";
 
 const aiLabel = "inline-flex items-center gap-2 text-xs font-bold uppercase text-brand-orange";
 const aiButton =
@@ -24,11 +25,7 @@ const aiButton =
 
 function ErrorLine({ text }: { text: string | null }) {
   if (!text) return null;
-  return (
-    <p role="alert" className="mt-3 border-l-2 border-brand-orange bg-background px-3 py-2 text-sm">
-      {text}
-    </p>
-  );
+  return <ErrorMessage className="mt-3">{text}</ErrorMessage>;
 }
 
 function Used({ credits }: { credits: number | null }) {

@@ -16,6 +16,7 @@ import type { AiAnswersState, PlatformCell } from "../../lib/server/ai-answers.s
 import { fmtDate, fmtNum } from "../../lib/format";
 import { monthName } from "../../lib/report-period";
 import { WhyCitedBox } from "./AiReads";
+import { ErrorMessage } from "./Patterns";
 
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
@@ -253,14 +254,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
             usually arrive within the hour; reload the page to see them.
           </p>
         )}
-        {error && (
-          <p
-            role="alert"
-            className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       </div>
 
       <div className={card}>

@@ -73,6 +73,7 @@ import type { AppUser } from "../lib/server/accounts.server";
 import type { GeoUsage, StoredGeoCheck } from "../lib/server/geo.server";
 import type { StoredGapReport } from "../lib/server/reports.server";
 import { analyse } from "../lib/visibility-gap";
+import { ErrorMessage } from "../components/seo-intelligence/Patterns";
 
 // The signed in area of ForgeXD SEO Intelligence. Private: noindex, never
 // cached (see src/server.ts).
@@ -376,12 +377,7 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
                 free account is created the first time you sign in.
               </p>
               {error && ERRORS[error] && (
-                <p
-                  role="alert"
-                  className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base"
-                >
-                  {ERRORS[error]}
-                </p>
+                <ErrorMessage className="mt-6">{ERRORS[error]}</ErrorMessage>
               )}
               <a
                 href="/app/auth/google"
@@ -999,14 +995,7 @@ function Dashboard({
                         <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
                           <Globe size={15} /> Search Console data
                         </p>
-                        {appError && (
-                          <p
-                            role="alert"
-                            className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7"
-                          >
-                            {appError}
-                          </p>
-                        )}
+                        {appError && <ErrorMessage className="mt-4">{appError}</ErrorMessage>}
                         {gsc?.available && !uploading ? (
                           <LiveSearchConsole
                             state={gsc}

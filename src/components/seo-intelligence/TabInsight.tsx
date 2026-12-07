@@ -6,6 +6,7 @@ import { Loader2, Send, Sparkles } from "lucide-react";
 import { askAboutTab, getInsight, type InsightState } from "../../lib/insight-api";
 import { FEATURE_ESTIMATE } from "../../lib/ai-credits";
 import { fmtDate } from "../../lib/format";
+import { ErrorMessage } from "./Patterns";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -155,14 +156,7 @@ export function TabInsight({ tab }: { tab: string }) {
                 Answers come only from this tab&apos;s data.
                 {used > 0 && ` ${used} credit${used === 1 ? "" : "s"} used so far.`}
               </p>
-              {error && (
-                <p
-                  role="alert"
-                  className="mt-2 border-l-2 border-brand-orange bg-background px-3 py-2 text-sm"
-                >
-                  {error}
-                </p>
-              )}
+              {error && <ErrorMessage className="mt-2">{error}</ErrorMessage>}
             </div>
           )}
         </div>

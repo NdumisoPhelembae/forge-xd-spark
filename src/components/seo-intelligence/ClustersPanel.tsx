@@ -23,6 +23,7 @@ import {
 } from "../../lib/clusters-api";
 import type { ClusterView } from "../../lib/server/clusters.server";
 import { ClusterSuggestions } from "./ClusterSuggestions";
+import { ErrorMessage } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -504,14 +505,7 @@ export function ClustersPanel({
             : " (keep it at 20% or less)."}
         </p>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-6">{error}</ErrorMessage>}
       <ClusterSuggestions act={act} busyKey={busyKey} onOpenAudit={onOpenAudit} />
       <div className="mt-8 space-y-6">
         {state.clusters.map((c) => (

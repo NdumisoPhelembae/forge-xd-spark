@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { clearBrandingFn, saveBrandingFn, type BrandingState } from "../../lib/branding-api";
 import { BrandingContext } from "./branding-context";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
+import { ErrorMessage } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -200,14 +201,7 @@ export function BrandingPanel({
       ) : (
         <p className="mt-6 text-base">Report branding is set by the account owner.</p>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       {notice && (
         <p className="mt-4 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base">
           {notice}

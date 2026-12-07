@@ -16,6 +16,7 @@ import {
   listAnalyticsProperties,
   updateAnalytics,
 } from "../../lib/analytics-api";
+import { ErrorMessage } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -246,14 +247,7 @@ export function AnalyticsPanel({
           <CheckCircle2 size={18} className="mt-1 shrink-0 text-brand-olive" /> {notice}
         </p>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-6 border-l-2 border-brand-orange bg-background px-5 py-4 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-6">{error}</ErrorMessage>}
 
       {view !== "settings" ? (
         !state.siteUrl ? (

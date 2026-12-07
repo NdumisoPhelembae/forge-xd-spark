@@ -10,6 +10,7 @@ import {
   type GscState,
 } from "../../lib/gsc";
 import type { Property } from "../../lib/server/search-console.server";
+import { ErrorMessage } from "./Patterns";
 
 const date = (iso: string) => fmtDate(iso);
 
@@ -107,14 +108,7 @@ export function PropertyPicker({
           </div>
         </>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </div>
   );
 }
@@ -283,14 +277,7 @@ export function LiveSearchConsole({
         </>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </>
   );
 }

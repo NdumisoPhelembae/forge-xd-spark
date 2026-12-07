@@ -10,6 +10,7 @@ import {
 } from "../../lib/visibility-gap";
 import { PERIODS } from "../../lib/gap-format";
 import { isZip, readZip } from "../../lib/zip-read";
+import { ErrorMessage } from "./Patterns";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -207,14 +208,7 @@ export function UploadPanel({
         </p>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
 
       <div className="flex flex-wrap items-center gap-4">
         <button

@@ -38,6 +38,7 @@ import { AskAssistant } from "./AskAssistant";
 import { Leads } from "./Leads";
 import { PageLink } from "./PageProfile";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
+import { StatTiles } from "./Patterns";
 
 // ---------- formatting ----------
 
@@ -552,12 +553,21 @@ function Profile({
           <p className="mt-2 text-base leading-7">{profile.extremes.join(" ")}</p>
         )}
         {profile.overall && (
-          <p className="mt-2 text-base leading-7">
-            Overall, clicks went from {num(profile.overall.from)} in the 28 days before{" "}
-            {date(profile.overall.since)} to {num(profile.overall.to)} in the last 28 days (
-            {pct(change(profile.overall.from, profile.overall.to))}). That includes everything, not
-            only the updates.
-          </p>
+          <StatTiles
+            className="mt-4"
+            items={[
+              {
+                label: `Clicks, 28 days before ${date(profile.overall.since)}`,
+                value: num(profile.overall.from),
+              },
+              { label: "Clicks, last 28 days", value: num(profile.overall.to) },
+              {
+                label: "Change",
+                value: pct(change(profile.overall.from, profile.overall.to)),
+                sub: "Everything, not only the updates",
+              },
+            ]}
+          />
         )}
         {profile.seasonalCount > 0 && (
           <p className="mt-2 text-sm text-muted-foreground">
@@ -575,8 +585,8 @@ function Profile({
               <li key={k.kind}>
                 <p className="text-base font-semibold">{k.sentence}</p>
                 {k.advice && (
-                  <p className="mt-1 border-l-2 border-brand-orange pl-3 text-sm leading-6 text-muted-foreground">
-                    What to check: {k.advice}
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    <strong className="text-foreground">What to check:</strong> {k.advice}
                   </p>
                 )}
               </li>
@@ -1222,9 +1232,8 @@ export function UpdatesPanel({
             How Google&apos;s updates have treated you
           </h2>
           <p className="mt-3 text-lg leading-8 text-muted-foreground">
-            Your clicks, impressions, CTR and position over time, with every Google update shaded
-            where it rolled out. Below it, what the updates add up to for your site, and each update
-            in detail.
+            Your clicks over time with every Google update shaded where it rolled out, what the
+            updates add up to for your site, and each update in detail.
           </p>
         </div>
         {state.connected && (

@@ -8,6 +8,7 @@ import { getWatchReads } from "../../lib/ai-layer-api";
 import type { WatchRead } from "../../lib/ai-layer";
 import { WatchReadBox } from "./AiReads";
 import { useAiOn } from "./useAiOn";
+import { ErrorMessage } from "./Patterns";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => fmtDate(iso);
@@ -360,14 +361,7 @@ export function CannibalPanel({
           </div>
         )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       </div>
 
       {latest && all.length > 0 && !latest.country && (

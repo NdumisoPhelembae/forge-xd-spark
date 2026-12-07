@@ -3,7 +3,7 @@
 import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowRight, Download, Loader2, Printer, Radar } from "lucide-react";
+import { ArrowRight, Check, Download, Loader2, Printer, Radar, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ERROR_LOG_COLUMNS,
@@ -18,6 +18,7 @@ import type { AuditState, CrawlSummary, StoredAudit } from "../../lib/server/sit
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { siteHealth } from "../../lib/seo-insights";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
+import { Callout, calloutAction, InfoHint, MethodNotes } from "./Patterns";
 
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
@@ -174,26 +175,16 @@ function Memo({
         </div>
       </div>
 
-      <p className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-lg leading-8">
-        {total === 0
-          ? "No technical errors found on the pages checked. Keep crawling monthly to catch new ones early."
-          : `${total} issue${total === 1 ? "" : "s"} found: ${r.summary.counts.Critical} Critical, ${r.summary.counts.High} High and ${r.summary.counts.Medium} Medium. Fix them in the order below: Critical errors block indexing or cause 404s, High ones affect rankings, Medium ones affect clicks or the visitor's experience.`}
-      </p>
-      {(r.summary.limitReached || r.summary.robotsNote) && (
-        <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-          {r.summary.limitReached && (
-            <li>
-              The crawl reached its page limit, so some pages were not checked. The sitemap and
-              homepage links were crawled first.
-            </li>
-          )}
-          <li>{r.summary.robotsNote}</li>
-        </ul>
-      )}
-
       <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-4">
         <div className="bg-card p-5">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Site Health</p>
+          <p className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
+            Site Health
+            <InfoHint label="site health">
+              Site Health starts at 100% and loses points for each kind of problem: more for
+              Critical ones, and more when a problem is on many pages. Fix every page with a problem
+              to win its points back.
+            </InfoHint>
+          </p>
           <p
             className={`mt-3 font-display text-4xl font-medium ${
               health.score >= 80
@@ -214,49 +205,108 @@ function Memo({
         ))}
       </div>
 
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        Site Health starts at 100% and loses points for each kind of problem: more for Critical
-        ones, and more when a problem is on many pages. Fix every page with a problem to win its
-        points back.
-        {health.costs.length > 0 &&
-          ` Costing you the most: ${health.costs
-            .slice(0, 3)
-            .map((c) => `${c.title} (${c.points} points)`)
-            .join(", ")}.`}
-      </p>
-      {ai && (
-        <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-          <li>
-            AI search crawlers:{" "}
-            {ai.blocked.length
-              ? `blocked in robots.txt: ${ai.blocked.join(", ")}.`
-              : "none of the AI search crawlers are blocked in robots.txt."}
-          </li>
-          <li>
-            llms.txt:{" "}
-            {ai.llmsTxt === null
-              ? "could not be checked."
-              : ai.llmsTxt
-                ? "found."
-                : "not found. Google does not use it; some AI tools read it as a short guide to your site. Optional."}
-          </li>
-          {r.summary.schema && (
-            <li>
-              Structured data: on {r.summary.schema.withSchema} of {r.summary.schema.pages} pages
-              {Object.keys(r.summary.schema.types).length
-                ? ` (${Object.entries(r.summary.schema.types)
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 6)
-                    .map(([t, n]) => `${t} ${n}`)
-                    .join(", ")})`
-                : ""}
-              . It tells Google and AI assistants what each page is and who is behind it.
-            </li>
-          )}
-        </ul>
+      {health.costs.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm font-semibold">Costing you the most health</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {health.costs.slice(0, 3).map((c) => (
+              <li
+                key={c.title}
+                className="inline-flex items-center gap-2 border border-foreground/15 bg-background px-3 py-1.5 text-sm"
+              >
+                {c.title}
+                <strong className="tabular-nums">−{c.points} pts</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
-      <section className="mt-10 break-inside-avoid-page">
+      <div className="mt-6 space-y-3">
+        {total === 0 ? (
+          <Callout kind="insight" title="No technical errors on the pages checked">
+            Keep crawling monthly to catch new ones early.
+          </Callout>
+        ) : (
+          <Callout
+            kind={r.summary.counts.Critical > 0 ? "fix" : "note"}
+            title={
+              r.summary.counts.Critical > 0
+                ? `Start with the ${r.summary.counts.Critical} Critical error${r.summary.counts.Critical === 1 ? "" : "s"}`
+                : `Start with the ${r.summary.counts.High} High error${r.summary.counts.High === 1 ? "" : "s"}`
+            }
+            action={
+              <a href="#audit-plan" className={calloutAction}>
+                See the plan <ArrowRight size={15} aria-hidden />
+              </a>
+            }
+          >
+            Critical errors block indexing or cause 404s. High ones affect rankings. Medium ones
+            affect clicks and the visitor's experience.
+          </Callout>
+        )}
+        {r.summary.limitReached && (
+          <Callout kind="caution" title="Some pages were not checked">
+            The crawl reached its page limit. Your sitemap and homepage links were crawled first.
+          </Callout>
+        )}
+        {r.cannibalisation && r.cannibalisation.count > 0 && (
+          <Callout
+            kind="note"
+            title={`${r.cannibalisation.count} search${r.cannibalisation.count === 1 ? " has" : "es have"} pages competing for it`}
+            action={
+              <a href="/app#cannibal" className={calloutAction}>
+                Open Cannibalisation <ArrowRight size={15} aria-hidden />
+              </a>
+            }
+          >
+            Resolve these before optimising the pages involved. Last checked{" "}
+            {longDate(r.cannibalisation.checkedAt)}.
+          </Callout>
+        )}
+      </div>
+
+      {ai && (
+        <section className="mt-10 break-inside-avoid-page">
+          <h4 className="text-xs font-bold uppercase text-brand-orange">AI search readiness</h4>
+          <ul className="mt-4 divide-y divide-foreground/10 border border-foreground/15">
+            <ReadyRow
+              ok={ai.blocked.length === 0}
+              label="AI search crawlers"
+              value={ai.blocked.length ? `Blocked: ${ai.blocked.join(", ")}` : "All allowed"}
+              hint="Read from your robots.txt on every crawl. Blocked crawlers cannot read your pages to cite them."
+            />
+            <ReadyRow
+              ok={ai.llmsTxt === null ? null : ai.llmsTxt}
+              optional
+              label="llms.txt"
+              value={
+                ai.llmsTxt === null ? "Could not be checked" : ai.llmsTxt ? "Found" : "Not found"
+              }
+              hint="A short guide to your site that some AI tools read. Google does not use it, so it is optional."
+            />
+            {r.summary.schema && (
+              <ReadyRow
+                ok={r.summary.schema.withSchema > 0}
+                label="Structured data"
+                value={`On ${r.summary.schema.withSchema} of ${r.summary.schema.pages} pages`}
+                sub={
+                  Object.keys(r.summary.schema.types).length
+                    ? Object.entries(r.summary.schema.types)
+                        .sort((x, y) => y[1] - x[1])
+                        .slice(0, 6)
+                        .map(([t, n]) => `${t} ${n}`)
+                        .join(" · ")
+                    : undefined
+                }
+                hint="It tells Google and AI assistants what each page is and who is behind it."
+              />
+            )}
+          </ul>
+        </section>
+      )}
+
+      <section id="audit-plan" className="mt-10 scroll-mt-24 break-inside-avoid-page">
         <h4 className="text-xs font-bold uppercase text-brand-orange">Priority action plan</h4>
         <div className="mt-4 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[640px] text-left text-sm">
@@ -336,17 +386,6 @@ function Memo({
         )}
       </section>
 
-      {r.cannibalisation && (
-        <p className="mt-8 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base leading-7">
-          Keyphrase cannibalisation:{" "}
-          {r.cannibalisation.count === 0
-            ? "no pages competing for the same search"
-            : `${r.cannibalisation.count} search${r.cannibalisation.count === 1 ? " has" : "es have"} pages competing for it`}{" "}
-          in the last check ({longDate(r.cannibalisation.checkedAt)}). The Cannibalisation tab lists
-          them with fixes. Resolve these before optimising the pages involved.
-        </p>
-      )}
-
       {earlier.length > 0 && (
         <section className="mt-10 print:hidden">
           <h4 className="text-xs font-bold uppercase text-muted-foreground">Earlier crawls</h4>
@@ -367,8 +406,62 @@ function Memo({
           </ul>
         </section>
       )}
+      <MethodNotes
+        items={[
+          `${r.summary.pagesCrawled} addresses were checked and ${r.summary.htmlPages} pages read, starting with your homepage and the ${r.summary.sitemapPages} pages in your sitemap.`,
+          r.summary.robotsNote,
+          "Site Health starts at 100% and loses points for each kind of problem: more for Critical ones, and more when a problem is on many pages.",
+          r.cannibalisation && r.cannibalisation.count === 0
+            ? `No pages were competing for the same search at the last check (${longDate(r.cannibalisation.checkedAt)}).`
+            : null,
+        ]}
+      />
       <PrintFooter />
     </div>
+  );
+}
+
+/** One line of AI search readiness: what it is, its state, and a definition behind an icon. */
+function ReadyRow({
+  ok,
+  label,
+  value,
+  sub,
+  hint,
+  optional = false,
+}: {
+  ok: boolean | null;
+  label: string;
+  value: string;
+  sub?: string | undefined;
+  hint: string;
+  optional?: boolean;
+}) {
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 px-4 py-3">
+      <span className="flex items-center gap-1 font-semibold">
+        {label}
+        <InfoHint label={label}>{hint}</InfoHint>
+      </span>
+      <span className="text-right">
+        <span
+          className={`inline-flex items-center gap-1.5 font-semibold ${
+            ok === null
+              ? "text-muted-foreground"
+              : ok
+                ? "text-brand-olive"
+                : optional
+                  ? "text-muted-foreground"
+                  : "text-brand-ember"
+          }`}
+        >
+          {ok ? <Check size={16} aria-hidden /> : ok === false ? <X size={16} aria-hidden /> : null}
+          {value}
+          {optional && ok === false ? " · optional" : ""}
+        </span>
+        {sub && <span className="block text-sm text-muted-foreground">{sub}</span>}
+      </span>
+    </li>
   );
 }
 
@@ -388,10 +481,12 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
     <div className="mt-10 border-t border-foreground/10 pt-8 print:hidden">
       <p className="text-xs font-bold uppercase text-brand-orange">Indexing</p>
       <h3 className="mt-2 font-display text-2xl font-medium">Is Google indexing your pages?</h3>
-      <p className="mt-2 text-base leading-7 text-muted-foreground">
-        Google's own answer from Search Console, checked weekly for your most important pages: pages
-        with no impressions in 28 days first, then your top pages and quick win pages. A page Google
-        has not indexed cannot rank. Checked {longDate(data.checkedOn)}.
+      <p className="mt-2 flex items-center gap-1 text-base text-muted-foreground">
+        Google's own answer from Search Console · checked {longDate(data.checkedOn)}
+        <InfoHint label="this check">
+          Checked weekly for your most important pages: pages with no impressions in 28 days first,
+          then your top pages and quick win pages. A page Google has not indexed cannot rank.
+        </InfoHint>
       </p>
       <div className="mt-5 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
         <div className="bg-card p-5">
@@ -422,11 +517,17 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
           {[...groups.values()]
             .sort((a, b) => Number(b.serious) - Number(a.serious) || b.n - a.n)
             .map((g) => (
-              <li key={g.label} className="border-l-2 border-brand-orange bg-background px-4 py-3">
-                <p className="font-semibold">
-                  {g.label}: {g.n} page{g.n === 1 ? "" : "s"}
-                </p>
-                <p className="mt-1 text-base leading-7 text-muted-foreground">{g.fix}</p>
+              <li key={g.label}>
+                <Callout
+                  kind={g.serious ? "fix" : "note"}
+                  title={
+                    <>
+                      {g.label}: {g.n} page{g.n === 1 ? "" : "s"}
+                    </>
+                  }
+                >
+                  {g.fix}
+                </Callout>
               </li>
             ))}
         </ul>
@@ -474,9 +575,7 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
         </button>
       )}
       {data.problems.length === 0 && (
-        <p className="mt-6 border border-foreground/15 bg-background px-4 py-3 text-base">
-          Every page checked is in Google's index.
-        </p>
+        <Callout kind="insight" className="mt-6" title="Every page checked is in Google's index" />
       )}
     </div>
   );
@@ -547,8 +646,8 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
           Technical audit of {state.siteUrl}
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
-          Crawls up to {state.pageLimit} pages, starting with your homepage and sitemap, and checks
-          page speed on your most visited pages. A crawl takes a few minutes; you can leave this
+          Crawls up to <strong className="text-foreground">{state.pageLimit}</strong> pages and
+          checks page speed on your most visited ones. It takes a few minutes; you can leave this
           page while it runs.
         </p>
 
@@ -599,14 +698,15 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
               {state.latest ? "Run a new crawl" : "Crawl my site"}
             </button>
             <p className="text-sm text-muted-foreground">
-              {left} of {state.limit} crawls left for this site this month.
+              <strong className="text-foreground">{left}</strong> of {state.limit} crawls left for
+              this site this month
             </p>
           </div>
         )}
         {error && (
           <p
             role="alert"
-            className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
+            className="mt-4 border border-destructive/40 bg-destructive/5 px-4 py-3 text-base text-destructive"
           >
             {error}
           </p>

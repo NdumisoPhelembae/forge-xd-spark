@@ -35,6 +35,7 @@ import {
 } from "../../lib/ctr-rules";
 import { CONFIDENCE_LABEL } from "../../lib/ctr-verdict";
 import type { CtrTest, RewriteStart } from "../../lib/server/ctr.server";
+import { Callout, ErrorMessage, InfoHint, StatTiles, Steps } from "./Patterns";
 
 export type Candidate = {
   query: string;
@@ -176,10 +177,13 @@ function Editor({
       </div>
 
       {start.activeTest && (
-        <p className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
-          This keyword is already being tested on this page. Wait for its result before rewriting
-          again.
-        </p>
+        <Callout
+          kind="caution"
+          className="mt-6"
+          title="This keyword is already being tested on this page"
+        >
+          Wait for its result before rewriting again.
+        </Callout>
       )}
 
       <div className="mt-6">
@@ -319,20 +323,20 @@ function Editor({
         ))}
       </ul>
 
-      <p className="mt-8 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base leading-7">
-        Publish the new title and meta on your site first. While the test runs, do not change the
-        page address, the H1 or the body text, so the result shows what the rewrite did. Results
-        come after {TEST_DAYS} days, never earlier.
-      </p>
+      <Callout kind="note" className="mt-8" title="Before you start the test">
+        <Steps
+          items={[
+            "Publish the new title and meta on your site.",
+            "Leave the page address, the H1 and the body text alone while the test runs, so the result shows what the rewrite did.",
+            <>
+              Your result arrives after{" "}
+              <strong className="text-foreground">{TEST_DAYS} days</strong>, never earlier.
+            </>,
+          ]}
+        />
+      </Callout>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
 
       <button
         type="button"
@@ -557,10 +561,13 @@ export function CtrPanel({
           Rewrite the titles losing clicks, then measure what changed
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
-          CTR is the share of people who see your page in Google and click it. Pick a keyword that
-          is missing clicks, rewrite the page&apos;s title and description, and publish them. The
-          tool then compares the {TEST_DAYS} days after the change with the {TEST_DAYS} days before,
+          Pick a keyword that is missing clicks, rewrite its title and description, and publish
+          them. The {TEST_DAYS} days after the change are compared with the {TEST_DAYS} days before,
           so you see whether it worked.
+          <InfoHint label="CTR">
+            CTR (click through rate) is the share of people who see your page in Google and click
+            it.
+          </InfoHint>
         </p>
 
         {!state.available ? (
@@ -589,11 +596,10 @@ export function CtrPanel({
         ) : start ? (
           <>
             {draft && draft.keyword === start.keyword && draft.pageUrl === start.pageUrl && (
-              <p className="mt-8 flex items-start gap-2 border-l-2 border-brand-orange bg-background px-5 py-4 text-base leading-7">
-                <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />
-                Drafted by your AI assistant and checked against the CTR rules. Edit anything you
-                like, publish it on your site, then start the test.
-              </p>
+              <Callout kind="insight" className="mt-8" title="Drafted by your AI assistant">
+                It passes every CTR check. Edit anything you like, publish it on your site, then
+                start the test.
+              </Callout>
             )}
             <Editor
               key={`${start.keyword}|${start.pageUrl}|${draft?.id ?? 0}`}
@@ -705,14 +711,7 @@ export function CtrPanel({
           </div>
         )}
 
-        {error && (
-          <p
-            role="alert"
-            className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       </div>
 
       {state.available && state.tests.length > 0 && (
@@ -720,11 +719,6 @@ export function CtrPanel({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="font-display text-2xl font-medium">Your log</h2>
             <div className="flex flex-wrap items-center gap-4">
-              <p className="text-base text-muted-foreground">
-                {counts.testing} testing · {counts.onTrack} on track
-                {counts.visibility ? ` · ${counts.visibility} visibility up` : ""} ·{" "}
-                {counts.rewrite} to rewrite again
-              </p>
               <button
                 type="button"
                 onClick={() =>
@@ -776,6 +770,14 @@ export function CtrPanel({
               </button>
             </div>
           </div>
+          <StatTiles
+            items={[
+              { label: "Testing", value: counts.testing },
+              { label: "On track", value: counts.onTrack },
+              ...(counts.visibility ? [{ label: "Visibility up", value: counts.visibility }] : []),
+              { label: "To rewrite again", value: counts.rewrite },
+            ]}
+          />
           <ul className="mt-6 space-y-4">
             {state.tests.map((test) => (
               <TestCard
