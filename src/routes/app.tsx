@@ -330,7 +330,7 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
       <section className="relative isolate flex flex-col justify-between overflow-hidden bg-brand-ink p-8 text-primary-foreground md:p-12 lg:p-16">
         {/* Background photo, darkened so the text stays readable. */}
         <img
-          src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/Diverse-Team-Collaboration-in-a-Modern-Office.webp"
+          src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/Diverse-Teamwork-Around-a-Laptop-1.webp"
           alt=""
           aria-hidden="true"
           className="absolute inset-0 -z-20 h-full w-full object-cover"
