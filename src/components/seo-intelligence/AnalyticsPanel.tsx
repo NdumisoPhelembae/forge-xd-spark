@@ -4,7 +4,7 @@
 import { useConfirm } from "./ConfirmDialog";
 import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { BarChart3, CheckCircle2, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
@@ -123,6 +123,12 @@ export function AnalyticsPanel({
     setProperties(r.properties);
     setChoice(r.properties.find((p) => p.property === state.property?.id)?.property ?? "");
   };
+
+  // Connected with no property yet: show the list straight away, not a button that loads it.
+  useEffect(() => {
+    if (state.connected && !state.property && properties === null) void loadProperties();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.connected, state.property]);
 
   const r = state.report;
   const [assistant, setAssistant] = useState<Assistant | null>(null);

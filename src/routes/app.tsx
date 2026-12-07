@@ -712,7 +712,13 @@ function Dashboard({
                   </h1>
                 </div>
                 {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
-                {summary && <FirstSteps steps={summary.checklist} onOpen={(t) => openTab(t)} />}
+                {summary && (
+                  <FirstSteps
+                    steps={summary.checklist}
+                    onOpen={(t) => openTab(t)}
+                    connected={connectedNotice ? "gsc" : analyticsNotice ? "analytics" : null}
+                  />
+                )}
                 {summary && <SiteSummaryRow summary={summary} onOpen={(t) => openTab(t)} />}
                 <nav aria-label="Sections" className="mt-10 print:hidden">
                   <div

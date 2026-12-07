@@ -24,7 +24,13 @@ function reloadTo(params = "") {
   window.location.replace(`/app${params}`);
 }
 
-function PropertyPicker({ current, onCancel }: { current: string | null; onCancel?: () => void }) {
+export function PropertyPicker({
+  current,
+  onCancel,
+}: {
+  current: string | null;
+  onCancel?: () => void;
+}) {
   const id = useId();
   const [properties, setProperties] = useState<Property[] | null>(null);
   const [choice, setChoice] = useState(current ?? "");
