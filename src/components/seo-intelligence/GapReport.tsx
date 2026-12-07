@@ -5,8 +5,8 @@ import { useRouter } from "@tanstack/react-router";
 import { matches, type SerpFeatures } from "../../lib/serp-features";
 import { FeatureTags } from "./FeatureTags";
 import {
-  Sparkles,
-  AlertTriangle,
+  ArrowRight,
+  Settings2,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -14,9 +14,9 @@ import {
   Download,
   Loader2,
   Printer,
-  Target,
 } from "lucide-react";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
+import { Callout, calloutAction, InfoHint, MethodNotes, StatTiles, Steps } from "./Patterns";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import {
@@ -29,7 +29,6 @@ import { COUNTRIES } from "../../lib/matrix";
 import type { HistoryPoint, StoredGapReport } from "../../lib/server/reports.server";
 import {
   rewriteable,
-  SITE_WEIGHT_MAX,
   analyse,
   cpcFor,
   DEFAULT_MIN_IMPRESSIONS,
@@ -75,8 +74,10 @@ function SortHeader({
   sort,
   onSort,
   align = "right",
+  hint,
 }: {
   label: string;
+  hint?: ReactNode;
   column: SortKey;
   sort: Sort;
   onSort: (key: SortKey) => void;
@@ -106,6 +107,7 @@ function SortHeader({
           aria-hidden
         />
       </button>
+      {hint && <InfoHint label={label.toLowerCase()}>{hint}</InfoHint>}
     </th>
   );
 }
@@ -121,7 +123,13 @@ function GapTable({
   serp,
   site = "",
   leads,
+  caption,
+  aside,
 }: {
+  /** What the list shows, above the table on the left. */
+  caption?: ReactNode;
+  /** A link about rows left out, above the table on the right. */
+  aside?: ReactNode;
   /** Missed leads a month by lower case keyword, when Google Analytics is connected. */
   leads?: Record<string, KeywordLeads> | undefined;
   /** Search features for top keywords, by lower case keyword. */
@@ -159,10 +167,11 @@ function GapTable({
     <TopSpotsProvider keywords={rows.map((r) => r.query)}>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground print:hidden">
         <p>
-          {isDefault
-            ? "CTR (click through rate) is the share of people who saw your result and clicked it. Expected CTR is what a result at that position usually gets. Sorted by missed clicks; click a column to sort by it."
-            : "CTR is the share of people who saw your result and clicked it. Click a column again to reverse the order."}
+          {caption}
+          {caption ? " · " : ""}
+          {isDefault ? "most missed clicks first" : "click a column again to reverse the order"}
         </p>
+        {isDefault && aside}
         {!isDefault && (
           <button
             type="button"
@@ -180,9 +189,24 @@ function GapTable({
               <SortHeader label="Keyword" column="query" align="left" {...header} />
               <SortHeader label="Position" column="position" {...header} />
               <SortHeader label="Impressions" column="impressions" {...header} />
-              <SortHeader label="Your CTR" column="ctr" {...header} />
-              <SortHeader label="Expected CTR" column="expectedCtr" {...header} />
-              <SortHeader label="Missed clicks a month" column="missedClicks" {...header} />
+              <SortHeader
+                label="Your CTR"
+                column="ctr"
+                hint="Click through rate: the share of people who saw your result in Google and clicked it."
+                {...header}
+              />
+              <SortHeader
+                label="Expected CTR"
+                column="expectedCtr"
+                hint="What a result at that position typically earns, adjusted to how searches like yours behave today, including searches where Google shows an AI answer."
+                {...header}
+              />
+              <SortHeader
+                label="Missed clicks a month"
+                column="missedClicks"
+                hint="The extra clicks a month this keyword would get if it earned the expected CTR at its position."
+                {...header}
+              />
               {leads && (
                 <th
                   scope="col"
@@ -363,67 +387,95 @@ function eventList(names: string[] | undefined): string {
 }
 
 /** What the missed clicks are worth in leads, from Google Analytics. */
-function LeadsNotice({ leads }: { leads: MissedLeads }) {
+/** What the missed leads need from the user, if anything. Worked out leads show as a number. */
+function LeadsCallout({ leads }: { leads: MissedLeads }) {
   const window = `${shortDate(leads.start)} to ${shortDate(leads.end)}`;
   const events = eventList(leads.keyEventNames);
+  const analyticsSteps = [
+    "Open Google Analytics for this site.",
+    <>
+      Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+    </>,
+  ];
   if (leads.status === "no_key_events")
     return (
-      <li className="text-muted-foreground">
-        Google Analytics is connected, but the property has no key events yet, so missed clicks
-        cannot be turned into missed leads. Mark your form submissions or purchases as key events in
-        Analytics (Admin, then Key events) and the next update fills this in.
-      </li>
-    );
-  if (leads.status === "few_visits")
-    return (
-      <li className="text-muted-foreground">
-        Google Analytics shows {num(leads.sessions)} visits from Google search ({window}), too few
-        to work out a reliable conversion rate for missed leads.
-      </li>
-    );
-  if (leads.status === "updating")
-    return (
-      <li className="flex gap-3 text-muted-foreground">
-        <Loader2 size={18} className="mt-1 shrink-0 animate-spin" />
-        Missed leads are being worked out from Google Analytics. Refresh the page in a minute.
-      </li>
+      <Callout
+        kind="fix"
+        title="Set up key events to see missed leads"
+        details={
+          <Steps
+            items={[
+              ...analyticsSteps,
+              "Mark your form submissions, enquiries or purchases as key events.",
+              "Missed leads show here after the next update.",
+            ]}
+          />
+        }
+      >
+        Analytics is connected, but this property has no key events, so missed clicks cannot be
+        turned into missed leads.
+      </Callout>
     );
   if (leads.status === "suspect")
     return (
-      <li className="flex gap-3">
-        <AlertTriangle size={18} className="mt-1 shrink-0 text-brand-orange" />
-        <span>
-          Missed leads are hidden because your key events are not leads yet:{" "}
-          {formatRate(leads.siteRate)} of visits from Google trigger one ({window}), so at least one
-          fires on ordinary visits.{" "}
-          {events ? (
-            <>
-              Your key events are <span className="font-semibold">{events}</span>.{" "}
-            </>
-          ) : null}
-          To fix it, open Google Analytics, then Admin, then Key events, and switch off every one
-          that is not a sign up, enquiry or purchase. Missed leads show after the next update.
-        </span>
-      </li>
+      <Callout
+        kind="fix"
+        title="Missed leads are hidden"
+        details={
+          <Steps
+            items={[
+              ...analyticsSteps,
+              <>
+                Switch off every key event that is not a sign up, enquiry or purchase.
+                {events && (
+                  <span className="block text-muted-foreground">
+                    Yours now: <strong className="text-foreground">{events}</strong>
+                  </span>
+                )}
+              </>,
+              "Missed leads show here after the next update.",
+            ]}
+          />
+        }
+      >
+        <strong className="text-foreground">{formatRate(leads.siteRate)}</strong> of visits from
+        Google trigger a key event ({window}), so at least one fires on ordinary visits and cannot
+        tell a lead from a visit.
+      </Callout>
     );
-  const pending = leads.mapped === 0;
-  return (
-    <li className="flex gap-3">
-      <Target size={18} className="mt-1 shrink-0 text-brand-olive" />
-      <span>
-        The missed clicks are worth about{" "}
-        <span className="font-semibold">
-          {formatLeads(leads.perMonth)} missed lead{leads.perMonth === 1 ? "" : "s"} a month
+  if (leads.status === "few_visits")
+    return (
+      <Callout kind="note" title="Too few visits to work out missed leads">
+        Analytics shows <strong className="text-foreground">{num(leads.sessions)}</strong> visits
+        from Google search ({window}), not enough for a reliable lead rate.
+      </Callout>
+    );
+  if (leads.status === "updating")
+    return (
+      <Callout kind="note" title="Working out missed leads">
+        <span className="inline-flex items-center gap-2">
+          <Loader2 size={15} className="animate-spin" /> Refresh the page in a minute.
         </span>
-        . A lead is a visit from Google search that triggers one of your Google Analytics key events
-        {events ? ` (${events})` : ""}. Each keyword uses the lead rate of the page that ranks for
-        it ({window}); a page with fewer than {MIN_PAGE_SESSIONS} visits uses your site rate of{" "}
-        {formatRate(leads.siteRate)}.{" "}
-        {pending
-          ? "The page ranking for each keyword is being loaded, so for now every keyword uses the site rate."
-          : `${num(leads.fromPage)} keyword${leads.fromPage === 1 ? " uses its" : "s use their"} own page rate.`}
-      </span>
-    </li>
+      </Callout>
+    );
+  return null;
+}
+
+/** How missed leads are worked out, for the closed method section. */
+function leadsMethod(leads: MissedLeads): ReactNode {
+  if (leads.status !== "ok") return null;
+  const events = eventList(leads.keyEventNames);
+  const window = `${shortDate(leads.start)} to ${shortDate(leads.end)}`;
+  return (
+    <>
+      A lead is a visit from Google search that triggers one of your key events
+      {events ? ` (${events})` : ""}. Each keyword uses the lead rate of the page that ranks for it
+      ({window}); a page with fewer than {MIN_PAGE_SESSIONS} visits uses your site rate of{" "}
+      {formatRate(leads.siteRate)}.{" "}
+      {leads.mapped === 0
+        ? "The ranking pages are still loading, so for now every keyword uses the site rate."
+        : `${num(leads.fromPage)} keyword${leads.fromPage === 1 ? " uses its" : "s use their"} own page rate.`}
+    </>
   );
 }
 
@@ -571,14 +623,14 @@ function EstimateLine({
   return (
     <>
       {rest ? "The rest are" : "So the ad value uses"} an estimate of{" "}
-      <strong>${estimate.cpc!.toFixed(2)}</strong> a click: what advertisers typically pay on{" "}
-      {estimate.sample} other searches your site ranks for in {country}
+      <strong className="text-foreground">${estimate.cpc!.toFixed(2)}</strong> a click: what
+      advertisers typically pay on {estimate.sample} other searches your site ranks for in {country}
       {estimate.examples.length > 0 &&
         ` (such as ${estimate.examples
           .slice(0, 2)
           .map((e) => e.keyword)
           .join(" and ")})`}
-      . Type your own figure above to use it instead.{" "}
+      . You can set your own figure in the report settings.{" "}
     </>
   );
 }
@@ -606,113 +658,97 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
     }
   }
 
-  return (
-    <li className="border-l-2 border-brand-orange bg-background px-4 py-3 print:hidden">
-      {editing ? (
-        <>
-          <p>
-            Your top 10 keywords by missed clicks can be priced with their own Google Ads cost per
-            click. Choose the country your customers search from.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <select
-              value={location}
-              onChange={(e) => setLocation(Number(e.target.value))}
-              aria-label="Country for cost per click"
-              className="border border-foreground/20 bg-card px-3 py-2.5 text-sm outline-none focus:border-brand-orange"
-            >
-              {COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={busy}
-              className="inline-flex items-center gap-2 border border-foreground/25 px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50"
-            >
-              {busy && <Loader2 size={15} className="animate-spin" />} Price my keywords
-            </button>
-            {state.location !== null && (
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="text-sm font-semibold text-muted-foreground hover:text-foreground"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-          {error && (
-            <p role="alert" className="mt-2 text-brand-orange">
-              {error}
-            </p>
-          )}
-        </>
-      ) : (
-        <p>
-          {state.waiting === 0 && analysis.cpcFromAds === 0 ? (
-            <>
-              Nobody advertises on your top {Math.min(10, listed)} keyword
-              {Math.min(10, listed) === 1 ? "" : "s"} in {countryName(state.location)}, which is
-              normal for questions and for niches where Google limits ads, like trading.{" "}
-              {report.settings.cpc > 0 ? (
-                "Your average cost per click is used instead. "
-              ) : estimate?.cpc ? (
-                <EstimateLine estimate={estimate} country={countryName(state.location)} />
-              ) : estimate ? (
-                `Your site does not rank for searches advertisers bid on in ${countryName(state.location)} either, so there is no price to estimate from. Add an average cost per click above to see the ad value. `
-              ) : (
-                "We are estimating a price from the searches your site ranks for that advertisers do bid on. It usually appears within a minute; refresh the page. "
-              )}
-            </>
-          ) : (
-            <>
-              Your top {Math.min(10, listed)} keyword{Math.min(10, listed) === 1 ? "" : "s"} by
-              missed clicks {Math.min(10, listed) === 1 ? "is" : "are"} priced with Google Ads cost
-              per click in {countryName(state.location)}
-              {analysis.cpcFromAds < Math.min(10, listed) && state.waiting === 0
-                ? ` (${analysis.cpcFromAds} had a Google Ads figure; the others have no bidders)`
-                : ""}
-              .{" "}
-              {state.waiting > 0
-                ? `Prices for ${state.waiting} are on their way from Google Ads data and usually arrive within a few hours. `
-                : "Cost per click is rechecked every 3 months. "}
-              {listed > analysis.cpcFromAds ? (
-                report.settings.cpc > 0 ? (
-                  "The rest use your average cost per click. "
-                ) : estimate?.cpc ? (
-                  <EstimateLine estimate={estimate} country={countryName(state.location)} rest />
-                ) : (
-                  "Add an average cost per click above to price the rest. "
-                )
-              ) : (
-                ""
-              )}
-            </>
-          )}
+  const country = countryName(state.location);
+  const n = Math.min(10, listed);
+  const none = state.waiting === 0 && analysis.cpcFromAds === 0;
+  const change = (
+    <button type="button" onClick={() => setEditing(true)} className={calloutAction}>
+      Change country
+    </button>
+  );
+  const rest =
+    report.settings.cpc > 0 ? (
+      "The rest use your average cost per click from the report settings. "
+    ) : estimate?.cpc ? (
+      <EstimateLine estimate={estimate} country={country} rest={!none} />
+    ) : estimate ? (
+      `Your site does not rank for searches advertisers bid on in ${country}, so there is no price to estimate from. Add an average cost per click in the report settings. `
+    ) : (
+      "A price is being estimated from searches your site ranks for that advertisers bid on. Refresh the page in a minute. "
+    );
+
+  if (editing)
+    return (
+      <Callout kind="note" title="Price your top keywords with Google Ads" className="print:hidden">
+        Choose the country your customers search from. Your top 10 keywords by missed clicks get
+        their own cost per click.
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <select
+            value={location}
+            onChange={(e) => setLocation(Number(e.target.value))}
+            aria-label="Country for cost per click"
+            className="min-h-11 border border-foreground/20 bg-card px-3 text-sm text-foreground outline-none focus:border-brand-orange"
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
-            onClick={() => setEditing(true)}
-            className="font-semibold text-brand-orange hover:text-brand-ember"
+            onClick={() => void save()}
+            disabled={busy}
+            className={`${calloutAction} text-foreground disabled:opacity-50`}
           >
-            Change country
+            {busy && <Loader2 size={15} className="animate-spin" />} Price my keywords
           </button>
-        </p>
-      )}
-    </li>
-  );
-}
+          {state.location !== null && (
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="min-h-11 text-sm font-semibold hover:text-foreground"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="mt-2 text-destructive">
+            {error}
+          </p>
+        )}
+      </Callout>
+    );
 
-/** One plain line on what expected CTR means now that AI answers take clicks. */
-function BenchmarkNote() {
   return (
-    <li className="text-muted-foreground">
-      Expected CTR is what a result at that position typically earns, adjusted to how searches like
-      yours behave today, including searches where Google shows an AI answer.
-    </li>
+    <Callout
+      kind="note"
+      className="print:hidden"
+      action={change}
+      title={
+        none ? (
+          <>
+            No advertisers bid on your top {n} keyword{n === 1 ? "" : "s"} in {country}
+          </>
+        ) : (
+          <>
+            Top {n} keyword{n === 1 ? "" : "s"} priced with Google Ads in {country}
+          </>
+        )
+      }
+    >
+      {none
+        ? "That is normal for questions and for niches where Google limits ads, like trading. "
+        : analysis.cpcFromAds < n && state.waiting === 0
+          ? `${analysis.cpcFromAds} had a Google Ads figure; the others have no bidders. `
+          : ""}
+      {!none &&
+        (state.waiting > 0
+          ? `Prices for ${state.waiting} are on their way and usually arrive within a few hours. `
+          : "Prices are rechecked every 3 months. ")}
+      {(none || listed > analysis.cpcFromAds) && rest}
+    </Callout>
   );
 }
 
@@ -738,10 +774,66 @@ function GapReportBody({
     report.cpc?.available && report.cpc.location !== null ? (report.cpcs ?? {}) : undefined;
   const branded = analysis.branded.underperforming;
   const [brandedOpen, setBrandedOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // With leads from Google Analytics, leads lead and the Google Ads pricing waits behind a toggle.
   const leadsOk = report.leads?.status === "ok";
   const free = useIsFree();
   const [money, setMoney] = useState(!leadsOk && !free);
+  const minImpressions = report.settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS;
+  const aiMissed = Math.round(analysis.nonBranded.aiMissedClicks / (months || 1));
+  const hidden = analysis.nonBranded.belowMinimum;
+
+  function openSettings() {
+    setSettingsOpen(true);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("gap-settings")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  }
+
+  const stats = [
+    { label: "Missed clicks a month", value: num(analysis.missedClicksPerMonth) },
+    ...(leadsOk && report.leads?.status === "ok"
+      ? [{ label: "Missed leads a month", value: formatLeads(report.leads.perMonth) }]
+      : []),
+    ...(free
+      ? []
+      : [
+          {
+            label: "Ad value a month",
+            value: analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Not priced",
+          },
+        ]),
+    { label: "Keywords to fix", value: num(rows.length) },
+    ...(aiMissed > 0 && !leadsOk
+      ? [{ label: "Under an AI answer", value: num(aiMissed), sub: "missed clicks a month" }]
+      : []),
+  ].slice(0, 4);
+
+  const leadsCallout = report.leads ? <LeadsCallout leads={report.leads} /> : null;
+  const pricing =
+    money &&
+    (report.cpc?.available && !isPast ? (
+      <CpcNotice report={report} analysis={analysis} />
+    ) : (
+      !analysis.hasCpc &&
+      !free && (
+        <Callout
+          kind="note"
+          title="Ad value is not priced yet"
+          action={
+            !isPast && (
+              <button type="button" onClick={openSettings} className={calloutAction}>
+                Add a cost per click
+              </button>
+            )
+          }
+        >
+          Add your average cost per click to see what the missed clicks would cost in Google Ads.
+        </Callout>
+      )
+    ));
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
@@ -764,107 +856,97 @@ function GapReportBody({
           ? `${rows.length} keyword${rows.length === 1 ? "" : "s"} in your top five are earning fewer clicks than they should`
           : "Your top five rankings are earning the clicks they should"}
       </h2>
-      <p className="mt-3 text-lg leading-8 text-muted-foreground">
-        {report.site.url} ·{" "}
-        {report.source === "search_console"
-          ? "last 90 days from Search Console · updated"
-          : `${periodLabel(months)} · uploaded`}{" "}
-        {fmtDate(report.createdAt)}
-      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-base text-muted-foreground">
+          {report.site.url} ·{" "}
+          {report.source === "search_console"
+            ? "last 90 days from Search Console · updated"
+            : `${periodLabel(months)} · uploaded`}{" "}
+          {fmtDate(report.createdAt)}
+        </p>
+        {!isPast && (
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            aria-expanded={settingsOpen}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-orange hover:text-brand-ember print:hidden"
+          >
+            <Settings2 size={16} aria-hidden /> Report settings
+            <ChevronDown
+              size={15}
+              className={`transition-transform ${settingsOpen ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+        )}
+      </div>
 
-      <dl className="mt-6 hidden grid-cols-4 gap-px border border-foreground/20 bg-foreground/20 print:grid">
-        {[
-          ["Missed clicks a month", num(analysis.missedClicksPerMonth)],
-          ...(free
-            ? []
-            : [
-                ["Ad value a month", analysis.hasCpc ? usd(analysis.adValuePerMonth) : "Add a CPC"],
-              ]),
-          ["Keywords to fix", num(analysis.nonBranded.underperforming.length)],
-          ...(report.leads?.status === "ok"
-            ? [["Missed leads a month", formatLeads(report.leads.perMonth)]]
-            : []),
-        ].map(([label, value]) => (
-          <div key={label} className="bg-white p-4">
-            <dt className="text-xs font-bold uppercase text-muted-foreground">{label}</dt>
-            <dd className="mt-1 font-display text-2xl font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {toolbar}
-
-      {!isPast && (
-        <div className="mt-8 border-t border-foreground/10 pt-6 print:hidden">
+      {!isPast && settingsOpen && (
+        <div
+          id="gap-settings"
+          className="mt-4 border border-foreground/15 bg-background p-5 print:hidden"
+        >
           <SettingsForm report={report} />
         </div>
       )}
 
-      <ul className="mt-8 space-y-3 text-base leading-7">
-        <BenchmarkNote />
-        {analysis.nonBranded.aiMissedClicks > 0 && (
-          <li className="flex gap-3">
-            <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />
-            <span>
-              {num(Math.round(analysis.nonBranded.aiMissedClicks / (months || 1)))} of the missed
-              clicks a month are on keywords under an AI answer, marked below. A new title may not
-              win those back; being cited in the answer can. See the AI search tab.
-            </span>
-          </li>
-        )}
-        <li className="text-muted-foreground">
-          {num(analysis.inScope)} of {num(analysis.totalQueries)} keywords rank in positions 1 to 5.{" "}
-          {analysis.outOfScope === 1
-            ? "The other one needs a better ranking before click through rate matters, so it is left out."
-            : `The other ${num(analysis.outOfScope)} need better rankings before click through rate matters, so they are left out.`}
-        </li>
-        {analysis.fewKeywords && (
-          <li className="flex gap-3">
-            <AlertTriangle size={18} className="mt-1 shrink-0 text-brand-orange" />
-            Fewer than {MIN_KEYWORDS} non brand keywords rank in the top five. Treat these numbers
-            as a starting point, and use a longer date range if you can.
-          </li>
-        )}
-        {analysis.placeholders > 0 && (
-          <li className="flex gap-3">
-            <AlertTriangle size={18} className="mt-1 shrink-0 text-brand-orange" />
-            {analysis.placeholders} keyword{analysis.placeholders === 1 ? " shows" : "s show"}{" "}
-            exactly 2.5% CTR. Search Console often uses that as a placeholder, so check{" "}
-            {analysis.placeholders === 1 ? "it" : "them"} before acting.
-          </li>
-        )}
-        {report.leads && <LeadsNotice leads={report.leads} />}
-        {money &&
-          (report.cpc?.available && !isPast ? (
-            <CpcNotice report={report} analysis={analysis} />
-          ) : (
-            !analysis.hasCpc && (
-              <li className="text-muted-foreground">
-                Add your cost per click above to see what the missed clicks would cost in Google
-                Ads.
-              </li>
-            )
-          ))}
-        {analysis.nonBranded.belowMinimum > 0 && (
-          <li className="text-muted-foreground">
-            {num(analysis.nonBranded.belowMinimum)} smaller keyword
-            {analysis.nonBranded.belowMinimum === 1 ? "" : "s"} with fewer than{" "}
-            {num(report.settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS)} impressions{" "}
-            {analysis.nonBranded.belowMinimum === 1 ? "is" : "are"} not listed, so the list shows
-            what is worth rewriting for. Their{" "}
-            {num(Math.round(analysis.nonBranded.belowMinimumMissedClicks / months))} missed clicks a
-            month still count in the totals above. Lower the minimum impressions to see them.
-          </li>
-        )}
-      </ul>
+      <StatTiles items={stats} />
+
+      {toolbar}
+
+      {(leadsCallout ||
+        aiMissed > 0 ||
+        analysis.fewKeywords ||
+        analysis.placeholders > 0 ||
+        pricing) && (
+        <div className="mt-8 space-y-3">
+          {leadsCallout}
+          {aiMissed > 0 && (
+            <Callout
+              kind="insight"
+              title={
+                <>
+                  {num(aiMissed)} missed click{aiMissed === 1 ? "" : "s"} a month sit under an AI
+                  answer
+                </>
+              }
+              action={
+                <a href="/app#aianswers" className={calloutAction}>
+                  Open AI search <ArrowRight size={15} aria-hidden />
+                </a>
+              }
+            >
+              A new title may not win these back. Getting cited in the answer can. They are marked
+              in the list below.
+            </Callout>
+          )}
+          {analysis.fewKeywords && (
+            <Callout kind="caution" title="Few keywords to judge from">
+              Fewer than {MIN_KEYWORDS} non brand keywords rank in the top five, so treat these
+              numbers as a starting point.
+            </Callout>
+          )}
+          {analysis.placeholders > 0 && (
+            <Callout
+              kind="caution"
+              title={`${analysis.placeholders} keyword${analysis.placeholders === 1 ? " shows" : "s show"} exactly 2.5% CTR`}
+            >
+              Search Console often uses 2.5% as a placeholder, so check{" "}
+              {analysis.placeholders === 1 ? "it" : "them"} before acting. They are tagged in the
+              list.
+            </Callout>
+          )}
+          {pricing}
+        </div>
+      )}
 
       {rows.length > 0 && leadsOk && !free && (
-        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-foreground/10 pt-4 text-sm print:hidden">
+        <div className="mt-6 flex flex-wrap items-center gap-3 text-sm print:hidden">
           <button
             type="button"
             onClick={() => setMoney((v) => !v)}
             aria-pressed={money}
-            className="inline-flex items-center gap-2 border border-foreground/25 px-3 py-1.5 font-semibold hover:border-foreground/60"
+            className="inline-flex min-h-11 items-center gap-2 border border-foreground/25 px-3 font-semibold hover:border-foreground/60"
           >
             <span
               className={`relative h-4 w-7 rounded-full transition-colors ${money ? "bg-brand-orange" : "bg-foreground/25"}`}
@@ -878,8 +960,8 @@ function GapReportBody({
           </button>
           <span className="text-muted-foreground">
             {money
-              ? "Cost per click and ad value are shown: what the missed clicks would cost to buy."
-              : `Ad value a month: ${analysis.hasCpc ? usd(analysis.adValuePerMonth) : "not priced yet"}. Switch on to see cost per click by keyword.`}
+              ? "Cost per click and ad value are shown in the list."
+              : `Ad value a month: ${analysis.hasCpc ? usd(analysis.adValuePerMonth) : "not priced yet"}.`}
           </span>
         </div>
       )}
@@ -895,6 +977,24 @@ function GapReportBody({
           serp={free ? undefined : report.serp}
           site={report.site.url}
           leads={report.leads?.status === "ok" ? report.leads.byKeyword : undefined}
+          caption={
+            <>
+              <strong className="text-foreground">{num(rows.length)}</strong> keyword
+              {rows.length === 1 ? "" : "s"}
+              {minImpressions > 0 ? ` with ${num(minImpressions)}+ impressions` : ""}
+            </>
+          }
+          aside={
+            hidden > 0 && !isPast ? (
+              <button
+                type="button"
+                onClick={openSettings}
+                className="min-h-11 font-semibold text-brand-orange hover:text-brand-ember"
+              >
+                Show {num(hidden)} smaller keyword{hidden === 1 ? "" : "s"}
+              </button>
+            ) : null
+          }
         />
       )}
 
@@ -904,14 +1004,15 @@ function GapReportBody({
             type="button"
             onClick={() => setBrandedOpen((v) => !v)}
             aria-expanded={brandedOpen}
-            className="flex w-full items-center justify-between text-left"
+            className="flex w-full items-center justify-between gap-4 text-left"
           >
             <span>
               <span className="block font-display text-xl font-medium">Brand searches</span>
               <span className="mt-1 block text-base text-muted-foreground">
-                {analysis.branded.scored.length} brand keyword
-                {analysis.branded.scored.length === 1 ? "" : "s"}, {branded.length} below benchmark.
-                Kept apart because brand searches click far more at the same position.
+                <strong className="text-foreground">{analysis.branded.scored.length}</strong> brand
+                keyword{analysis.branded.scored.length === 1 ? "" : "s"},{" "}
+                <strong className="text-foreground">{branded.length}</strong> below expected. Kept
+                apart because brand searches click far more at the same position.
               </span>
             </span>
             <ChevronDown
@@ -922,6 +1023,29 @@ function GapReportBody({
           {brandedOpen && <BrandTable rows={analysis.branded.scored} months={months} />}
         </div>
       )}
+
+      <MethodNotes
+        items={[
+          "CTR (click through rate) is the share of people who saw your result in Google and clicked it.",
+          "Expected CTR is what a result at that position typically earns, adjusted to how searches like yours behave today, including searches where Google shows an AI answer. Missed clicks are the difference between the two, spread over a month.",
+          <>
+            {num(analysis.inScope)} of {num(analysis.totalQueries)} keywords rank in positions 1 to
+            5. The other {num(analysis.outOfScope)} need a better ranking before click through rate
+            matters, so they are left out.
+          </>,
+          hidden > 0 ? (
+            <>
+              {num(hidden)} keyword{hidden === 1 ? "" : "s"} with fewer than {num(minImpressions)}{" "}
+              impressions {hidden === 1 ? "is" : "are"} not listed, so the list shows what is worth
+              rewriting for. Their{" "}
+              {num(Math.round(analysis.nonBranded.belowMinimumMissedClicks / months))} missed clicks
+              a month still count in the totals.
+            </>
+          ) : null,
+          report.leads ? leadsMethod(report.leads) : null,
+          "Brand searches are kept apart, because people searching for your name click far more at the same position.",
+        ]}
+      />
       <PrintFooter />
     </section>
   );
@@ -1175,16 +1299,16 @@ export function GapReport({
         {loading && <Loader2 size={16} className="animate-spin text-muted-foreground" />}
       </div>
       {viewing && (
-        <p className="mt-4 flex flex-wrap items-center gap-3 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
-          You are viewing the report from {short(viewing.createdAt)}.
-          <button
-            type="button"
-            onClick={() => setViewing(null)}
-            className="text-sm font-semibold text-brand-orange hover:text-brand-ember"
-          >
-            Back to the latest
-          </button>
-        </p>
+        <Callout
+          kind="note"
+          className="mt-4"
+          title={`You are viewing the report from ${short(viewing.createdAt)}`}
+          action={
+            <button type="button" onClick={() => setViewing(null)} className={calloutAction}>
+              Back to the latest
+            </button>
+          }
+        />
       )}
       {history.length > 1 && !viewing && <TrendChart points={history} />}
     </div>

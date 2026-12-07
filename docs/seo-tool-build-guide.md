@@ -1342,6 +1342,17 @@ Code: `src/lib/ai-layer.ts`, `src/lib/server/ai-layer.server.ts`,
 - The rest of the AI layer (Watch reads, listening themes and pain points, report summaries,
   brief write-ups, why cited, review replies) is built: see "The rest of the AI layer" above.
 
+### How information is shown (8 December 2026)
+
+Ndumiso asked for clear information architecture instead of text that reads like a newspaper. The shared pieces are in `src/components/seo-intelligence/Patterns.tsx`; use them on every tab.
+
+- One order on every tab: what this is, the key numbers (`StatTiles`), what needs the user (`Callout`), the data, then how it is worked out (`MethodNotes`, closed by default).
+- Callouts are sorted by what they ask of the user, so a broken setting never looks like a definition. `fix`: something the user must change, orange card, a one line title, steps behind "Show me how" (`Steps`). `insight`: an opportunity in their data, olive card, one action. `caution`: the data may be off, amber. `note`: context, plain grey. Red is for errors only.
+- Numbers from the user's data are bold or big; fixed wording stays lighter.
+- Information sits next to what it describes: definitions in an `InfoHint` on the column header, rows left out in a line above the table, settings behind a "Report settings" toggle.
+- Text uses the full width of its section; no fixed reading width inside the tool.
+- The Visibility Gap report was the first tab moved over. The rest follow in this order: Site audit, CTR tests, Social listening, Google updates, AI search, Analytics, Billing, Keyword Matrix, Monthly report, then the others.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |
