@@ -1557,3 +1557,11 @@ WordPress or outside tool, so nothing to keep in sync). Only admin emails get in
   one, so a second sign in in the same second could resend the welcome email).
 Actions beyond removal (changing plans, comping a month) are to be decided as needs show; plan
 changes must go through Stripe.
+
+### Google's AI clicks (7 December 2026)
+Since 1 December 2026, Search Console's Generative AI features report shows clicks, impressions and
+CTR from AI Overviews and AI Mode (no average position). It is not in the Search Analytics API or the
+bulk export yet, with no date given. AI clicks and impressions are already inside the Web totals the
+tool reads, unlabelled, so Visibility Gap and every other number stay correct. Decision (Ndumiso):
+wait for Google's API rather than build a manual upload; when the API has it, add AI clicks, AI share
+of clicks and AI CTR by page.
