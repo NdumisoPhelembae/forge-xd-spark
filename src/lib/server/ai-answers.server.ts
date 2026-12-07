@@ -213,7 +213,7 @@ export async function postAnswers(siteId: number, f: typeof fetch = fetch): Prom
       (q) => !done.has(`${platform}|${q.id}`) && !pending.has(`${platform}|${q.id}|${week}`),
     );
     if (!need.length) continue;
-    await dfs.checkBudget(site.user_id, monthlyBudget(plan), need.length * PAGE_COST);
+    await dfs.checkBudget(site.user_id, monthlyBudget(plan), need.length * PAGE_COST, "ai_answers");
     for (let i = 0; i < need.length; i += 100) {
       const batch = need.slice(i, i + 100);
       const body = batch.map((q) => ({
@@ -224,7 +224,7 @@ export async function postAnswers(siteId: number, f: typeof fetch = fetch): Prom
         tag: `${q.id}|${week}`,
       }));
       const { cost, tasks } = await dfs.dfs(postPath(platform), body, f);
-      await dfs.recordSpend(site.user_id, cost);
+      await dfs.recordSpend(site.user_id, cost, "ai_answers");
       for (const [j, t] of tasks.entries()) {
         if (t.status_code !== 20100) continue;
         await exec(
@@ -288,6 +288,7 @@ export async function postKnown(siteId: number, f: typeof fetch = fetch): Promis
     site.user_id,
     monthlyBudget(plan),
     questions.length * KNOWN_MODELS.length * KNOWN_COST,
+    "ai_known",
   );
   let posted = 0;
   for (const provider of KNOWN_MODELS) {
@@ -304,7 +305,7 @@ export async function postKnown(siteId: number, f: typeof fetch = fetch): Promis
       })),
       f,
     );
-    await dfs.recordSpend(site.user_id, cost);
+    await dfs.recordSpend(site.user_id, cost, "ai_known");
     for (const [j, t] of tasks.entries()) {
       if (t.status_code !== 20100) continue;
       await exec(

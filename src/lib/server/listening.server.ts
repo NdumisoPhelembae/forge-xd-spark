@@ -131,9 +131,9 @@ async function live(
 ): Promise<unknown> {
   const plan = planFor(site.plan).id;
   const { monthlyBudget } = await import("./matrix.server");
-  await dfs.checkBudget(site.user_id, monthlyBudget(plan), estimate);
+  await dfs.checkBudget(site.user_id, monthlyBudget(plan), estimate, "content");
   const { cost, tasks } = await dfs.dfs(path, [body], f);
-  await dfs.recordSpend(site.user_id, cost);
+  await dfs.recordSpend(site.user_id, cost, "content");
   const t = tasks[0];
   if (!t || t.status_code !== 20000)
     throw new ListeningError(`Listening data: ${t?.status_message ?? "no result"}`);
@@ -447,13 +447,13 @@ export async function postReviews(siteId: number, f: typeof fetch = fetch): Prom
     for (const source of REVIEW_SOURCES) {
       const value = profile[source];
       if (!value) continue;
-      await dfs.checkBudget(site.user_id, monthlyBudget(plan), REVIEW_COST);
+      await dfs.checkBudget(site.user_id, monthlyBudget(plan), REVIEW_COST, "reviews");
       const { cost, tasks } = await dfs.dfs(
         `${REVIEW_PATH[source]}/task_post`,
         [reviewBody(source, value, location)],
         f,
       );
-      await dfs.recordSpend(site.user_id, cost);
+      await dfs.recordSpend(site.user_id, cost, "reviews");
       const t = tasks[0];
       if (t?.status_code === 20100) {
         await exec(

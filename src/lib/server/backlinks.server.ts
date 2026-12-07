@@ -71,9 +71,9 @@ async function call(
   f: typeof fetch,
 ): Promise<unknown> {
   const { monthlyBudget } = await import("./matrix.server");
-  await dfs.checkBudget(userId, monthlyBudget(plan), estimate);
+  await dfs.checkBudget(userId, monthlyBudget(plan), estimate, "backlinks");
   const { cost, tasks } = await dfs.dfs(path, [body], f);
-  await dfs.recordSpend(userId, cost);
+  await dfs.recordSpend(userId, cost, "backlinks");
   const t = tasks[0];
   if (!t || t.status_code !== 20000)
     throw new BacklinksError(`Link data: ${t?.status_message ?? "no result"}`);

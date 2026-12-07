@@ -89,7 +89,7 @@ async function call(
     [body],
     f,
   );
-  await dfs.recordSpend(userId, cost);
+  await dfs.recordSpend(userId, cost, "ai_mentions");
   const task = tasks[0];
   if (!task || task.status_code !== 20000) return null;
   return parse(task.result?.[0]);
@@ -108,7 +108,7 @@ export async function checkMentions(
   );
   if (!site) throw new dfs.DfsError("Add a site first.");
   const { monthlyBudget } = await import("./matrix.server");
-  await dfs.checkBudget(user.id, monthlyBudget(user.plan), ESTIMATE);
+  await dfs.checkBudget(user.id, monthlyBudget(user.plan), ESTIMATE, "ai_mentions");
   const domain = site.url
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")

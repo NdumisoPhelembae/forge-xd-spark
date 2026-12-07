@@ -1209,6 +1209,36 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Paid data safety (Ndumiso, 7 December 2026): budget held before a paid
+    // call is posted, spend recorded by feature, and a service wide pause
+    // after a run of provider failures.
+    id: "055_dfs_safety",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS dfs_holds (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        feature VARCHAR(20) NOT NULL,
+        amount DOUBLE NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY dfs_holds_open (created_at),
+        KEY dfs_holds_user (user_id, feature, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS dfs_spend_feature (
+        day DATE NOT NULL,
+        user_id BIGINT UNSIGNED NOT NULL,
+        feature VARCHAR(20) NOT NULL,
+        cost DOUBLE NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, user_id, feature)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS dfs_health (
+        id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+        failures INT NOT NULL DEFAULT 0,
+        paused_until DATETIME NULL,
+        last_error VARCHAR(300) NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

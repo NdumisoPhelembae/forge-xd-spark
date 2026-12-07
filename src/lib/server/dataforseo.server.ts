@@ -3,7 +3,7 @@
 // a keyword and country is paid for once and shared for 7 days, and the stored
 // SERPs build up history. Spending is capped per account each month and for
 // the whole service each day. Server only.
-import { exec, first, rows } from "./db.server";
+import { db, exec, first, rows } from "./db.server";
 import { parseFeatures, type SerpFeatures } from "../serp-features";
 import type { Device, SerpItem } from "../matrix";
 
@@ -27,6 +27,30 @@ export const VOLUME_TASK_COST = 0.06;
 export const LABS_TASK_COST = 0.02;
 
 export class DfsError extends Error {}
+
+/**
+ * What a paid call was for, so spend can be read by feature
+ * (Ndumiso, 7 December 2026).
+ */
+export type DfsFeature =
+  | "serp"
+  | "volume"
+  | "competitors"
+  | "ranked"
+  | "intents"
+  | "backlinks"
+  | "content"
+  | "reviews"
+  | "ai_answers"
+  | "ai_known"
+  | "ai_mentions";
+
+/** Provider failures in a row before every paid call pauses. */
+export const OUTAGE_FAILURES = 5;
+/** How long paid calls pause after that. */
+export const OUTAGE_MINUTES = 60;
+/** A budget hold older than this no longer counts (a crash cannot block spending for long). */
+export const HOLD_MINUTES = 15;
 
 export function dfsConfigured(): boolean {
   return Boolean(
@@ -55,15 +79,25 @@ export async function dfs(
   f: typeof fetch = fetch,
 ): Promise<{ cost: number; tasks: DfsTask[] }> {
   if (!dfsConfigured()) throw new DfsError("Competitor data is not set up yet.");
+  // A paid call waits while the provider is paused after an outage; reading
+  // results that are already paid for still goes ahead.
+  if (body && (await pausedUntil()))
+    throw new DfsError("Competitor data is paused for a short while. It resumes on its own.");
   const auth = Buffer.from(
     `${process.env["DATAFORSEO_LOGIN"]!.trim()}:${process.env["DATAFORSEO_PASSWORD"]!.trim()}`,
   ).toString("base64");
-  const res = await f(`${API}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(60_000),
-  });
+  let res: Response;
+  try {
+    res = await f(`${API}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (error) {
+    await providerFailed(`no answer: ${error instanceof Error ? error.message : String(error)}`);
+    throw new DfsError("DataForSEO: no answer");
+  }
   const data = (await res.json().catch(() => null)) as {
     status_code?: number;
     status_message?: string;
@@ -71,8 +105,11 @@ export async function dfs(
     tasks?: DfsTask[];
   } | null;
   if (!res.ok || !data || data.status_code !== 20000) {
-    throw new DfsError(`DataForSEO: ${data?.status_message ?? `HTTP ${res.status}`}`);
+    const message = data?.status_message ?? `HTTP ${res.status}`;
+    if (providerProblem(res.status, data?.status_code)) await providerFailed(message);
+    throw new DfsError(`DataForSEO: ${message}`);
   }
+  if (body) await providerOk();
   return { cost: Number(data.cost ?? 0), tasks: data.tasks ?? [] };
 }
 
@@ -82,7 +119,15 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export async function recordSpend(userId: number, cost: number): Promise<void> {
+/**
+ * Records what a paid call cost: per account, for the whole service, and by
+ * feature. It also takes the cost off the budget held for that call.
+ */
+export async function recordSpend(
+  userId: number,
+  cost: number,
+  feature: DfsFeature,
+): Promise<void> {
   if (!(cost > 0)) return;
   for (const id of [userId, 0]) {
     await exec(
@@ -91,6 +136,16 @@ export async function recordSpend(userId: number, cost: number): Promise<void> {
       [today(), id, cost],
     );
   }
+  await exec(
+    `INSERT INTO dfs_spend_feature (day, user_id, feature, cost) VALUES (?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE cost = cost + VALUES(cost)`,
+    [today(), userId, feature, cost],
+  );
+  await exec(
+    `UPDATE dfs_holds SET amount = GREATEST(amount - ?, 0)
+      WHERE user_id = ? AND feature = ? ORDER BY id DESC LIMIT 1`,
+    [cost, userId, feature],
+  );
 }
 
 export async function spentToday(): Promise<number> {
@@ -109,13 +164,54 @@ export async function spentThisMonth(userId: number): Promise<number> {
   return Number(row?.c ?? 0);
 }
 
-/** Throws when spending `estimate` would pass the account's month or the service's day. */
+/** Budget held by calls still in flight: the whole service's, and one account's. */
+async function held(userId: number): Promise<{ all: number; mine: number }> {
+  const r = await first<{ all_: number | null; mine: number | null }>(
+    `SELECT SUM(amount) AS all_, SUM(CASE WHEN user_id = ? THEN amount ELSE 0 END) AS mine
+       FROM dfs_holds WHERE created_at > UTC_TIMESTAMP() - INTERVAL ${HOLD_MINUTES} MINUTE`,
+    [userId],
+  );
+  return { all: Number(r?.all_ ?? 0), mine: Number(r?.mine ?? 0) };
+}
+
+/**
+ * Holds `estimate` of the budget before a paid call is posted, or throws when
+ * it would pass the account's month or the service's day. The check and the
+ * hold happen under one database lock, so two calls at the same moment cannot
+ * both pass on the same money. recordSpend then takes the real cost off the
+ * hold; what is left over stops counting after 15 minutes.
+ */
 export async function checkBudget(
   userId: number,
   monthly: number,
   estimate: number,
+  feature: DfsFeature,
 ): Promise<void> {
-  if ((await spentToday()) + estimate > dailyLimit()) {
+  const { addonBudget } = await import("./addons.server");
+  // Add-on packs raise the cap by 20% of their price.
+  const cap = monthly + (await addonBudget(userId).catch(() => 0));
+  const conn = await (await db()).getConnection();
+  let over: "day" | "month" | null = null;
+  try {
+    const [lock] = await conn.query("SELECT GET_LOCK('fx_dfs_budget', 10) AS ok");
+    if (Number((lock as Array<{ ok: number | null }>)[0]?.ok) !== 1)
+      throw new DfsError("Competitor data is busy. Please try again in a moment.");
+    try {
+      const h = await held(userId);
+      if ((await spentToday()) + h.all + estimate > dailyLimit()) over = "day";
+      else if ((await spentThisMonth(userId)) + h.mine + estimate > cap) over = "month";
+      else
+        await exec(
+          "INSERT INTO dfs_holds (user_id, feature, amount, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
+          [userId, feature, estimate],
+        );
+    } finally {
+      await conn.query("SELECT RELEASE_LOCK('fx_dfs_budget')");
+    }
+  } finally {
+    conn.release();
+  }
+  if (over === "day") {
     const { alert } = await import("./mail.server");
     await alert(
       "dfs_daily_cap",
@@ -124,14 +220,76 @@ export async function checkBudget(
     );
     throw new DfsError("Competitor data has reached today's limit. Refreshes continue tomorrow.");
   }
-  // Add-on packs raise the cap by 20% of their price.
-  const { addonBudget } = await import("./addons.server");
-  const cap = monthly + (await addonBudget(userId).catch(() => 0));
-  if ((await spentThisMonth(userId)) + estimate > cap) {
+  if (over === "month")
     throw new DfsError(
       "This account has used its competitor data budget for the month. Refreshes continue on the 1st.",
     );
-  }
+  // Old holds are cleared now and then.
+  if (Math.random() < 0.05)
+    await exec("DELETE FROM dfs_holds WHERE created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY").catch(
+      () => undefined,
+    );
+}
+
+/** Spend by feature for a month (YYYY-MM), across every account. For the owner. */
+export async function spendByFeature(
+  month: string,
+): Promise<Array<{ feature: string; cost: number; accounts: number }>> {
+  const list = await rows<{ feature: string; cost: number; accounts: number }>(
+    `SELECT feature, SUM(cost) AS cost, COUNT(DISTINCT user_id) AS accounts
+       FROM dfs_spend_feature WHERE DATE_FORMAT(day, '%Y-%m') = ?
+      GROUP BY feature ORDER BY cost DESC`,
+    [month],
+  );
+  return list.map((r) => ({
+    feature: r.feature,
+    cost: Number(r.cost),
+    accounts: Number(r.accounts),
+  }));
+}
+
+// ---------- outage switch ----------
+
+/** A failure that says the provider, not the request, has a problem. */
+export function providerProblem(httpStatus: number, code?: number): boolean {
+  if (httpStatus >= 500 || httpStatus === 402 || httpStatus === 429) return true;
+  if (!code) return httpStatus >= 400 && httpStatus !== 404;
+  // 50000s: DataForSEO's own errors. 40200s: payment and spending limits on the account.
+  return code >= 50000 || (code >= 40200 && code < 40300);
+}
+
+async function pausedUntil(): Promise<string | null> {
+  const r = await first<{ until: Date | string | null }>(
+    "SELECT paused_until AS until FROM dfs_health WHERE id = 1 AND paused_until > UTC_TIMESTAMP()",
+  ).catch(() => null);
+  return r?.until ? new Date(r.until).toISOString() : null;
+}
+
+async function providerFailed(message: string): Promise<void> {
+  await exec(
+    `INSERT INTO dfs_health (id, failures, last_error) VALUES (1, 1, ?)
+      ON DUPLICATE KEY UPDATE failures = failures + 1, last_error = VALUES(last_error)`,
+    [message.slice(0, 300)],
+  ).catch(() => undefined);
+  const r = await first<{ failures: number }>("SELECT failures FROM dfs_health WHERE id = 1").catch(
+    () => null,
+  );
+  if (Number(r?.failures ?? 0) < OUTAGE_FAILURES) return;
+  await exec(
+    `UPDATE dfs_health SET failures = 0, paused_until = UTC_TIMESTAMP() + INTERVAL ${OUTAGE_MINUTES} MINUTE WHERE id = 1`,
+  ).catch(() => undefined);
+  const { alert } = await import("./mail.server");
+  await alert(
+    "dfs_outage",
+    "Competitor data paused for an hour",
+    `DataForSEO failed ${OUTAGE_FAILURES} times in a row (last: ${message}). Paid data calls pause for ${OUTAGE_MINUTES} minutes, then try again on their own. Saved data keeps showing meanwhile.`,
+  ).catch(() => undefined);
+}
+
+async function providerOk(): Promise<void> {
+  await exec("UPDATE dfs_health SET failures = 0 WHERE id = 1 AND failures > 0").catch(
+    () => undefined,
+  );
 }
 
 // ---------- SERPs ----------
@@ -226,7 +384,7 @@ export async function requestSerps(
     need.push(k);
   }
   if (!need.length) return 0;
-  await checkBudget(userId, monthlyBudget, need.length * SERP_TASK_COST);
+  await checkBudget(userId, monthlyBudget, need.length * SERP_TASK_COST, "serp");
   let queued = 0;
   for (let i = 0; i < need.length; i += 100) {
     const batch = need.slice(i, i + 100);
@@ -243,7 +401,7 @@ export async function requestSerps(
       })),
       f,
     );
-    await recordSpend(userId, cost);
+    await recordSpend(userId, cost, "serp");
     for (const t of tasks) {
       if (t.status_code !== 20100 || !t.data?.tag) continue;
       await exec(
@@ -442,6 +600,11 @@ export async function requestVolumes(f: typeof fetch = fetch): Promise<number> {
         `INSERT INTO dfs_spend (day, user_id, cost) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE cost = cost + VALUES(cost)`,
         [today(), cost],
       );
+      await exec(
+        `INSERT INTO dfs_spend_feature (day, user_id, feature, cost) VALUES (?, 0, 'volume', ?)
+          ON DUPLICATE KEY UPDATE cost = cost + VALUES(cost)`,
+        [today(), cost],
+      );
       for (const t of created) {
         if (t.status_code !== 20100) continue;
         await exec(
@@ -467,13 +630,13 @@ export async function discoverCompetitors(
   location: number,
   f: typeof fetch = fetch,
 ): Promise<Array<{ domain: string; shared: number; avgPosition: number | null }>> {
-  await checkBudget(userId, monthlyBudget, LABS_TASK_COST);
+  await checkBudget(userId, monthlyBudget, LABS_TASK_COST, "competitors");
   const { cost, tasks } = await dfs(
     "/dataforseo_labs/google/competitors_domain/live",
     [{ target, location_code: location, language_code: "en", limit: 20 }],
     f,
   );
-  await recordSpend(userId, cost);
+  await recordSpend(userId, cost, "competitors");
   const items = ((tasks[0]?.result?.[0] as { items?: Array<Record<string, unknown>> } | undefined)
     ?.items ?? []) as Array<{
     domain?: string;
@@ -510,7 +673,7 @@ export async function rankedKeywords(
   limit: number,
   f: typeof fetch = fetch,
 ): Promise<RankedKeyword[]> {
-  await checkBudget(userId, monthlyBudget, 0.012 + limit * 0.00012);
+  await checkBudget(userId, monthlyBudget, 0.012 + limit * 0.00012, "ranked");
   const { cost, tasks } = await dfs(
     "/dataforseo_labs/google/ranked_keywords/live",
     [
@@ -525,7 +688,7 @@ export async function rankedKeywords(
     ],
     f,
   );
-  await recordSpend(userId, cost);
+  await recordSpend(userId, cost, "ranked");
   const items = ((tasks[0]?.result?.[0] as { items?: unknown[] } | undefined)?.items ??
     []) as Array<{
     keyword_data?: {
@@ -566,13 +729,13 @@ export async function searchIntents(
   );
   const out = new Map<string, string>();
   if (!list.length) return out;
-  await checkBudget(userId, monthlyBudget, 0.012 + list.length * 0.00012);
+  await checkBudget(userId, monthlyBudget, 0.012 + list.length * 0.00012, "intents");
   const { cost, tasks } = await dfs(
     "/dataforseo_labs/google/search_intent/live",
     [{ keywords: list, language_code: "en" }],
     f,
   );
-  await recordSpend(userId, cost);
+  await recordSpend(userId, cost, "intents");
   const items = ((tasks[0]?.result?.[0] as { items?: unknown[] } | undefined)?.items ??
     []) as Array<{ keyword?: string; keyword_intent?: { label?: string | null } | null }>;
   for (const i of items) {

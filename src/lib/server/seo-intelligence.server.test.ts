@@ -1563,7 +1563,7 @@ describe("competitor keyword matrix", { skip: !hasDb }, () => {
       await assert.rejects(matrix.refreshKeyword(pro, row.keywordId), /Agency/);
       await assert.rejects(matrix.keywordHistory(other, row.keywordId), /not found/);
       assert.ok((await dfsMod.spentThisMonth(userId)) > 0);
-      await assert.rejects(dfsMod.checkBudget(userId, 0.0001, 0.0012), /budget/);
+      await assert.rejects(dfsMod.checkBudget(userId, 0.0001, 0.0012, "serp"), /budget/);
       const serp = await matrix.keywordSerp(pro, row.keywordId);
       assert.equal(serp?.items.length, 2);
       assert.equal(serp?.info?.organic, 2);

@@ -1515,3 +1515,26 @@ change; the publishable key is not used because Stripe Checkout collects the car
 first start with live keys, test subscriptions are deleted, the plans they gave drop to Free,
 and test customer ids are cleared (rows record `livemode`; old rows without it count as
 test). Live rows are never touched. Prices are recreated in live mode by lookup key.
+
+### Paid data safety (7 December 2026)
+
+Agreed after reviewing an outside proposal (most of it already existed; these three were real gaps):
+- Budget held before posting: `checkBudget` checks the account's month and the service's day and
+  holds the estimate under one database lock (`GET_LOCK('fx_dfs_budget')`), so calls at the same
+  moment cannot both pass on the same money. `recordSpend` takes the real cost off the hold; what is
+  left stops counting after 15 minutes (`dfs_holds`, migration 055).
+- Spend by feature: every paid call names its feature (`DfsFeature`), recorded in
+  `dfs_spend_feature`. The owner sees this month and last, by feature, under Plan and billing.
+- Outage switch: 5 provider failures in a row (server errors, no answer, or the account's payment
+  and spending limit errors; not bad requests) pause every paid call for 60 minutes and email the
+  owner. Reading results already paid for carries on. A successful paid call clears the count
+  (`dfs_health`).
+Skipped on purpose: a single refresh jobs table (each feature already tracks pending, done and
+failed), PostgreSQL locks (the database is MySQL), and a provider abstraction before a second paid
+provider exists.
+
+### First steps (7 December 2026)
+Connect goes straight to Google. Back from Google, and on "Pick the property", the property picker
+opens inside First steps under its step, with the list already loaded and scrolled into view; no
+second screen or extra button (people struggled with that, mostly on phones). The Analytics tab
+loads its property list without a button too.
