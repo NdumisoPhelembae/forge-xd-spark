@@ -75,8 +75,10 @@ async function call(
   const { cost, tasks } = await dfs.dfs(path, [body], f);
   await dfs.recordSpend(userId, cost, "backlinks");
   const t = tasks[0];
-  if (!t || t.status_code !== 20000)
-    throw new BacklinksError(`Link data: ${t?.status_message ?? "no result"}`);
+  if (!t || t.status_code !== 20000) {
+    console.error("Link data refused:", t?.status_code, t?.status_message);
+    throw new BacklinksError(dfs.publicDfsMessage(200, t?.status_code));
+  }
   return t.result?.[0] ?? null;
 }
 

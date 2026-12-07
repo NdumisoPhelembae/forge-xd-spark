@@ -135,8 +135,10 @@ async function live(
   const { cost, tasks } = await dfs.dfs(path, [body], f);
   await dfs.recordSpend(site.user_id, cost, "content");
   const t = tasks[0];
-  if (!t || t.status_code !== 20000)
-    throw new ListeningError(`Listening data: ${t?.status_message ?? "no result"}`);
+  if (!t || t.status_code !== 20000) {
+    console.error("Listening data refused:", t?.status_code, t?.status_message);
+    throw new ListeningError(dfs.publicDfsMessage(200, t?.status_code));
+  }
   return t.result?.[0] ?? null;
 }
 

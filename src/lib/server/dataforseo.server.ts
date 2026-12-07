@@ -29,6 +29,19 @@ export const LABS_TASK_COST = 0.02;
 export class DfsError extends Error {}
 
 /**
+ * What a customer sees when the data provider refuses a request. The provider's
+ * own name and raw message never reach the page; they go to the server log, the
+ * owner's email and the admin System card instead.
+ */
+export function publicDfsMessage(httpStatus: number, code?: number): string {
+  if (httpStatus === 401 || code === 40100)
+    return "Competitor data is not connected properly yet. We have been notified.";
+  if (httpStatus === 402 || (code !== undefined && code >= 40200 && code < 40300))
+    return "Competitor data is unavailable right now. We have been notified and are fixing it.";
+  return "Competitor data is unavailable right now. Please try again later.";
+}
+
+/**
  * What a paid call was for, so spend can be read by feature
  * (Ndumiso, 7 December 2026).
  */
@@ -95,8 +108,10 @@ export async function dfs(
       signal: AbortSignal.timeout(60_000),
     });
   } catch (error) {
-    await providerFailed(`no answer: ${error instanceof Error ? error.message : String(error)}`);
-    throw new DfsError("DataForSEO: no answer");
+    const detail = `no answer: ${error instanceof Error ? error.message : String(error)}`;
+    console.error("Competitor data request failed:", path, detail);
+    await providerFailed(detail);
+    throw new DfsError("Competitor data did not answer. Please try again in a few minutes.");
   }
   const data = (await res.json().catch(() => null)) as {
     status_code?: number;
@@ -105,9 +120,12 @@ export async function dfs(
     tasks?: DfsTask[];
   } | null;
   if (!res.ok || !data || data.status_code !== 20000) {
-    const message = data?.status_message ?? `HTTP ${res.status}`;
-    if (providerProblem(res.status, data?.status_code)) await providerFailed(message);
-    throw new DfsError(`DataForSEO: ${message}`);
+    // The detail keeps the HTTP status and code: the message alone can read "Ok."
+    // on a refused request (7 December 2026).
+    const detail = `HTTP ${res.status}, code ${data?.status_code ?? "none"}: ${data?.status_message ?? "no message"}`;
+    console.error("Competitor data request failed:", path, detail);
+    if (providerProblem(res.status, data?.status_code)) await providerFailed(detail);
+    throw new DfsError(publicDfsMessage(res.status, data?.status_code));
   }
   if (body) await providerOk();
   return { cost: Number(data.cost ?? 0), tasks: data.tasks ?? [] };
@@ -402,6 +420,15 @@ export async function requestSerps(
       f,
     );
     await recordSpend(userId, cost, "serp");
+    const refused = tasks.filter((t) => t.status_code !== 20100);
+    // Every search refused: say so, rather than leave a brief "on its way" forever.
+    if (tasks.length && refused.length === tasks.length) {
+      const t = refused[0]!;
+      const detail = `task code ${t.status_code}: ${t.status_message}`;
+      console.error("Competitor data search refused:", detail);
+      if (providerProblem(200, t.status_code)) await providerFailed(detail);
+      throw new DfsError(publicDfsMessage(200, t.status_code));
+    }
     for (const t of tasks) {
       if (t.status_code !== 20100 || !t.data?.tag) continue;
       await exec(

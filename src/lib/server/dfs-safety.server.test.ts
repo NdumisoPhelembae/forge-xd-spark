@@ -90,7 +90,7 @@ describe("paid data safety", { skip: !hasDb }, () => {
       );
     }) as unknown as typeof fetch;
     for (let i = 0; i < dfs.OUTAGE_FAILURES; i += 1)
-      await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /Internal error/);
+      await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /unavailable right now/);
     assert.equal(calls, dfs.OUTAGE_FAILURES);
     // Paused: a paid call does not reach the provider at all.
     await assert.rejects(dfs.dfs("/serp/task_post", [{}], down), /unavailable right now/);
@@ -111,8 +111,44 @@ describe("paid data safety", { skip: !hasDb }, () => {
         status_message: "Invalid field",
       })) as unknown as typeof fetch;
     for (let i = 0; i < dfs.OUTAGE_FAILURES + 1; i += 1)
-      await assert.rejects(dfs.dfs("/serp/task_post", [{}], bad), /Invalid field/);
+      await assert.rejects(dfs.dfs("/serp/task_post", [{}], bad), /try again later/);
     assert.deepEqual(await dfs.dfs("/serp/task_post", [{}], up), { cost: 0, tasks: [] });
+    delete process.env["DATAFORSEO_LOGIN"];
+    delete process.env["DATAFORSEO_PASSWORD"];
+  });
+
+  it("never shows the provider's name or raw message, and fails a refused search", async () => {
+    process.env["DATAFORSEO_LOGIN"] = "login";
+    process.env["DATAFORSEO_PASSWORD"] = "password";
+    await database.exec("DELETE FROM dfs_health WHERE id = 1");
+    const userId = await account();
+    // A refused request whose message reads "Ok." (seen live on 7 December 2026).
+    const refused = (async () =>
+      Response.json(
+        { status_code: 20000, status_message: "Ok." },
+        { status: 402 },
+      )) as unknown as typeof fetch;
+    const error = await dfs
+      .requestSerps(userId, 100, [`brief ${unique()}`], 2710, "desktop", refused)
+      .catch((e: unknown) => e as Error);
+    assert.ok(error instanceof dfs.DfsError);
+    assert.match(error.message, /We have been notified/);
+    assert.doesNotMatch(error.message, /DataForSEO|Ok\./);
+    // The request goes through but every search in it is refused.
+    const noFunds = (async () =>
+      Response.json({
+        status_code: 20000,
+        status_message: "Ok.",
+        cost: 0,
+        tasks: [
+          { id: "t1", status_code: 40200, status_message: "Payment Required.", data: { tag: "x" } },
+        ],
+      })) as unknown as typeof fetch;
+    await assert.rejects(
+      dfs.requestSerps(userId, 100, [`brief ${unique()}`], 2710, "desktop", noFunds),
+      /We have been notified/,
+    );
+    await database.exec("DELETE FROM dfs_health WHERE id = 1");
     delete process.env["DATAFORSEO_LOGIN"];
     delete process.env["DATAFORSEO_PASSWORD"];
   });
