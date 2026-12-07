@@ -31,6 +31,8 @@ export type AdminOverview = {
   /** Paid data health: paused until, failures in a row, the last error from the provider. */
   dataHealth: { pausedUntil: string | null; failures: number; lastError: string | null };
   backup: { lastAt: string | null; offsite: boolean };
+  /** Addresses users mark as not meant for search, most sites first: candidates for the built-in rules. */
+  skips: { pattern: string; sites: number }[];
 };
 
 const month = () => new Date().toISOString().slice(0, 7);
@@ -102,7 +104,12 @@ export async function adminOverview(): Promise<AdminOverview> {
   }>("SELECT paused_until, failures, last_error FROM dfs_health WHERE id = 1").catch(() => null);
   const { lastBackup } = await import("./backup.server");
   const backup = await lastBackup().catch(() => null);
+  const skips = await rows<{ pattern: string; sites: number }>(
+    `SELECT pattern, COUNT(DISTINCT site_id) AS sites FROM audit_skips
+      GROUP BY pattern ORDER BY sites DESC, pattern LIMIT 10`,
+  ).catch(() => []);
   return {
+    skips: skips.map((r) => ({ pattern: r.pattern, sites: Number(r.sites) })),
     dataHealth: {
       pausedUntil:
         health?.paused_until && new Date(health.paused_until).getTime() > Date.now()

@@ -133,6 +133,70 @@ export async function runQueue(deps: Deps = defaultDeps): Promise<void> {
   }
 }
 
+// ---------- pages not meant for search (8 December 2026) ----------
+
+/** The patterns a site's users marked as not meant for search. */
+export async function skipPatterns(siteId: number): Promise<string[]> {
+  const list = await rows<{ pattern: string }>(
+    "SELECT pattern FROM audit_skips WHERE site_id = ? ORDER BY created_at",
+    [siteId],
+  ).catch(() => []);
+  return list.map((r) => r.pattern);
+}
+
+/** Runs the skips again on the site's latest audit, so every tab and report sees them. */
+export async function refilterLatest(siteId: number): Promise<void> {
+  const row = await first<{ id: number; result: string }>(
+    "SELECT id, result FROM site_crawls WHERE site_id = ? AND status = 'done' AND result IS NOT NULL ORDER BY id DESC LIMIT 1",
+    [siteId],
+  );
+  if (!row) return;
+  const { applySkips } = await import("../site-audit");
+  const result = applySkips(JSON.parse(row.result) as AuditResult, await skipPatterns(siteId));
+  await exec("UPDATE site_crawls SET result = ? WHERE id = ?", [JSON.stringify(result), row.id]);
+}
+
+/** Marks pages as not meant for search, or brings them back (remove). */
+export async function setSkip(user: User, pattern: string, remove = false): Promise<void> {
+  const site = await siteFor(user);
+  const { validSkipPattern } = await import("../site-audit");
+  const p = pattern.trim();
+  if (!validSkipPattern(p)) throw new AuditError("Choose a page address, not the whole site.");
+  if (remove) await exec("DELETE FROM audit_skips WHERE site_id = ? AND pattern = ?", [site.id, p]);
+  else {
+    const n = await first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM audit_skips WHERE site_id = ?",
+      [site.id],
+    );
+    if (Number(n?.n ?? 0) >= 100) throw new AuditError("You can skip up to 100 patterns per site.");
+    await exec(
+      "INSERT IGNORE INTO audit_skips (site_id, pattern, created_by, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
+      [site.id, p, user.id],
+    );
+  }
+  await refilterLatest(site.id);
+}
+
+let skipsApplied = false;
+/**
+ * Once per database: runs the built-in skips over every site's latest audit, so
+ * audits from before 8 December 2026 drop cart, checkout and paginated pages too.
+ */
+export async function applySkipsOnce(): Promise<void> {
+  if (skipsApplied) return;
+  skipsApplied = true;
+  const marker = "js_057_audit_skips_refilter";
+  if (await first("SELECT id FROM schema_migrations WHERE id = ?", [marker])) return;
+  const sites = await rows<{ site_id: number }>(
+    "SELECT DISTINCT site_id FROM site_crawls WHERE status = 'done' AND result IS NOT NULL",
+  );
+  for (const s of sites)
+    await refilterLatest(Number(s.site_id)).catch((error) =>
+      console.error("Applying audit skips failed for site", s.site_id, error),
+    );
+  await exec("INSERT IGNORE INTO schema_migrations (id) VALUES (?)", [marker]);
+}
+
 /** Crawls cut off by a restart go back in the queue. */
 export async function recoverCrawls(): Promise<void> {
   await exec(
@@ -281,6 +345,7 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
         page.title = parsed.title;
         page.meta = parsed.meta;
         page.noindex = parsed.noindex;
+        if (parsed.skip) page.skip = parsed.skip;
         if (parsed.canonical) page.canonical = parsed.canonical;
         page.schemaTypes = parsed.schema.types;
         page.schemaInvalid = parsed.schema.invalid;
@@ -325,12 +390,14 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     cannibalisation: cannibal ? { count: cannibal.competing, checkedAt: cannibal.createdAt } : null,
     ai: { blocked: aiBlocked, llmsTxt },
   });
+  const { applySkips } = await import("../site-audit");
+  const skipped = applySkips(result, await skipPatterns(Number(site.id)));
   await exec(
     "UPDATE site_crawls SET status = 'done', result = ?, finished_at = UTC_TIMESTAMP() WHERE id = ?",
-    [JSON.stringify(result), crawlId],
+    [JSON.stringify(skipped), crawlId],
   );
   const { emailUser, appUrl } = await import("./mail.server");
-  const c = result.summary.counts;
+  const c = skipped.summary.counts;
   await emailUser(userId, "crawl_done", String(crawlId), () => ({
     subject: `Your site audit of ${host} is ready`,
     heading: "Your SEO Audit Action Memo is ready",

@@ -174,6 +174,17 @@ function SystemStatus({ o }: { o: AdminOverview }) {
             </span>
           )}
         </li>
+        {o.skips.length > 0 && (
+          <li>
+            <span className="font-semibold">Pages users mark as not for search: </span>
+            {o.skips
+              .map((k) => `${k.pattern} (${k.sites} site${k.sites === 1 ? "" : "s"})`)
+              .join(", ")}
+            <span className="block text-sm text-muted-foreground">
+              A pattern marked on many sites is a candidate for the built-in rules.
+            </span>
+          </li>
+        )}
         <li className={o.backup.offsite ? "" : "text-destructive"}>
           <span className="font-semibold">Backups: </span>
           {o.backup.lastAt ? `last one ${ago(o.backup.lastAt)}` : "none yet"}

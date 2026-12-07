@@ -1253,6 +1253,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Pages a user marked as not meant for search, left out of every audit of the
+    // site (Ndumiso, 8 December 2026).
+    id: "057_audit_skips",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS audit_skips (
+        site_id BIGINT UNSIGNED NOT NULL,
+        pattern VARCHAR(200) NOT NULL,
+        created_by BIGINT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, pattern)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

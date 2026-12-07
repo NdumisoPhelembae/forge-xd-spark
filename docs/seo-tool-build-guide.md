@@ -1342,6 +1342,17 @@ Code: `src/lib/ai-layer.ts`, `src/lib/server/ai-layer.server.ts`,
 - The rest of the AI layer (Watch reads, listening themes and pain points, report summaries,
   brief write-ups, why cited, review replies) is built: see "The rest of the AI layer" above.
 
+### Pages not meant for search are left out of the audit (8 December 2026)
+
+Ndumiso: paginated archives (/blog/page/2/), cart, checkout, wishlist and certificate pages "shouldn't be flagged at all and we should learn to detect such in future".
+
+- Built in, from the address (`builtInSkip` in `src/lib/site-audit.ts`): /page/N/, ?paged=N, comment pages, and a first path part of cart, checkout, account, my-account, wishlist, dashboard, login, register, lost password, order received, thank you, certificates and the like, including WordPress numbered copies (cart-2, checkout-3).
+- Built in, from the HTML: a `rel="prev"` link (a later page of an archive) and the shop's cart, checkout and account body classes.
+- Learned per site: "Not for search?" on any issue row skips that page, or every page like it (`/cart-*`, `/blog/page/*`, `/certificates/*`). Stored in `audit_skips`; the latest audit is filtered at once and every later crawl uses them. "Check these again" undoes it.
+- Left out means no title, description, duplicate or length checks, duplicates that only matched such pages go, and a broken or redirected link that only such pages carry goes. Links from real pages to a broken address still count.
+- The audit keeps every issue found (`allIssues`), so skips can be undone and run again; old audits were filtered once on deploy.
+- Admin shows the patterns marked on the most sites, as candidates for the built-in rules.
+
 ### How information is shown (8 December 2026)
 
 Ndumiso asked for clear information architecture instead of text that reads like a newspaper. The shared pieces are in `src/components/seo-intelligence/Patterns.tsx`; use them on every tab.

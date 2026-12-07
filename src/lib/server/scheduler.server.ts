@@ -218,6 +218,7 @@ export function ensureScheduler(): void {
     void import("./site-audit.server")
       .then(async (audit) => {
         await audit.recoverCrawls();
+        await audit.applySkipsOnce();
         await audit.runQueue();
         const matrix = await import("./matrix.server");
         await matrix.collectJob();

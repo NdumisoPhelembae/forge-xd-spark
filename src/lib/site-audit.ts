@@ -32,6 +32,8 @@ export type CrawledPage = {
   noindex?: boolean;
   canonical?: string;
   html?: boolean;
+  /** Recognised from the HTML as not meant for search (pagination, cart, checkout, account). */
+  skip?: SkipReason;
   depth: number;
   inSitemap: boolean;
   /** Pages that link here (capped). */
@@ -86,6 +88,12 @@ export type AuditSummary = {
   ai?: { blocked: string[]; llmsTxt: boolean | null };
   /** Structured data coverage (crawls from 3 December 2026). */
   schema?: { pages: number; withSchema: number; types: Record<string, number> };
+  /**
+   * Pages left out because they are not meant for search (8 December 2026):
+   * paginated archives, cart, checkout, account and certificate pages, and
+   * the patterns the user marked. Counted by distinct address.
+   */
+  skipped?: { pagination: number; utility: number; yours: number; patterns: string[] };
 };
 
 export type AuditResult = {
@@ -95,6 +103,10 @@ export type AuditResult = {
   speedCheckedAt: string | null;
   speedNote: string;
   cannibalisation: { count: number; checkedAt: string } | null;
+  /** Every issue before pages not meant for search were left out, so a skip can be undone. */
+  allIssues?: Issue[];
+  /** Pages the crawler recognised from their HTML as not meant for search. */
+  skipHints?: Record<string, SkipReason>;
 };
 
 // ---------- HTML reading (server side, no DOM) ----------
@@ -124,6 +136,8 @@ export type ParsedPage = {
   canonical: string | null;
   links: string[];
   schema: SchemaRead;
+  /** Recognised from the HTML as a page not meant for search. */
+  skip: SkipReason | null;
 };
 
 export type SchemaRead = { types: string[]; invalid: number; missing: string[] };
@@ -240,7 +254,15 @@ export function parsePage(html: string, pageUrl: string): ParsedPage {
       /* ignore */
     }
   }
-  return { title, meta, noindex, canonical, links: [...links], schema: readSchema(html) };
+  // Pages not meant for search, recognised from the HTML: a paginated archive
+  // links back to the page before it; shop cart, checkout and account pages
+  // carry the shop's own body class.
+  let skip: SkipReason | null = null;
+  if ((head.match(/<link\b[^>]*>/gi) ?? []).some((t) => /^prev$/i.test(attr(t, "rel") ?? "")))
+    skip = "pagination";
+  const bodyClass = /<body\b[^>]*\bclass\s*=\s*["']([^"']*)["']/i.exec(html)?.[1] ?? "";
+  if (/\bwoocommerce-(cart|checkout|account|order-received)\b/i.test(bodyClass)) skip = "utility";
+  return { title, meta, noindex, canonical, links: [...links], schema: readSchema(html), skip };
 }
 
 /** The same site: one host, with or without www. */
@@ -680,6 +702,9 @@ export function analyseCrawl(input: {
     speedCheckedAt: input.speedCheckedAt,
     speedNote: input.speedNote,
     cannibalisation: input.cannibalisation,
+    skipHints: Object.fromEntries(
+      input.pages.filter((p) => p.skip).map((p) => [p.url, p.skip as SkipReason]),
+    ),
   };
 }
 
@@ -727,19 +752,196 @@ export function withSpeed(
   speedCheckedAt: string | null,
   speedNote: string,
 ): AuditResult {
-  const issues = [
-    ...result.groups.filter((g) => g.type !== "slow_lcp").flatMap((g) => g.issues),
-    ...speedIssues(speed),
-  ];
+  const base = result.allIssues ?? result.groups.flatMap((g) => g.issues);
+  const issues = [...base.filter((i) => i.type !== "slow_lcp"), ...speedIssues(speed)];
+  return applySkips(
+    { ...result, allIssues: issues, speed, speedCheckedAt, speedNote },
+    result.summary.skipped?.patterns ?? [],
+  );
+}
+
+// ---------- pages not meant for search (8 December 2026) ----------
+
+export type SkipReason = "pagination" | "utility" | "yours";
+
+/**
+ * First parts of an address that belong to shop, account and course admin
+ * pages: carts, checkouts, accounts, wishlists, logins and certificates. A
+ * WordPress copy with a number (cart-2, checkout-3) counts too.
+ */
+const UTILITY_SEGMENTS = new Set([
+  "cart",
+  "basket",
+  "checkout",
+  "my-account",
+  "myaccount",
+  "account",
+  "wishlist",
+  "favourites",
+  "favorites",
+  "dashboard",
+  "customer-dashboard",
+  "user-dashboard",
+  "login",
+  "log-in",
+  "signin",
+  "sign-in",
+  "logout",
+  "register",
+  "registration",
+  "signup",
+  "sign-up",
+  "lost-password",
+  "reset-password",
+  "password-reset",
+  "forgot-password",
+  "order-received",
+  "order-confirmation",
+  "order-tracking",
+  "track-order",
+  "thank-you",
+  "thankyou",
+  "certificates",
+  "certificate",
+  "wp-login.php",
+  "wp-admin",
+]);
+
+function pathOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
+}
+
+/** Why an address is not meant for search, from the address alone, or null. */
+export function builtInSkip(url: string): SkipReason | null {
+  const path = pathOf(url).toLowerCase();
+  if (/\/page\/\d+\/?(\?|$)/.test(path) || /\/comment-page-\d+\/?$/.test(path)) return "pagination";
+  if (/[?&](paged|page)=\d+/.test(path)) return "pagination";
+  const first = path.split("?")[0]!.split("/").filter(Boolean)[0] ?? "";
+  if (UTILITY_SEGMENTS.has(first.replace(/-\d+$/, ""))) return "utility";
+  if (/[?&]add-to-cart=/.test(path)) return "utility";
+  if (/\/(feed|embed)\/?$/.test(path.split("?")[0]!)) return "utility";
+  return null;
+}
+
+/** Does a skip pattern (an address path, * for any text) match this address? */
+export function matchesSkip(pattern: string, url: string): boolean {
+  const path = pathOf(url);
+  const p = pattern.trim();
+  if (!p.startsWith("/")) return false;
+  const re = new RegExp(
+    "^" +
+      p
+        .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\*/g, ".*")
+        .replace(/\/$/, "") +
+      "/?$",
+    "i",
+  );
+  if (re.test(path) || re.test(path.split("?")[0]!)) return true;
+  // "/cart-*" also covers "/cart/" itself, so one choice skips a page and its numbered copies.
+  return p.endsWith("-*") ? matchesSkip(p.slice(0, -2) + "/", url) : false;
+}
+
+/** Patterns a user can choose for an address: just this page, and the pages like it. */
+export function skipChoices(url: string): { exact: string; like: string | null } {
+  const path = pathOf(url).split("?")[0]!;
+  const parts = path.split("/").filter(Boolean);
+  let like: string | null = null;
+  if (/\/page\/\d+\/?$/.test(path)) like = path.replace(/page\/\d+\/?$/, "page/*");
+  else if (parts.length === 1 && /-\d+$/.test(parts[0]!))
+    like = `/${parts[0]!.replace(/-\d+$/, "")}-*`;
+  else if (parts.length >= 2) like = `/${parts.slice(0, -1).join("/")}/*`;
+  return { exact: path || "/", like: like && like !== path ? like : null };
+}
+
+/** A pattern that would hide the whole site, or nothing useful, is refused. */
+export function validSkipPattern(pattern: string): boolean {
+  const p = pattern.trim();
+  if (!p.startsWith("/") || p.length > 200 || /\s/.test(p)) return false;
+  return p.replace(/[/*]/g, "").length > 0;
+}
+
+/**
+ * Leaves pages not meant for search out of an audit: paginated archives, shop,
+ * account and certificate pages, and the patterns the user marked. Duplicates
+ * that only matched such pages go, and a broken or redirected link that only
+ * those pages carry goes too. Works from every issue found, so a skip can be
+ * undone, and can run again on a stored audit.
+ */
+export function applySkips(result: AuditResult, patterns: string[]): AuditResult {
+  const base = result.allIssues ?? result.groups.flatMap((g) => g.issues);
+  const hints = result.skipHints ?? {};
+  const reasons = new Map<string, SkipReason | null>();
+  const reason = (url: string): SkipReason | null => {
+    if (!reasons.has(url))
+      reasons.set(
+        url,
+        patterns.some((p) => matchesSkip(p, url)) ? "yours" : (hints[url] ?? builtInSkip(url)),
+      );
+    return reasons.get(url)!;
+  };
+  const skipped = new Map<string, SkipReason>();
+  const kept: Issue[] = [];
+  for (const i of base) {
+    if (i.type === "robots_blocked" || i.type === "ai_search_blocked") {
+      kept.push(i);
+      continue;
+    }
+    if (i.type === "broken_page" || i.type === "redirected_link") {
+      const from = i.linkedFrom ?? [];
+      const real = from.filter((u) => !reason(u));
+      const total = Number(/(\d+) internal links? points?/.exec(i.detail)?.[1] ?? from.length);
+      const onlySkipped =
+        from.length > 0 && real.length === 0 && total <= from.length && !/sitemap/i.test(i.detail);
+      for (const u of from) {
+        const r = reason(u);
+        if (r) skipped.set(u, r);
+      }
+      if (onlySkipped) continue;
+      kept.push(real.length === from.length ? i : { ...i, linkedFrom: real });
+      continue;
+    }
+    const own = reason(i.url);
+    if (own) {
+      skipped.set(i.url, own);
+      continue;
+    }
+    if (i.type === "duplicate_title" || i.type === "duplicate_meta") {
+      const others = (i.linkedFrom ?? []).filter((u) => !reason(u));
+      if (!others.length) continue;
+      if (others.length !== (i.linkedFrom ?? []).length) {
+        kept.push({
+          ...i,
+          linkedFrom: others,
+          detail: i.detail.replace(/on \d+ pages/, `on ${others.length + 1} pages`),
+        });
+        continue;
+      }
+    }
+    kept.push(i);
+  }
   const counts: Record<Severity, number> = { Critical: 0, High: 0, Medium: 0 };
-  for (const i of issues) counts[i.severity] += 1;
+  for (const i of kept) counts[i.severity] += 1;
+  const by = (r: SkipReason) => [...skipped.values()].filter((v) => v === r).length;
   return {
     ...result,
-    summary: { ...result.summary, counts },
-    groups: groupIssues(issues),
-    speed,
-    speedCheckedAt,
-    speedNote,
+    allIssues: base,
+    groups: groupIssues(kept),
+    summary: {
+      ...result.summary,
+      counts,
+      skipped: {
+        pagination: by("pagination"),
+        utility: by("utility"),
+        yours: by("yours"),
+        patterns,
+      },
+    },
   };
 }
 

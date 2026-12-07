@@ -47,3 +47,25 @@ export const getCrawlProgress = createServerFn({ method: "GET" }).handler(
     }
   },
 );
+
+/** Marks pages as not meant for search, or brings them back into the audit. */
+export const setAuditSkip = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => {
+    const d = (data ?? {}) as Record<string, unknown>;
+    return { pattern: String(d["pattern"] ?? "").slice(0, 200), remove: d["remove"] === true };
+  })
+  .handler(async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    const mod = await import("./server/site-audit.server");
+    try {
+      await mod.setSkip(user, data.pattern, data.remove);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof mod.AuditError) return { ok: false, error: error.message };
+      if (error instanceof Error && error.name === "ReadOnlyError")
+        return { ok: false, error: error.message };
+      console.error("Skipping audit pages failed:", error);
+      return { ok: false, error: "Something went wrong. Please try again." };
+    }
+  });

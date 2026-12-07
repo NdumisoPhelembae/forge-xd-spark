@@ -10,15 +10,17 @@ import {
   LCP_LIMIT,
   actionPlan,
   errorLogRows,
+  skipChoices,
+  type AuditSummary,
   type IssueGroup,
   type Severity,
 } from "../../lib/site-audit";
-import { getCrawlProgress, startSiteCrawl } from "../../lib/site-audit-api";
+import { getCrawlProgress, setAuditSkip, startSiteCrawl } from "../../lib/site-audit-api";
 import type { AuditState, CrawlSummary, StoredAudit } from "../../lib/server/site-audit.server";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { siteHealth } from "../../lib/seo-insights";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
-import { Callout, calloutAction, InfoHint, MethodNotes } from "./Patterns";
+import { Callout, calloutAction, ErrorMessage, InfoHint, MethodNotes } from "./Patterns";
 
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
@@ -56,7 +58,126 @@ function path(url: string) {
 
 const SHOW = 10;
 
-function Group({ group, earnings = {} }: { group: IssueGroup; earnings?: Record<string, number> }) {
+/**
+ * "Not for search": leaves a page, or every page like it, out of this site's
+ * audits. The choice is remembered, so the next crawls skip them too.
+ */
+function SkipButton({ url }: { url: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { exact, like } = skipChoices(url);
+  async function skip(pattern: string) {
+    setBusy(true);
+    setError(null);
+    const r = await setAuditSkip({ data: { pattern } }).catch(() => ({
+      ok: false as const,
+      error: "That did not work. Please try again.",
+    }));
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+    else await router.invalidate();
+  }
+  const choice =
+    "inline-flex min-h-9 items-center border border-foreground/25 bg-card px-3 text-xs font-semibold hover:border-foreground/60 disabled:opacity-50";
+  return (
+    <span className="print:hidden">
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="text-xs font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Not for search?
+        </button>
+      ) : (
+        <span className="flex flex-wrap items-center gap-2">
+          {busy && <Loader2 size={14} className="animate-spin" />}
+          <button type="button" disabled={busy} onClick={() => void skip(exact)} className={choice}>
+            Skip this page
+          </button>
+          {like && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void skip(like)}
+              className={choice}
+            >
+              Skip all like {like}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            Cancel
+          </button>
+        </span>
+      )}
+      {error && <ErrorMessage className="mt-2">{error}</ErrorMessage>}
+    </span>
+  );
+}
+
+/** The pages left out as not meant for search, and the user's own skips with a way back. */
+function SkippedNote({ skipped }: { skipped: NonNullable<AuditSummary["skipped"]> }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const total = skipped.pagination + skipped.utility + skipped.yours;
+  if (!total && !skipped.patterns.length) return null;
+  async function bringBack(pattern: string) {
+    setBusy(pattern);
+    await setAuditSkip({ data: { pattern, remove: true } }).catch(() => null);
+    setBusy(null);
+    await router.invalidate();
+  }
+  const parts = [
+    skipped.pagination ? `${skipped.pagination} paginated archive pages` : "",
+    skipped.utility ? `${skipped.utility} cart, checkout, account and certificate pages` : "",
+    skipped.yours ? `${skipped.yours} you marked` : "",
+  ].filter(Boolean);
+  return (
+    <Callout
+      kind="note"
+      title={`${total} page${total === 1 ? "" : "s"} left out as not meant for search`}
+      details={
+        skipped.patterns.length ? (
+          <ul className="space-y-2">
+            {skipped.patterns.map((p) => (
+              <li key={p} className="flex flex-wrap items-center justify-between gap-3">
+                <code className="break-all text-sm">{p}</code>
+                <button
+                  type="button"
+                  disabled={busy === p}
+                  onClick={() => void bringBack(p)}
+                  className="text-sm font-semibold text-brand-orange hover:text-brand-ember disabled:opacity-50"
+                >
+                  {busy === p ? "Bringing back" : "Check these again"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : undefined
+      }
+      detailsLabel="Your skipped pages"
+    >
+      {parts.join(", ")}. They are not checked for titles, descriptions or duplicates, and links
+      only they carry are not counted. Mark any other page with &ldquo;Not for search?&rdquo;.
+    </Callout>
+  );
+}
+
+function Group({
+  group,
+  earnings = {},
+  canSkip = false,
+}: {
+  group: IssueGroup;
+  earnings?: Record<string, number>;
+  canSkip?: boolean;
+}) {
   const [all, setAll] = useState(false);
   // Pages that earn the most first, so a fix that costs clicks is never buried.
   const issues = [...group.issues].sort((a, b) => (earnings[b.url] ?? 0) - (earnings[a.url] ?? 0));
@@ -96,9 +217,12 @@ function Group({ group, earnings = {} }: { group: IssueGroup; earnings?: Record<
             key={`${i.url}-${n}`}
             className={`py-3 text-sm leading-6 ${!all && n >= SHOW ? "hidden print:block" : ""}`}
           >
-            <PageLink url={i.url} className="break-all font-semibold">
-              {i.url}
-            </PageLink>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <PageLink url={i.url} className="break-all font-semibold">
+                {i.url}
+              </PageLink>
+              {canSkip && <SkipButton url={i.url} />}
+            </div>
             {earnings[i.url] ? (
               <p className="font-semibold text-brand-orange">
                 Earns {earnings[i.url]!.toLocaleString("en-GB")} clicks a month
@@ -245,6 +369,7 @@ function Memo({
             affect clicks and the visitor's experience.
           </Callout>
         )}
+        {r.summary.skipped && <SkippedNote skipped={r.summary.skipped} />}
         {r.summary.limitReached && (
           <Callout kind="caution" title="Some pages were not checked">
             The crawl reached its page limit. Your sitemap and homepage links were crawled first.
@@ -339,7 +464,12 @@ function Memo({
           </h4>
           <div className="mt-4 space-y-4">
             {r.groups.map((g) => (
-              <Group key={g.type} group={g} earnings={earnings ?? {}} />
+              <Group
+                key={g.type}
+                group={g}
+                earnings={earnings ?? {}}
+                canSkip={!["robots_blocked", "ai_search_blocked", "slow_lcp"].includes(g.type)}
+              />
             ))}
           </div>
         </section>

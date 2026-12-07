@@ -3,6 +3,10 @@ import { describe, it, test } from "node:test";
 import {
   actionPlan,
   analyseCrawl,
+  applySkips,
+  builtInSkip,
+  skipChoices,
+  matchesSkip,
   readSchema,
   crawlable,
   errorLogRows,
@@ -167,4 +171,103 @@ test("pages without structured data are flagged, old crawls are not", () => {
   assert.deepEqual(of("schema_missing"), ["https://a.co/post"]);
   assert.deepEqual(of("schema_incomplete"), ["https://a.co/"]);
   assert.deepEqual(result.summary.schema, { pages: 2, withSchema: 1, types: { WebSite: 1 } });
+});
+
+// Pages not meant for search (Ndumiso, 8 December 2026): paginated archives,
+// cart, checkout, wishlist and certificate pages were flagged for duplicate and
+// missing titles. They are left out, and the user can mark more.
+describe("pages not meant for search", () => {
+  const crawl = (pages: CrawledPage[]) =>
+    analyseCrawl({
+      pages,
+      homeUrl: "https://g.co/",
+      homeBlocked: false,
+      limitReached: false,
+      robotsNote: "",
+      sitemapPages: 0,
+      speed: [],
+      speedCheckedAt: null,
+      speedNote: "",
+      cannibalisation: null,
+    });
+  const types = (r: ReturnType<typeof crawl>) =>
+    Object.fromEntries(r.groups.map((g) => [g.type, g.issues.map((i) => i.url)]));
+
+  it("recognises them from the address", () => {
+    for (const u of [
+      "https://g.co/blog/page/2/",
+      "https://g.co/?paged=3",
+      "https://g.co/cart/",
+      "https://g.co/cart-3/",
+      "https://g.co/checkout-2/",
+      "https://g.co/wishlist-2/",
+      "https://g.co/customer-dashboard/",
+      "https://g.co/certificates/9536/",
+    ])
+      assert.ok(builtInSkip(u), u);
+    for (const u of [
+      "https://g.co/blog/",
+      "https://g.co/account-based-marketing/",
+      "https://g.co/cartography/",
+      "https://g.co/courses/qml-trading-course/",
+    ])
+      assert.equal(builtInSkip(u), null, u);
+  });
+
+  it("recognises them from the HTML", () => {
+    assert.equal(
+      parsePage('<head><link rel="prev" href="/blog/"></head><body></body>', "https://g.co/x/")
+        .skip,
+      "pagination",
+    );
+    assert.equal(
+      parsePage('<head></head><body class="page woocommerce-checkout">', "https://g.co/pay/").skip,
+      "utility",
+    );
+    assert.equal(parsePage("<head></head><body>", "https://g.co/x/").skip, null);
+  });
+
+  it("leaves them out of duplicates and missing titles, and drops links only they carry", () => {
+    const same = { title: "Blog - G", meta: "m".repeat(130) };
+    const raw = crawl([
+      page("https://g.co/blog/", same),
+      page("https://g.co/blog/page/2/", same),
+      page("https://g.co/blog/page/3/", same),
+      page("https://g.co/cart/", { title: "Cart - G" }),
+      page("https://g.co/cart-2/", { title: "Cart - G" }),
+      page("https://g.co/certificates/1/", { title: "" }),
+      page("https://g.co/about/", { title: "" }),
+      page("https://g.co/shop-2/", {
+        status: 410,
+        html: false,
+        inlinks: 2,
+        linkedFrom: ["https://g.co/cart-2/", "https://g.co/checkout-3/"],
+      }),
+    ]);
+    const before = types(raw);
+    assert.ok(before["duplicate_title"]?.includes("https://g.co/cart/"));
+    const result = applySkips(raw, []);
+    const after = types(result);
+    assert.equal(after["duplicate_title"], undefined, "blog and cart copies are not duplicates");
+    assert.equal(after["duplicate_meta"], undefined);
+    assert.deepEqual(after["missing_title"], ["https://g.co/about/"]);
+    assert.equal(after["broken_page"], undefined, "only cart and checkout copies link to it");
+    assert.equal(result.summary.skipped?.pagination, 2);
+    assert.ok((result.summary.skipped?.utility ?? 0) >= 3);
+    // Running it again on the stored audit changes nothing.
+    assert.deepEqual(applySkips(result, []).groups, result.groups);
+  });
+
+  it("learns the user's own patterns, and can undo them", () => {
+    const raw = crawl([page("https://g.co/members/a/", { title: "" }), page("https://g.co/b/")]);
+    const choice = skipChoices("https://g.co/members/a/");
+    assert.equal(choice.like, "/members/*");
+    const skipped = applySkips(raw, [choice.like!]);
+    assert.equal(types(skipped)["missing_title"], undefined);
+    assert.equal(skipped.summary.skipped?.yours, 1);
+    const back = applySkips(skipped, []);
+    assert.deepEqual(types(back)["missing_title"], ["https://g.co/members/a/"]);
+    assert.ok(matchesSkip("/cart-*", "https://g.co/cart/"));
+    assert.ok(!matchesSkip("/cart-*", "https://g.co/cartography/"));
+  });
 });
