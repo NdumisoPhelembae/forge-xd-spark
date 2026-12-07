@@ -73,7 +73,7 @@ import type { AppUser } from "../lib/server/accounts.server";
 import type { GeoUsage, StoredGeoCheck } from "../lib/server/geo.server";
 import type { StoredGapReport } from "../lib/server/reports.server";
 import { analyse } from "../lib/visibility-gap";
-import { ErrorMessage } from "../components/seo-intelligence/Patterns";
+import { Callout, ErrorMessage } from "../components/seo-intelligence/Patterns";
 
 // The signed in area of ForgeXD SEO Intelligence. Private: noindex, never
 // cached (see src/server.ts).
@@ -934,13 +934,15 @@ function Dashboard({
                 )}
 
                 {user.workspace && (
-                  <p className="mt-6 border-l-2 border-brand-orange bg-card px-4 py-3 text-base print:hidden">
-                    You are working in{" "}
-                    <span className="font-semibold">{user.workspace.ownerName}</span>
-                    's account as{" "}
+                  <Callout
+                    kind="note"
+                    className="mt-6 print:hidden"
+                    title={`You are working in ${user.workspace.ownerName}'s account`}
+                  >
+                    As{" "}
                     {user.role === "client" ? "a client, with view only access" : "a team member"}.
                     Switch accounts from your profile menu.
-                  </p>
+                  </Callout>
                 )}
                 {(tab === "billing" ||
                   tab === "team" ||

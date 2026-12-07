@@ -5,6 +5,7 @@ import { Loader2, Sparkles } from "lucide-react";
 import { buyCredits, getCredits, type CreditsState } from "../../lib/ai-credits-api";
 import { FEATURE_NAME, TOPUP } from "../../lib/ai-credits";
 import { fmtDate, fmtNum } from "../../lib/format";
+import { Callout, ErrorMessage } from "./Patterns";
 
 export function AiCreditsCard() {
   const [state, setState] = useState<CreditsState | null | undefined>(undefined);
@@ -103,14 +104,14 @@ export function AiCreditsCard() {
           )}
         </div>
       </div>
-      {message && (
-        <p
-          role={message.warn ? "alert" : "status"}
-          className={`mt-4 border-l-2 ${message.warn ? "border-brand-orange" : "border-brand-olive"} bg-background px-4 py-3 text-base`}
-        >
-          {message.text}
-        </p>
-      )}
+      {message &&
+        (message.warn ? (
+          <ErrorMessage>{message.text}</ErrorMessage>
+        ) : (
+          <Callout kind="insight" className="mt-4">
+            {message.text}
+          </Callout>
+        ))}
       {state.history.length > 0 && (
         <details className="mt-6">
           <summary className="cursor-pointer text-sm font-semibold">Usage history</summary>

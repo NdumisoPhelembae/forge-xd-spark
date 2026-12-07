@@ -16,7 +16,7 @@ import type { AiAnswersState, PlatformCell } from "../../lib/server/ai-answers.s
 import { fmtDate, fmtNum } from "../../lib/format";
 import { monthName } from "../../lib/report-period";
 import { WhyCitedBox } from "./AiReads";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage, calloutAction } from "./Patterns";
 
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
@@ -231,28 +231,50 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
             .map((p) => PLATFORM_NAME[p])
             .join(", ")
             .replace(/, ([^,]*)$/, " and $1")}
-          , the way people see them.{" "}
-          <strong className="font-semibold text-foreground">Cited</strong> means the answer links to
-          your site. <strong className="font-semibold text-foreground">Named</strong> means it
-          mentions your brand without a link. AI answers change from week to week, so judge a
-          question by its last four weeks, not one.
+          , the way people see them.
         </p>
+        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-base">
+          <div>
+            <dt className="inline font-semibold">Cited</dt>
+            <dd className="inline text-muted-foreground"> the answer links to your site</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold">Named</dt>
+            <dd className="inline text-muted-foreground"> it mentions your brand without a link</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold">Judge by 4 weeks</dt>
+            <dd className="inline text-muted-foreground"> answers change from week to week</dd>
+          </div>
+        </dl>
         <p className="mt-4 text-base text-muted-foreground">
           {state.siteUrl} · {fmtNum(state.questions.length)} of {fmtNum(state.limit)} questions
           {state.latestWeek && ` · week of ${fmtDate(state.latestWeek)}`}
           {h && h.named > 0 && ` · named without a link in ${fmtNum(h.named)} more`}
         </p>
         {!state.country && (
-          <p className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base leading-7">
-            Choose your country in the Visibility Gap settings first. AI answers depend on where the
-            question is asked, so nothing is checked until a country is set.
-          </p>
+          <Callout
+            kind="fix"
+            className="mt-4"
+            title="Choose your country to start the checks"
+            action={
+              <a href="/app#gap" className={calloutAction}>
+                Open Visibility Gap
+              </a>
+            }
+          >
+            AI answers depend on where the question is asked, so nothing is checked until a country
+            is set in the Visibility Gap report.
+          </Callout>
         )}
         {state.pending > 0 && (
-          <p className="mt-4 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base leading-7">
-            {fmtNum(state.pending)} answer{state.pending === 1 ? " is" : "s are"} on the way. They
-            usually arrive within the hour; reload the page to see them.
-          </p>
+          <Callout
+            kind="note"
+            className="mt-4"
+            title={`${fmtNum(state.pending)} answer${state.pending === 1 ? " is" : "s are"} on the way`}
+          >
+            They usually arrive within the hour; reload the page to see them.
+          </Callout>
         )}
         {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       </div>

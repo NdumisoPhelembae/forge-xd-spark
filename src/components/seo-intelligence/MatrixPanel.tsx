@@ -46,7 +46,7 @@ import {
 } from "../../lib/matrix-api";
 import type { MatrixState } from "../../lib/server/matrix.server";
 import { downloadCsv, fileSafe } from "../../lib/csv";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -660,9 +660,9 @@ export function MatrixPanel({
 
       {error && <ErrorMessage className="mt-6">{error}</ErrorMessage>}
       {notice && (
-        <p className="mt-6 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base">
+        <Callout kind="note" className="mt-6">
           {notice}
-        </p>
+        </Callout>
       )}
 
       {state.settings && (

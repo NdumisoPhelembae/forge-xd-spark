@@ -6,7 +6,7 @@ import { Loader2, Send, Sparkles } from "lucide-react";
 import { askAboutTab, getInsight, type InsightState } from "../../lib/insight-api";
 import { FEATURE_ESTIMATE } from "../../lib/ai-credits";
 import { fmtDate } from "../../lib/format";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage } from "./Patterns";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -90,10 +90,9 @@ export function TabInsight({ tab }: { tab: string }) {
             </ul>
           )}
           {i.next && (
-            <p className="mt-4 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
-              <span className="font-semibold">Do this first: </span>
+            <Callout kind="insight" className="mt-4" title="Do this first">
               {i.next}
-            </p>
+            </Callout>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
             Written from this tab&apos;s data{state.writtenAt && ` on ${fmtDate(state.writtenAt)}`}.

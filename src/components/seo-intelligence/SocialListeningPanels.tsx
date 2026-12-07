@@ -20,7 +20,7 @@ import {
   type ReviewSource,
 } from "../../lib/listening";
 import { fmtDate, fmtNum } from "../../lib/format";
-import { Callout, calloutAction, ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage, InfoHint, calloutAction } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
 const label = "text-xs font-bold uppercase text-brand-orange";
@@ -250,11 +250,16 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
             : "What people say about you and your competitors"}
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
-          Every Monday the tool searches news, blogs and forums for new mentions of{" "}
+          News, blogs and forums are searched every{" "}
+          <strong className="text-foreground">Monday</strong> for mentions of{" "}
           {state.brand || "your brand"}
-          {state.competitors.length ? " and each competitor you track" : ""}, and every Wednesday
-          for questions on your topics. New finds go into your Listening Log. Facebook groups and
-          other closed communities are not searchable, so keep checking those by hand.
+          {state.competitors.length ? " and your competitors" : ""}, and every{" "}
+          <strong className="text-foreground">Wednesday</strong> for questions on your topics. New
+          finds go into your Listening Log.
+          <InfoHint label="what is not searched">
+            Facebook groups and other closed communities cannot be searched, so keep checking those
+            by hand and add what you find to the log.
+          </InfoHint>
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
           {state.siteUrl}

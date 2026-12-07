@@ -8,6 +8,7 @@ import type { BacklinksState } from "../../lib/server/backlinks.server";
 import type { LinkingDomain } from "../../lib/backlinks";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { fmtDate, fmtNum } from "../../lib/format";
+import { Callout } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
 const label = "text-xs font-bold uppercase text-brand-orange";
@@ -126,10 +127,12 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
           at your site but land on a broken page. Those are the quickest to win back.
         </p>
         {state.gathering && (
-          <p className="mt-4 flex items-center gap-2 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base">
-            <Loader2 size={16} className="animate-spin" /> Gathering your link data. This takes a
-            minute or two; reload the page to see it.
-          </p>
+          <Callout kind="note" className="mt-4" title="Gathering your link data">
+            <span className="inline-flex items-center gap-2">
+              <Loader2 size={15} className="animate-spin" /> This takes a minute or two; reload the
+              page to see it.
+            </span>
+          </Callout>
         )}
         {s && (
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

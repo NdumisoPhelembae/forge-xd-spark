@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { getPageProfile } from "../../lib/page-profile-api";
 import type { PageProfile } from "../../lib/server/page-profile.server";
 import { fileKind, fmtDate, fmtMonth, fmtNum } from "../../lib/format";
+import { ErrorMessage } from "./Patterns";
 
 const Ctx = createContext<((url: string) => void) | null>(null);
 
@@ -184,9 +185,7 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
             <Loader2 size={16} className="animate-spin" /> Gathering everything about this page
           </p>
         ) : state.error || !p ? (
-          <p className="mt-8 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
-            {state.error}
-          </p>
+          <ErrorMessage className="mt-8">{state.error}</ErrorMessage>
         ) : (
           <>
             <dl

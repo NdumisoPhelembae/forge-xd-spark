@@ -2,6 +2,7 @@ import { fmtDate } from "../../lib/format";
 import { ArrowRight, Eye } from "lucide-react";
 import { FIELD_LABEL, type ChangeField } from "../../lib/page-changes";
 import type { ChangesState, PageChange } from "../../lib/server/page-watch.server";
+import { Callout, calloutAction } from "./Patterns";
 
 const date = (iso: string) => fmtDate(iso);
 
@@ -75,20 +76,20 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
       </p>
 
       {!state.available ? (
-        <div className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4">
-          <p className="text-base">Page change tracking comes with every paid plan.</p>
-          <button
-            type="button"
-            onClick={onUpgrade}
-            className="mt-3 text-sm font-semibold text-brand-orange hover:text-brand-ember"
-          >
-            See plans
-          </button>
-        </div>
+        <Callout
+          kind="note"
+          className="mt-8"
+          title="Page change tracking comes with every paid plan"
+          action={
+            <button type="button" onClick={onUpgrade} className={calloutAction}>
+              See plans
+            </button>
+          }
+        />
       ) : !state.connected ? (
-        <p className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
-          Connect Search Console for this site first. The watcher picks your top pages from it.
-        </p>
+        <Callout kind="fix" className="mt-8" title="Connect Search Console for this site first">
+          The watcher picks your top pages from it.
+        </Callout>
       ) : (
         <>
           <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">

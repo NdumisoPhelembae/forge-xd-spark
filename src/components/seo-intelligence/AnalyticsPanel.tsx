@@ -16,7 +16,7 @@ import {
   listAnalyticsProperties,
   updateAnalytics,
 } from "../../lib/analytics-api";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage, Steps } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -171,11 +171,10 @@ export function AnalyticsPanel({
           {state.property ? "Change property" : "Choose your Analytics property"}
         </button>
       ) : properties.length === 0 ? (
-        <p className="border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
-          This Google account has no Google Analytics 4 properties. Sign in to Analytics with the
-          account that owns your site's property, or ask its owner to give this account Viewer
-          access.
-        </p>
+        <Callout kind="fix" title="This Google account has no Analytics 4 properties">
+          Sign in to Analytics with the account that owns your site&apos;s property, or ask its
+          owner to give this account Viewer access.
+        </Callout>
       ) : (
         <form
           className="flex flex-wrap items-end gap-3"
@@ -436,16 +435,29 @@ export function AnalyticsPanel({
             {r.organic.keySessions !== undefined &&
               r.organic.sessions > 0 &&
               r.organic.keySessions / r.organic.sessions > 0.5 && (
-                <p
-                  role="note"
-                  className="mt-4 border-l-2 border-brand-orange pl-4 text-sm text-foreground"
+                <Callout
+                  kind="fix"
+                  className="mt-4"
+                  title="Your key events are not leads yet"
+                  details={
+                    <Steps
+                      items={[
+                        "Open Google Analytics for this site.",
+                        <>
+                          Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+                        </>,
+                        "Keep only sign ups, enquiries and purchases; switch the rest off.",
+                      ]}
+                    />
+                  }
                 >
-                  These are not leads yet. {pct(r.organic.keySessions / r.organic.sessions)} of
-                  visits trigger a key event, so at least one key event fires on ordinary visits
-                  (for example a page view or a scroll). In Google Analytics, open Admin, then Key
-                  events, and keep only sign ups, enquiries and purchases. Until then the Key events
-                  and Converting visits columns count every visit.
-                </p>
+                  <strong className="text-foreground">
+                    {pct(r.organic.keySessions / r.organic.sessions)}
+                  </strong>{" "}
+                  of visits trigger a key event, so one fires on ordinary visits (a page view or a
+                  scroll). Until it is fixed, the Key events and Converting visits columns count
+                  every visit.
+                </Callout>
               )}
 
             {r.organic.pages.length === 0 ? (
@@ -545,9 +557,9 @@ export function AnalyticsPanel({
             </a>
           </div>
         ) : (
-          <p className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
-            The account owner connects Google Analytics. Ask them to connect it from this tab.
-          </p>
+          <Callout kind="note" className="mt-8" title="The account owner connects Google Analytics">
+            Ask them to connect it from this tab.
+          </Callout>
         )
       ) : !state.property ? (
         state.canConnect ? (

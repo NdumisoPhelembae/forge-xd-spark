@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { clearBrandingFn, saveBrandingFn, type BrandingState } from "../../lib/branding-api";
 import { BrandingContext } from "./branding-context";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage } from "./Patterns";
 
 const INPUT =
   "w-full border border-foreground/20 bg-background px-3 py-2.5 text-base outline-none focus:border-brand-orange";
@@ -203,9 +203,9 @@ export function BrandingPanel({
       )}
       {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
       {notice && (
-        <p className="mt-4 border-l-2 border-foreground/30 bg-background px-4 py-3 text-base">
+        <Callout kind="note" className="mt-4">
           {notice}
-        </p>
+        </Callout>
       )}
 
       <div className="mt-10">

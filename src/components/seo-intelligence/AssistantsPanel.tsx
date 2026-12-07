@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Bot, Check, Copy, Loader2, ShieldCheck, Unplug } from "lucide-react";
 import { disconnectAssistant, type ConnectorState } from "../../lib/connector-api";
+import { Callout, calloutAction } from "./Patterns";
 
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
@@ -61,21 +62,20 @@ export function AssistantsPanel({
       </p>
 
       {state.isClient ? (
-        <p className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4 text-base">
-          Client access is view only. Ask the account owner for team access to connect an AI
-          assistant.
-        </p>
+        <Callout kind="note" className="mt-8" title="Client access is view only">
+          Ask the account owner for team access to connect an AI assistant.
+        </Callout>
       ) : !state.allowed ? (
-        <div className="mt-8 border-l-2 border-brand-orange bg-background px-5 py-4">
-          <p className="text-base">The ForgeXD MCP Connector comes with every paid plan.</p>
-          <button
-            type="button"
-            onClick={onUpgrade}
-            className="mt-3 text-sm font-semibold text-brand-orange hover:text-brand-ember"
-          >
-            See plans
-          </button>
-        </div>
+        <Callout
+          kind="note"
+          className="mt-8"
+          title="The ForgeXD MCP Connector comes with every paid plan"
+          action={
+            <button type="button" onClick={onUpgrade} className={calloutAction}>
+              See plans
+            </button>
+          }
+        />
       ) : (
         <>
           <div className="mt-8 border border-foreground/15 bg-background p-5">

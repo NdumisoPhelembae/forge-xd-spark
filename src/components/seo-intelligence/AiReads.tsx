@@ -243,7 +243,7 @@ export function ReviewReplyButton({ reviewId }: { reviewId: number }) {
   if (!on) return null;
   if (reply)
     return (
-      <div className="mt-3 border-l-2 border-brand-orange bg-background px-4 py-3">
+      <div className="mt-3 border border-brand-olive/40 bg-brand-olive/[0.08] px-4 py-3">
         <p className={aiLabel}>
           <Sparkles size={14} /> Reply draft
         </p>

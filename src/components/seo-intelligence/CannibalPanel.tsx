@@ -8,7 +8,7 @@ import { getWatchReads } from "../../lib/ai-layer-api";
 import type { WatchRead } from "../../lib/ai-layer";
 import { WatchReadBox } from "./AiReads";
 import { useAiOn } from "./useAiOn";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage, InfoHint, calloutAction } from "./Patterns";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => fmtDate(iso);
@@ -265,10 +265,12 @@ export function CannibalPanel({
             : "Find pages competing for the same search"}
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
-          Two pages showing for the same words are not always a problem. Pages compete when Google
-          treats them as answers to one question: they earn most from the same search, Google keeps
-          swapping them, or Google shows mostly the same results for each page&apos;s main search.
-          Pages that answer different questions are left alone.
+          Pages compete when Google treats them as answers to one question. Pages that answer
+          different questions are left alone.
+          <InfoHint label="competing">
+            Two pages compete when they earn most from the same search, when Google keeps swapping
+            them, or when Google shows mostly the same results for each page&apos;s main search.
+          </InfoHint>
         </p>
 
         {!state.available ? (
@@ -365,24 +367,35 @@ export function CannibalPanel({
       </div>
 
       {latest && all.length > 0 && !latest.country && (
-        <p className="border-l-2 border-brand-orange bg-card px-4 py-3 text-base leading-7">
-          Choose your country in the Visibility Gap settings, so the next check can compare
-          Google&apos;s results. Until then, searches without other evidence stay under Watch.
-        </p>
+        <Callout
+          kind="fix"
+          title="Choose your country so Google's results can be compared"
+          action={
+            <a href="/app#gap" className={calloutAction}>
+              Open Visibility Gap
+            </a>
+          }
+        >
+          Set it in the Visibility Gap report. Until then, searches without other evidence stay
+          under Watch.
+        </Callout>
       )}
       {latest && latest.country && latest.pending > 0 && (
-        <p className="border-l-2 border-foreground/30 bg-card px-4 py-3 text-base leading-7">
-          Google&apos;s results for {num(latest.pending)} search{latest.pending === 1 ? "" : "es"}{" "}
-          are being compared. This usually takes a few minutes; reload the page to see them.
-        </p>
+        <Callout
+          kind="note"
+          title={`Comparing Google's results for ${num(latest.pending)} search${latest.pending === 1 ? "" : "es"}`}
+        >
+          This usually takes a few minutes; reload the page to see them.
+        </Callout>
       )}
       {latest && latest.country && counts.watch > latest.pending && (
-        <p className="border-l-2 border-foreground/30 bg-card px-4 py-3 text-base leading-7">
-          {num(counts.watch - latest.pending)} search
-          {counts.watch - latest.pending === 1 ? " is" : "es are"} on Watch until Google&apos;s
-          results can be compared. Each check compares up to your plan&apos;s monthly allowance, and
-          the rest follow with the next weekly update.
-        </p>
+        <Callout
+          kind="note"
+          title={`${num(counts.watch - latest.pending)} search${counts.watch - latest.pending === 1 ? " is" : "es are"} on Watch`}
+        >
+          Each check compares up to your plan&apos;s monthly allowance; the rest follow with the
+          next weekly update.
+        </Callout>
       )}
 
       {all.length > 0 && (

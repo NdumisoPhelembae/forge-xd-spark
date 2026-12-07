@@ -22,7 +22,7 @@ import {
   type Addons,
   type PlanId,
 } from "../../lib/plans";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage } from "./Patterns";
 
 type PaidId = "starter" | "pro" | "agency";
 const PAID: PaidId[] = ["starter", "pro", "agency"];
@@ -187,19 +187,11 @@ export function BillingPanel({
 
   return (
     <section id="billing" className="mt-10 space-y-6">
-      {notice && NOTICES[notice] && (
-        <p
-          role="status"
-          className="border-l-2 border-brand-orange bg-card px-4 py-3 text-base leading-7"
-        >
-          {NOTICES[notice]}
-        </p>
-      )}
+      {notice && NOTICES[notice] && <Callout kind="insight">{NOTICES[notice]}</Callout>}
       {billing.testMode && (
-        <p className="border border-dashed border-foreground/30 bg-card px-4 py-3 text-sm leading-6 text-muted-foreground">
-          Test mode: no real money moves. Pay with card 4242 4242 4242 4242, any future date and any
-          3 digit code.
-        </p>
+        <Callout kind="caution" title="Test mode: no real money moves">
+          Pay with card 4242 4242 4242 4242, any future date and any 3 digit code.
+        </Callout>
       )}
 
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
@@ -223,7 +215,7 @@ export function BillingPanel({
               </p>
             ) : null}
             {sub && hasSubscription && sub.scheduled ? (
-              <div className="mt-4 flex flex-wrap items-center gap-4 border-l-2 border-brand-orange bg-background px-4 py-3">
+              <div className="mt-4 flex flex-wrap items-center gap-4 border border-foreground/12 bg-background px-4 py-3">
                 <p className="text-base">
                   {sub.scheduled.plan === plan && sub.scheduled.interval === sub.interval
                     ? `Add-on packs change to ${packText(sub.scheduled.addons)}`
@@ -305,9 +297,9 @@ export function BillingPanel({
         </div>
 
         {!billing.available && (
-          <p className="mt-6 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
-            Upgrades open soon. Your plan and everything in it keep working in the meantime.
-          </p>
+          <Callout kind="note" className="mt-6" title="Upgrades open soon">
+            Your plan and everything in it keep working in the meantime.
+          </Callout>
         )}
         <div className="mt-8 grid gap-px border border-foreground/15 bg-foreground/15 lg:grid-cols-3">
           {PAID.map((id) => {

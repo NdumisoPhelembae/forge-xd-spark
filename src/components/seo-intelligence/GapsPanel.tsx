@@ -35,6 +35,7 @@ import {
 } from "../../lib/gaps-api";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import type { PageResult } from "../../lib/server/gaps.server";
+import { Callout, ErrorMessage } from "./Patterns";
 
 type View = "log" | "shortlist" | "calendar";
 
@@ -114,15 +115,10 @@ function Select<T extends string>({
 }
 
 function Notice({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "warn" }) {
-  return (
-    <div
-      role={tone === "warn" ? "alert" : undefined}
-      className={`border-l-2 bg-background px-4 py-3 text-base leading-7 ${
-        tone === "warn" ? "border-brand-orange" : "border-foreground/30"
-      }`}
-    >
-      {children}
-    </div>
+  return tone === "warn" ? (
+    <ErrorMessage className="">{children}</ErrorMessage>
+  ) : (
+    <Callout kind="note">{children}</Callout>
   );
 }
 

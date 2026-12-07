@@ -111,7 +111,7 @@ function BriefView({
         {brief.intent} search in {brief.country}, built {brief.createdOn} from the pages ranking
         now.
       </p>
-      <p className="mt-3 border-l-2 border-brand-orange bg-background px-4 py-3 text-base">
+      <p className="mt-3 border border-foreground/12 bg-background px-4 py-3 text-base">
         {brief.yourPage ? (
           <>
             Your page already ranks{brief.yourPage.position ? ` at ${brief.yourPage.position}` : ""}
