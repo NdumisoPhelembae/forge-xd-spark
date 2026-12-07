@@ -345,7 +345,7 @@ export async function startTest(
     throw new CtrError("Choose a keyword and its page first.");
   }
   if (!allPass(checkRewrite(fields))) {
-    throw new CtrError("The new title and meta do not pass every SOP-003 check yet.");
+    throw new CtrError("The new title and meta do not pass every check yet.");
   }
   const { siteId, property } = await propertyFor(userId);
   const active = await first(

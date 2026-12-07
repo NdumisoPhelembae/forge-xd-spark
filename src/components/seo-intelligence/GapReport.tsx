@@ -2,7 +2,7 @@ import { useIsFree } from "./plan-context";
 import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
-import type { SerpFeatures } from "../../lib/serp-features";
+import { matches, type SerpFeatures } from "../../lib/serp-features";
 import { FeatureTags } from "./FeatureTags";
 import {
   Sparkles,
@@ -247,20 +247,8 @@ function GapTable({
                   <td className={`${cell} text-right tabular-nums`}>{row.position.toFixed(1)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{num(row.impressions)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{pct(row.ctr)}</td>
-                  <td
-                    className={`${cell} text-right tabular-nums text-muted-foreground`}
-                    title={
-                      row.siteCtr === null
-                        ? `ForgeXD benchmark for this position: ${pct(row.sopCtr)}`
-                        : `${Math.round(row.siteWeight * 100)}% your site's ${row.question ? "question searches" : "searches"} at this position (${pct(row.siteCtr)}), ${100 - Math.round(row.siteWeight * 100)}% ForgeXD benchmark (${pct(row.sopCtr)})`
-                    }
-                  >
+                  <td className={`${cell} text-right tabular-nums text-muted-foreground`}>
                     {pct(row.expectedCtr)}
-                    {row.siteCtr !== null && (
-                      <span className="block text-xs">
-                        site {pct(row.siteCtr)} · SOP {pct(row.sopCtr)}
-                      </span>
-                    )}
                   </td>
                   <td className={`${cell} text-right font-semibold tabular-nums`}>
                     {num(monthly)}
@@ -309,6 +297,13 @@ function GapTable({
                         >
                           Rewrite
                         </button>
+                      ) : serp?.[row.query.toLowerCase()]?.aiCited.some((d) => matches(d, site)) ? (
+                        <span
+                          className="whitespace-nowrap text-sm font-semibold text-brand-olive"
+                          title="Google's AI answer already cites your page for this search."
+                        >
+                          Cited
+                        </span>
                       ) : (
                         <a
                           href="/app#aianswers"
@@ -711,36 +706,12 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
   );
 }
 
-/** How expected CTR is worked out for this site (Ndumiso, 7 December 2026). */
-function BenchmarkNote({ analysis }: { analysis: GapAnalysis }) {
-  const used = [
-    ...analysis.curve.question.map((c, i) => ({ ...c, i, kind: "question" as const })),
-    ...analysis.curve.other.map((c, i) => ({ ...c, i, kind: "other" as const })),
-  ].filter((c) => c.ctr !== null);
-  if (!used.length)
-    return (
-      <li className="text-muted-foreground">
-        Expected CTR uses the ForgeXD benchmark for each position. Once enough of your keywords rank
-        at a position, your site&apos;s own click through rate there is mixed in, so the benchmark
-        reflects searches where AI answers take clicks.
-      </li>
-    );
-  const at = (kind: "question" | "other", i: number) => {
-    const c = analysis.curve[kind][i];
-    return c?.ctr === null || c === undefined ? null : c.ctr;
-  };
-  const q1 = at("question", 0);
-  const o1 = at("other", 0);
+/** One plain line on what expected CTR means now that AI answers take clicks. */
+function BenchmarkNote() {
   return (
     <li className="text-muted-foreground">
-      Expected CTR mixes your site&apos;s own click through rate at each position (last period,
-      brand searches left out) with the ForgeXD benchmark, up to {Math.round(SITE_WEIGHT_MAX * 100)}
-      % your site. Question searches, where AI answers take the most clicks, are measured on their
-      own
-      {q1 !== null && o1 !== null
-        ? `: at position 1 your question searches typically get ${pct(q1)}, the rest ${pct(o1)}`
-        : ""}
-      . Hover an expected CTR to see how it was worked out.
+      Expected CTR is what a result at that position typically earns, adjusted to how searches like
+      yours behave today, including searches where Google shows an AI answer.
     </li>
   );
 }
@@ -830,7 +801,7 @@ function GapReportBody({
       )}
 
       <ul className="mt-8 space-y-3 text-base leading-7">
-        <BenchmarkNote analysis={analysis} />
+        <BenchmarkNote />
         {analysis.nonBranded.aiMissedClicks > 0 && (
           <li className="flex gap-3">
             <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />

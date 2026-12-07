@@ -719,7 +719,7 @@ describe("CTR Optimization log", { skip: !hasDb }, () => {
     };
     await assert.rejects(
       ctrModule.startTest(userId, "starter", { ...input, newTitle: "Too short" }, fetcher),
-      /SOP-003/,
+      /do not pass every check/,
     );
     const id = await ctrModule.startTest(userId, "starter", input, fetcher);
     await assert.rejects(

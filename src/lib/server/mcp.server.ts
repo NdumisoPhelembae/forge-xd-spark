@@ -30,10 +30,10 @@ const CORS = {
   "access-control-expose-headers": "www-authenticate, mcp-session-id",
 };
 
-const INSTRUCTIONS = `ForgeXD SEO Intelligence turns a website's Google Search Console (and optionally Google Analytics) data into an SEO fix list, using ForgeXD's SOPs.
+const INSTRUCTIONS = `ForgeXD SEO Intelligence turns a website's Google Search Console (and optionally Google Analytics) data into an SEO fix list, using ForgeXD's methods.
 Start with list_sites if you do not know the site. For "what should I fix" questions, call weekly_priorities first, then the specific tools for detail.
-Methods behind the data: Visibility Gap (SOP-001) compares each keyword's CTR at positions 1 to 5 with ForgeXD's expected CTR by position and counts missed clicks. CTR tests (SOP-003) rewrite title and meta together and are judged after 28 days. Site audit severities follow the SEO Audit SOP: week 1 Critical, week 2 High, week 3 Core Web Vitals. Never recommend removing a page without a 301 redirect.
-To rewrite a title and meta description (SOP-003): call get_rewrite_context for the keyword to get the ranking page and its live title and meta, write a new title and meta that match the search intent, run check_ctr_rewrite, fix anything that fails, then save_ctr_draft. Only drafts that pass every check are saved. Write without hyphens or em dashes. Show the user the draft and tell them to publish it on their site, then open the CTR Optimization tab and click Review and publish to start the 28 day test.
+Methods behind the data: Visibility Gap compares each keyword's CTR at positions 1 to 5 with the CTR a result at that position typically earns today, and counts missed clicks. CTR tests rewrite title and meta together and are judged after 28 days. Site audit severities: week 1 Critical, week 2 High, week 3 Core Web Vitals. Never mention internal method names, codes or formulas to the user. Never recommend removing a page without a 301 redirect.
+To rewrite a title and meta description: call get_rewrite_context for the keyword to get the ranking page and its live title and meta, write a new title and meta that match the search intent, run check_ctr_rewrite, fix anything that fails, then save_ctr_draft. Only drafts that pass every check are saved. Write without hyphens or em dashes. Show the user the draft and tell them to publish it on their site, then open the CTR Optimization tab and click Review and publish to start the 28 day test.
 The connector never publishes anything or starts a test; saving a draft is its only change. Everything else is read only.`;
 
 type Json = Record<string, unknown>;
@@ -132,10 +132,6 @@ async function visibilityGap(user: AppUser, args: Json) {
     clicksPerMonth: Math.round(r.clicks / months),
     ctrPercent: pct(r.ctr),
     expectedCtrPercent: pct(r.expectedCtr),
-    expectedCtrWorkedOut:
-      r.siteCtr === null
-        ? "ForgeXD benchmark for the position"
-        : `${Math.round(r.siteWeight * 100)}% the site's own ${r.question ? "question searches" : "searches"} at this position (${pct(r.siteCtr)}), the rest the ForgeXD benchmark (${pct(r.sopCtr)})`,
     aiAnswer:
       r.aiAnswer === "seen"
         ? "Google shows an AI answer: a title rewrite may not recover these clicks; work on being cited"
@@ -178,7 +174,7 @@ async function visibilityGap(user: AppUser, args: Json) {
     brandedMissedClicks: Math.round(a.branded.missedClicks / months),
     keywords: a.nonBranded.underperforming.slice(0, limit).map(keyword),
     method:
-      "SOP-001: positions 1 to 5 only; expected CTR 28%, 15%, 11%, 8%, 6% for positions 1 to 5; brand searches separated. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes. Missed leads are missed clicks times the ranking page's Google Analytics key events per visit from Google search (last 28 days); pages with fewer than 30 such visits use the site rate.",
+      "Positions 1 to 5 only; expected CTR is what a result at that position typically earns, adjusted to how the site's own searches behave (question searches separately, since AI answers take their clicks); brand searches separated. aiAnswer marks keywords under an AI answer, where being cited matters more than a new title. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes. Missed leads are missed clicks times the ranking page's Google Analytics key events per visit from Google search (last 28 days); pages with fewer than 30 such visits use the site rate.",
   };
 }
 
@@ -222,7 +218,7 @@ async function ctrTests(user: AppUser, args: Json) {
         : null,
     })),
     method:
-      "SOP-003: title and meta rewritten together, nothing else on the page changed, judged 28 days later against similar keywords at the same position. visitorQuality (when Google Analytics is connected) compares visits from Google search landing on the page in the 28 days before and after: better when the engaged share rises 5 points or key events per visit rise 20%, worse when they fall as much.",
+      "Title and meta rewritten together, nothing else on the page changed, judged 28 days later against similar keywords at the same position. visitorQuality (when Google Analytics is connected) compares visits from Google search landing on the page in the 28 days before and after: better when the engaged share rises 5 points or key events per visit rise 20%, worse when they fall as much.",
   };
 }
 
@@ -288,7 +284,7 @@ async function siteAudit(user: AppUser, args: Json) {
       inpMs: s.inp ?? null,
     })),
     method:
-      "SEO Audit SOP: week 1 Critical, week 2 High, week 3 Core Web Vitals (LCP above 2.5 s), week 4 recrawl and resubmit the sitemap.",
+      "Fix order: week 1 Critical, week 2 High, week 3 Core Web Vitals (LCP above 2.5 s), week 4 recrawl and resubmit the sitemap.",
   };
 }
 
@@ -775,7 +771,7 @@ async function socialListening(user: AppUser, args: Json) {
       text: r.text,
     })),
     method:
-      "SOP-002 automated. Monday: new web mentions (news, blogs, forums) of the brand and each tracked competitor, logged as Brand or Competitor. Wednesday: new forum questions on the core topics, skipped when the site already covers them, logged as Gaps with suggested pain and volume scores; competitor coverage is scored by hand on Friday, and gaps at 10 or more go to the content calendar. Closed communities such as Facebook groups are not searchable and stay manual. Reviews are checked monthly; competitors' 1 and 2 star reviews are pain points to answer with content.",
+      "Monday: new web mentions (news, blogs, forums) of the brand and each tracked competitor, logged as Brand or Competitor. Wednesday: new forum questions on the core topics, skipped when the site already covers them, logged as Gaps with suggested pain and volume scores; competitor coverage is scored by hand on Friday, and gaps at 10 or more go to the content calendar. Closed communities such as Facebook groups are not searchable and stay manual. Reviews are checked monthly; competitors' 1 and 2 star reviews are pain points to answer with content.",
   };
 }
 
@@ -1015,15 +1011,15 @@ const TOOLS: Tool[] = [
     name: "weekly_priorities",
     title: "What to fix this week",
     description:
-      "A site's most important SEO work right now, drawn from the site audit, Visibility Gap, CTR tests, page changes and cannibalisation, with the order ForgeXD's SOPs recommend. Use this first for questions like 'what should I fix this week?'.",
+      "A site's most important SEO work right now, drawn from the site audit, Visibility Gap, CTR tests, page changes and cannibalisation, in the order ForgeXD recommends. Use this first for questions like 'what should I fix this week?'.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: weeklyPriorities,
   },
   {
     name: "visibility_gap",
-    title: "Visibility Gap (SOP-001)",
+    title: "Visibility Gap",
     description:
-      "Keywords ranking in positions 1 to 5 whose click through rate is below ForgeXD's benchmark for that position, with the clicks missed each month and their Google Ads value. Biggest gap first.",
+      "Keywords ranking in positions 1 to 5 whose click through rate is below what that position typically earns, with the clicks missed each month and their Google Ads value. Biggest gap first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1041,7 +1037,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "ctr_tests",
-    title: "CTR tests (SOP-003)",
+    title: "CTR tests",
     description:
       "Title and meta description rewrites being tested, with before and after clicks, CTR and position, and the 28 day verdicts.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
@@ -1051,7 +1047,7 @@ const TOOLS: Tool[] = [
     name: "check_ctr_rewrite",
     title: "Check a title and meta rewrite",
     description:
-      "Checks a proposed SEO title and meta description against ForgeXD's SOP-003 rules (title 50 to 60 characters with the keyword near the front and a click trigger, meta 140 to 155 characters with the keyword, not repeating the title, no dashes between words). Run it on every draft before suggesting it.",
+      "Checks a proposed SEO title and meta description against ForgeXD's title and meta rules (title 50 to 60 characters with the keyword near the front and a click trigger, meta 140 to 155 characters with the keyword, not repeating the title, no dashes between words). Run it on every draft before suggesting it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1073,7 +1069,7 @@ const TOOLS: Tool[] = [
     name: "get_rewrite_context",
     title: "Get what a rewrite needs",
     description:
-      "For one keyword: the page ranking for it, that page's live title and meta description, its position, CTR and benchmark, and the SOP-003 rules. Call this before writing a new title and meta.",
+      "For one keyword: the page ranking for it, that page's live title and meta description, its position, CTR and expected CTR, and the title and meta rules. Call this before writing a new title and meta.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1090,7 +1086,7 @@ const TOOLS: Tool[] = [
     name: "save_ctr_draft",
     title: "Save a rewrite draft for review",
     description:
-      "Saves a new title and meta description for a keyword as a draft in the user's CTR Optimization tab, only if it passes every SOP-003 check against the page's live title and meta. It does not publish anything or start a test: the user publishes the change on their site and starts the 28 day test from the app. Saving again for the same keyword and page replaces the draft.",
+      "Saves a new title and meta description for a keyword as a draft in the user's CTR Optimization tab, only if it passes every title and meta check against the page's live title and meta. It does not publish anything or start a test: the user publishes the change on their site and starts the 28 day test from the app. Saving again for the same keyword and page replaces the draft.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1121,7 +1117,7 @@ const TOOLS: Tool[] = [
     name: "site_audit",
     title: "Site audit",
     description:
-      "The latest crawl's problems by severity, with the fix steps, example addresses and Core Web Vitals, per the SEO Audit SOP.",
+      "The latest crawl's problems by severity, with the fix steps, example addresses and Core Web Vitals, in ForgeXD's fix order.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: siteAudit,
   },
@@ -1221,7 +1217,7 @@ const TOOLS: Tool[] = [
     name: "social_listening",
     title: "Social listening: mentions, forum questions and reviews",
     description:
-      "SOP-002 automated: the last 30 days of web mentions of the brand and competitors with their tone, forum questions on the core topics (and which were logged as gaps), this month's tone split, review ratings from Google, Trustpilot, Tripadvisor, the App Store and Google Play, unanswered negative reviews, and competitors' 1 and 2 star reviews as pain points.",
+      "The last 30 days of web mentions of the brand and competitors with their tone, forum questions on the core topics (and which were logged as gaps), this month's tone split, review ratings from Google, Trustpilot, Tripadvisor, the App Store and Google Play, unanswered negative reviews, and competitors' 1 and 2 star reviews as pain points.",
     inputSchema: { type: "object", properties: { ...siteArg }, additionalProperties: false },
     run: socialListening,
   },

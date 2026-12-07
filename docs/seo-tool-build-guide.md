@@ -1577,8 +1577,12 @@ titles cannot close a structural gap from AI Overviews). Now:
   Site weight = 70% x (keywords at that position / 30), none under 5 keywords; the SOP table keeps
   at least 30%. Recomputed on every report, so it follows AI answers as they change.
   `siteCurve`, `benchmarkFor`, `isQuestion` in `src/lib/visibility-gap.ts`; each row carries
-  `sopCtr`, `siteCtr`, `siteWeight`, `question`. The table shows "site x · SOP y" under the
-  expected CTR, with the full working on hover; the report explains the method in one line.
+  `sopCtr`, `siteCtr`, `siteWeight`, `question` (internal only). Clients see only the expected
+  CTR and one plain line: what a result at that position typically earns, adjusted to how
+  searches like theirs behave today. Never show SOP codes, our benchmark table, weights or the
+  formula anywhere a client or their AI assistant can see them (Ndumiso, 7 December 2026: these
+  are internal references with no value to clients). Keywords whose AI answer already cites the
+  site show "Cited" instead of "Get cited".
 - AI answer label: "seen" when Google's saved results show an AI Overview (paid plans: the top 20
   Visibility Gap keywords are checked weekly, about $0.06 a site); "likely" for a question search
   under position 3 with no check. "seen" keywords get "Get cited" (to AI answers) instead of

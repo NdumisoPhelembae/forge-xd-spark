@@ -225,7 +225,7 @@ export async function handleMcpRoute(request: Request): Promise<Response> {
         `<p style="margin:0 0 8px;font-size:14px;font-weight:bold">It will be able to:</p>
 <ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#44403c">
 ${li("Read the reports for every site on this account: Visibility Gap, CTR tests, page changes, site audit, cannibalisation, competitors and Google Analytics, as your plan allows")}
-${li("Write title and meta description rewrites that pass the SOP-003 rules, and save them as drafts in your CTR Optimization tab for you to review")}
+${li("Write title and meta description rewrites that pass ForgeXD's title and meta rules, and save them as drafts in your CTR Optimization tab for you to review")}
 </ul>
 <p style="margin:0 0 8px;font-size:14px;font-weight:bold">It cannot:</p>
 <ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#44403c">

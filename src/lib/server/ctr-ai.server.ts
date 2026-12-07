@@ -12,7 +12,7 @@ type User = { id: number; plan: PlanId };
 
 export type RewriteOption = { title: string; meta: string; angle: string };
 
-const TASK = `Task: write three different rewrites of a page's title and meta description for one Google search, following CTR Optimization (SOP-003).
+const TASK = `Task: write three different rewrites of a page's title and meta description for one Google search, following ForgeXD's CTR Optimization rules. Never mention internal method names or codes.
 Rules for every option:
 - Title 50 to 60 characters. Every word of the keyword near the front. At least one click trigger: a number, the year, a bracketed note, a question, or a direct benefit. Match the search intent.
 - Meta description 140 to 155 characters. The keyword used naturally once. A value statement, not a restatement of the title. End with a call to action that fits the intent: learn, compare, or act.
