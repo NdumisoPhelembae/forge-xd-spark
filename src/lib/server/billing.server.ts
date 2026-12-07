@@ -80,7 +80,7 @@ export function formEncode(data: Record<string, unknown>, prefix = ""): string {
 type StripeObject = Record<string, unknown>;
 
 export async function stripe(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   path: string,
   data?: Record<string, unknown>,
   idempotencyKey?: string,
@@ -105,7 +105,10 @@ export async function stripe(
   if (!response.ok) {
     const error = (json["error"] ?? {}) as Record<string, unknown>;
     console.error("Stripe error:", response.status, error["type"], error["message"]);
-    throw new BillingError("The payment service could not be reached. Please try again.");
+    throw Object.assign(
+      new BillingError("The payment service could not be reached. Please try again."),
+      { status: response.status },
+    );
   }
   return json;
 }

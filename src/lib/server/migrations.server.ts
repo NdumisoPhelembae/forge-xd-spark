@@ -1239,6 +1239,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // The owner's admin: a record of what was done there (Ndumiso, 7 December 2026).
+    id: "056_admin_log",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS admin_log (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        admin_email VARCHAR(320) NOT NULL,
+        action VARCHAR(40) NOT NULL,
+        detail VARCHAR(500) NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY admin_log_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

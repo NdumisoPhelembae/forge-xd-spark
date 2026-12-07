@@ -1538,3 +1538,22 @@ Connect goes straight to Google. Back from Google, and on "Pick the property", t
 opens inside First steps under its step, with the list already loaded and scrolled into view; no
 second screen or extra button (people struggled with that, mostly on phones). The Analytics tab
 loads its property list without a button too.
+
+### Admin (7 December 2026)
+Ndumiso needs to manage the platform without code: `/admin`, inside the app, same database (no
+WordPress or outside tool, so nothing to keep in sync). Only admin emails get in: `ADMIN_EMAILS`
+(comma separated) or, if unset, the billing owner list. The account menu shows "Admin" to them.
+- Overview: accounts, new this week and month, active (from session activity), accounts by plan,
+  paying subscribers and estimated monthly revenue (test subscriptions left out), sign ups a day for
+  30 days, Search Console and Analytics connections, and this month's paid data and AI cost.
+- Users: search by email, name or site; filter by plan; sort by newest, recently active or data
+  cost; 50 a page. Each account opens with its sites and properties, subscription, this month's
+  paid data by feature and AI credits by feature, and top-up credits left.
+- Remove account: type the account's email to confirm; a live Stripe subscription is cancelled at
+  once first (the removal stops if Stripe refuses); everything saved for the account goes with it;
+  admin accounts cannot be removed; each removal is written to `admin_log` (migration 056).
+- Sign up email: every new account emails each admin with the running total. New accounts are now
+  found by looking the Google account up first (the database reported an unchanged row like a new
+  one, so a second sign in in the same second could resend the welcome email).
+Actions beyond removal (changing plans, comping a month) are to be decided as needs show; plan
+changes must go through Stripe.

@@ -1,0 +1,74 @@
+// Server functions for the owner's admin. Every call checks the signed in
+// person is an admin; anyone else gets nothing.
+import { createServerFn } from "@tanstack/react-start";
+import type {
+  AdminOverview,
+  AdminSort,
+  AdminUserDetail,
+  AdminUserRow,
+} from "./server/admin.server";
+
+async function admin() {
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const { readCookie, SESSION_COOKIE, userForSession } = await import("./server/accounts.server");
+  const user = await userForSession(readCookie(getRequestHeader("cookie"), SESSION_COOKIE));
+  const { isAdmin } = await import("./server/admin.server");
+  return user && isAdmin(user.email) ? user : null;
+}
+
+export const getAdminOverview = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AdminOverview | null> => {
+    if (!(await admin())) return null;
+    const { adminOverview } = await import("./server/admin.server");
+    return adminOverview();
+  },
+);
+
+export const getAdminUsers = createServerFn({ method: "POST" })
+  .inputValidator((d: { search?: string; plan?: string; sort?: AdminSort; page?: number }) => ({
+    search: String(d?.search ?? "").slice(0, 200),
+    plan: String(d?.plan ?? "").slice(0, 20),
+    sort: (["newest", "active", "cost"] as const).find((s) => s === d?.sort) ?? "newest",
+    page: Math.max(0, Math.min(10_000, Number(d?.page) || 0)),
+  }))
+  .handler(
+    async ({
+      data,
+    }): Promise<{ users: AdminUserRow[]; total: number; pageSize: number } | null> => {
+      if (!(await admin())) return null;
+      const { adminUsers } = await import("./server/admin.server");
+      return adminUsers(data);
+    },
+  );
+
+export const getAdminUser = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: number }) => ({ id: Number(d?.id) }))
+  .handler(async ({ data }): Promise<AdminUserDetail | null> => {
+    if (!(await admin()) || !Number.isFinite(data.id)) return null;
+    const { adminUser } = await import("./server/admin.server");
+    return adminUser(data.id);
+  });
+
+export const removeAdminUser = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: number; confirmEmail: string }) => ({
+    id: Number(d?.id),
+    confirmEmail: String(d?.confirmEmail ?? "").slice(0, 320),
+  }))
+  .handler(async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const me = await admin();
+    if (!me) return { ok: false, error: "Only an admin can do this." };
+    const { removeUser, AdminError } = await import("./server/admin.server");
+    try {
+      await removeUser(me.email, data.id, data.confirmEmail);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof AdminError) return { ok: false, error: error.message };
+      console.error("Removing an account failed:", error);
+      return { ok: false, error: "The account could not be removed. Nothing was changed." };
+    }
+  });
+
+/** Whether the signed in person can open the admin (for the account menu link). */
+export const getAdminAccess = createServerFn({ method: "GET" }).handler(
+  async (): Promise<boolean> => Boolean(await admin()),
+);

@@ -1,0 +1,574 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { ArrowLeft, Loader2, Search, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import logoAsset from "../assets/forgexd-logo-cropped.png";
+import { getAdminOverview, getAdminUser, getAdminUsers, removeAdminUser } from "../lib/admin-api";
+import type {
+  AdminOverview,
+  AdminSort,
+  AdminUserDetail,
+  AdminUserRow,
+} from "../lib/server/admin.server";
+import { SpendCard } from "../components/seo-intelligence/SpendCard";
+import { fmtDate } from "../lib/format";
+
+// The owner's admin (Ndumiso, 7 December 2026): how many people use the
+// platform, what each account costs, and removing an account, without code.
+// Only admin emails see anything here. Never indexed.
+export const Route = createFileRoute("/admin")({
+  head: () => ({
+    meta: [
+      { title: "Admin | ForgeXD SEO Intelligence" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
+  loader: () => getAdminOverview(),
+  component: AdminPage,
+});
+
+const card = "border border-foreground/15 bg-card p-6 md:p-8";
+const label = "text-xs font-bold uppercase text-brand-orange";
+const usd = (n: number) => `$${n < 100 ? n.toFixed(2) : Math.round(n).toLocaleString("en-US")}`;
+const PLAN_NAME: Record<string, string> = {
+  free: "Free",
+  starter: "Starter",
+  pro: "Pro",
+  agency: "Agency",
+  enterprise: "Enterprise",
+};
+
+function ago(iso: string | null): string {
+  if (!iso) return "Never";
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 31) return `${days} days ago`;
+  return fmtDate(iso);
+}
+
+function AdminPage() {
+  const overview = Route.useLoaderData();
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-foreground/10 bg-brand-ink text-primary-foreground">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-5 py-4 md:px-10">
+          <Link to="/admin" className="flex items-center gap-4">
+            <img src={logoAsset} alt="ForgeXD" width={120} height={50} className="h-8 w-auto" />
+            <span className="border-l border-primary-foreground/25 pl-4 font-display text-lg">
+              Admin
+            </span>
+          </Link>
+          <a
+            href="/app"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:text-brand-orange"
+          >
+            <ArrowLeft size={16} /> Back to the app
+          </a>
+        </div>
+      </header>
+      <main className="mx-auto max-w-[1400px] px-5 py-10 md:px-10">
+        {overview ? <Admin overview={overview} /> : <NotAllowed />}
+      </main>
+    </div>
+  );
+}
+
+function NotAllowed() {
+  return (
+    <div className="mx-auto max-w-xl py-16">
+      <p className={label}>Admin</p>
+      <h1 className="mt-3 font-display text-3xl font-medium">This page is for the site owner</h1>
+      <p className="mt-4 text-lg leading-8 text-muted-foreground">
+        Sign in with an admin account to see it. If you are the owner and see this, sign in to SEO
+        Intelligence first, then come back.
+      </p>
+      <a
+        href="/app"
+        className="mt-6 inline-flex min-h-11 items-center bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-foreground"
+      >
+        Go to SEO Intelligence
+      </a>
+    </div>
+  );
+}
+
+function Admin({ overview: o }: { overview: AdminOverview }) {
+  return (
+    <>
+      <p className={label}>Admin</p>
+      <h1 className="mt-2 font-display text-4xl font-medium md:text-5xl">
+        {o.users.total.toLocaleString("en-US")} account{o.users.total === 1 ? "" : "s"}
+      </h1>
+      <p className="mt-3 max-w-3xl text-lg leading-8 text-muted-foreground">
+        {o.users.new7} new this week, {o.users.new30} in the last 30 days. {o.users.active7} used
+        the app this week.
+      </p>
+
+      <div className="mt-8 grid grid-cols-2 border border-foreground/15 bg-card md:grid-cols-4">
+        <Stat name="Paying subscribers" value={String(o.paying.subscribers)} />
+        <Stat
+          name="Monthly revenue"
+          value={usd(o.paying.mrrUsd)}
+          note="Estimated from plan prices"
+        />
+        <Stat name="Active, last 30 days" value={String(o.users.active30)} />
+        <Stat
+          name="Costs this month"
+          value={usd(o.cost.dataMonthUsd + o.cost.aiMonthUsd)}
+          note={`Data ${usd(o.cost.dataMonthUsd)} · AI ${usd(o.cost.aiMonthUsd)}`}
+        />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <section className={`${card} lg:col-span-2`}>
+          <p className={label}>Sign ups, last 30 days</p>
+          <Signups days={o.signups} />
+        </section>
+        <section className={card}>
+          <p className={label}>Accounts by plan</p>
+          <ul className="mt-4 space-y-2">
+            {o.plans.map((p) => (
+              <li key={p.plan} className="flex items-center justify-between gap-4 text-base">
+                <span>{PLAN_NAME[p.plan] ?? p.plan}</span>
+                <span className="font-semibold tabular-nums">{p.users}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 border-t border-foreground/10 pt-4 text-sm leading-6 text-muted-foreground">
+            {o.connected.searchConsole} connected Search Console, {o.connected.analytics} Google
+            Analytics, {o.connected.sites} sites in total.
+            {o.paying.cancelling > 0 && ` ${o.paying.cancelling} subscription(s) set to cancel.`}
+            {o.paying.test > 0 && ` ${o.paying.test} test subscription(s) not counted.`}
+          </p>
+        </section>
+      </div>
+
+      <Users />
+      <SpendCard />
+    </>
+  );
+}
+
+function Stat({ name, value, note }: { name: string; value: string; note?: string }) {
+  return (
+    <div className="border-foreground/15 p-5 odd:border-r md:border-r md:last:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0">
+      <p className="text-xs font-bold uppercase text-muted-foreground">{name}</p>
+      <p className="mt-2 font-display text-3xl font-medium tabular-nums">{value}</p>
+      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+function Signups({ days }: { days: AdminOverview["signups"] }) {
+  const map = new Map(days.map((d) => [d.day, d.users]));
+  const list = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(Date.now() - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+    return { day: d, users: map.get(d) ?? 0 };
+  });
+  const max = Math.max(1, ...list.map((d) => d.users));
+  return (
+    <>
+      <div className="mt-5 flex h-36 items-end gap-1" role="img" aria-label="Sign ups a day">
+        {list.map((d) => (
+          <div
+            key={d.day}
+            title={`${fmtDate(d.day)}: ${d.users}`}
+            className={d.users ? "flex-1 bg-brand-orange" : "flex-1 bg-foreground/10"}
+            style={{ height: `${Math.max(3, (d.users / max) * 100)}%` }}
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+        <span>{fmtDate(list[0]!.day)}</span>
+        <span>Today</span>
+      </div>
+    </>
+  );
+}
+
+function Users() {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [plan, setPlan] = useState("");
+  const [sort, setSort] = useState<AdminSort>("newest");
+  const [page, setPage] = useState(0);
+  const [data, setData] = useState<{
+    users: AdminUserRow[];
+    total: number;
+    pageSize: number;
+  } | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    getAdminUsers({ data: { search: query, plan, sort, page } })
+      .then((r) => live && setData(r))
+      .catch(() => live && setData(null));
+    return () => {
+      live = false;
+    };
+  }, [query, plan, sort, page, version]);
+
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  return (
+    <section className={`mt-6 ${card}`}>
+      <p className={label}>Users</p>
+      <form
+        className="mt-4 flex flex-col gap-3 md:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setPage(0);
+          setQuery(search);
+        }}
+      >
+        <label htmlFor="admin-search" className="sr-only">
+          Search by email, name or site
+        </label>
+        <div className="flex flex-1 items-center border border-foreground/20 bg-background">
+          <Search size={16} className="ml-3 text-muted-foreground" />
+          <input
+            id="admin-search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by email, name or site"
+            className="min-h-11 w-full bg-transparent px-3 text-base outline-none"
+          />
+        </div>
+        <select
+          aria-label="Plan"
+          value={plan}
+          onChange={(e) => {
+            setPage(0);
+            setPlan(e.target.value);
+          }}
+          className="min-h-11 border border-foreground/20 bg-background px-3 text-base"
+        >
+          <option value="">All plans</option>
+          {Object.entries(PLAN_NAME).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Sort"
+          value={sort}
+          onChange={(e) => {
+            setPage(0);
+            setSort(e.target.value as AdminSort);
+          }}
+          className="min-h-11 border border-foreground/20 bg-background px-3 text-base"
+        >
+          <option value="newest">Newest first</option>
+          <option value="active">Recently active</option>
+          <option value="cost">Highest data cost</option>
+        </select>
+      </form>
+
+      {!data ? (
+        <p className="mt-6 flex items-center gap-2 text-muted-foreground">
+          <Loader2 size={16} className="animate-spin" /> Loading users
+        </p>
+      ) : data.users.length === 0 ? (
+        <p className="mt-6 text-muted-foreground">No accounts match.</p>
+      ) : (
+        <>
+          <p className="mt-4 text-sm text-muted-foreground">
+            {data.total.toLocaleString("en-US")} account{data.total === 1 ? "" : "s"}. Tap one for
+            details.
+          </p>
+          <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
+            {data.users.map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(u.id)}
+                  className="grid w-full gap-1 py-3 text-left hover:bg-background md:grid-cols-[2fr_0.7fr_1fr_1fr_0.8fr] md:items-center md:gap-4"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{u.email}</span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {u.name ?? "No name"} · {u.sites} site{u.sites === 1 ? "" : "s"}
+                      {u.searchConsole ? " · Search Console" : ""}
+                    </span>
+                  </span>
+                  <span className="text-sm">
+                    {PLAN_NAME[u.plan] ?? u.plan}
+                    {u.subscription && u.subscription !== "active" && (
+                      <span className="text-muted-foreground"> ({u.subscription})</span>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    Joined {fmtDate(u.createdAt)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">Seen {ago(u.lastSeenAt)}</span>
+                  <span className="text-sm tabular-nums md:text-right">
+                    {usd(u.dataMonthUsd)} data
+                    {u.aiCreditsMonth > 0 && ` · ${u.aiCreditsMonth} credits`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {pages > 1 && (
+            <div className="mt-4 flex items-center gap-4">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => p - 1)}
+                className="min-h-11 border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="text-sm text-muted-foreground">
+                Page {page + 1} of {pages}
+              </span>
+              <button
+                type="button"
+                disabled={page + 1 >= pages}
+                onClick={() => setPage((p) => p + 1)}
+                className="min-h-11 border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {open !== null && (
+        <UserDetail
+          id={open}
+          onClose={() => setOpen(null)}
+          onRemoved={() => {
+            setOpen(null);
+            setVersion((v) => v + 1);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+const FEATURE: Record<string, string> = {
+  serp: "Google results",
+  volume: "Search volumes",
+  competitors: "Competitor discovery",
+  ranked: "Keyword ideas",
+  intents: "Search intent",
+  backlinks: "Backlinks",
+  content: "Mentions and tone",
+  reviews: "Reviews",
+  ai_answers: "AI answers",
+  ai_known: "What AI knows",
+  ai_mentions: "AI mentions",
+  ask: "Ask about this",
+  rewrite: "CTR rewrites",
+  brief: "Brief write-ups",
+  why_cited: "Why cited",
+  review_reply: "Review replies",
+};
+
+function UserDetail({
+  id,
+  onClose,
+  onRemoved,
+}: {
+  id: number;
+  onClose: () => void;
+  onRemoved: () => void;
+}) {
+  const [d, setD] = useState<AdminUserDetail | null | undefined>(undefined);
+  const [confirm, setConfirm] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  useEffect(() => {
+    getAdminUser({ data: { id } })
+      .then(setD)
+      .catch(() => setD(null));
+  }, [id]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-brand-ink/50"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Account details"
+      onClick={onClose}
+    >
+      <div
+        className="h-full w-full max-w-xl overflow-y-auto bg-background p-6 md:p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <p className={label}>Account</p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-m-2 p-2 text-muted-foreground hover:text-foreground"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {d === undefined && (
+          <p className="mt-6 flex items-center gap-2 text-muted-foreground">
+            <Loader2 size={16} className="animate-spin" /> Loading
+          </p>
+        )}
+        {d === null && <p className="mt-6">This account no longer exists.</p>}
+        {d && (
+          <>
+            <h2 className="mt-2 break-all font-display text-2xl font-medium">{d.user.email}</h2>
+            <p className="mt-1 text-muted-foreground">
+              {d.user.name ?? "No name"} · account {d.user.id}
+            </p>
+            <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
+              <Fact name="Plan" value={PLAN_NAME[d.user.plan] ?? d.user.plan} />
+              <Fact name="Joined" value={fmtDate(d.user.createdAt)} />
+              <Fact name="Last seen" value={ago(d.user.lastSeenAt)} />
+              <Fact
+                name="Subscription"
+                value={
+                  d.subscription
+                    ? `${d.subscription.status}, ${d.subscription.interval}ly${d.subscription.cancelling ? ", cancelling" : ""}${d.subscription.test ? " (test)" : ""}`
+                    : "None"
+                }
+              />
+              {d.subscription?.periodEnd && (
+                <Fact name="Renews or ends" value={fmtDate(d.subscription.periodEnd)} />
+              )}
+              <Fact name="Top-up credits left" value={d.topupCredits.toLocaleString("en-US")} />
+            </dl>
+
+            <h3 className="mt-8 text-sm font-semibold">Sites</h3>
+            {d.sites.length ? (
+              <ul className="mt-2 space-y-2 text-sm">
+                {d.sites.map((s) => (
+                  <li key={s.url} className="border-l-2 border-foreground/15 pl-3">
+                    <span className="block break-all font-semibold">{s.url}</span>
+                    <span className="block text-muted-foreground">
+                      {s.property ? `Search Console: ${s.property}` : "No Search Console property"}{" "}
+                      · added {fmtDate(s.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">No sites yet.</p>
+            )}
+
+            <h3 className="mt-8 text-sm font-semibold">This month&apos;s consumption</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Paid data {usd(d.user.dataMonthUsd)}, AI credits {d.user.aiCreditsMonth}.
+            </p>
+            {(d.dataByFeature.length > 0 || d.aiByFeature.length > 0) && (
+              <table className="mt-3 w-full text-sm">
+                <tbody>
+                  {d.dataByFeature.map((r) => (
+                    <tr key={`d${r.feature}`} className="border-t border-foreground/10">
+                      <td className="py-1.5">{FEATURE[r.feature] ?? r.feature}</td>
+                      <td className="py-1.5 text-right tabular-nums">{usd(r.cost)}</td>
+                    </tr>
+                  ))}
+                  {d.aiByFeature.map((r) => (
+                    <tr key={`a${r.feature}`} className="border-t border-foreground/10">
+                      <td className="py-1.5">{FEATURE[r.feature] ?? r.feature}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.credits} credits</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            <div className="mt-10 border-t border-foreground/15 pt-6">
+              <h3 className="text-sm font-semibold">Remove this account</h3>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Deletes the account and everything saved for it: sites, reports, Google connections
+                and history. A paid subscription is cancelled in Stripe at once. This cannot be
+                undone.
+              </p>
+              {!asking ? (
+                <button
+                  type="button"
+                  onClick={() => setAsking(true)}
+                  className="mt-4 inline-flex min-h-11 items-center gap-2 border border-destructive px-4 text-sm font-semibold text-destructive hover:bg-destructive hover:text-primary-foreground"
+                >
+                  <Trash2 size={16} /> Remove account
+                </button>
+              ) : (
+                <form
+                  className="mt-4"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setRemoving(true);
+                    setError(null);
+                    const r = await removeAdminUser({
+                      data: { id: d.user.id, confirmEmail: confirm },
+                    }).catch(() => ({
+                      ok: false as const,
+                      error: "The account could not be removed. Nothing was changed.",
+                    }));
+                    setRemoving(false);
+                    if (r.ok) onRemoved();
+                    else setError(r.error);
+                  }}
+                >
+                  <label htmlFor="admin-confirm" className="text-sm font-semibold">
+                    Type {d.user.email} to confirm
+                  </label>
+                  <input
+                    id="admin-confirm"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    autoComplete="off"
+                    className="mt-2 min-h-11 w-full border border-foreground/25 bg-background px-3 text-base"
+                  />
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAsking(false);
+                        setConfirm("");
+                      }}
+                      className="min-h-11 border border-foreground/25 px-4 text-sm font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={
+                        removing ||
+                        confirm.trim().toLowerCase() !== d.user.email.trim().toLowerCase()
+                      }
+                      className="inline-flex min-h-11 items-center gap-2 bg-destructive px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                    >
+                      {removing && <Loader2 size={16} className="animate-spin" />} Delete
+                      permanently
+                    </button>
+                  </div>
+                  {error && (
+                    <p role="alert" className="mt-3 border-l-2 border-destructive pl-3 text-sm">
+                      {error}
+                    </p>
+                  )}
+                </form>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Fact({ name, value }: { name: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-bold uppercase text-muted-foreground">{name}</dt>
+      <dd className="mt-1">{value}</dd>
+    </div>
+  );
+}

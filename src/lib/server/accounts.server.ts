@@ -62,7 +62,12 @@ export async function upsertGoogleUser(profile: {
   name?: string | null;
   picture?: string | null;
 }): Promise<number> {
-  const saved = await exec(
+  // Looked up first: the database reports an unchanged row the same way as a
+  // new one, so a second sign in within the same second looked like a sign up.
+  const existed = await first<{ id: number }>("SELECT id FROM users WHERE google_sub = ?", [
+    profile.sub,
+  ]);
+  await exec(
     `INSERT INTO users (google_sub, email, name, avatar_url, last_login_at)
      VALUES (?, ?, ?, ?, UTC_TIMESTAMP())
      ON DUPLICATE KEY UPDATE email = VALUES(email), name = VALUES(name),
@@ -73,9 +78,14 @@ export async function upsertGoogleUser(profile: {
     profile.sub,
   ]);
   if (!row) throw new Error("User could not be saved.");
-  // affectedRows is 1 for a new row and 2 for an update: only new accounts get the welcome email.
-  if (saved.affectedRows === 1) {
+  // Only new accounts get the welcome email (and the admins' sign up email).
+  if (!existed) {
     const userId = Number(row.id);
+    background(() =>
+      import("./admin.server").then(({ announceSignup }) =>
+        announceSignup(userId, profile.email, profile.name ?? null),
+      ),
+    );
     background(() =>
       import("./mail.server").then(({ emailUser, appUrl }) =>
         emailUser(userId, "welcome", "", () => ({

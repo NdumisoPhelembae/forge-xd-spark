@@ -8,8 +8,10 @@ import {
   UserRound,
   Users,
   BarChart3,
+  Shield,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { getAdminAccess } from "../../lib/admin-api";
 
 /** The account menu behind the profile picture: accounts, team, billing and signing out. */
 export function AccountMenu({
@@ -45,6 +47,12 @@ export function AccountMenu({
   activeOwnerId: number | null;
   onSwitch: (ownerId: number | null) => void;
 }) {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    getAdminAccess()
+      .then(setAdmin)
+      .catch(() => setAdmin(false));
+  }, []);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -204,6 +212,11 @@ export function AccountMenu({
             >
               <CreditCard size={16} className="text-brand-orange" /> Plan and billing
             </button>
+          )}
+          {admin && (
+            <a href="/admin" role="menuitem" className={item}>
+              <Shield size={16} className="text-brand-orange" /> Admin
+            </a>
           )}
           <form method="post" action="/app/auth/signout" className="border-t border-foreground/10">
             <button type="submit" role="menuitem" className={item}>
