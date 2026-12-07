@@ -170,6 +170,21 @@ export async function prepareRewrite(
     "SELECT status FROM ctr_tests WHERE user_id = ? AND keyword = ? AND page_url = ?",
     [userId, term, chosen.url],
   );
+  // The same blended benchmark the Visibility Gap shows for this keyword, when it is on the list.
+  let expected = expectedCtr(chosen.position);
+  try {
+    const { latestGapReport } = await import("./reports.server");
+    const { analyse, benchmarkFor } = await import("../visibility-gap");
+    const report = await latestGapReport(userId);
+    if (report) {
+      const a = analyse(report.rows, report.settings);
+      const row = a.nonBranded.scored.find((r) => r.query.toLowerCase() === term.toLowerCase());
+      const b = row ? benchmarkFor(chosen.position, row.question, a.curve) : null;
+      if (b) expected = Math.round(b.expected * 10000) / 10000;
+    }
+  } catch {
+    // The table value stands.
+  }
   return {
     keyword: term,
     pages: pages.map(({ url, clicks, impressions }) => ({ url, clicks, impressions })),
@@ -180,7 +195,7 @@ export async function prepareRewrite(
     ctr: chosen.ctr,
     position: chosen.position,
     impressions: chosen.impressions,
-    expectedCtr: expectedCtr(chosen.position),
+    expectedCtr: expected,
     attempt: previous.length + 1,
     activeTest: previous.some((p) => p.status === "testing"),
   };

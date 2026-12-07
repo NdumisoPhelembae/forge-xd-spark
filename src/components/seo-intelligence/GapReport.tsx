@@ -5,6 +5,7 @@ import { useRouter } from "@tanstack/react-router";
 import type { SerpFeatures } from "../../lib/serp-features";
 import { FeatureTags } from "./FeatureTags";
 import {
+  Sparkles,
   AlertTriangle,
   ArrowDown,
   ArrowUp,
@@ -27,6 +28,8 @@ import {
 import { COUNTRIES } from "../../lib/matrix";
 import type { HistoryPoint, StoredGapReport } from "../../lib/server/reports.server";
 import {
+  rewriteable,
+  SITE_WEIGHT_MAX,
   analyse,
   cpcFor,
   DEFAULT_MIN_IMPRESSIONS,
@@ -232,12 +235,32 @@ function GapTable({
                       </span>
                     )}
                     <FeatureTags features={serp?.[row.query.toLowerCase()]} site={site} />
+                    {row.aiAnswer && !serp?.[row.query.toLowerCase()]?.aiOverview && (
+                      <span
+                        className="ml-2 inline-block border border-brand-orange/50 px-2 py-0.5 text-xs text-brand-orange"
+                        title="A question search at the top of Google: these usually show an AI answer, which takes clicks a title cannot win back."
+                      >
+                        {row.aiAnswer === "seen" ? "AI answer" : "Likely AI answer"}
+                      </span>
+                    )}
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>{row.position.toFixed(1)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{num(row.impressions)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{pct(row.ctr)}</td>
-                  <td className={`${cell} text-right tabular-nums text-muted-foreground`}>
+                  <td
+                    className={`${cell} text-right tabular-nums text-muted-foreground`}
+                    title={
+                      row.siteCtr === null
+                        ? `ForgeXD benchmark for this position: ${pct(row.sopCtr)}`
+                        : `${Math.round(row.siteWeight * 100)}% your site's ${row.question ? "question searches" : "searches"} at this position (${pct(row.siteCtr)}), ${100 - Math.round(row.siteWeight * 100)}% ForgeXD benchmark (${pct(row.sopCtr)})`
+                    }
+                  >
                     {pct(row.expectedCtr)}
+                    {row.siteCtr !== null && (
+                      <span className="block text-xs">
+                        site {pct(row.siteCtr)} · SOP {pct(row.sopCtr)}
+                      </span>
+                    )}
                   </td>
                   <td className={`${cell} text-right font-semibold tabular-nums`}>
                     {num(monthly)}
@@ -278,13 +301,23 @@ function GapTable({
                   )}
                   {onRewrite && (
                     <td className={`${cell} text-right print:hidden`}>
-                      <button
-                        type="button"
-                        onClick={() => onRewrite(row.query)}
-                        className="text-sm font-semibold text-brand-orange hover:text-brand-ember"
-                      >
-                        Rewrite
-                      </button>
+                      {rewriteable(row) ? (
+                        <button
+                          type="button"
+                          onClick={() => onRewrite(row.query)}
+                          className="text-sm font-semibold text-brand-orange hover:text-brand-ember"
+                        >
+                          Rewrite
+                        </button>
+                      ) : (
+                        <a
+                          href="/app#aianswers"
+                          className="whitespace-nowrap text-sm font-semibold text-muted-foreground hover:text-brand-orange"
+                          title="Google shows an AI answer for this search: a new title may not win these clicks back. Work on being cited instead."
+                        >
+                          Get cited
+                        </a>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -678,6 +711,40 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
   );
 }
 
+/** How expected CTR is worked out for this site (Ndumiso, 7 December 2026). */
+function BenchmarkNote({ analysis }: { analysis: GapAnalysis }) {
+  const used = [
+    ...analysis.curve.question.map((c, i) => ({ ...c, i, kind: "question" as const })),
+    ...analysis.curve.other.map((c, i) => ({ ...c, i, kind: "other" as const })),
+  ].filter((c) => c.ctr !== null);
+  if (!used.length)
+    return (
+      <li className="text-muted-foreground">
+        Expected CTR uses the ForgeXD benchmark for each position. Once enough of your keywords rank
+        at a position, your site&apos;s own click through rate there is mixed in, so the benchmark
+        reflects searches where AI answers take clicks.
+      </li>
+    );
+  const at = (kind: "question" | "other", i: number) => {
+    const c = analysis.curve[kind][i];
+    return c?.ctr === null || c === undefined ? null : c.ctr;
+  };
+  const q1 = at("question", 0);
+  const o1 = at("other", 0);
+  return (
+    <li className="text-muted-foreground">
+      Expected CTR mixes your site&apos;s own click through rate at each position (last period,
+      brand searches left out) with the ForgeXD benchmark, up to {Math.round(SITE_WEIGHT_MAX * 100)}
+      % your site. Question searches, where AI answers take the most clicks, are measured on their
+      own
+      {q1 !== null && o1 !== null
+        ? `: at position 1 your question searches typically get ${pct(q1)}, the rest ${pct(o1)}`
+        : ""}
+      . Hover an expected CTR to see how it was worked out.
+    </li>
+  );
+}
+
 function GapReportBody({
   report,
   analysis,
@@ -763,6 +830,17 @@ function GapReportBody({
       )}
 
       <ul className="mt-8 space-y-3 text-base leading-7">
+        <BenchmarkNote analysis={analysis} />
+        {analysis.nonBranded.aiMissedClicks > 0 && (
+          <li className="flex gap-3">
+            <Sparkles size={18} className="mt-1 shrink-0 text-brand-orange" />
+            <span>
+              {num(Math.round(analysis.nonBranded.aiMissedClicks / (months || 1)))} of the missed
+              clicks a month are on keywords under an AI answer, marked below. A new title may not
+              win those back; being cited in the answer can. See the AI search tab.
+            </span>
+          </li>
+        )}
         <li className="text-muted-foreground">
           {num(analysis.inScope)} of {num(analysis.totalQueries)} keywords rank in positions 1 to 5.{" "}
           {analysis.outOfScope === 1
@@ -1021,7 +1099,8 @@ export function GapReport({
 
   const shown = viewing ?? report;
   const shownAnalysis = useMemo(
-    () => (viewing ? analyse(viewing.rows, viewing.settings, viewing.cpcs) : analysis),
+    () =>
+      viewing ? analyse(viewing.rows, viewing.settings, viewing.cpcs, viewing.serp) : analysis,
     [viewing, analysis],
   );
 

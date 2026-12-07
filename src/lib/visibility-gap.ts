@@ -11,10 +11,25 @@ export type QueryRow = {
 };
 
 export type ScoredRow = QueryRow & {
+  /** The blended benchmark: the site's own click through rate at this position, mixed with the SOP table. */
   expectedCtr: number;
   missedClicks: number;
   status: "underperforming" | "on-track";
   placeholder: boolean;
+  /** The SOP-001 table value for this position. */
+  sopCtr: number;
+  /** The site's typical click through rate for searches like this at this position, when known. */
+  siteCtr: number | null;
+  /** How much of the benchmark comes from the site's own curve (0 to 0.7). */
+  siteWeight: number;
+  /** A question style search ("what is", "how to"...), the kind AI answers take over. */
+  question: boolean;
+  /**
+   * "seen": Google showed an AI answer for it at the last check; "likely": a
+   * question style search at the top with no check yet. A title rewrite may
+   * not recover these clicks.
+   */
+  aiAnswer: "seen" | "likely" | null;
 };
 
 export type GapGroup = {
@@ -26,6 +41,8 @@ export type GapGroup = {
   /** Underperforming keywords left out of the list for having too few impressions. */
   belowMinimum: number;
   belowMinimumMissedClicks: number;
+  /** Missed clicks on listed keywords that sit under an AI answer (seen or likely). */
+  aiMissedClicks: number;
 };
 
 export type GapSettings = {
@@ -59,13 +76,15 @@ export type GapAnalysis = {
   /** Listed keywords priced with their own Google Ads cost per click. */
   cpcFromAds: number;
   fewKeywords: boolean;
+  /** The site's own curve the benchmarks were mixed from. */
+  curve: SiteCurve;
 };
 
 export const MAX_POSITION = 5;
 export const MIN_KEYWORDS = 20;
 export const MAX_ROWS = 25000;
 
-/** Expected CTR by average position, or null when the query is out of scope. */
+/** The SOP-001 expected CTR by average position, or null when the query is out of scope. */
 export function expectedCtr(position: number): number | null {
   if (!Number.isFinite(position) || position <= 0 || position > MAX_POSITION) return null;
   if (position < 2) return 0.28;
@@ -73,6 +92,92 @@ export function expectedCtr(position: number): number | null {
   if (position < 4) return 0.11;
   if (position < 5) return 0.08;
   return 0.06;
+}
+
+// ---------------------------------------------------------------------------
+// The blended benchmark (Ndumiso, 7 December 2026). AI answers now take clicks
+// at the top positions, more on question searches, so the SOP table alone
+// overstates missed clicks. Each keyword is measured against the site's own
+// typical click through rate at that position (from the same report's
+// keywords, brand searches left out, question searches on their own curve),
+// mixed with the SOP table. The site's share grows with how many keywords it
+// has there, up to 70%; the SOP table always keeps at least 30%, so a site
+// whose titles are all weak cannot hide that from itself.
+
+/** The most the site's own curve can count for. */
+export const SITE_WEIGHT_MAX = 0.7;
+/** Keywords at a position (of one kind) for the site's curve to count in full. */
+export const SITE_FULL_KEYWORDS = 30;
+/** Fewer keywords than this and the SOP table is used alone. */
+export const SITE_MIN_KEYWORDS = 5;
+/** Keywords with fewer impressions are too noisy to shape the site's curve. */
+export const CURVE_MIN_IMPRESSIONS = 20;
+
+/** Question style searches: the ones AI answers take over most. */
+export function isQuestion(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return (
+    /^(what|whats|what's|how|why|when|where|who|which|is|are|can|does|do|did|should|will|would|could)\b/.test(
+      q,
+    ) ||
+    /\b(how to|what is|what are|meaning|definition|define|explained|vs|versus|difference between|examples?|guide|tutorial|ideas|tips)\b/.test(
+      q,
+    ) ||
+    q.endsWith("?")
+  );
+}
+
+/** The SOP table's brackets: 1, 2, 3, 4 and 5. */
+function bracket(position: number): number {
+  return Math.min(4, Math.max(0, Math.floor(position) - 1));
+}
+
+export type SiteCurve = Record<"question" | "other", Array<{ ctr: number | null; n: number }>>;
+
+function median(list: number[]): number {
+  const s = [...list].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+/** The site's typical click through rate at each position, for question searches and the rest. */
+export function siteCurve(rows: QueryRow[], brandTerms: string[]): SiteCurve {
+  const buckets = {
+    question: Array.from({ length: 5 }, () => [] as number[]),
+    other: Array.from({ length: 5 }, () => [] as number[]),
+  };
+  for (const r of rows) {
+    if (expectedCtr(r.position) === null) continue;
+    if (r.impressions < CURVE_MIN_IMPRESSIONS) continue;
+    if (Math.abs(r.ctr - 0.025) < 0.00005) continue; // Search Console placeholder
+    if (isBranded(r.query, brandTerms)) continue;
+    buckets[isQuestion(r.query) ? "question" : "other"][bracket(r.position)]!.push(r.ctr);
+  }
+  const shape = (list: number[][]) =>
+    list.map((b) => ({ ctr: b.length >= SITE_MIN_KEYWORDS ? median(b) : null, n: b.length }));
+  return { question: shape(buckets.question), other: shape(buckets.other) };
+}
+
+/** The benchmark for one keyword: SOP table, site curve and how they are mixed. */
+export function benchmarkFor(
+  position: number,
+  question: boolean,
+  curve: SiteCurve | null,
+): { expected: number; sop: number; site: number | null; weight: number } | null {
+  const sop = expectedCtr(position);
+  if (sop === null) return null;
+  const cell = curve?.[question ? "question" : "other"][bracket(position)];
+  if (!cell || cell.ctr === null) return { expected: sop, sop, site: null, weight: 0 };
+  const weight = SITE_WEIGHT_MAX * Math.min(1, cell.n / SITE_FULL_KEYWORDS);
+  return { expected: weight * cell.ctr + (1 - weight) * sop, sop, site: cell.ctr, weight };
+}
+
+/** What Google showed for a keyword at the last check (only the AI answer matters here). */
+export type AiAnswerMap = Record<string, { aiOverview: boolean }>;
+
+/** Whether a title rewrite can win this keyword's clicks back. */
+export function rewriteable(row: Pick<ScoredRow, "aiAnswer">): boolean {
+  return row.aiAnswer !== "seen";
 }
 
 function squash(text: string): string {
@@ -115,10 +220,13 @@ export function isBranded(query: string, brandTerms: string[]): boolean {
   });
 }
 
-function scoreRow(row: QueryRow): ScoredRow | null {
-  const expected = expectedCtr(row.position);
-  if (expected === null) return null;
+function scoreRow(row: QueryRow, curve: SiteCurve | null, serp?: AiAnswerMap): ScoredRow | null {
+  const question = isQuestion(row.query);
+  const b = benchmarkFor(row.position, question, curve);
+  if (b === null) return null;
+  const expected = Math.round(b.expected * 10000) / 10000;
   const missed = Math.max(0, Math.round((expected - row.ctr) * row.impressions));
+  const seen = serp?.[row.query.toLowerCase()];
   return {
     ...row,
     expectedCtr: expected,
@@ -126,6 +234,17 @@ function scoreRow(row: QueryRow): ScoredRow | null {
     status: row.ctr < expected ? "underperforming" : "on-track",
     // Exactly 2.5% is a common Search Console placeholder, not a measured rate.
     placeholder: Math.abs(row.ctr - 0.025) < 0.00005,
+    sopCtr: b.sop,
+    siteCtr: b.site,
+    siteWeight: Math.round(b.weight * 100) / 100,
+    question,
+    aiAnswer: seen
+      ? seen.aiOverview
+        ? "seen"
+        : null
+      : question && row.position < 3
+        ? "likely"
+        : null,
   };
 }
 
@@ -141,6 +260,9 @@ function group(rows: ScoredRow[], minImpressions: number): GapGroup {
     missedClicks: all.reduce((sum, row) => sum + row.missedClicks, 0),
     belowMinimum: small.length,
     belowMinimumMissedClicks: small.reduce((sum, row) => sum + row.missedClicks, 0),
+    aiMissedClicks: underperforming
+      .filter((row) => row.aiAnswer)
+      .reduce((sum, row) => sum + row.missedClicks, 0),
   };
 }
 
@@ -183,11 +305,17 @@ export function typicalCpc(
   return null;
 }
 
-export function analyse(rows: QueryRow[], settings: GapSettings, cpcs?: CpcMap): GapAnalysis {
+export function analyse(
+  rows: QueryRow[],
+  settings: GapSettings,
+  cpcs?: CpcMap,
+  serp?: AiAnswerMap,
+): GapAnalysis {
   const scored: ScoredRow[] = [];
   let outOfScope = 0;
+  const curve = siteCurve(rows, settings.brandTerms);
   for (const row of rows) {
-    const result = scoreRow(row);
+    const result = scoreRow(row, curve, serp);
     if (result) scored.push(result);
     else outOfScope += 1;
   }
@@ -223,6 +351,7 @@ export function analyse(rows: QueryRow[], settings: GapSettings, cpcs?: CpcMap):
       ? nonBranded.underperforming.filter((row) => (ads[row.query.toLowerCase()] ?? 0) > 0).length
       : 0,
     fewKeywords: nonBrandedRows.length < MIN_KEYWORDS,
+    curve,
   };
 }
 

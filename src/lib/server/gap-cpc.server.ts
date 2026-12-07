@@ -90,12 +90,15 @@ export async function setCpcLocation(
   void ensureEstimate(siteId, code).catch(() => undefined);
 }
 
+/** Keywords checked on Google each week for an AI answer (Ndumiso, 7 December 2026). */
+export const MAX_SERP_KEYWORDS = 20;
+
 /** The report's non brand keywords with the most missed clicks that Google Ads can price. */
-export function topKeywords(report: StoredGapReport): string[] {
+export function topKeywords(report: StoredGapReport, limit = MAX_CPC_KEYWORDS): string[] {
   const a = analyse(report.rows, report.settings);
   return a.nonBranded.underperforming
     .filter((r) => priceable(r.query))
-    .slice(0, MAX_CPC_KEYWORDS)
+    .slice(0, limit)
     .map((r) => r.query.trim().toLowerCase().slice(0, 120));
 }
 
@@ -340,7 +343,7 @@ async function deviceFor(siteId: number): Promise<"mobile" | "desktop"> {
   return row?.device === "desktop" ? "desktop" : "mobile";
 }
 
-/** Queues the weekly search check for the report's top keywords (about $0.03 a week a site). */
+/** Queues the weekly search check for the report's top 20 keywords (about $0.06 a week a site). */
 export async function requestGapSerps(
   userId: number,
   plan: PlanId,
@@ -355,7 +358,7 @@ export async function requestGapSerps(
   return dfs.requestSerps(
     userId,
     monthlyBudget(plan),
-    topKeywords(report),
+    topKeywords(report, MAX_SERP_KEYWORDS),
     location,
     await deviceFor(siteId),
     f,
@@ -370,7 +373,7 @@ export async function gapSerpFeatures(
   if (!planFor(plan).limits.autoCpc) return undefined;
   const location = await cpcLocation(report.site.id);
   if (location === null) return undefined;
-  const keywords = topKeywords(report);
+  const keywords = topKeywords(report, MAX_SERP_KEYWORDS);
   if (!keywords.length) return undefined;
   const list = await rows<{ keyword: string; features: string }>(
     `SELECT keyword, features FROM dfs_serp

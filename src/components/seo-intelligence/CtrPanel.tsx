@@ -43,6 +43,8 @@ export type Candidate = {
   expectedCtr: number;
   impressions: number;
   missedPerMonth: number;
+  /** A question search at the top: likely under an AI answer, so a rewrite may win less. */
+  likelyAi?: boolean;
 };
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
@@ -680,6 +682,7 @@ export function CtrPanel({
                           {c.query} · {c.missedPerMonth} missed{" "}
                           {c.missedPerMonth === 1 ? "click" : "clicks"} a month · position{" "}
                           {c.position.toFixed(1)}
+                          {c.likelyAi ? " · likely AI answer" : ""}
                         </option>
                       ))}
                   </select>
@@ -694,7 +697,8 @@ export function CtrPanel({
                   </button>
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Listed biggest gap first, from your latest Visibility Gap report.
+                  Listed biggest gap first, from your latest Visibility Gap report. Keywords where
+                  Google shows an AI answer are left out: a new title rarely wins those clicks back.
                 </p>
               </>
             )}

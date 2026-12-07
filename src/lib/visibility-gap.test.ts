@@ -6,6 +6,9 @@ import {
   cpcFor,
   cleanRow,
   expectedCtr,
+  isQuestion,
+  rewriteable,
+  siteCurve,
   isBranded,
   monthsFromFilters,
   parseBrandTerms,
@@ -184,5 +187,85 @@ describe("analyse with Google Ads cost per click (Agency)", () => {
     assert.equal(a.adValuePerMonth, 185);
     assert.equal(a.cpcFromAds, 0);
     assert.equal(analyse(rows, { ...settings, cpc: 0 }).hasCpc, false);
+  });
+});
+
+describe("blended benchmark (Ndumiso, 7 December 2026)", () => {
+  // 30 question searches at position 1.x with a typical 6% click rate, 30 other
+  // searches there at 18%, all with 1,000 impressions.
+  const curveRows = (n: number, prefix: string, ctr: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      query: `${prefix} ${i}`,
+      clicks: Math.round(ctr * 1000),
+      impressions: 1000,
+      ctr,
+      position: 1.4,
+    }));
+  const rows = [
+    ...curveRows(30, "what is lot size", 0.06),
+    ...curveRows(30, "lot size calculator", 0.18),
+    { query: "what is a pip", clicks: 5, impressions: 2000, ctr: 0.0025, position: 1.5 },
+    { query: "ghosttraders login", clicks: 900, impressions: 1000, ctr: 0.9, position: 1.1 },
+  ];
+  const settings = { brandTerms: ["ghosttraders"], cpc: 0, months: 1 };
+
+  it("tells question searches from the rest", () => {
+    for (const q of [
+      "what is a pip",
+      "how to read candles",
+      "fvg vs order block",
+      "is forex legal?",
+    ])
+      assert.equal(isQuestion(q), true, q);
+    for (const q of ["lot size calculator", "forex course south africa"])
+      assert.equal(isQuestion(q), false, q);
+  });
+
+  it("builds the site's curve per position, brand searches and thin keywords left out", () => {
+    const c = siteCurve(rows, settings.brandTerms);
+    assert.equal(c.question[0]?.ctr, 0.06);
+    assert.equal(c.other[0]?.ctr, 0.18);
+    assert.equal(c.other[0]?.n, 30, "the brand search is not in it");
+    assert.equal(c.question[1]?.ctr, null, "no keywords at position 2");
+  });
+
+  it("mixes 70% site and 30% SOP once 30 keywords sit at a position", () => {
+    const a = analyse(rows, settings);
+    const pip = a.nonBranded.scored.find((r) => r.query === "what is a pip")!;
+    // 0.7 x 6% + 0.3 x 28% (the SOP table at position 1).
+    assert.equal(pip.expectedCtr, 0.126);
+    assert.equal(pip.sopCtr, 0.28);
+    assert.equal(pip.siteCtr, 0.06);
+    assert.equal(pip.siteWeight, 0.7);
+    // (12.6% - 0.25%) x 2,000 = 247, instead of 555 on the SOP table alone.
+    assert.equal(pip.missedClicks, 247);
+    assert.equal(pip.aiAnswer, "likely", "a question search at the top");
+  });
+
+  it("leans on the SOP table when the site has few keywords at a position", () => {
+    const few = [...curveRows(15, "what is margin", 0.06), rows[60]!];
+    const pip = analyse(few, settings).nonBranded.scored.find((r) => r.query === "what is a pip")!;
+    // 16 of 30 keywords (the keyword itself counts): 37% site, 63% SOP.
+    const w = (0.7 * 16) / 30;
+    assert.equal(pip.siteWeight, 0.37);
+    assert.equal(pip.expectedCtr, Math.round((w * 0.06 + (1 - w) * 0.28) * 10000) / 10000);
+    const none = analyse([rows[60]!], settings).nonBranded.scored[0]!;
+    assert.equal(none.expectedCtr, 0.28);
+    assert.equal(none.siteCtr, null);
+  });
+
+  it("uses Google's saved results for the AI answer label, and keeps rewrites for the rest", () => {
+    const serp = {
+      "what is a pip": { aiOverview: true },
+      "lot size calculator 3": { aiOverview: false },
+    };
+    const a = analyse(rows, settings, undefined, serp);
+    const pip = a.nonBranded.scored.find((r) => r.query === "what is a pip")!;
+    assert.equal(pip.aiAnswer, "seen");
+    assert.equal(rewriteable(pip), false);
+    const calc = a.nonBranded.scored.find((r) => r.query === "lot size calculator 3")!;
+    assert.equal(calc.aiAnswer, null);
+    assert.equal(rewriteable(calc), true);
+    assert.ok(a.nonBranded.aiMissedClicks >= pip.missedClicks);
   });
 });

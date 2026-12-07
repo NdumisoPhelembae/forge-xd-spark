@@ -1565,3 +1565,25 @@ bulk export yet, with no date given. AI clicks and impressions are already insid
 tool reads, unlabelled, so Visibility Gap and every other number stay correct. Decision (Ndumiso):
 wait for Google's API rather than build a manual upload; when the API has it, add AI clicks, AI share
 of clicks and AI CTR by page.
+
+### Visibility Gap in the AI era (approved 7 December 2026)
+SOP-001's table alone overstates missed clicks where AI answers take clicks (Ndumiso's own
+informational keywords at positions 1 to 2 with an AI Overview get 0 to 5 clicks; his CTR gap
+article already says the benchmarks are approximations to check against your own data, and that
+titles cannot close a structural gap from AI Overviews). Now:
+- Expected CTR is blended: the site's own typical (median) CTR at that position from the same
+  report's keywords, brand searches, the 2.5% placeholder and keywords under 20 impressions left
+  out, with question style searches ("what is", "how to", "vs", questions) on their own curve.
+  Site weight = 70% x (keywords at that position / 30), none under 5 keywords; the SOP table keeps
+  at least 30%. Recomputed on every report, so it follows AI answers as they change.
+  `siteCurve`, `benchmarkFor`, `isQuestion` in `src/lib/visibility-gap.ts`; each row carries
+  `sopCtr`, `siteCtr`, `siteWeight`, `question`. The table shows "site x · SOP y" under the
+  expected CTR, with the full working on hover; the report explains the method in one line.
+- AI answer label: "seen" when Google's saved results show an AI Overview (paid plans: the top 20
+  Visibility Gap keywords are checked weekly, about $0.06 a site); "likely" for a question search
+  under position 3 with no check. "seen" keywords get "Get cited" (to AI answers) instead of
+  Rewrite and leave the CTR Optimization list; "likely" ones stay, labelled. The report says how
+  many missed clicks sit under AI answers.
+- The CTR editor, the connector, This week and digests use the same blended benchmark. CTR test
+  verdicts still judge against the SOP table plus the comparison group (unchanged).
+When Google adds AI clicks to the Search Console API, per keyword AI clicks replace the estimate.

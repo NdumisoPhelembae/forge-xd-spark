@@ -652,7 +652,7 @@ function Dashboard({
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(
-    () => (report ? analyse(report.rows, report.settings, report.cpcs) : null),
+    () => (report ? analyse(report.rows, report.settings, report.cpcs, report.serp) : null),
     [report],
   );
   const kpiValues = analysis
@@ -911,14 +911,19 @@ function Dashboard({
                   <CtrPanel
                     state={ctr}
                     initialKeyword={rewriteKeyword}
-                    candidates={(analysis?.nonBranded.underperforming ?? []).map((row) => ({
-                      query: row.query,
-                      position: row.position,
-                      ctr: row.ctr,
-                      expectedCtr: row.expectedCtr,
-                      impressions: row.impressions,
-                      missedPerMonth: Math.round(row.missedClicks / (report?.settings.months || 1)),
-                    }))}
+                    candidates={(analysis?.nonBranded.underperforming ?? [])
+                      .filter((row) => row.aiAnswer !== "seen")
+                      .map((row) => ({
+                        query: row.query,
+                        likelyAi: row.aiAnswer === "likely",
+                        position: row.position,
+                        ctr: row.ctr,
+                        expectedCtr: row.expectedCtr,
+                        impressions: row.impressions,
+                        missedPerMonth: Math.round(
+                          row.missedClicks / (report?.settings.months || 1),
+                        ),
+                      }))}
                     onUpgrade={() => openTab("billing")}
                     onConnect={() => openTab("gap")}
                   />

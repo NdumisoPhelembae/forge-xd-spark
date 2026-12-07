@@ -109,7 +109,7 @@ async function visibilityGap(user: AppUser, args: Json) {
   const limit = Math.min(100, Math.max(1, Number(args["limit"]) || 20));
   const reports = await import("./reports.server");
   const { withCpcFor } = await import("./gap-cpc.server");
-  const { analyse, expectedCtr } = await import("../visibility-gap");
+  const { analyse } = await import("../visibility-gap");
   const latest = await reports.latestGapReport(user.id, site.id);
   if (!latest)
     return {
@@ -118,10 +118,10 @@ async function visibilityGap(user: AppUser, args: Json) {
       note: "No Visibility Gap report yet. Connect Search Console or upload a Search Console export in the app.",
     };
   const report = await withCpcFor(latest, user.plan);
-  const a = analyse(report.rows, report.settings, report.cpcs);
-  const months = report.settings.months || 1;
   const { gapSerpFeatures } = await import("./gap-cpc.server");
   const serp = await gapSerpFeatures(report, user.plan).catch(() => undefined);
+  const a = analyse(report.rows, report.settings, report.cpcs, serp);
+  const months = report.settings.months || 1;
   const { leadsFor } = await import("./missed-leads.server");
   const leads = await leadsFor(user, report).catch(() => undefined);
   const byLead = leads?.status === "ok" ? leads.byKeyword : null;
@@ -131,7 +131,17 @@ async function visibilityGap(user: AppUser, args: Json) {
     impressionsPerMonth: Math.round(r.impressions / months),
     clicksPerMonth: Math.round(r.clicks / months),
     ctrPercent: pct(r.ctr),
-    expectedCtrPercent: pct(expectedCtr(r.position) ?? 0),
+    expectedCtrPercent: pct(r.expectedCtr),
+    expectedCtrWorkedOut:
+      r.siteCtr === null
+        ? "ForgeXD benchmark for the position"
+        : `${Math.round(r.siteWeight * 100)}% the site's own ${r.question ? "question searches" : "searches"} at this position (${pct(r.siteCtr)}), the rest the ForgeXD benchmark (${pct(r.sopCtr)})`,
+    aiAnswer:
+      r.aiAnswer === "seen"
+        ? "Google shows an AI answer: a title rewrite may not recover these clicks; work on being cited"
+        : r.aiAnswer === "likely"
+          ? "Question search at the top: likely under an AI answer"
+          : null,
     missedClicksPerMonth: Math.round(r.missedClicks / months),
     googleAdsCpcUsd: report.cpcs?.[r.query.toLowerCase()] ?? null,
     placeholderCtr: r.placeholder,
