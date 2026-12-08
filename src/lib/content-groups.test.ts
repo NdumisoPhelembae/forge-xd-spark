@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  decayMatrix,
   groupByPhrases,
+  lastMonths,
   groupPages,
   groupQueries,
   isFile,
@@ -144,4 +146,38 @@ test("a site with nearly every page under one folder is grouped by topic inside 
   assert.ok(!names.includes("Blog"));
   assert.ok(names.includes("Order block"));
   assert.ok(names.includes("Fair value gap"));
+});
+
+// ---------- content decay ----------
+
+test("the last 16 full months, oldest first, ending last month", () => {
+  const m = lastMonths("2026-12-08");
+  assert.equal(m.length, 16);
+  assert.equal(m[0], "2025-08");
+  assert.equal(m.at(-1), "2026-11");
+});
+
+test("a page that lost 40% of its best three months is decaying; a small or recent dip is not", () => {
+  const months = lastMonths("2026-12-08", 8);
+  const cells = (page: string, values: number[]) =>
+    values.map((clicks, i) => ({ page, month: months[i]!, clicks }));
+  const m = decayMatrix(
+    [
+      ...cells("https://x.com/fading/", [100, 120, 110, 90, 70, 50, 40, 30]),
+      ...cells("https://x.com/steady/", [50, 50, 50, 50, 50, 50, 50, 50]),
+      ...cells("https://x.com/tiny/", [6, 9, 6, 3, 1, 1, 0, 0]),
+      ...cells("https://x.com/rising/", [0, 0, 10, 20, 40, 60, 80, 90]),
+    ],
+    months,
+  );
+  const by = Object.fromEntries(m.rows.map((r) => [r.page.split("/")[3], r]));
+  assert.equal(by["fading"]!.decaying, true);
+  assert.equal(by["fading"]!.bestAvg, 110);
+  assert.equal(by["fading"]!.bestEnded, months[2]);
+  assert.equal(by["fading"]!.recentAvg, 40);
+  assert.equal(by["steady"]!.decaying, false);
+  assert.equal(by["tiny"]!.decaying, false, "under 20 clicks a month at best is too small to call");
+  assert.equal(by["rising"]!.decaying, false);
+  assert.equal(by["rising"]!.drop, 0);
+  assert.equal(m.rows[0]!.page, "https://x.com/fading/", "most clicks first");
 });

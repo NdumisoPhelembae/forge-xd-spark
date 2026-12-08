@@ -1658,3 +1658,7 @@ A **Content groups** tab (Content section, first) on every plan, competing with 
 - Each group opens to its top 20 items and one line on what to do: the page or search that moved it most.
 - Files that earn clicks get their own fix: they cannot be tracked or convert, so each one should sit on a page with a summary and a download button.
 - Code: `src/lib/content-groups.ts` (pure), `src/lib/server/content-groups.server.ts`, `src/lib/content-groups-api.ts`, `ContentGroupsPanel.tsx`.
+
+### Content decay heatmap (8 December 2026)
+
+On the Content groups tab: the top 60 pages by clicks (plus any decaying page among the next 60) by calendar month, over the last 16 full months from the weekly archive (each week counts in the month it starts; months before the archive starts are left out, not shown as zero). Each square is shaded against that page's own best month. A page is decaying when its best three months in a row averaged 20 clicks or more, ended before the last three months, and the last three months are at least 40% lower. The five that lost the most clicks a month lead a "Refresh first" list. Order by most clicks or most faded; 25 rows shown, all on request. Code: `decayMatrix` and `lastMonths` in `src/lib/content-groups.ts`, `decayFor` in `content-groups.server.ts`.

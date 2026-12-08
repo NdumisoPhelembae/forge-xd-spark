@@ -56,6 +56,10 @@ describe("content groups", { skip: !hasDb }, () => {
     assert.equal(courses.lead, `https://${host}/courses/a/`);
     assert.equal(state.files?.count, 1);
     assert.equal(state.files?.clicks, 80);
+    // Decay: full months only, starting with the first month the archive has.
+    assert.ok(state.decay && state.decay.months.length >= 1);
+    assert.ok(!state.decay.months.includes(new Date().toISOString().slice(0, 7)), "not this month");
+    assert.ok(state.decay.rows.some((r) => r.page === `https://${host}/courses/a/`));
 
     const user = { id: userId };
     await assert.rejects(groups.saveGroup(user, { name: "All", patterns: ["/*"] }), /whole site/);

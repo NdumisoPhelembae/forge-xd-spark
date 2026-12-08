@@ -11,8 +11,8 @@ import {
   saveContentGroup,
 } from "../../lib/content-groups-api";
 import type { ContentGroupsState } from "../../lib/server/content-groups.server";
-import type { Group, GroupRule, ItemStat, Trend } from "../../lib/content-groups";
-import { fmtDate, fmtNum, plural } from "../../lib/format";
+import type { DecayMatrix, Group, GroupRule, ItemStat, Trend } from "../../lib/content-groups";
+import { fmtDate, fmtMonth, fmtNum, plural } from "../../lib/format";
 import { useConfirm } from "./ConfirmDialog";
 import { Callout, ErrorMessage, InfoHint, MethodNotes } from "./Patterns";
 
@@ -325,6 +325,186 @@ function GroupTable({
   );
 }
 
+const monthLabel = (m: string) => fmtMonth(`${m}-01T00:00:00Z`);
+
+/**
+ * Content decay: each page's clicks by month, shaded against its own best
+ * month, so a page that is fading shows as a row getting lighter. The pages
+ * that lost the most lead the "Refresh first" list.
+ */
+function DecayHeatmap({ decay }: { decay: DecayMatrix }) {
+  const [order, setOrder] = useState<"clicks" | "decay">("clicks");
+  const [all, setAll] = useState(false);
+  const rows = [...decay.rows].sort((a, b) =>
+    order === "decay"
+      ? Number(b.decaying) - Number(a.decaying) || b.drop - a.drop
+      : b.total - a.total,
+  );
+  const shown = all ? rows : rows.slice(0, 25);
+  const refresh = decay.rows
+    .filter((r) => r.decaying)
+    .sort((a, b) => b.bestAvg - b.recentAvg - (a.bestAvg - a.recentAvg))
+    .slice(0, 5);
+  const tooFew = decay.months.length < 4;
+  return (
+    <div className={card}>
+      <p className={label}>Content decay</p>
+      <h2 className="mt-4 flex items-center gap-1 font-display text-2xl font-medium md:text-3xl">
+        Which pages are fading over time
+        <InfoHint label="content decay">
+          Each square is a page's clicks in one month, shaded against that page's own best month:
+          dark is its best, light is far below it. A row that gets lighter towards the right is a
+          page losing ground.
+        </InfoHint>
+      </h2>
+      <p className="mt-3 text-lg leading-8 text-muted-foreground">
+        Your top pages by month since {monthLabel(decay.months[0]!)}. Pages rarely fall overnight;
+        they fade as newer, fuller pages overtake them, and a refresh usually wins the clicks back.
+      </p>
+      {tooFew ? (
+        <Callout kind="note" className="mt-6">
+          Decay shows once there are four full months of data. It fills in automatically.
+        </Callout>
+      ) : (
+        <>
+          {refresh.length > 0 && (
+            <Callout
+              kind="fix"
+              className="mt-6"
+              title={`Refresh first: ${plural(refresh.length, "page")} lost at least 40% of their best clicks`}
+            >
+              <ul className="mt-1 space-y-1">
+                {refresh.map((r) => (
+                  <li key={r.page}>
+                    <a
+                      href={r.page}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="break-all font-semibold hover:text-brand-orange"
+                    >
+                      {path(r.page)}
+                    </a>
+                    : {fmtNum(r.recentAvg)} clicks a month now, {fmtNum(r.bestAvg)} at its best (to{" "}
+                    {monthLabel(r.bestEnded!)}).
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2">
+                Update the facts and examples, answer the questions people now ask, and check the
+                title in the Visibility Gap. Changes are tracked, so the result shows here.
+              </p>
+            </Callout>
+          )}
+          <div
+            className="mt-6 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Order pages"
+          >
+            {(["clicks", "decay"] as const).map((o) => (
+              <button
+                key={o}
+                type="button"
+                aria-pressed={order === o}
+                onClick={() => setOrder(o)}
+                className={`border px-3 py-1.5 text-sm transition-colors ${
+                  order === o
+                    ? "border-brand-orange bg-brand-orange/10 font-semibold"
+                    : "border-foreground/15 hover:border-brand-orange"
+                }`}
+              >
+                {o === "clicks" ? "Most clicks" : "Most faded"}
+              </button>
+            ))}
+            <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+              Below its best
+              {[10, 35, 60, 85, 100].map((pct) => (
+                <span
+                  key={pct}
+                  aria-hidden
+                  className="inline-block h-4 w-4 border border-foreground/10"
+                  style={{
+                    backgroundColor: `color-mix(in oklch, var(--brand-olive) ${pct}%, transparent)`,
+                  }}
+                />
+              ))}
+              Its best month
+            </span>
+          </div>
+          <div className="mt-4 overflow-x-auto border border-foreground/15">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                <tr>
+                  <th className="sticky left-0 z-10 bg-background px-4 py-3">Page</th>
+                  {decay.months.map((m) => (
+                    <th
+                      key={m}
+                      className="whitespace-nowrap px-0.5 py-3 text-center font-normal normal-case"
+                    >
+                      {monthLabel(m)}
+                    </th>
+                  ))}
+                  <th className="px-4 py-3 text-right">Now against best</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const peak = Math.max(...r.clicks);
+                  return (
+                    <tr key={r.page} className="border-t border-foreground/10">
+                      <td className="sticky left-0 z-10 max-w-[20rem] truncate bg-card px-4 py-2">
+                        <a
+                          href={r.page}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={path(r.page)}
+                          className="hover:text-brand-orange"
+                        >
+                          {path(r.page)}
+                        </a>
+                      </td>
+                      {r.clicks.map((c, i) => {
+                        const share = peak ? Math.round((c / peak) * 100) : 0;
+                        const text = `${path(r.page)}, ${monthLabel(decay.months[i]!)}: ${fmtNum(c)} clicks`;
+                        return (
+                          <td key={i} className="px-0.5 py-1">
+                            <span
+                              role="img"
+                              aria-label={text}
+                              title={text}
+                              className="block h-6 min-w-6 border border-foreground/5"
+                              style={{
+                                backgroundColor: c
+                                  ? `color-mix(in oklch, var(--brand-olive) ${Math.max(share, 8)}%, transparent)`
+                                  : undefined,
+                              }}
+                            />
+                          </td>
+                        );
+                      })}
+                      <td
+                        className={`whitespace-nowrap px-4 py-2 text-right tabular-nums ${
+                          r.decaying ? "font-semibold text-brand-orange" : ""
+                        }`}
+                      >
+                        {r.drop > 0 ? `${Math.round(r.drop * 100)}% below` : "At its best"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {rows.length > 25 && (
+            <button type="button" onClick={() => setAll(!all)} className={`mt-4 ${secondary}`}>
+              {all ? "Show the top 25" : `Show all ${fmtNum(rows.length)} pages`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function RuleForm({
   rule,
   onDone,
@@ -622,6 +802,8 @@ export function ContentGroupsPanel({ onConnect }: { onConnect: () => void }) {
         </div>
       )}
 
+      {state.decay && <DecayHeatmap decay={state.decay} />}
+
       <YourGroups rules={state.rules} reload={load} />
 
       <MethodNotes
@@ -631,6 +813,7 @@ export function ContentGroupsPanel({ onConnect }: { onConnect: () => void }) {
           state.analytics &&
             "Visits and key events come from your latest Google Analytics read for visits from search, over its own 28 days.",
           "Position is the average weighted by impressions, so pages seen more often count more.",
+          "Content decay counts each week in the month it starts. A page is fading when its best three months in a row averaged 20 clicks or more, ended before the last three months, and the last three months are at least 40% lower.",
         ]}
       />
     </section>

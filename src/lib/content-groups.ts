@@ -330,3 +330,86 @@ export function byClicks(groups: Group[]): Group[] {
 }
 
 export { EMPTY as EMPTY_METRIC };
+
+// ---------- content decay heatmap ----------
+
+export type DecayRow = {
+  page: string;
+  /** Clicks per month, in the order of `months`. */
+  clicks: number[];
+  total: number;
+  /** Best three months in a row, as a monthly average, and when they ended. */
+  bestAvg: number;
+  bestEnded: string | null;
+  /** The last three months, as a monthly average. */
+  recentAvg: number;
+  /** How far the last three months are below the best three, 0 to 1. */
+  drop: number;
+  decaying: boolean;
+};
+
+export type DecayMatrix = { months: string[]; rows: DecayRow[] };
+
+/** Calendar months, oldest first, ending with the month before `today`. */
+export function lastMonths(today: string, count = 16): string[] {
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  const out: string[] = [];
+  for (let i = count; i >= 1; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    out.push(d.toISOString().slice(0, 7));
+  }
+  return out;
+}
+
+/**
+ * Pages by month. A page is decaying when its best three months averaged at
+ * least `minClicks` a month, the best stretch ended before the last three
+ * months, and the last three months are at least 40% below it.
+ */
+export function decayMatrix(
+  cells: Array<{ page: string; month: string; clicks: number }>,
+  months: string[],
+  limit = 60,
+  minClicks = 20,
+): DecayMatrix {
+  const index = new Map(months.map((m, i) => [m, i]));
+  const byPage = new Map<string, number[]>();
+  for (const c of cells) {
+    const i = index.get(c.month);
+    if (i === undefined) continue;
+    const list = byPage.get(c.page) ?? months.map(() => 0);
+    list[i]! += c.clicks;
+    byPage.set(c.page, list);
+  }
+  const rows: DecayRow[] = [];
+  for (const [page, clicks] of byPage) {
+    const total = clicks.reduce((n, v) => n + v, 0);
+    if (!total) continue;
+    let bestAvg = 0;
+    let bestEnd = -1;
+    for (let i = 2; i < clicks.length; i++) {
+      const avg = (clicks[i]! + clicks[i - 1]! + clicks[i - 2]!) / 3;
+      if (avg > bestAvg) {
+        bestAvg = avg;
+        bestEnd = i;
+      }
+    }
+    const n = clicks.length;
+    const recentAvg = n >= 3 ? (clicks[n - 1]! + clicks[n - 2]! + clicks[n - 3]!) / 3 : 0;
+    const drop = bestAvg > 0 ? Math.max(0, 1 - recentAvg / bestAvg) : 0;
+    rows.push({
+      page,
+      clicks,
+      total,
+      bestAvg: Math.round(bestAvg),
+      bestEnded: bestEnd >= 0 ? months[bestEnd]! : null,
+      recentAvg: Math.round(recentAvg),
+      drop: Math.round(drop * 100) / 100,
+      decaying: bestAvg >= minClicks && bestEnd < n - 3 && drop >= 0.4,
+    });
+  }
+  // The pages that matter most, plus every decaying one among the next.
+  const top = rows.sort((a, b) => b.total - a.total).slice(0, limit * 2);
+  const keep = [...top.slice(0, limit), ...top.slice(limit).filter((r) => r.decaying)];
+  return { months, rows: keep };
+}

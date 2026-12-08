@@ -7,11 +7,14 @@ import { exec, first, rows } from "./db.server";
 import { activeSiteId } from "./sites.server";
 import {
   byClicks,
+  decayMatrix,
   groupPages,
+  lastMonths,
   groupQueries,
   isFile,
   pathOf,
   validPattern,
+  type DecayMatrix,
   type Group,
   type GroupRule,
   type ItemStat,
@@ -31,6 +34,8 @@ export type ContentGroupsState = {
   files: { count: number; clicks: number; top: Array<{ url: string; clicks: number }> } | null;
   rules: GroupRule[];
   analytics: boolean;
+  /** Pages by month over the last 16 full months, for the decay heatmap. */
+  decay: DecayMatrix | null;
 };
 
 const day = (v: Date | string) =>
@@ -80,6 +85,7 @@ export async function groupsForSite(userId: number, siteId: number): Promise<Con
     files: null,
     rules,
     analytics: false,
+    decay: null,
   };
   if (!site) return empty;
   const weeks = (
@@ -166,7 +172,27 @@ export async function groupsForSite(userId: number, siteId: number): Promise<Con
         }
       : null,
     analytics: Boolean(ga),
+    decay: await decayFor(siteId),
   };
+}
+
+/** Clicks per page per month over the last 16 full months, from the weekly archive. */
+export async function decayFor(siteId: number, today = new Date().toISOString().slice(0, 10)) {
+  const months = lastMonths(today);
+  const cells = await rows<{ item: string; m: string; clicks: number }>(
+    `SELECT item, DATE_FORMAT(week, '%Y-%m') AS m, SUM(clicks) AS clicks
+       FROM gsc_weekly_rows
+      WHERE site_id = ? AND dim = 'page' AND item <> '' AND week >= ? AND week < ?
+      GROUP BY item_hash, item, m`,
+    [siteId, `${months[0]}-01`, `${today.slice(0, 7)}-01`],
+  );
+  if (!cells.length) return null;
+  // Months before the archive starts are not zero clicks: they are left out.
+  const first = cells.map((c) => c.m).sort()[0]!;
+  return decayMatrix(
+    cells.map((c) => ({ page: c.item, month: c.m, clicks: Number(c.clicks) })),
+    months.filter((m) => m >= first),
+  );
 }
 
 export async function contentGroupsState(user: User): Promise<ContentGroupsState | null> {
