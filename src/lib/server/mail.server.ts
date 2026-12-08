@@ -7,14 +7,14 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { exec, first } from "./db.server";
 import { encryptionKey } from "./crypto.server";
 
-const APP_URL = (process.env["APP_URL"] ?? "https://forgexd.co.za").replace(/\/+$/, "");
+const APP_URL = (process.env["APP_URL"] ?? "https://forgexd.studio").replace(/\/+$/, "");
 
 export function mailConfigured(): boolean {
   return ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"].every((k) => Boolean(process.env[k]?.trim()));
 }
 
 export function alertAddress(): string {
-  return process.env["ALERT_EMAIL"]?.trim() || "hello@forgexd.co.za";
+  return process.env["ALERT_EMAIL"]?.trim() || "hello@forgexd.studio";
 }
 
 let transport: Transporter | null = null;
@@ -58,7 +58,7 @@ export function renderEmail(opts: {
     "Ndumiso Khoza",
     "Founder, ForgeXD",
     "",
-    "ForgeXD SEO Intelligence · forgexd.co.za · hello@forgexd.co.za",
+    "ForgeXD SEO Intelligence · forgexd.studio · hello@forgexd.studio",
     ...(opts.footer ? ["", opts.footer] : []),
   ].join("\n");
   const site = appUrl("/").replace(/\/$/, "");
@@ -85,7 +85,7 @@ ${opts.button ? `<p style="margin:24px 0 8px"><a href="${escapeHtml(opts.button.
 <tr><td style="background:#161210;padding:0;line-height:0"><img src="${site}/email/forgexd-email-strip.png" width="560" alt="" style="display:block;width:100%;max-width:560px;height:auto;border:0"></td></tr>
 <tr><td style="background:#161210;padding:18px 28px 22px;font-size:12px;line-height:1.6;color:#a8a29e">
 <span style="color:#ffffff;font-weight:bold">ForgeXD</span> · Forge What's Next.<br>
-<a href="${site}" style="color:#e85410;text-decoration:none">forgexd.co.za</a> · <a href="mailto:hello@forgexd.co.za" style="color:#e85410;text-decoration:none">hello@forgexd.co.za</a>${opts.footer ? `<br>${escapeHtml(opts.footer)}` : ""}
+<a href="${site}" style="color:#e85410;text-decoration:none">forgexd.studio</a> · <a href="mailto:hello@forgexd.studio" style="color:#e85410;text-decoration:none">hello@forgexd.studio</a>${opts.footer ? `<br>${escapeHtml(opts.footer)}` : ""}
 </td></tr>
 </table></td></tr></table></body></html>`;
   return { text, html };

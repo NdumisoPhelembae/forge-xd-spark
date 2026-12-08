@@ -74,7 +74,7 @@ export function PrintFooter({ preview = false }: { preview?: boolean }) {
           {brand.contact && ` · ${brand.contact}`}
         </>
       ) : (
-        <>Prepared with ForgeXD SEO Intelligence · forgexd.co.za</>
+        <>Prepared with ForgeXD SEO Intelligence · forgexd.studio</>
       )}
     </div>
   );

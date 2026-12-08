@@ -30,7 +30,7 @@ export async function accessFor(origin: string): Promise<AccessInput> {
   const home = `${key}/`;
   const normal = await statusAs(
     home,
-    "Mozilla/5.0 (compatible; ForgeXD-SEO-Audit/1.0; +https://forgexd.co.za)",
+    "Mozilla/5.0 (compatible; ForgeXD-SEO-Audit/1.0; +https://forgexd.studio)",
   );
   const refused: AccessInput["refused"] = [];
   // Only meaningful when an ordinary request gets through.

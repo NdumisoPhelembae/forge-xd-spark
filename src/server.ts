@@ -4,45 +4,13 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { sitemapResponse } from "./lib/sitemap";
 import { runWithRequest } from "./lib/server/request-context.server";
+import { canonicalRedirect } from "./lib/canonical";
 
 let schedulerStarted = false;
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
-
-const CANONICAL_HOST = "forgexd.co.za";
-
-// Sends http:// and www. requests to https://forgexd.co.za with a permanent
-// redirect, so Google sees one copy of every page. Only acts on what the
-// hosting proxy reports (X-Forwarded-Proto / Host), so it can never loop:
-// with no proxy header, nothing is redirected.
-// Pages that moved. Old addresses answer with a permanent redirect.
-const MOVED_PATHS: Record<string, string> = {
-  "/tools/free-seo-audit": "/tools/free-on-page-seo-audit-tool",
-};
-
-function canonicalRedirect(request: Request): Response | null {
-  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "")
-    .split(",")[0]!
-    .trim()
-    .toLowerCase()
-    .replace(/:\d+$/, "");
-  const proto = (request.headers.get("x-forwarded-proto") ?? "")
-    .split(",")[0]!
-    .trim()
-    .toLowerCase();
-  const isWww = host === `www.${CANONICAL_HOST}`;
-  const isPlainHttp = proto === "http" && (host === CANONICAL_HOST || isWww);
-  const url = new URL(request.url);
-  const moved = MOVED_PATHS[url.pathname.replace(/\/+$/, "") || "/"];
-  if (!isWww && !isPlainHttp && !moved) return null;
-  // One hop: host, protocol and moved path are fixed in the same redirect.
-  return new Response(null, {
-    status: 301,
-    headers: { location: `https://${CANONICAL_HOST}${moved ?? url.pathname}${url.search}` },
-  });
-}
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 

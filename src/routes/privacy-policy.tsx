@@ -5,7 +5,7 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/privacy-policy";
 const TITLE = "Privacy Policy | ForgeXD";
 const DESCRIPTION =
-  "How ForgeXD collects, uses and protects personal information across forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO Intelligence.";
+  "How ForgeXD collects, uses and protects personal information across forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO Intelligence.";
 
 export const Route = createFileRoute("/privacy-policy")({
   head: () => ({
@@ -47,7 +47,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           ForgeXD is a digital strategy, design, development and growth studio based in Mpumalanga,
-          South Africa. We run forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO
+          South Africa. We run forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO
           Intelligence, our SEO analysis product. In this policy, &ldquo;ForgeXD&rdquo;,
           &ldquo;we&rdquo;, &ldquo;us&rdquo; and &ldquo;our&rdquo; mean ForgeXD.
         </p>
@@ -316,10 +316,10 @@ const SECTIONS: LegalSection[] = [
         <p>
           To make a request, email{" "}
           <a
-            href="mailto:hello@forgexd.co.za"
+            href="mailto:hello@forgexd.studio"
             className="text-foreground underline underline-offset-4 hover:text-brand-orange"
           >
-            hello@forgexd.co.za
+            hello@forgexd.studio
           </a>{" "}
           or use our{" "}
           <Link
@@ -364,10 +364,10 @@ const SECTIONS: LegalSection[] = [
         For any question about this policy or your personal information, contact our Information
         Officer, Ndumiso Khoza, at{" "}
         <a
-          href="mailto:hello@forgexd.co.za"
+          href="mailto:hello@forgexd.studio"
           className="text-foreground underline underline-offset-4 hover:text-brand-orange"
         >
-          hello@forgexd.co.za
+          hello@forgexd.studio
         </a>{" "}
         or through our{" "}
         <Link
@@ -389,7 +389,7 @@ function PrivacyPolicy() {
       title="How we handle your information"
       intro={
         <p>
-          This policy explains what personal information ForgeXD collects across forgexd.co.za, the
+          This policy explains what personal information ForgeXD collects across forgexd.studio, the
           free on-page SEO audit tool and ForgeXD SEO Intelligence, why we collect it, and the
           choices you have.
         </p>

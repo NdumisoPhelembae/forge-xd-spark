@@ -20,7 +20,9 @@ const MISSING_TTL = 10 * 60 * 1000; // blocked pages: recheck soon, so a restore
 const UNVERIFIABLE_TTL = 6 * 60 * 60 * 1000;
 const MAX_PAGES_PER_DOMAIN = 20;
 const MAX_CHECKS_PER_HOUR = 300;
-const SELF_HOSTS = new Set(["forgexd.co.za", "localhost", "127.0.0.1"]);
+// forgexd.co.za stays: partner pages and old embeds still credit and call it.
+const SELF_HOSTS = new Set(["forgexd.studio", "forgexd.co.za", "localhost", "127.0.0.1"]);
+const CREDIT_HOSTS = new Set(["forgexd.studio", "forgexd.co.za"]);
 
 const DATA_DIR = process.env["EMBED_DATA_DIR"] || path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "embed-credits.json");
@@ -89,7 +91,7 @@ export function inspectHostHtml(html: string): { status: CreditStatus; detail?: 
     } catch {
       continue;
     }
-    if (host !== "forgexd.co.za") continue;
+    if (!CREDIT_HOSTS.has(host)) continue;
     if (/\b(nofollow|sponsored|ugc)\b/i.test(attr(tag, "rel") ?? "")) {
       sawNofollow = true;
       continue;

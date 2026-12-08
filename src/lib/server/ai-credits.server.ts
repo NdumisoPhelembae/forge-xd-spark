@@ -183,7 +183,7 @@ export async function buyTopup(user: User): Promise<number> {
   const b = await balanceFor(user);
   if (b.topupBlocked)
     throw new CreditError(
-      "Top-ups are paused on this account because of a payment dispute. Email hello@forgexd.co.za and we will sort it out.",
+      "Top-ups are paused on this account because of a payment dispute. Email hello@forgexd.studio and we will sort it out.",
     );
   if (b.pendingTopup)
     throw new CreditError("Your last top-up payment is still going through. Try again shortly.");

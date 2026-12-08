@@ -25,7 +25,7 @@ describe("who can open the admin", () => {
     assert.equal(admin.isAdmin("someone@example.com"), false);
     process.env["ADMIN_EMAILS"] = "boss@example.com";
     assert.equal(admin.isAdmin("boss@example.com"), true);
-    assert.equal(admin.isAdmin("hello@forgexd.co.za"), false);
+    assert.equal(admin.isAdmin("hello@forgexd.studio"), false);
     delete process.env["ADMIN_EMAILS"];
   });
 });
@@ -83,10 +83,10 @@ describe("admin", { skip: !hasDb }, () => {
 
     // Removing needs the email typed exactly; admins cannot be removed.
     await assert.rejects(
-      admin.removeUser("hello@forgexd.co.za", userId, "wrong@example.com"),
+      admin.removeUser("hello@forgexd.studio", userId, "wrong@example.com"),
       /exactly/,
     );
-    await admin.removeUser("hello@forgexd.co.za", userId, email.toUpperCase());
+    await admin.removeUser("hello@forgexd.studio", userId, email.toUpperCase());
     assert.equal(await admin.adminUser(userId), null);
     assert.equal(
       await database.first("SELECT id FROM sites WHERE id = ?", [siteId]),
@@ -101,11 +101,11 @@ describe("admin", { skip: !hasDb }, () => {
     const ownerSub = `ow${unique()}`;
     const ownerId = await accounts.upsertGoogleUser({
       sub: ownerSub,
-      email: "hello@forgexd.co.za",
+      email: "hello@forgexd.studio",
       name: "Owner",
     });
     await assert.rejects(
-      admin.removeUser("hello@forgexd.co.za", ownerId, "hello@forgexd.co.za"),
+      admin.removeUser("hello@forgexd.studio", ownerId, "hello@forgexd.studio"),
       /cannot be removed/,
     );
     await database.exec("DELETE FROM users WHERE id = ?", [ownerId]);

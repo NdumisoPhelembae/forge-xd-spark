@@ -41,6 +41,15 @@ describe("inspectHostHtml", () => {
     );
   });
 
+  it("accepts a followed link to the new forgexd.studio domain", () => {
+    assert.equal(
+      inspectHostHtml(
+        page(`<a href="https://forgexd.studio/tools/free-on-page-seo-audit-tool">ForgeXD</a>`),
+      ).status,
+      "ok",
+    );
+  });
+
   it("accepts any followed forgexd.co.za link, including www", () => {
     assert.equal(
       inspectHostHtml(page(`<a href="https://www.forgexd.co.za/">ForgeXD</a>`)).status,

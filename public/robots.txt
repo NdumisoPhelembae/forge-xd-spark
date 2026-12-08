@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://forgexd.co.za/sitemap.xml
+Sitemap: https://forgexd.studio/sitemap.xml

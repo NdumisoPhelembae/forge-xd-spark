@@ -23,7 +23,7 @@ const pkce = () => {
 const call = (request: Request) => runWithRequest(request, () => routes.handleMcpRoute(request));
 const rpc = (tokenValue: string | null, body: unknown) =>
   call(
-    new Request("https://forgexd.co.za/mcp", {
+    new Request("https://forgexd.studio/mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -36,15 +36,15 @@ const rpc = (tokenValue: string | null, body: unknown) =>
 describe("connector discovery", () => {
   it("publishes the protected resource and authorization server documents", async () => {
     const resource = await (
-      await call(new Request("https://forgexd.co.za/.well-known/oauth-protected-resource/mcp"))
+      await call(new Request("https://forgexd.studio/.well-known/oauth-protected-resource/mcp"))
     ).json();
-    assert.equal(resource.resource, "https://forgexd.co.za/mcp");
-    assert.deepEqual(resource.authorization_servers, ["https://forgexd.co.za"]);
+    assert.equal(resource.resource, "https://forgexd.studio/mcp");
+    assert.deepEqual(resource.authorization_servers, ["https://forgexd.studio"]);
     const server = await (
-      await call(new Request("https://forgexd.co.za/.well-known/oauth-authorization-server"))
+      await call(new Request("https://forgexd.studio/.well-known/oauth-authorization-server"))
     ).json();
     assert.deepEqual(server.code_challenge_methods_supported, ["S256"]);
-    assert.equal(server.registration_endpoint, "https://forgexd.co.za/mcp/oauth/register");
+    assert.equal(server.registration_endpoint, "https://forgexd.studio/mcp/oauth/register");
   });
 });
 
@@ -63,7 +63,7 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
 
   async function register() {
     const res = await call(
-      new Request("https://forgexd.co.za/mcp/oauth/register", {
+      new Request("https://forgexd.studio/mcp/oauth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -85,11 +85,11 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
       code_challenge: challenge,
       code_challenge_method: "S256",
       state: "xyz",
-      resource: "https://forgexd.co.za/mcp",
+      resource: "https://forgexd.studio/mcp",
     }).toString();
     // The consent page, signed in.
     const consent = await call(
-      new Request(`https://forgexd.co.za/mcp/oauth/authorize?${query}`, {
+      new Request(`https://forgexd.studio/mcp/oauth/authorize?${query}`, {
         headers: { cookie: `fx_session=${session}` },
       }),
     );
@@ -97,12 +97,12 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
     const csrf = /name="csrf" value="([^"]+)"/.exec(html)?.[1];
     if (!csrf) return { consent, html, verifier, code: null };
     const allow = await call(
-      new Request("https://forgexd.co.za/mcp/oauth/authorize", {
+      new Request("https://forgexd.studio/mcp/oauth/authorize", {
         method: "POST",
         headers: {
           cookie: `fx_session=${session}`,
           "content-type": "application/x-www-form-urlencoded",
-          origin: "https://forgexd.co.za",
+          origin: "https://forgexd.studio",
         },
         body: new URLSearchParams({ q: query, csrf, decision: "allow" }).toString(),
       }),
@@ -115,7 +115,7 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
 
   const exchange = (body: Record<string, string>) =>
     call(
-      new Request("https://forgexd.co.za/mcp/oauth/token", {
+      new Request("https://forgexd.studio/mcp/oauth/token", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams(body).toString(),
@@ -141,7 +141,7 @@ describe("AI assistant connector", { skip: !hasDb }, () => {
     const { challenge } = pkce();
     const res = await call(
       new Request(
-        `https://forgexd.co.za/mcp/oauth/authorize?${new URLSearchParams({
+        `https://forgexd.studio/mcp/oauth/authorize?${new URLSearchParams({
           response_type: "code",
           client_id,
           redirect_uri: "https://claude.ai/api/mcp/auth_callback",

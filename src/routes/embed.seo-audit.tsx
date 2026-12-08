@@ -73,7 +73,7 @@ function CreditRequired({
 }: {
   reason: "missing-credit" | "not-embedded" | "page-mismatch";
 }) {
-  const toolUrl = `https://forgexd.co.za${TOOL_PATH}`;
+  const toolUrl = `https://forgexd.studio${TOOL_PATH}`;
   return (
     <div className="border border-foreground/15 bg-card p-8 md:p-12">
       <p className="text-xs font-bold uppercase text-brand-orange">Free SEO audit tool</p>

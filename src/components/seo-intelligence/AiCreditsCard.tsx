@@ -93,7 +93,7 @@ export function AiCreditsCard() {
           </button>
           {b.topupBlocked && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Top-ups are paused because of a payment dispute. Email hello@forgexd.co.za to sort it
+              Top-ups are paused because of a payment dispute. Email hello@forgexd.studio to sort it
               out.
             </p>
           )}

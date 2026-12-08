@@ -1,6 +1,6 @@
-/*! ForgeXD free on-page SEO audit widget. https://forgexd.co.za/tools/free-on-page-seo-audit-tool */
+/*! ForgeXD free on-page SEO audit widget. https://forgexd.studio/tools/free-on-page-seo-audit-tool */
 (function () {
-  var ORIGIN = "https://forgexd.co.za";
+  var ORIGIN = "https://forgexd.studio";
   var SELECTOR = "[data-forgexd-seo-audit]";
 
   function mount() {
@@ -20,7 +20,8 @@
       frame.title = "Free on-page SEO audit tool by ForgeXD";
       frame.loading = "lazy";
       frame.setAttribute("allow", "clipboard-write");
-      frame.style.cssText = "display:block;width:100%;min-height:760px;border:0;background:transparent;";
+      frame.style.cssText =
+        "display:block;width:100%;min-height:760px;border:0;background:transparent;";
       host.insertBefore(frame, host.firstChild);
     }
   }

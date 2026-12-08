@@ -61,7 +61,7 @@ describe("isPublicAddress", () => {
 
 describe("validateTarget", () => {
   it("accepts normal public URLs", () => {
-    assert.equal(validateTarget("https://forgexd.co.za/blog").hostname, "forgexd.co.za");
+    assert.equal(validateTarget("https://forgexd.studio/blog").hostname, "forgexd.studio");
     assert.equal(validateTarget("http://example.com:80/").hostname, "example.com");
   });
 

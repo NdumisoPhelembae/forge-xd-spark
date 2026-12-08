@@ -25,7 +25,7 @@ describe("Google Analytics tab", () => {
   it("opens only to the owner accounts until GA4_PUBLIC is set", () => {
     const before = process.env["GA4_PUBLIC"];
     delete process.env["GA4_PUBLIC"];
-    assert.equal(ga4.analyticsOpen("hello@forgexd.co.za", "free"), true);
+    assert.equal(ga4.analyticsOpen("hello@forgexd.studio", "free"), true);
     assert.equal(ga4.analyticsOpen("someone@example.com", "agency"), false);
     process.env["GA4_PUBLIC"] = "1";
     assert.equal(ga4.analyticsOpen("someone@example.com", "agency"), true);

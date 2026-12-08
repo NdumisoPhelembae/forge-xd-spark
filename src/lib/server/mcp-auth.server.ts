@@ -1,6 +1,6 @@
 // Sign in for the AI assistant connector (MCP). Server only.
 //
-// AI assistants such as Claude connect to https://forgexd.co.za/mcp with OAuth
+// AI assistants such as Claude connect to https://forgexd.studio/mcp with OAuth
 // 2.1, as the MCP specification asks: they find this server through the
 // discovery documents, register themselves (dynamic client registration), send
 // the person here to approve, and swap the code for tokens with PKCE (S256).
@@ -12,11 +12,13 @@ import { exec, first, rows } from "./db.server";
 import { userForPerson, type AppUser } from "./accounts.server";
 import { encryptionKey } from "./crypto.server";
 
-export const BASE_URL = (process.env["MCP_BASE_URL"] ?? "https://forgexd.co.za").replace(
+export const BASE_URL = (process.env["MCP_BASE_URL"] ?? "https://forgexd.studio").replace(
   /\/+$/,
   "",
 );
 export const MCP_URL = `${BASE_URL}/mcp`;
+/** Connector addresses from before the move to forgexd.studio, still accepted (8 December 2026). */
+const LEGACY_MCP_URLS = ["https://forgexd.co.za/mcp"];
 export const SCOPE = "seo.read";
 const CODE_MINUTES = 10;
 const ACCESS_HOURS = 1;
@@ -184,7 +186,8 @@ export async function checkAuthorize(
   if (params.get("code_challenge_method") !== "S256" || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge))
     return back("invalid_request", "PKCE with S256 is required.");
   const resource = params.get("resource");
-  if (resource && resource.replace(/\/+$/, "") !== MCP_URL)
+  const target = resource?.replace(/\/+$/, "");
+  if (target && target !== MCP_URL && !LEGACY_MCP_URLS.includes(target))
     return back("invalid_target", `This server only issues tokens for ${MCP_URL}.`);
   return { ok: true, request: { client, redirectUri, state, codeChallenge: challenge } };
 }

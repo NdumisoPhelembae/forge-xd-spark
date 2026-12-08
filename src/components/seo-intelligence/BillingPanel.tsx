@@ -364,7 +364,7 @@ export function BillingPanel({
           Prices in US dollars. Cancel any time from the billing page; you keep your plan until the
           end of the period you paid for. Need more sites or custom terms?{" "}
           <a
-            href="mailto:hello@forgexd.co.za?subject=SEO%20Intelligence%20Enterprise"
+            href="mailto:hello@forgexd.studio?subject=SEO%20Intelligence%20Enterprise"
             className="underline underline-offset-4 hover:text-brand-orange"
           >
             Talk to us about Enterprise

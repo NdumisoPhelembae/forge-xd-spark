@@ -191,7 +191,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
       setEmail("");
       setSites([]);
       setNotice(
-        `Added ${sent}. Ask them to sign in at forgexd.co.za/app with that Google account; your account then appears under "Work in" in their profile menu.`,
+        `Added ${sent}. Ask them to sign in at forgexd.studio/app with that Google account; your account then appears under "Work in" in their profile menu.`,
       );
     }
   }

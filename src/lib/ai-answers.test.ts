@@ -79,7 +79,7 @@ describe("AI answers: reading answers", () => {
   it("finds the citation and its place, and the brand name", () => {
     const j = judgeAnswer(parseScraper(scraper), "ghosttraders.co", ["ghosttraders"]);
     assert.deepEqual(j, { cited: true, citeRank: 2, named: true });
-    const other = judgeAnswer(parseScraper(scraper), "forgexd.co.za", ["forgexd"]);
+    const other = judgeAnswer(parseScraper(scraper), "forgexd.studio", ["forgexd"]);
     assert.deepEqual(other, { cited: false, citeRank: null, named: false });
   });
   it("counts a brand named without a link as named, not cited", () => {

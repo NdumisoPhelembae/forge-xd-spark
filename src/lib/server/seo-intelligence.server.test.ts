@@ -188,7 +188,7 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
   });
 
   const get = (path: string, cookie = "") =>
-    routes.handleAppRoute(new Request(`https://forgexd.co.za${path}`, { headers: { cookie } }));
+    routes.handleAppRoute(new Request(`https://forgexd.studio${path}`, { headers: { cookie } }));
 
   it("starts sign in with basic scopes only and a state cookie", async () => {
     const response = await get("/app/auth/google");
@@ -198,7 +198,7 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
     assert.equal(location.searchParams.get("scope"), "openid email profile");
     assert.equal(
       location.searchParams.get("redirect_uri"),
-      "https://forgexd.co.za/app/auth/google/callback",
+      "https://forgexd.studio/app/auth/google/callback",
     );
     assert.match(response!.headers.get("set-cookie") ?? "", /fx_oauth_state=login\./);
   });
@@ -232,9 +232,9 @@ describe("Google sign in routes", { skip: !hasDb }, () => {
     assert.equal(user?.email, `${sub}@example.com`);
 
     const signout = await routes.handleAppRoute(
-      new Request("https://forgexd.co.za/app/auth/signout", {
+      new Request("https://forgexd.studio/app/auth/signout", {
         method: "POST",
-        headers: { cookie: `fx_session=${token}`, origin: "https://forgexd.co.za" },
+        headers: { cookie: `fx_session=${token}`, origin: "https://forgexd.studio" },
       }),
     );
     assert.match(signout!.headers.get("set-cookie") ?? "", /fx_session=; .*Max-Age=0/);
@@ -1031,19 +1031,19 @@ describe("Citation Readiness", { skip: !hasDb }, () => {
     const sites = await import("./sites.server");
     const { emptyAnswers } = await import("../citation");
     assert.deepEqual(
-      citation.pagesToRead("forgexd.co.za", [
-        "www.forgexd.co.za/blog/a#top",
-        "https://forgexd.co.za/blog/a",
+      citation.pagesToRead("forgexd.studio", [
+        "www.forgexd.studio/blog/a#top",
+        "https://forgexd.studio/blog/a",
       ]),
       [
-        { url: "https://forgexd.co.za/", kind: "home" },
-        { url: "https://www.forgexd.co.za/blog/a", kind: "article" },
-        { url: "https://forgexd.co.za/blog/a", kind: "article" },
+        { url: "https://forgexd.studio/", kind: "home" },
+        { url: "https://www.forgexd.studio/blog/a", kind: "article" },
+        { url: "https://forgexd.studio/blog/a", kind: "article" },
       ],
     );
-    assert.throws(() => citation.pagesToRead("forgexd.co.za", ["evil.com/x"]), /not part of/);
-    assert.throws(() => citation.pagesToRead("forgexd.co.za", []), /at least one article/);
-    assert.throws(() => citation.pagesToRead("forgexd.co.za", ["forgexd.co.za/"]), /homepage/);
+    assert.throws(() => citation.pagesToRead("forgexd.studio", ["evil.com/x"]), /not part of/);
+    assert.throws(() => citation.pagesToRead("forgexd.studio", []), /at least one article/);
+    assert.throws(() => citation.pagesToRead("forgexd.studio", ["forgexd.studio/"]), /homepage/);
 
     const sub = unique();
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });

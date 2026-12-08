@@ -5,7 +5,7 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/terms";
 const TITLE = "Terms of Service | ForgeXD";
 const DESCRIPTION =
-  "The terms for using forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
+  "The terms for using forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -37,7 +37,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          These terms apply when you use forgexd.co.za, the free on-page SEO audit tool, its
+          These terms apply when you use forgexd.studio, the free on-page SEO audit tool, its
           embeddable widget and ForgeXD SEO Intelligence (together, the &ldquo;services&rdquo;).
           ForgeXD (&ldquo;we&rdquo;, &ldquo;us&rdquo;) provides the services from South Africa.
         </p>
@@ -272,8 +272,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Questions about these terms? Email{" "}
-        <a href="mailto:hello@forgexd.co.za" className={link}>
-          hello@forgexd.co.za
+        <a href="mailto:hello@forgexd.studio" className={link}>
+          hello@forgexd.studio
         </a>{" "}
         or use our{" "}
         <Link to="/contact" className={link}>
@@ -292,7 +292,7 @@ function Terms() {
       title="The terms for using ForgeXD"
       intro={
         <p>
-          These terms cover forgexd.co.za, the free on-page SEO audit tool and ForgeXD SEO
+          These terms cover forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO
           Intelligence: what you can expect from us, what we expect from you, and how plans and
           billing work.
         </p>

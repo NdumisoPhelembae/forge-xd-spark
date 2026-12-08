@@ -155,7 +155,7 @@ describe("operations", { skip: !hasDb }, () => {
     assert.equal(mail.userFromUnsubscribeToken(`${userId}.forged`), null);
     const { handleAppRoute } = await import("./app-routes.server");
     const page = await handleAppRoute(
-      new Request(`https://forgexd.co.za/app/email/unsubscribe?token=${encodeURIComponent(token)}`),
+      new Request(`https://forgexd.studio/app/email/unsubscribe?token=${encodeURIComponent(token)}`),
     );
     assert.match(await page!.text(), /Turn off notification emails\?/);
     const on = await database.first<{ e: number }>(
@@ -165,7 +165,7 @@ describe("operations", { skip: !hasDb }, () => {
     assert.equal(Number(on!.e), 1);
     const body = new URLSearchParams({ token, on: "0" });
     const done = await handleAppRoute(
-      new Request("https://forgexd.co.za/app/email/unsubscribe", { method: "POST", body }),
+      new Request("https://forgexd.studio/app/email/unsubscribe", { method: "POST", body }),
     );
     assert.match(await done!.text(), /Emails turned off/);
     assert.equal(await mail.emailUser(userId, "crawl_done", "9", build), false);

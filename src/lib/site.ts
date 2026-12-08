@@ -1,9 +1,9 @@
 // Single source of truth for the public site identity. Canonical URLs, social
 // share tags and structured data are all built from here, so Google and social
-// platforms always credit forgexd.co.za, never a preview or Lovable subdomain.
+// platforms always credit forgexd.studio, never a preview or Lovable subdomain.
 import { siteAuthor, type BlogPost } from "./blog";
 
-export const SITE_URL = "https://forgexd.co.za";
+export const SITE_URL = "https://forgexd.studio";
 export const SITE_NAME = "ForgeXD";
 export const SITE_DESCRIPTION =
   "ForgeXD is a digital agency creating websites, UX/UI design, SEO and business strategies for ambitious brands.";

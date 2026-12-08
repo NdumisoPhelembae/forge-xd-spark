@@ -1,4 +1,4 @@
-// The AI assistant connector: an MCP server at https://forgexd.co.za/mcp.
+// The AI assistant connector: an MCP server at https://forgexd.studio/mcp.
 // Server only.
 //
 // People add the connector to Claude or another assistant that supports MCP,

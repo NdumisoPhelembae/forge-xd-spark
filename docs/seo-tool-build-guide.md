@@ -1342,6 +1342,16 @@ Code: `src/lib/ai-layer.ts`, `src/lib/server/ai-layer.server.ts`,
 - The rest of the AI layer (Watch reads, listening themes and pain points, report summaries,
   brief write-ups, why cited, review replies) is built: see "The rest of the AI layer" above.
 
+### The move to forgexd.studio (8 December 2026)
+
+ForgeXD sells worldwide, and a .co.za domain tells Google the site is for South Africa (a country code domain cannot be retargeted). forgexd.com and forgexd.co were taken; Ndumiso chose forgexd.studio, with forgexdstudio.com and forgexd.agency registered to point at it.
+
+- Every address in the code is forgexd.studio: page tags, sitemap, robots.txt, emails, sign in (`APP_URL`), the ForgeXD MCP Connector (`MCP_BASE_URL`), the audit widget and the legal pages. The CMS stays at cms.forgexd.co.za.
+- forgexd.co.za still reaches the same server (an xCloud alias). `src/lib/canonical.ts` answers GET and HEAD requests on it with a permanent redirect to the same page on forgexd.studio, except `/api/` (payment webhooks), `/mcp` and `/.well-known/` (connectors already set up), `/app/auth/` (Google sign ins in flight) and `/embed.js`, `/embed/` (the widget on partner sites).
+- The connector accepts the old address `https://forgexd.co.za/mcp` as a token resource, so connections made before the move keep working.
+- Google sign in: forgexd.studio verified in Search Console, branding moved to forgexd.studio and published; both domains stay authorized, both callback addresses stay registered.
+- Sessions are per domain, so people sign in again once on forgexd.studio.
+
 ### Pages not meant for search are left out of the audit (8 December 2026)
 
 Ndumiso: paginated archives (/blog/page/2/), cart, checkout, wishlist and certificate pages "shouldn't be flagged at all and we should learn to detect such in future".

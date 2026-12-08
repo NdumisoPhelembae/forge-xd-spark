@@ -18,7 +18,7 @@ const MAX_BYTES = 2_000_000;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 15_000;
 const USER_AGENT =
-  "ForgeXD-SEO-Audit/1.0 (+https://forgexd.co.za/tools/free-on-page-seo-audit-tool)";
+  "ForgeXD-SEO-Audit/1.0 (+https://forgexd.studio/tools/free-on-page-seo-audit-tool)";
 
 export type FetchPageResult =
   | {

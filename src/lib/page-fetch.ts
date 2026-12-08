@@ -24,7 +24,7 @@ export const fetchPageForAudit = createServerFn({ method: "POST" })
           "You have run a lot of URL audits in a short time. Please wait a few minutes and try again.",
       };
     }
-    // Accept bare domains such as forgexd.co.za by assuming https.
+    // Accept bare domains such as forgexd.studio by assuming https.
     const url = /^[a-z][a-z0-9+.-]*:/i.test(data.url) ? data.url : `https://${data.url}`;
     return fetchPublicPage(url);
   });

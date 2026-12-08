@@ -5,7 +5,7 @@
 // connect it, so people who only use CSV uploads never grant it.
 import { randomToken } from "./crypto.server";
 
-export const APP_URL = (process.env["APP_URL"] ?? "https://forgexd.co.za").replace(/\/+$/, "");
+export const APP_URL = (process.env["APP_URL"] ?? "https://forgexd.studio").replace(/\/+$/, "");
 export const CALLBACK_PATH = "/app/auth/google/callback";
 export const STATE_COOKIE = "fx_oauth_state";
 
