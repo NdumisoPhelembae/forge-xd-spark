@@ -298,7 +298,16 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     const done = (to: string) => redirect(to, [bing.clearBingStateCookie()]);
     const state = url.searchParams.get("state");
     const expected = readCookie(request.headers.get("cookie"), bing.BING_STATE_COOKIE);
-    if (!state || !expected || state !== expected) return done("/app?error=bing_state#bing");
+    if (!state || !expected || state !== expected) {
+      // The browser's Back button can replay Bing's consent page after a
+      // successful connection: an owner already connected just goes back to the panel.
+      const signedIn = await userForSession(
+        readCookie(request.headers.get("cookie"), SESSION_COOKIE),
+      );
+      if (signedIn?.role === "owner" && (await bing.isConnected(signedIn.id)))
+        return done("/app#bing");
+      return done("/app?error=bing_state#bing");
+    }
     const code = url.searchParams.get("code");
     if (url.searchParams.get("error") || !code) return done("/app?error=bing_cancelled#bing");
     const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));

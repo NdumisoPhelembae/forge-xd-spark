@@ -317,6 +317,10 @@ export async function syncDue(limit = 10, f: typeof fetch = fetch): Promise<numb
   return done;
 }
 
+export async function isConnected(userId: number): Promise<boolean> {
+  return Boolean(await first("SELECT 1 AS ok FROM bing_connections WHERE user_id = ?", [userId]));
+}
+
 /** Removes the connection and every stored Bing number for the owner's sites. */
 export async function disconnectBing(userId: number): Promise<void> {
   const sites = await rows<{ id: number }>("SELECT id FROM sites WHERE user_id = ?", [userId]);
