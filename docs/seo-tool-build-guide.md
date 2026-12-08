@@ -694,7 +694,7 @@ already has, so none adds a running cost. Code: `src/lib/seo-insights.ts`.
 | CTR Optimization log, 28-day check (SOP-003) | 2 rewrites a month | Yes | Yes | Yes | Yes |
 | Cannibalisation finder | No | Yes | Yes | Yes | Yes |
 | GEO page checks | 5 per month (Free, from 5 December 2026), plus 1 GEO site scan | 20 per month, plus 4 GEO site scans | Unlimited site scans, plus AI mentions | Full | Full |
-| Site audit and SEO Audit Action Memo | 20 pages, 1 crawl a month | 100 pages, 2 crawls a month | 500 pages per crawl, 4 crawls a month | Yes | Custom crawl size |
+| Site audit and SEO Audit Action Memo | 100 pages, 1 crawl a month | 500 pages, 2 crawls a month | 2,000 pages per crawl, 4 crawls a month | 5,000 pages per crawl per site | 10,000 pages per crawl |
 | Cluster architecture audit | No | No | Yes | Yes | Yes |
 | Gap tracker and content calendar (SOP-002) | No | No | Yes | Yes | Yes |
 | Competitor Keyword Matrix | No | No | 50 keywords, weekly refresh, top 20, up to 3 countries | 1,000 keyword pool (max 150 per site), weekly refresh, top 20, 3 competitors per site, up to 5 countries | Custom |
@@ -724,7 +724,7 @@ Caps that protect margin (counted on the server):
 | Competitors | 3 per site, swap any time | 3 per site, swap any time |
 | Countries and devices | Main country plus up to 2 more, 1 device per site; each country counts each keyword again | Main country plus up to 4 more; same counting against the pool |
 | Competitor data (Labs) | 500 rows per competitor per monthly pull | Same; competitor discovery once per site per month |
-| Crawl | 500 pages, 4 crawls a month, no JavaScript rendering | Same, per site |
+| Crawl | 2,000 pages, 4 crawls a month, no JavaScript rendering | 5,000 pages per site, 4 crawls a month |
 | Page speed | 10 sampled pages per site, every 28 days | Same |
 
 Add-on packs (Agency): 5 extra sites for $49 a month; 500 extra competitor keywords for
@@ -1145,7 +1145,7 @@ budget is $0, so every paid call is refused). Free gets:
 - Google updates in full, without the client report and without the competitor and AI Overview
   parts of each update.
 - AI search: the GEO page check only, 3 a month (no AI search picture, no AI visits).
-- Site audit: 1 crawl a month of up to 500 pages. 2 CTR rewrites a month.
+- Site audit: 1 crawl a month of up to 100 pages (500 until 8 December 2026). 2 CTR rewrites a month.
 - No MCP connector, and no "Ask your assistant" questions.
 Paid plans are to be revised once the new premium features are added, under the rule that a plan
 uses 10 to 15% of its price in paid data at full use, with 20% as the hard cap.
@@ -1635,3 +1635,14 @@ The Progress tab opens with "Since you joined": up to six measures, each compari
 - Featured snippets and AI Overviews: top keywords checked at least twice a week apart, first check against latest.
 
 Gains lead and are highlighted; falls are shown plainly. Wording is always "since you joined", never a claim that ForgeXD caused it. The first weekly digest of each month opens with the same numbers (shared wording in `src/lib/since-joined.ts`). Code: `src/lib/server/since-joined.server.ts`. Note: `before` is a reserved word in MySQL, so never use it as a column alias.
+
+## Bigger crawls, crawled gently (8 December 2026)
+
+Crawl sizes: Free 100 pages once a month, Starter 500 twice, Pro 2,000, Agency 5,000 per site and Enterprise 10,000, each 4 times a month. The crawler runs on our own server, so size costs server time, not money. Rules that keep both servers safe (`src/lib/site-audit.ts` and `site-audit.server.ts`):
+
+- Queue: at most 2 crawls at once and only one of them large (over 500 pages); a small crawl may go ahead of a waiting large one. No crawl starts while the app's memory is over 60% used.
+- Pace: 4 pages at a time with a 150 ms pause. robots.txt Crawl-delay is honoured (one page at a time, capped at 3 seconds). A 429 or 503 answer, or pages averaging over 3 seconds, drops to one page at a time with double the pause; the page is tried once more later. The pace recovers step by step when the site is quick again. The audit says when the site answered slowly.
+- Time budget: about 0.3 seconds a page, from 12 minutes up to an hour; a crawl that runs out of time says so instead of claiming the page limit.
+- Heartbeat: `site_crawls.heartbeat_at` updates every 10 pages; only a crawl silent for 15 minutes is put back in the queue, and never one still running in this process.
+- Not visited: pages users marked as not for search, utility pages (cart, checkout, account, feeds) and, when the sitemap lists the posts, numbered archive pages. Addresses kept in memory are capped at three times the page limit and links per page at 300.
+- The audit result column is LONGTEXT (migration 059).

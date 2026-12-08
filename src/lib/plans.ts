@@ -66,10 +66,10 @@ export const PLANS: Record<PlanId, Plan> = {
       sites: 1,
       // Free (Ndumiso, 4 December 2026): Search Console refreshed automatically once a month,
       // Opportunities monthly, Google updates without the client report, the monthly report,
-      // 2 CTR rewrites, 5 GEO page checks (3 until 5 December 2026) and 1 site audit of up to 500 pages a month.
+      // 2 CTR rewrites, 5 GEO page checks (3 until 5 December 2026) and 1 site audit of up to 100 pages a month (500 until 8 December 2026).
       // Nothing that costs paid data.
       geoChecksPerMonth: 5,
-      crawlPagesPerCrawl: 500,
+      crawlPagesPerCrawl: 100,
       crawlsPerMonth: 1,
       teamSeats: 1,
       historyMonths: "latest",
@@ -99,7 +99,7 @@ export const PLANS: Record<PlanId, Plan> = {
       ...NONE,
       sites: 1,
       geoChecksPerMonth: 20,
-      crawlPagesPerCrawl: 100,
+      crawlPagesPerCrawl: 500,
       crawlsPerMonth: 2,
       teamSeats: 1,
       historyMonths: 12,
@@ -129,7 +129,7 @@ export const PLANS: Record<PlanId, Plan> = {
     limits: {
       sites: 3,
       geoChecksPerMonth: "full",
-      crawlPagesPerCrawl: 500,
+      crawlPagesPerCrawl: 2_000,
       crawlsPerMonth: 4,
       competitorKeywords: 50,
       competitorKeywordsPerSite: 50,
@@ -163,7 +163,7 @@ export const PLANS: Record<PlanId, Plan> = {
     limits: {
       sites: 10,
       geoChecksPerMonth: "full",
-      crawlPagesPerCrawl: 500,
+      crawlPagesPerCrawl: 5_000,
       crawlsPerMonth: 4,
       competitorKeywords: 500,
       competitorKeywordsPerSite: 150,
@@ -198,7 +198,7 @@ export const PLANS: Record<PlanId, Plan> = {
     limits: {
       sites: 10,
       geoChecksPerMonth: "full",
-      crawlPagesPerCrawl: 500,
+      crawlPagesPerCrawl: 10_000,
       crawlsPerMonth: 4,
       competitorKeywords: 500,
       competitorKeywordsPerSite: 150,
@@ -293,7 +293,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Google Analytics: landing pages and leads",
     "2 CTR Optimization rewrites a month, measured after 28 days",
     "5 GEO page checks a month",
-    "Site audit: 1 crawl a month of up to 500 pages",
+    "Site audit: 1 crawl a month of up to 100 pages",
   ],
   starter: [
     "1 site",
@@ -309,7 +309,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "20 GEO page checks a month",
     "AI answers: 10 questions tracked weekly on ChatGPT and Gemini",
     "Backlinks: sites linking, new and lost, and broken pages other sites link to",
-    "Site audit: 2 crawls a month of up to 100 pages",
+    "Site audit: 2 crawls a month of up to 500 pages",
     "AI on every tab: what the data means and what to do first",
     "150 AI credits a month for questions, rewrites and write-ups, with top-ups",
     "PDF and CSV export, 12 months of report history",
@@ -318,7 +318,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Up to 3 sites",
     "Everything in Starter",
     "Client reports for 1, 3, 6 or 12 months: download, share by link or email",
-    "Site audit: 500 pages per crawl, 4 crawls a month",
+    "Site audit: 2,000 pages per crawl, 4 crawls a month",
     "Cluster audit and unlimited GEO page checks",
     "400 AI credits a month",
     "AI answers: 25 questions weekly on ChatGPT, Gemini and Google AI Mode",
@@ -334,6 +334,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   agency: [
     "10 sites",
     "Everything in Pro, on every site",
+    "Site audit: 5,000 pages per crawl, 4 crawls a month per site",
     "500 competitor keywords, 3 competitors per site, up to 5 countries",
     "AI answers: 30 questions per site, weekly",
     "Social listening on 5 sites of your choice",
@@ -346,6 +347,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   ],
   enterprise: [
     "More sites, keywords and seats than Agency",
+    "Site audit: 10,000 pages per crawl",
     "Limits and terms set for your organisation",
     "Direct support from ForgeXD",
   ],

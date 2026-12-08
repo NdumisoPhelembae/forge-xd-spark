@@ -78,6 +78,10 @@ export type AuditSummary = {
   pagesCrawled: number;
   htmlPages: number;
   limitReached: boolean;
+  /** Why the crawl stopped before every page was checked (older audits: pages). */
+  stopReason?: "pages" | "time";
+  /** The site answered slowly, so the crawl went gently. */
+  slowed?: boolean;
   robotsNote: string;
   sitemapPages: number;
   counts: Record<Severity, number>;
@@ -286,6 +290,112 @@ export function crawlable(url: string): boolean {
 // ---------- robots.txt ----------
 
 export type RobotsRules = { allow: string[]; disallow: string[] };
+
+// ---------- crawling gently (8 December 2026) ----------
+
+/** The longest pause between pages, however slow the site or its robots.txt asks. */
+export const MAX_DELAY_MS = 3000;
+
+/** The Crawl-delay robots.txt asks of all crawlers, in milliseconds, capped. */
+export function crawlDelayMs(robots: string): number {
+  let applies = false;
+  let lastWasAgent = false;
+  for (const raw of robots.split(/\r?\n/)) {
+    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(raw.replace(/#.*$/, "").trim());
+    if (!m) continue;
+    const key = m[1]!.toLowerCase();
+    if (key === "user-agent") {
+      if (!lastWasAgent) applies = false;
+      if (m[2]!.trim() === "*") applies = true;
+      lastWasAgent = true;
+      continue;
+    }
+    lastWasAgent = false;
+    if (applies && key === "crawl-delay") {
+      const seconds = Number(m[2]);
+      if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, MAX_DELAY_MS);
+    }
+  }
+  return 0;
+}
+
+export type Pace = {
+  /** How many of the crawl's workers may fetch at once. */
+  workers: number;
+  delayMs: number;
+  /** Average response time, smoothed. */
+  avgMs: number;
+  /** True once the crawl had to slow down for the site. */
+  slowed: boolean;
+};
+
+export function startPace(maxWorkers: number, baseDelayMs: number, robotsDelayMs: number): Pace {
+  return {
+    // A site that asks for a delay gets one page at a time.
+    workers: robotsDelayMs > 0 ? 1 : maxWorkers,
+    delayMs: Math.max(baseDelayMs, robotsDelayMs),
+    avgMs: 0,
+    slowed: false,
+  };
+}
+
+/**
+ * Adjusts the pace after each page. A site that answers "too many requests" or
+ * "unavailable", or slows past 3 seconds, gets one page at a time and twice the
+ * pause; a site that is quick again gets its pace back, step by step, but never
+ * faster than it started or than its robots.txt asks.
+ */
+export function nextPace(
+  pace: Pace,
+  ms: number,
+  status: number,
+  limits: { maxWorkers: number; baseDelayMs: number; robotsDelayMs: number },
+): Pace {
+  const avgMs = pace.avgMs === 0 ? ms : pace.avgMs * 0.8 + ms * 0.2;
+  const strained = status === 429 || status === 503 || avgMs > 3000;
+  if (strained)
+    return {
+      workers: 1,
+      delayMs: Math.min(Math.max(pace.delayMs * 2, 1000), MAX_DELAY_MS),
+      avgMs,
+      slowed: true,
+    };
+  const floor = Math.max(limits.baseDelayMs, limits.robotsDelayMs);
+  const ceiling = limits.robotsDelayMs > 0 ? 1 : limits.maxWorkers;
+  if (avgMs < 1500 && (pace.delayMs > floor || pace.workers < ceiling))
+    return {
+      workers: Math.min(pace.workers + 1, ceiling),
+      delayMs: Math.max(Math.round(pace.delayMs * 0.75), floor),
+      avgMs,
+      slowed: pace.slowed,
+    };
+  return { ...pace, avgMs };
+}
+
+/** Large crawls run one at a time, so two of them never compete for the server. */
+export const LARGE_CRAWL_PAGES = 500;
+
+/**
+ * Can another crawl start now? At most two run together, only one of them
+ * large, and none starts while the server's memory is already well used.
+ */
+export function canStartCrawl(
+  running: { pageLimit: number }[],
+  next: { pageLimit: number },
+  heapUsedRatio: number,
+  maxParallel = 2,
+): boolean {
+  if (running.length >= maxParallel) return false;
+  if (heapUsedRatio > 0.6) return false;
+  if (next.pageLimit > LARGE_CRAWL_PAGES && running.some((r) => r.pageLimit > LARGE_CRAWL_PAGES))
+    return false;
+  return true;
+}
+
+/** Time a crawl may take: about 0.3 seconds a page, between 12 minutes and an hour. */
+export function crawlTimeBudgetMs(pageLimit: number): number {
+  return Math.min(Math.max(pageLimit * 300, 12 * 60_000), 60 * 60_000);
+}
 
 /** Rules for all crawlers (User-agent: *). */
 export function parseRobots(text: string): RobotsRules {
@@ -559,6 +669,8 @@ export function analyseCrawl(input: {
   homeUrl: string;
   homeBlocked: boolean;
   limitReached: boolean;
+  stopReason?: "pages" | "time";
+  slowed?: boolean;
   robotsNote: string;
   sitemapPages: number;
   speed: SpeedResult[];
@@ -691,6 +803,8 @@ export function analyseCrawl(input: {
       pagesCrawled: input.pages.length,
       htmlPages: input.pages.filter((p) => p.html).length,
       limitReached: input.limitReached,
+      ...(input.limitReached && input.stopReason ? { stopReason: input.stopReason } : {}),
+      ...(input.slowed ? { slowed: true } : {}),
       robotsNote: input.robotsNote,
       sitemapPages: input.sitemapPages,
       counts,

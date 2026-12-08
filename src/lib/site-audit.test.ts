@@ -271,3 +271,70 @@ describe("pages not meant for search", () => {
     assert.ok(!matchesSkip("/cart-*", "https://g.co/cartography/"));
   });
 });
+
+// ---------- crawling gently (8 December 2026) ----------
+import { canStartCrawl, crawlDelayMs, crawlTimeBudgetMs, nextPace, startPace } from "./site-audit";
+
+test("robots.txt crawl delay applies only from the group for all crawlers, capped at 3 seconds", () => {
+  assert.equal(
+    crawlDelayMs("User-agent: Bingbot\nCrawl-delay: 10\n\nUser-agent: *\nDisallow: /x"),
+    0,
+  );
+  assert.equal(crawlDelayMs("User-agent: *\nCrawl-delay: 2"), 2000);
+  assert.equal(crawlDelayMs("User-agent: *\nCrawl-delay: 30"), 3000);
+  assert.equal(crawlDelayMs("User-agent: *\nCrawl-delay: nonsense"), 0);
+});
+
+test("a site that asks for a delay is crawled one page at a time", () => {
+  assert.deepEqual(startPace(4, 150, 2000), { workers: 1, delayMs: 2000, avgMs: 0, slowed: false });
+  assert.equal(startPace(4, 150, 0).workers, 4);
+});
+
+test("a strained site slows the crawl, and a quick one gets its pace back step by step", () => {
+  const limits = { maxWorkers: 4, baseDelayMs: 150, robotsDelayMs: 0 };
+  let pace = startPace(4, 150, 0);
+  pace = nextPace(pace, 200, 429, limits);
+  assert.equal(pace.workers, 1);
+  assert.equal(pace.delayMs, 1000);
+  assert.equal(pace.slowed, true);
+  pace = nextPace(pace, 200, 503, limits);
+  assert.equal(pace.delayMs, 2000);
+  for (let i = 0; i < 3; i++) pace = nextPace(pace, 200, 503, limits);
+  assert.equal(pace.delayMs, 3000, "never more than 3 seconds");
+  for (let i = 0; i < 30; i++) pace = nextPace(pace, 200, 200, limits);
+  assert.equal(pace.workers, 4);
+  assert.equal(pace.delayMs, 150);
+  assert.equal(pace.slowed, true, "the audit still says the site was slow");
+});
+
+test("slow answers alone slow the crawl", () => {
+  const limits = { maxWorkers: 4, baseDelayMs: 150, robotsDelayMs: 0 };
+  let pace = startPace(4, 150, 0);
+  for (let i = 0; i < 5; i++) pace = nextPace(pace, 6000, 200, limits);
+  assert.equal(pace.workers, 1);
+});
+
+test("a site's own crawl delay is never sped past", () => {
+  const limits = { maxWorkers: 4, baseDelayMs: 150, robotsDelayMs: 2000 };
+  let pace = startPace(4, 150, 2000);
+  for (let i = 0; i < 20; i++) pace = nextPace(pace, 100, 200, limits);
+  assert.equal(pace.workers, 1);
+  assert.equal(pace.delayMs, 2000);
+});
+
+test("large crawls run one at a time, at most two crawls together, none when memory is tight", () => {
+  assert.equal(canStartCrawl([], { pageLimit: 5000 }, 0.3), true);
+  assert.equal(canStartCrawl([{ pageLimit: 5000 }], { pageLimit: 2000 }, 0.3), false);
+  assert.equal(canStartCrawl([{ pageLimit: 5000 }], { pageLimit: 500 }, 0.3), true);
+  assert.equal(
+    canStartCrawl([{ pageLimit: 100 }, { pageLimit: 500 }], { pageLimit: 100 }, 0.3),
+    false,
+  );
+  assert.equal(canStartCrawl([], { pageLimit: 100 }, 0.7), false);
+});
+
+test("the time budget grows with the crawl, from 12 minutes to an hour", () => {
+  assert.equal(crawlTimeBudgetMs(100), 12 * 60_000);
+  assert.equal(crawlTimeBudgetMs(5000), 25 * 60_000);
+  assert.equal(crawlTimeBudgetMs(50_000), 60 * 60_000);
+});

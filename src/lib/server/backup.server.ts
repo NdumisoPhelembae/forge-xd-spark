@@ -15,6 +15,8 @@ import { db, exec, first } from "./db.server";
 import { encryptionKey } from "./crypto.server";
 
 export const KEEP_LOCAL = 14;
+/** Most text in one INSERT of a backup, so a restore never exceeds max_allowed_packet. */
+const BATCH_BYTES = 1_000_000;
 const MAGIC = Buffer.from("FXDB1");
 
 export function backupDir(): string {
@@ -80,13 +82,20 @@ export async function dumpDatabase(file: string): Promise<{ tables: number; rows
       };
       const stream = core.query(`SELECT * FROM \`${table}\``).stream();
       let batch: string[] = [];
+      let batchBytes = 0;
       const flush = async () => {
         if (!batch.length) return;
         await write(`INSERT INTO \`${table}\` VALUES ${batch.join(",\n")};\n`);
         batch = [];
+        batchBytes = 0;
       };
       for await (const record of stream) {
-        batch.push(`(${Object.values(record).map(sqlValue).join(",")})`);
+        const values = `(${Object.values(record).map(sqlValue).join(",")})`;
+        // Each INSERT stays well under the database's packet limit when restored,
+        // even with large rows such as a 5,000 page audit (8 December 2026).
+        if (batch.length && batchBytes + values.length > BATCH_BYTES) await flush();
+        batch.push(values);
+        batchBytes += values.length;
         total += 1;
         if (batch.length >= 500) await flush();
       }

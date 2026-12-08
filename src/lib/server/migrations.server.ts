@@ -1273,6 +1273,16 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "058_gsc_empty_at",
     statements: ["ALTER TABLE sites ADD COLUMN gsc_empty_at DATETIME NULL"],
   },
+  {
+    // Bigger crawls (8 December 2026): a heartbeat so a long crawl that is still
+    // working is never mistaken for one cut off by a restart, and room for the
+    // larger audit result.
+    id: "059_crawl_heartbeat",
+    statements: [
+      "ALTER TABLE site_crawls ADD COLUMN heartbeat_at DATETIME NULL",
+      "ALTER TABLE site_crawls MODIFY result LONGTEXT NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

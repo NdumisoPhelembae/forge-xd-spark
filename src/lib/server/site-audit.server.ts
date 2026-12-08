@@ -5,7 +5,14 @@ import { exec, first, rows } from "./db.server";
 import { fetchOnce, fetchPublicPage } from "../page-fetch.server";
 import {
   analyseCrawl,
+  builtInSkip,
+  canStartCrawl,
   crawlable,
+  crawlDelayMs,
+  crawlTimeBudgetMs,
+  matchesSkip,
+  nextPace,
+  startPace,
   parsePage,
   parseRobots,
   robotsAllows,
@@ -23,8 +30,10 @@ export class AuditError extends Error {}
 
 const CONCURRENCY = 4;
 const DELAY_MS = 150;
-const TIME_BUDGET_MS = 12 * 60 * 1000;
+/** A crawl with no heartbeat for this long was cut off by a restart. */
 const STALE_MINUTES = 15;
+/** Links kept per page for the internal link map. */
+const MAX_OUTLINKS = 300;
 const MAX_LINKED_FROM = 10;
 const SPEED_DAYS = 28;
 const SPEED_PAGES = 10;
@@ -99,21 +108,39 @@ export async function startCrawl(user: User, deps: Deps = defaultDeps): Promise<
 
 // ---------- queue ----------
 
-let active = 0;
+/** Crawls running in this process, with their size. */
+const running = new Map<number, number>();
 
-/** Picks up queued crawls; a few run at a time inside this process. */
+async function heapUsedRatio(): Promise<number> {
+  const v8 = await import("node:v8");
+  const h = v8.getHeapStatistics();
+  return h.used_heap_size / h.heap_size_limit;
+}
+
+/**
+ * Picks up queued crawls, oldest first. At most two run together and only one
+ * of them large (over 500 pages), so big crawls never stack up on the server;
+ * none starts while memory is already well used. A small crawl may go ahead of
+ * a large one that has to wait.
+ */
 export async function runQueue(deps: Deps = defaultDeps): Promise<void> {
-  while (active < MAX_PARALLEL_CRAWLS) {
-    const next = await first<{ id: number }>(
-      "SELECT id FROM site_crawls WHERE status = 'queued' ORDER BY id LIMIT 1",
+  for (;;) {
+    if (running.size >= MAX_PARALLEL_CRAWLS) return;
+    const heap = await heapUsedRatio();
+    const queued = await rows<{ id: number; page_limit: number }>(
+      "SELECT id, page_limit FROM site_crawls WHERE status = 'queued' ORDER BY id LIMIT 20",
+    );
+    const now = [...running.values()].map((pageLimit) => ({ pageLimit }));
+    const next = queued.find((q) =>
+      canStartCrawl(now, { pageLimit: Number(q.page_limit) }, heap, MAX_PARALLEL_CRAWLS),
     );
     if (!next) return;
     const claimed = await exec(
-      "UPDATE site_crawls SET status = 'running', started_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'queued'",
+      "UPDATE site_crawls SET status = 'running', started_at = UTC_TIMESTAMP(), heartbeat_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'queued'",
       [next.id],
     );
     if (claimed.affectedRows === 0) continue;
-    active += 1;
+    running.set(Number(next.id), Number(next.page_limit));
     void crawlSite(Number(next.id), deps)
       .catch(async (error: unknown) => {
         const { alert } = await import("./mail.server");
@@ -127,7 +154,7 @@ export async function runQueue(deps: Deps = defaultDeps): Promise<void> {
         ).catch(() => undefined);
       })
       .finally(() => {
-        active -= 1;
+        running.delete(Number(next.id));
         void runQueue(deps);
       });
   }
@@ -197,12 +224,19 @@ export async function applySkipsOnce(): Promise<void> {
   await exec("INSERT IGNORE INTO schema_migrations (id) VALUES (?)", [marker]);
 }
 
-/** Crawls cut off by a restart go back in the queue. */
+/**
+ * Crawls cut off by a restart go back in the queue. A long crawl that is still
+ * working keeps its heartbeat fresh, and one running in this process is never
+ * touched, so a big crawl is not started twice.
+ */
 export async function recoverCrawls(): Promise<void> {
+  const mine = [...running.keys()];
   await exec(
     `UPDATE site_crawls SET status = 'queued', pages_done = 0
-      WHERE status = 'running' AND started_at < UTC_TIMESTAMP() - INTERVAL ? MINUTE`,
-    [STALE_MINUTES],
+      WHERE status = 'running'
+        AND COALESCE(heartbeat_at, started_at) < UTC_TIMESTAMP() - INTERVAL ? MINUTE
+        ${mine.length ? `AND id NOT IN (${mine.map(() => "?").join(",")})` : ""}`,
+    [STALE_MINUTES, ...mine],
   );
 }
 
@@ -249,9 +283,11 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
 
   let rules: RobotsRules = { allow: [], disallow: [] };
   let robotsNote = "No robots.txt found, so every page may be crawled.";
+  let robotsDelay = 0;
   const robots = await deps.fetchOnce(`${origin}/robots.txt`);
   if (robots.ok && robots.status >= 200 && robots.status < 300) {
     rules = parseRobots(robots.body);
+    robotsDelay = crawlDelayMs(robots.body);
     robotsNote = `robots.txt read: ${rules.disallow.length} blocked path${rules.disallow.length === 1 ? "" : "s"} for all crawlers. Blocked pages are not crawled.`;
   }
   const homeBlocked = !robotsAllows(rules, homeUrl);
@@ -279,13 +315,29 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
   const inSitemap = new Set(
     sitemap.pages.filter((p) => sameSite(p, host)).map((p) => p.split("#")[0]!),
   );
+  // Pages not worth a visit: those the site's users marked as not for search,
+  // utility pages (cart, checkout, account, feeds) and, when the sitemap already
+  // lists the posts, numbered archive pages. They are left out of the report anyway.
+  const skips = await skipPatterns(Number(site.id));
+  const worthVisiting = (url: string) => {
+    if (url === homeUrl) return true;
+    if (skips.some((p) => matchesSkip(p, url))) return false;
+    const reason = builtInSkip(url);
+    if (reason === "utility") return false;
+    if (reason === "pagination" && inSitemap.size > 0) return false;
+    return true;
+  };
+  // Addresses kept in memory: plenty to choose from, never the whole web of links.
+  const maxKnown = limit * 3;
+  const budgetMs = crawlTimeBudgetMs(limit);
 
   const pages = new Map<string, CrawledPage>();
   const outlinks = new Map<string, string[]>();
   const queue: string[] = [];
-  const record = (url: string, depth: number): CrawledPage => {
+  const record = (url: string, depth: number): CrawledPage | null => {
     let p = pages.get(url);
     if (!p) {
+      if (pages.size >= maxKnown || !worthVisiting(url)) return null;
       p = { url, status: -1, depth, inSitemap: inSitemap.has(url), linkedFrom: [], inlinks: 0 };
       pages.set(url, p);
       queue.push(url);
@@ -295,19 +347,25 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
   record(homeUrl, 0);
   for (const u of inSitemap) if (crawlable(u)) record(u, 99);
 
+  const paceLimits = { maxWorkers: CONCURRENCY, baseDelayMs: DELAY_MS, robotsDelayMs: robotsDelay };
+  let pace = startPace(CONCURRENCY, DELAY_MS, robotsDelay);
   let fetched = 0;
   let inFlight = 0;
   let stoppedEarly = false;
-  const worker = async () => {
+  let stopReason: "pages" | "time" = "pages";
+  const retried = new Set<string>();
+  const worker = async (index: number) => {
     while (queue.length || inFlight > 0) {
-      if (!queue.length) {
-        // Another worker may still add links from the page it is reading.
-        await sleep(50);
-        continue;
-      }
-      if (fetched >= limit || Date.now() - started > TIME_BUDGET_MS) {
+      if (queue.length && (fetched >= limit || Date.now() - started > budgetMs)) {
+        if (fetched < limit) stopReason = "time";
         stoppedEarly = true;
         return;
+      }
+      if (!queue.length || index >= pace.workers) {
+        // Another worker may still add links from the page it is reading, or the
+        // site needs a gentler pace and this worker waits its turn.
+        await sleep(index >= pace.workers ? 500 : 50);
+        continue;
       }
       const url = queue.shift()!;
       const page = pages.get(url)!;
@@ -323,13 +381,25 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
         inFlight -= 1;
       }
       if (fetched % 10 === 0) {
-        await exec("UPDATE site_crawls SET pages_done = ? WHERE id = ?", [fetched, crawlId]);
+        await exec(
+          "UPDATE site_crawls SET pages_done = ?, heartbeat_at = UTC_TIMESTAMP() WHERE id = ?",
+          [fetched, crawlId],
+        );
       }
-      await sleep(DELAY_MS);
+      await sleep(pace.delayMs);
     }
   };
   const visit = async (url: string, page: CrawledPage) => {
+    const t0 = Date.now();
     const res = await deps.fetchOnce(url);
+    pace = nextPace(pace, Date.now() - t0, res.ok ? res.status : 0, paceLimits);
+    // Too many requests, or briefly unavailable: try that page once more later.
+    if (res.ok && (res.status === 429 || res.status === 503) && !retried.has(url)) {
+      retried.add(url);
+      fetched -= 1;
+      queue.push(url);
+      return;
+    }
     if (!res.ok) {
       page.status = 0;
       page.error = res.error;
@@ -352,13 +422,14 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
         if (parsed.schema.missing.length) page.schemaMissing = parsed.schema.missing;
         outlinks.set(
           url,
-          parsed.links.filter((l) => sameSite(l, host)),
+          [...new Set(parsed.links.filter((l) => sameSite(l, host)))].slice(0, MAX_OUTLINKS),
         );
         for (const link of parsed.links) {
           if (!sameSite(link, host) || !crawlable(link) || link === url) continue;
           // Query string addresses are only checked when the sitemap lists them.
           if (new URL(link).search && !inSitemap.has(link)) continue;
           const target = record(link, page.depth + 1);
+          if (!target) continue;
           target.inlinks += 1;
           if (target.linkedFrom.length < MAX_LINKED_FROM && !target.linkedFrom.includes(url))
             target.linkedFrom.push(url);
@@ -366,11 +437,14 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
       }
     }
   };
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  await Promise.all(Array.from({ length: CONCURRENCY }, (_, i) => worker(i)));
   const crawled = [...pages.values()].filter((p) => p.status !== -1);
   const limitReached = stoppedEarly && queue.length > 0;
 
-  await exec("UPDATE site_crawls SET pages_done = ? WHERE id = ?", [crawled.length, crawlId]);
+  await exec("UPDATE site_crawls SET pages_done = ?, heartbeat_at = UTC_TIMESTAMP() WHERE id = ?", [
+    crawled.length,
+    crawlId,
+  ]);
   await saveInventory(Number(site.id), crawled, outlinks);
 
   const speed = await speedFor(userId, Number(site.id), homeUrl, crawled, deps);
@@ -382,6 +456,8 @@ export async function crawlSite(crawlId: number, deps: Deps = defaultDeps): Prom
     homeUrl,
     homeBlocked,
     limitReached,
+    stopReason,
+    slowed: pace.slowed,
     robotsNote,
     sitemapPages: inSitemap.size,
     speed: speed.results,

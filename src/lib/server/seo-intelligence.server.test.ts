@@ -42,8 +42,12 @@ describe("plans", () => {
     assert.equal(plans.PLANS.free.limits.livePullsPerMonth, 1);
     assert.equal(plans.PLANS.free.limits.ctrPerMonth, 2);
     assert.equal(plans.PLANS.free.limits.citationPerMonth, 1);
-    assert.equal(plans.PLANS.free.limits.crawlPagesPerCrawl, 500);
-    assert.equal(plans.PLANS.starter.limits.crawlPagesPerCrawl, 100);
+    // Crawl sizes, 8 December 2026: Free is a taste, Starter the real audit.
+    assert.equal(plans.PLANS.free.limits.crawlPagesPerCrawl, 100);
+    assert.equal(plans.PLANS.starter.limits.crawlPagesPerCrawl, 500);
+    assert.equal(plans.PLANS.pro.limits.crawlPagesPerCrawl, 2000);
+    assert.equal(plans.PLANS.agency.limits.crawlPagesPerCrawl, 5000);
+    assert.equal(plans.PLANS.enterprise.limits.crawlPagesPerCrawl, 10000);
     assert.equal(plans.PLANS.starter.limits.citationPerMonth, 4);
     assert.equal(plans.PLANS.starter.limits.geoChecksPerMonth, 20);
     assert.equal(plans.PLANS.pro.limits.competitorKeywords, 50);

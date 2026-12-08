@@ -372,7 +372,16 @@ function Memo({
         {r.summary.skipped && <SkippedNote skipped={r.summary.skipped} />}
         {r.summary.limitReached && (
           <Callout kind="caution" title="Some pages were not checked">
-            The crawl reached its page limit. Your sitemap and homepage links were crawled first.
+            {r.summary.stopReason === "time"
+              ? "The crawl ran out of time before reaching its page limit, because the site answered slowly."
+              : "The crawl reached its page limit."}{" "}
+            Your sitemap and homepage links were crawled first.
+          </Callout>
+        )}
+        {r.summary.slowed && !r.summary.limitReached && (
+          <Callout kind="note" title="Your site answered slowly during the crawl">
+            We slowed down so the crawl would not add load to your server. If this happens on every
+            audit, your hosting may struggle at busy times too.
           </Callout>
         )}
         {r.cannibalisation && r.cannibalisation.count > 0 && (
@@ -747,9 +756,9 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
           Find what is holding the whole site back
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
-          A crawl of up to 500 pages that finds broken pages, broken and redirected internal links,
-          missing titles and descriptions, and slow pages, then turns them into the ForgeXD SEO
-          Audit Action Memo with a four week fix plan.
+          A crawl of up to 2,000 pages that finds broken pages, broken and redirected internal
+          links, missing titles and descriptions, and slow pages, then turns them into the ForgeXD
+          SEO Audit Action Memo with a four week fix plan.
         </p>
         <button type="button" onClick={onUpgrade} className={`mt-6 ${PRIMARY}`}>
           See Pro <ArrowRight size={16} />
