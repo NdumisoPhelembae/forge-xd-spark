@@ -289,7 +289,9 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
     if (!user) return fail("signin_required");
     if (user.role !== "owner") return fail("owner_only");
-    const { url: target, state } = bing.bingAuthorizationUrl();
+    const { url: target, state } = bing.bingAuthorizationUrl(
+      url.searchParams.get("submit") === "1",
+    );
     return redirect(target, [bing.bingStateCookie(state)]);
   }
 
@@ -313,7 +315,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
     if (!user || user.role !== "owner") return done("/app?error=owner_only");
     try {
-      await bing.connectBing(user.id, code);
+      await bing.connectBing(user.id, code, fetch, state.startsWith("m."));
       const matched = await bing.matchSites(user.id);
       // The first read runs in the background; the page shows it when it lands.
       void bing.syncDue(10).catch((error) => console.error("First Bing sync failed:", error));

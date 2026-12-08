@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { disconnectBingFn, getBing, rematchBing } from "../../lib/bing-api";
 import type { BingState } from "../../lib/server/bing.server";
+import { BingCompare } from "./BingCompare";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useConfirm } from "./ConfirmDialog";
 import { Callout, ErrorMessage, StatTiles } from "./Patterns";
@@ -226,6 +227,14 @@ export function BingPanel() {
               <p className="mt-3 text-sm text-muted-foreground">
                 Matched Bing site: {s.site.bingSite}
               </p>
+              {s.compare && (
+                <BingCompare
+                  compare={s.compare}
+                  owner={s.owner}
+                  canSubmit={s.canSubmit}
+                  onSubmitted={() => void load()}
+                />
+              )}
             </>
           )}
           {s.owner && (

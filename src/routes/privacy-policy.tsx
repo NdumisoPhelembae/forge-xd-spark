@@ -230,7 +230,9 @@ const SECTIONS: LegalSection[] = [
           If you choose to connect Bing Webmaster Tools, we ask Bing for read only access. We read
           the list of sites verified in your Bing account, to match them to your sites in ForgeXD,
           and for those sites your clicks and impressions by day and your top searches and pages by
-          week. We never change anything in your Bing account.
+          week. Only if you separately allow it, we can also send Bing the addresses of your own
+          pages that Bing has not shown yet, and only when you click to send them. We never change
+          anything else in your Bing account.
         </p>
         <p>
           We use this data only to show your Bing results beside your Google results in your

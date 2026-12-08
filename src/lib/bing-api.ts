@@ -52,3 +52,22 @@ export const rematchBing = createServerFn({ method: "POST" }).handler(
     }
   },
 );
+
+export const submitToBing = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: true; sent: number } | { ok: false; error: string }> => {
+    const user = await currentUser();
+    if (!user || user.role !== "owner")
+      return { ok: false, error: "Only the account owner can submit pages." };
+    const bing = await import("./server/bing.server");
+    const { activeSiteId } = await import("./server/sites.server");
+    const siteId = await activeSiteId(user.id);
+    if (!siteId) return { ok: false, error: "Add a site first." };
+    try {
+      return { ok: true, sent: await bing.submitMissing(user.id, siteId) };
+    } catch (error) {
+      if (error instanceof bing.BingError) return { ok: false, error: error.message };
+      console.error("Submitting to Bing failed:", error);
+      return { ok: false, error: "Bing did not accept the pages just now. Try again later." };
+    }
+  },
+);

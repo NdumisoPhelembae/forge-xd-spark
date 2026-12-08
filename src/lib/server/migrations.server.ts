@@ -1336,6 +1336,22 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Bing page submission (9 December 2026): which permission the owner gave,
+    // and the pages ForgeXD submitted to Bing, so none is sent twice.
+    id: "062_bing_submit",
+    statements: [
+      "ALTER TABLE bing_connections ADD COLUMN can_submit TINYINT(1) NOT NULL DEFAULT 0",
+      `CREATE TABLE IF NOT EXISTS bing_submissions (
+        site_id BIGINT UNSIGNED NOT NULL,
+        url_hash CHAR(40) NOT NULL,
+        url VARCHAR(2048) NOT NULL,
+        submitted_at DATETIME NOT NULL,
+        PRIMARY KEY (site_id, url_hash),
+        CONSTRAINT bing_submissions_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

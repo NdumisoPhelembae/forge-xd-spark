@@ -6,13 +6,16 @@
 import { createHash } from "node:crypto";
 import { exec, first, rows } from "./db.server";
 import { decrypt, encrypt, randomToken } from "./crypto.server";
+import { compareEngines, missingOnBing, type EngineRow, type Split } from "../engines";
 
 export const BING_CALLBACK_PATH = "/app/auth/bing/callback";
 export const BING_STATE_COOKIE = "fx_bing_state";
 const AUTHORIZE = "https://www.bing.com/webmasters/oauth/authorize";
 const TOKEN = "https://www.bing.com/webmasters/oauth/token";
 const API = "https://ssl.bing.com/webmaster/api.svc/json";
-const SCOPE = "webmaster.read";
+/** Read only by default; submitting pages needs the owner's separate permission. */
+const READ = "webmaster.read";
+const MANAGE = "webmaster.manage";
 
 export class BingError extends Error {}
 
@@ -24,13 +27,14 @@ export function bingConfigured(): boolean {
 
 const appUrl = () => (process.env["APP_URL"] ?? "https://forgexd.studio").replace(/\/+$/, "");
 
-export function bingAuthorizationUrl(): { url: string; state: string } {
-  const state = randomToken(24);
+export function bingAuthorizationUrl(submit = false): { url: string; state: string } {
+  // The state says which permission was asked for, so the callback can record it.
+  const state = `${submit ? "m" : "r"}.${randomToken(24)}`;
   const params = new URLSearchParams({
     response_type: "code",
     client_id: process.env["BING_CLIENT_ID"]?.trim() ?? "",
     redirect_uri: `${appUrl()}${BING_CALLBACK_PATH}`,
-    scope: SCOPE,
+    scope: submit ? MANAGE : READ,
     state,
   });
   return { url: `${AUTHORIZE}?${params}`, state };
@@ -75,6 +79,7 @@ export async function connectBing(
   userId: number,
   code: string,
   f: typeof fetch = fetch,
+  canSubmit = false,
 ): Promise<void> {
   const t = await tokenRequest(
     { code, grant_type: "authorization_code", redirect_uri: `${appUrl()}${BING_CALLBACK_PATH}` },
@@ -82,16 +87,17 @@ export async function connectBing(
   );
   if (t === "revoked") throw new BingError("Bing refused the sign in.");
   await exec(
-    `INSERT INTO bing_connections (user_id, access_token_enc, refresh_token_enc, expires_at, error, created_at)
-     VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND, NULL, UTC_TIMESTAMP())
+    `INSERT INTO bing_connections (user_id, access_token_enc, refresh_token_enc, expires_at, error, created_at, can_submit)
+     VALUES (?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? SECOND, NULL, UTC_TIMESTAMP(), ?)
      ON DUPLICATE KEY UPDATE access_token_enc = VALUES(access_token_enc),
        refresh_token_enc = COALESCE(VALUES(refresh_token_enc), refresh_token_enc),
-       expires_at = VALUES(expires_at), error = NULL`,
+       expires_at = VALUES(expires_at), error = NULL, can_submit = VALUES(can_submit)`,
     [
       userId,
       encrypt(t.access_token),
       t.refresh_token ? encrypt(t.refresh_token) : null,
       Math.max(60, (t.expires_in ?? 3600) - 60),
+      canSubmit ? 1 : 0,
     ],
   );
 }
@@ -138,12 +144,20 @@ async function api<T>(
   method: string,
   params: Record<string, string>,
   f: typeof fetch,
+  body?: unknown,
 ): Promise<T> {
   const token = await accessToken(userId, f);
   if (!token) throw new BingError("Bing is not connected.");
-  const response = await f(`${API}/${method}?${new URLSearchParams(params)}`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
+  const response = await f(
+    body === undefined ? `${API}/${method}?${new URLSearchParams(params)}` : `${API}/${method}`,
+    body === undefined
+      ? { headers: { authorization: `Bearer ${token}` } }
+      : {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+  );
   if (!response.ok) throw new BingError(`Bing ${method} failed (${response.status}).`);
   return ((await response.json()) as { d: T }).d;
 }
@@ -337,7 +351,16 @@ export async function disconnectBing(userId: number): Promise<void> {
 export type BingState = {
   configured: boolean;
   connected: boolean;
+  /** The owner allowed ForgeXD to submit pages to Bing. */
+  canSubmit: boolean;
   error: string | null;
+  compare: {
+    betterOnBing: Split[];
+    betterOnGoogle: Split[];
+    missing: Array<{ url: string; clicks: number; submittedAt: string | null }>;
+    /** Weeks of Bing data behind the comparison; under 4 is too few to judge. */
+    weeks: number;
+  } | null;
   site: {
     url: string;
     bingSite: string | null;
@@ -370,14 +393,16 @@ export async function bingClicks(
 }
 
 export async function bingState(userId: number, siteId: number | null): Promise<BingState> {
-  const c = await first<{ error: string | null }>(
-    "SELECT error FROM bing_connections WHERE user_id = ?",
+  const c = await first<{ error: string | null; can_submit: number }>(
+    "SELECT error, can_submit FROM bing_connections WHERE user_id = ?",
     [userId],
   );
   const out: BingState = {
     configured: bingConfigured(),
     connected: Boolean(c),
+    canSubmit: Boolean(Number(c?.can_submit ?? 0)),
     error: c?.error ?? null,
+    compare: null,
     site: null,
   };
   if (!siteId) return out;
@@ -400,6 +425,7 @@ export async function bingState(userId: number, siteId: number | null): Promise<
         [siteId, latest.week],
       )
     : [];
+  if (s.bing_site) out.compare = await compareFor(siteId).catch(() => null);
   out.site = {
     url: s.url,
     bingSite: s.bing_site,
@@ -413,4 +439,112 @@ export async function bingState(userId: number, siteId: number | null): Promise<
     })),
   };
   return out;
+}
+
+// ---------- Google and Bing compared (9 December 2026) ----------
+
+async function lastWeeks(table: string, siteId: number, dim: string, n: number): Promise<string[]> {
+  const list = await rows<{ week: Date | string }>(
+    `SELECT DISTINCT week FROM ${table} WHERE site_id = ? AND dim = ? AND item <> '' ORDER BY week DESC LIMIT ?`,
+    [siteId, dim, n],
+  );
+  return list.map((w) =>
+    (w.week instanceof Date ? w.week.toISOString() : String(w.week)).slice(0, 10),
+  );
+}
+
+async function totals(
+  table: string,
+  siteId: number,
+  dim: string,
+  weeks: string[],
+): Promise<EngineRow[]> {
+  if (!weeks.length) return [];
+  const list = await rows<{ item: string; clicks: number; impressions: number; pos: number }>(
+    `SELECT item, SUM(clicks) AS clicks, SUM(impressions) AS impressions,
+            SUM(position * impressions) / NULLIF(SUM(impressions), 0) AS pos
+       FROM ${table} WHERE site_id = ? AND dim = ? AND week IN (${weeks.map(() => "?").join(",")})
+      GROUP BY item_hash, item`,
+    [siteId, dim, ...weeks],
+  );
+  return list.map((r) => ({
+    key: r.item,
+    clicks: Number(r.clicks),
+    impressions: Number(r.impressions),
+    position: Number(r.pos ?? 0),
+  }));
+}
+
+/** The last four weeks of each engine, compared; pages over the last twelve weeks of Bing. */
+export async function compareFor(siteId: number): Promise<NonNullable<BingState["compare"]>> {
+  const bingWeeks = await lastWeeks("bing_weekly_rows", siteId, "query", 12);
+  const googleWeeks = await lastWeeks("gsc_weekly_rows", siteId, "query", 4);
+  const { betterOnBing, betterOnGoogle } = compareEngines(
+    await totals("gsc_weekly_rows", siteId, "query", googleWeeks),
+    await totals("bing_weekly_rows", siteId, "query", bingWeeks.slice(0, 4)),
+  );
+  const bingPageWeeks = await lastWeeks("bing_weekly_rows", siteId, "page", 12);
+  const googlePageWeeks = await lastWeeks("gsc_weekly_rows", siteId, "page", 4);
+  const missing =
+    bingPageWeeks.length >= 4
+      ? missingOnBing(
+          await totals("gsc_weekly_rows", siteId, "page", googlePageWeeks),
+          await totals("bing_weekly_rows", siteId, "page", bingPageWeeks),
+        )
+      : [];
+  const sent = missing.length
+    ? await rows<{ url: string; submitted_at: Date | string }>(
+        "SELECT url, submitted_at FROM bing_submissions WHERE site_id = ?",
+        [siteId],
+      )
+    : [];
+  const sentAt = new Map(sent.map((x) => [x.url, new Date(x.submitted_at).toISOString()]));
+  return {
+    betterOnBing,
+    betterOnGoogle,
+    missing: missing.map((p) => ({
+      url: p.key,
+      clicks: p.clicks,
+      submittedAt: sentAt.get(p.key) ?? null,
+    })),
+    weeks: bingWeeks.length,
+  };
+}
+
+const MAX_SUBMIT = 10;
+
+/**
+ * Submits up to ten pages Bing has not shown, with the owner's permission.
+ * Pages already submitted are skipped. Returns how many were sent.
+ */
+export async function submitMissing(
+  userId: number,
+  siteId: number,
+  f: typeof fetch = fetch,
+): Promise<number> {
+  const c = await first<{ can_submit: number }>(
+    "SELECT can_submit FROM bing_connections WHERE user_id = ?",
+    [userId],
+  );
+  if (!Number(c?.can_submit ?? 0))
+    throw new BingError("Allow ForgeXD to submit pages to Bing first.");
+  const site = await first<{ bing_site: string | null; user_id: number }>(
+    "SELECT bing_site, user_id FROM sites WHERE id = ?",
+    [siteId],
+  );
+  if (!site?.bing_site || Number(site.user_id) !== userId)
+    throw new BingError("This site is not matched in Bing.");
+  const compare = await compareFor(siteId);
+  const urls = compare.missing
+    .filter((m) => !m.submittedAt)
+    .map((m) => m.url)
+    .slice(0, MAX_SUBMIT);
+  if (!urls.length) return 0;
+  await api(userId, "SubmitUrlBatch", {}, f, { siteUrl: site.bing_site, urlList: urls });
+  for (const url of urls)
+    await exec(
+      "INSERT IGNORE INTO bing_submissions (site_id, url_hash, url, submitted_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
+      [siteId, sha1(url), url],
+    );
+  return urls.length;
 }

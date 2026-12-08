@@ -121,4 +121,70 @@ describe("Bing data", { skip: !hasDb }, () => {
     assert.equal(Number(left!.n), 0);
     assert.equal((await bing.bingState(userId, siteId)).connected, false);
   });
+
+  it("compares the engines and sends pages Bing has not shown, once, with permission", async () => {
+    const accounts = await import("./accounts.server");
+    const sites = await import("./sites.server");
+    const { encrypt } = await import("./crypto.server");
+    const sub = `bc${Date.now()}${Math.random().toString().slice(2, 7)}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
+    const host = `${sub}.example.com`;
+    const siteId = await sites.addSite(userId, "pro", `https://${host}`);
+    await database!.exec("UPDATE sites SET bing_site = ? WHERE id = ?", [
+      `https://${host}/`,
+      siteId,
+    ]);
+    await database!.exec(
+      "INSERT INTO bing_connections (user_id, access_token_enc, expires_at, created_at) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR, UTC_TIMESTAMP())",
+      [userId, encrypt("token-2")],
+    );
+    const week = (n: number) =>
+      new Date(Date.UTC(2026, 10, 30) - n * 7 * 86_400_000).toISOString().slice(0, 10);
+    const add = (
+      table: string,
+      w: number,
+      dim: string,
+      item: string,
+      clicks: number,
+      imp: number,
+      pos: number,
+    ) =>
+      database!.exec(
+        `INSERT INTO ${table} (site_id, week, dim, item_hash, item, clicks, impressions, position) VALUES (?, ?, ?, SHA1(?), ?, ?, ?, ?)`,
+        [siteId, week(w), dim, item, item, clicks, imp, pos],
+      );
+    for (let w = 0; w < 4; w++) {
+      await add("gsc_weekly_rows", w, "query", "order block pdf", 1, 100, 14);
+      await add("gsc_weekly_rows", w, "query", "kill zone times", 10, 200, 2);
+      await add("bing_weekly_rows", w, "query", "order block pdf", 1, 10, 3);
+      await add("gsc_weekly_rows", w, "page", `https://${host}/seen/`, 5, 100, 4);
+      await add("gsc_weekly_rows", w, "page", `https://${host}/unseen/`, 5, 100, 4);
+      await add("bing_weekly_rows", w, "page", `https://${host}/seen/`, 1, 20, 6);
+    }
+    const c = await bing.compareFor(siteId);
+    assert.deepEqual(
+      c.betterOnBing.map((x) => x.query),
+      ["order block pdf"],
+    );
+    assert.deepEqual(
+      c.betterOnGoogle.map((x) => x.query),
+      ["kill zone times"],
+    );
+    assert.deepEqual(
+      c.missing.map((m) => m.url),
+      [`https://${host}/unseen/`],
+    );
+
+    await assert.rejects(bing.submitMissing(userId, siteId), /Allow ForgeXD/);
+    await database!.exec("UPDATE bing_connections SET can_submit = 1 WHERE user_id = ?", [userId]);
+    const sent: unknown[] = [];
+    const f = (async (_url: string | URL, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ d: null }), { status: 200 });
+    }) as typeof fetch;
+    assert.equal(await bing.submitMissing(userId, siteId, f), 1);
+    assert.deepEqual(sent, [{ siteUrl: `https://${host}/`, urlList: [`https://${host}/unseen/`] }]);
+    assert.equal(await bing.submitMissing(userId, siteId, f), 0, "never sent twice");
+    assert.ok((await bing.compareFor(siteId)).missing[0]!.submittedAt);
+  });
 });
