@@ -9,3 +9,10 @@ export const PlanContext = createContext<PlanId | null>(null);
 export function useIsFree(): boolean {
   return useContext(PlanContext) === "free";
 }
+
+/** True for the account owner: team members and client view accounts are never pitched. */
+export const OwnerContext = createContext(false);
+
+export function useIsOwner(): boolean {
+  return useContext(OwnerContext);
+}

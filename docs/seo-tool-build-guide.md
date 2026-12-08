@@ -1690,3 +1690,12 @@ In the Bing tab, from the last four weeks of each engine (`src/lib/engines.ts`, 
 ### Bing's crawl in Site health (9 December 2026)
 
 Each daily Bing read also fetches `GetCrawlStats` (the latest day: pages crawled, crawl errors, pages in Bing's index) and `GetCrawlIssues` (addresses with problems, their HTTP code, Bing's issue flags and how many pages link to them), stored in `bing_crawl` (migration 063, deleted on disconnect). One kind per address, worst first (`crawlKind` in `src/lib/engines.ts`): malware, server errors, not found, could not reach (DNS or time out), important pages blocked by robots.txt. Redirects and ordinary robots.txt blocks are left out. Shown in the Site audit tab as "What Bing's crawler found" (`BingCrawlCard.tsx`), each kind with its fix and up to 15 addresses.
+
+## Work with ForgeXD (9 December 2026)
+
+The partnership model from the "Work with ForgeXD: the partnership model" doc, in the app. Owners only (`OwnerContext` / `useIsOwner`); team members and client view accounts never see it.
+
+- **Work with ForgeXD tab** (Overview): one business, two capabilities; the site's own missed clicks, click value and top three This week items; the four steps with prices (SEO Intelligence, Growth Roadmap $750 to $1,500 credited to month one, Growth Partnership from $1,000 a month, Growth Engine and Scale from $2,500 a month); the six month minimum and no ranking promises.
+- **Application, never a checkout:** goal, way of working, budget range and start (`src/lib/partners.ts`), plus what the tool knows about the site. Saved in `partner_applications` (migration 064), one a day per account, and emailed to the ForgeXD inbox (`ALERT_EMAIL`, else hello@forgexd.studio). Reply promised within two working days.
+- **Waiting list:** set `PARTNER_WAITLIST=1` in xCloud Environment when every place is taken; the tab and button switch to "Join the waiting list".
+- **Prompts** (`WorkPrompt.tsx`), only where the owner's own numbers show a loss: Visibility Gap when missed click value is $1,000 a month or more (or 300 missed clicks a month when not priced), Site audit when there are 10 or more Critical and High errors, Progress when clicks or page one searches fell since joining. "Not now" hides each for 90 days in that browser.

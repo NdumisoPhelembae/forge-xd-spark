@@ -1,6 +1,7 @@
 // Progress: a goal with its forecast, "what I did, what happened" (weekly
 // clicks with every change, CTR test, brief and published post marked on it),
 // and the brand search trend. Data: src/lib/server/progress.server.ts.
+import { WorkPrompt } from "./WorkPrompt";
 import { useConfirm } from "./ConfirmDialog";
 import { useLeadRates } from "./Leads";
 import { formatLeads, formatRate, leadsAt } from "../../lib/missed-leads";
@@ -132,6 +133,11 @@ function SinceJoinedCard({ data }: { data: SinceJoined }) {
             : `How your site has moved since you joined on ${fmtDate(data.joinedOn)}`}
       </h3>
       {ordered.length > 0 && <StatTiles items={ordered} className="mt-5" />}
+      {data.measures.some((m) => (m.key === "clicks" || m.key === "page1") && m.now < m.before) && (
+        <WorkPrompt id="progress" className="mt-4" title="Growth has stalled since you joined">
+          A Growth Roadmap shows why, from your own data, and what to do in the next 90 days.
+        </WorkPrompt>
+      )}
       {data.firstCheckOn && (
         <Callout
           kind="note"

@@ -27,7 +27,7 @@ export type AllSitesState = {
   totals: { clicks: number; before: number | null; missedPerMonth: number };
 };
 
-async function clicksFor(siteId: number): Promise<SiteRow["clicks"]> {
+export async function clicksFor(siteId: number): Promise<SiteRow["clicks"]> {
   const span = await first<{ hi: Date | string | null }>(
     "SELECT MAX(day) AS hi FROM gsc_daily WHERE site_id = ?",
     [siteId],

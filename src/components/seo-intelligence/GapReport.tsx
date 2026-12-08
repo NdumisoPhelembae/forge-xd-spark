@@ -1,4 +1,5 @@
 import { useIsFree } from "./plan-context";
+import { WorkPrompt } from "./WorkPrompt";
 import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
@@ -893,6 +894,17 @@ function GapReportBody({
       )}
 
       <StatTiles items={stats} />
+      {!isPast &&
+        (analysis.hasCpc
+          ? analysis.adValuePerMonth >= 1000
+          : analysis.missedClicksPerMonth >= 300) && (
+          <WorkPrompt id="gap" title="Want a plan to recover these clicks?">
+            {analysis.hasCpc
+              ? `These missed clicks are worth about ${usd(analysis.adValuePerMonth)} a month in Google Ads.`
+              : `That is about ${num(analysis.missedClicksPerMonth)} clicks a month going to other sites.`}{" "}
+            ForgeXD can turn this list into a 90 day plan and do the work with you.
+          </WorkPrompt>
+        )}
 
       {toolbar}
 

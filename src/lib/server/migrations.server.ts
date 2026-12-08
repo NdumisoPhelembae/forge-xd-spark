@@ -1366,6 +1366,22 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Work with ForgeXD (9 December 2026): applications for a Growth Roadmap or
+    // partnership, with what the tool knew about the site when they applied.
+    id: "064_partner_applications",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS partner_applications (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        site_id BIGINT UNSIGNED NULL,
+        data TEXT NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY partner_applications_user (user_id, created_at),
+        CONSTRAINT partner_applications_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

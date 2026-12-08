@@ -1,5 +1,6 @@
 // Site audit and SEO Audit Action Memo (ForgeXD SEO Audit SOP). Starts a
 // background crawl, shows progress, and renders the memo for screen and print.
+import { WorkPrompt } from "./WorkPrompt";
 import { BingCrawlCard } from "./BingCrawlCard";
 import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
@@ -369,6 +370,12 @@ function Memo({
             Critical errors block indexing or cause 404s. High ones affect rankings. Medium ones
             affect clicks and the visitor's experience.
           </Callout>
+        )}
+        {r.summary.counts.Critical + r.summary.counts.High >= 10 && (
+          <WorkPrompt id="audit" className="mt-0" title="Want these fixed for you?">
+            {r.summary.counts.Critical + r.summary.counts.High} Critical and High errors hold the
+            whole site back. ForgeXD can prioritise them and fix them with you or for you.
+          </WorkPrompt>
         )}
         {r.summary.skipped && <SkippedNote skipped={r.summary.skipped} />}
         {r.summary.limitReached && (
