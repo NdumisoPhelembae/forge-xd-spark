@@ -59,6 +59,9 @@ const MEASURE: Record<MeasureKey, { hint: string }> = {
   impressions: {
     hint: "How often your pages were shown in Google in the latest 28 days, against the 28 days before you joined.",
   },
+  bing_clicks: {
+    hint: "Clicks from Bing in the latest 28 days, against the 28 days before you joined. Kept separate from Google.",
+  },
   page1: {
     hint: "Searches where your site ranks in the top 10, in the latest week against the last full week before you joined.",
   },

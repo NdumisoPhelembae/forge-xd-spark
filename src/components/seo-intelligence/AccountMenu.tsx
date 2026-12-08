@@ -8,6 +8,7 @@ import {
   UserRound,
   Users,
   BarChart3,
+  Search,
   Shield,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ export function AccountMenu({
   onBranding,
   onAssistants,
   onAnalytics,
+  onBing,
   workspaces,
   activeOwnerId,
   onSwitch,
@@ -42,6 +44,8 @@ export function AccountMenu({
   onAssistants: (() => void) | null;
   /** The Google Analytics connection, when Analytics is open to this account. */
   onAnalytics?: (() => void) | null;
+  /** The Bing Webmaster Tools connection. */
+  onBing?: (() => void) | null;
   workspaces: Array<{ ownerId: number; ownerName: string; role: "team" | "client" }>;
   /** The account being worked in; null for your own. */
   activeOwnerId: number | null;
@@ -198,6 +202,19 @@ export function AccountMenu({
               }}
             >
               <BarChart3 size={16} className="text-brand-orange" /> Google Analytics
+            </button>
+          )}
+          {onBing && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onBing();
+              }}
+            >
+              <Search size={16} className="text-brand-orange" /> Bing Webmaster Tools
             </button>
           )}
           {onBilling && (

@@ -89,6 +89,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
       (b.missedPerMonth ?? 0) - (a.missedPerMonth ?? 0),
   );
   const t = state.totals;
+  const withBing = state.sites.some((s) => s.bing);
 
   return (
     <section className={`mt-10 ${card}`}>
@@ -109,7 +110,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
             items={[
               { label: "Sites", value: fmtNum(state.sites.length) },
               {
-                label: "Clicks, 28 days",
+                label: "Google clicks, 28 days",
                 value: fmtNum(t.clicks),
                 sub: <Pct now={t.clicks} before={t.before} />,
               },
@@ -126,7 +127,8 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
               <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Site</th>
-                  <th className="px-4 py-3 text-right">Clicks, 28 days</th>
+                  <th className="px-4 py-3 text-right">Google clicks, 28 days</th>
+                  {withBing && <th className="px-4 py-3 text-right">Bing clicks</th>}
                   <th className="px-4 py-3 text-right">Missed a month</th>
                   <th className="px-4 py-3 text-right">Site Health</th>
                   <th className="px-4 py-3">Do first</th>
@@ -168,6 +170,20 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                         "No data yet"
                       )}
                     </td>
+                    {withBing && (
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                        {s.bing ? (
+                          <>
+                            {fmtNum(s.bing.now)}{" "}
+                            <span className="text-xs">
+                              <Pct now={s.bing.now} before={s.bing.before} />
+                            </span>
+                          </>
+                        ) : (
+                          "Not connected"
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-right tabular-nums">
                       {s.missedPerMonth === null ? "No report yet" : fmtNum(s.missedPerMonth)}
                     </td>

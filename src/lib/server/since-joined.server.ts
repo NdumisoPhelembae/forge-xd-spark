@@ -43,6 +43,27 @@ async function searchTotals(siteId: number, joinedOn: string): Promise<Measure[]
   ];
 }
 
+/** Bing clicks: the 28 days before joining against the latest 28, once Bing is connected. */
+async function bingTotals(siteId: number, joinedOn: string): Promise<Measure | null> {
+  const span = await first<{ hi: Date | string | null }>(
+    "SELECT MAX(day) AS hi FROM bing_daily WHERE site_id = ?",
+    [siteId],
+  );
+  if (!span?.hi) return null;
+  const hi = day(span.hi);
+  const nowFrom = addDays(hi, -27);
+  if (nowFrom < joinedOn) return null;
+  const sum = (from: string, to: string) =>
+    first<{ n: number; clicks: number }>(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(clicks), 0) AS clicks FROM bing_daily WHERE site_id = ? AND day BETWEEN ? AND ?",
+      [siteId, from, to],
+    );
+  const before = await sum(addDays(joinedOn, -28), addDays(joinedOn, -1));
+  const now = await sum(nowFrom, hi);
+  if (!before || Number(before.n) < 21 || !now) return null;
+  return { key: "bing_clicks", before: Number(before.clicks), now: Number(now.clicks) };
+}
+
 async function pageOne(siteId: number, joinedOn: string): Promise<Measure | null> {
   const weeks = await first<{ prior: Date | string | null; latest: Date | string | null }>(
     `SELECT MAX(CASE WHEN week <= ? THEN week END) AS prior, MAX(week) AS latest
@@ -187,15 +208,16 @@ export async function sinceJoined(siteId: number, userId: number): Promise<Since
   if (!site) return null;
   const joinedOn = day(site.created_at);
   const settle = <T>(p: Promise<T>) => p.catch(() => null);
-  const [totals, page1, cited, visits, features] = await Promise.all([
+  const [totals, bing, page1, cited, visits, features] = await Promise.all([
     settle(searchTotals(siteId, joinedOn)),
+    settle(bingTotals(siteId, joinedOn)),
     settle(pageOne(siteId, joinedOn)),
     settle(aiCited(siteId)),
     settle(aiVisits(siteId)),
     settle(searchFeatures(siteId, userId)),
   ]);
-  const measures = [...(totals ?? []), page1, cited, visits, features].filter((m): m is Measure =>
-    Boolean(m),
+  const measures = [...(totals ?? []), bing, page1, cited, visits, features].filter(
+    (m): m is Measure => Boolean(m),
   );
   return {
     joinedOn,

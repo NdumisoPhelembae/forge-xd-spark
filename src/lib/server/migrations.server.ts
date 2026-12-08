@@ -1298,6 +1298,44 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Bing Webmaster Tools (8 December 2026): the owner's connection, the Bing
+    // site matched to each ForgeXD site, and Bing's daily and weekly data, kept
+    // apart from Google's so the two engines are never mixed.
+    id: "061_bing",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS bing_connections (
+        user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        access_token_enc TEXT NOT NULL,
+        refresh_token_enc TEXT NULL,
+        expires_at DATETIME NOT NULL,
+        error VARCHAR(300) NULL,
+        created_at DATETIME NOT NULL,
+        CONSTRAINT bing_connections_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      "ALTER TABLE sites ADD COLUMN bing_site VARCHAR(300) NULL, ADD COLUMN bing_synced_at DATETIME NULL",
+      `CREATE TABLE IF NOT EXISTS bing_daily (
+        site_id BIGINT UNSIGNED NOT NULL,
+        day DATE NOT NULL,
+        clicks INT UNSIGNED NOT NULL,
+        impressions INT UNSIGNED NOT NULL,
+        PRIMARY KEY (site_id, day),
+        CONSTRAINT bing_daily_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      `CREATE TABLE IF NOT EXISTS bing_weekly_rows (
+        site_id BIGINT UNSIGNED NOT NULL,
+        week DATE NOT NULL,
+        dim VARCHAR(6) NOT NULL,
+        item_hash CHAR(40) NOT NULL,
+        item VARCHAR(2048) NOT NULL,
+        clicks INT UNSIGNED NOT NULL,
+        impressions INT UNSIGNED NOT NULL,
+        position DOUBLE NOT NULL,
+        PRIMARY KEY (site_id, week, dim, item_hash),
+        CONSTRAINT bing_weekly_rows_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

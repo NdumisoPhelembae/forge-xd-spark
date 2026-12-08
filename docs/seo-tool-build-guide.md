@@ -1666,3 +1666,14 @@ On the Content groups tab: the top 60 pages by clicks (plus any decaying page am
 ## All sites (8 December 2026)
 
 An **All sites** tab under Overview, shown once an account has two or more sites (Pro and Agency). One row per site the person can see: clicks over the latest 28 days against the 28 before (from `gsc_daily`; no comparison unless the earlier window has 21 days), clicks a month missed from the latest Visibility Gap, Site Health and its change, and the first item of that site's This week list. Sites that need attention come first: clicks down 15% or more, or Site Health under 60%. Opening a site switches to it and opens the tool for its first action. Totals across sites sit above the table. `candidates()` now reads CTR tests for the site it is given (`listTests(userId, siteId)`), not the active site. Code: `src/lib/server/all-sites.server.ts`, `AllSitesPanel.tsx`.
+
+## Bing Webmaster Tools (8 December 2026)
+
+Connected once per account owner with Bing's own sign in, read only (`webmaster.read`), from the account menu (Bing Webmaster Tools, `/app#bing`). Needs `BING_CLIENT_ID` and `BING_CLIENT_SECRET` in xCloud Environment; the redirect address registered in Bing is `https://forgexd.studio/app/auth/bing/callback`. Without them the panel says it is being switched on.
+
+- Rule: Bing and Google are never mixed. Bing data lives in its own tables (`bing_connections`, `bing_daily`, `bing_weekly_rows`, `sites.bing_site`, migration 061). The Visibility Gap, CTR tests and Google updates stay Google only.
+- Each ForgeXD site is matched to a verified Bing site by host, preferring https and the same www form. No match: the panel explains how to add the site in Bing (it can import from Search Console) and offers Find my sites again.
+- Daily read from the hourly jobs (sites read in the last 20 hours are skipped): clicks and impressions by day, and searches and pages by Bing's weekly buckets (repeats within a bucket are added up, position weighted by impressions).
+- Shown so far: the Bing panel (28 day clicks with change, top 15 searches), Clicks from Bing in Since you joined, and a Bing clicks column in All sites. Planned next: pages missing from Bing with a submit button (needs `webmaster.manage`), searches where Bing ranks far better than Google, Bing crawl errors in Site Health, Copilot citations when Bing's API offers them.
+- Disconnecting deletes the connection and every stored Bing number. The privacy policy has a Bing section.
+- Bing's API returns positions as given; check against Bing's own dashboard on the first real connection.

@@ -12,6 +12,12 @@ export async function runJobs(): Promise<void> {
   if (running || !isDatabaseConfigured()) return;
   running = true;
   try {
+    // Bing Webmaster Tools data, once a day per connected site.
+    await (
+      await import("./bing.server")
+    )
+      .syncDue(10)
+      .catch((error) => console.error("Bing sync failed:", error));
     const gsc = await import("./search-console.server");
     for (const user of await gsc.dueForRefresh(20)) {
       try {

@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { BingPanel } from "../components/seo-intelligence/BingPanel";
 import { AllSitesPanel } from "../components/seo-intelligence/AllSitesPanel";
 import { ContentGroupsPanel } from "../components/seo-intelligence/ContentGroupsPanel";
 import { CannibalPanel } from "../components/seo-intelligence/CannibalPanel";
@@ -459,6 +460,7 @@ type Tab =
   | "cannibal"
   | "groups"
   | "allsites"
+  | "bing"
   | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
@@ -604,6 +606,7 @@ function Dashboard({
     if ((hash === "aivisits" || hash === "landing") && !analytics?.open) return "progress";
     if (FREE_HIDDEN.includes(hash as Tab) && user.plan === "free") return "progress";
     if (hash === "assistants") return connector ? "assistants" : "progress";
+    if (hash === "bing") return "bing";
     return (TOOL_TABS as string[]).includes(hash) || hash === "billing"
       ? (hash as Tab)
       : "progress";
@@ -633,7 +636,8 @@ function Dashboard({
       )
         setTab(hash as Tab);
       else if (hash === "analytics" && analytics?.open) setTab("analytics");
-      else if (hash === "billing" || (hash === "assistants" && connector)) setTab(hash as Tab);
+      else if (hash === "billing" || hash === "bing" || (hash === "assistants" && connector))
+        setTab(hash as Tab);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -709,6 +713,7 @@ function Dashboard({
                       onBranding={branding?.available ? () => openTab("branding") : null}
                       onAssistants={connector ? () => openTab("assistants") : null}
                       onAnalytics={analytics?.open ? () => openTab("analytics") : null}
+                      onBing={user.role === "client" ? null : () => openTab("bing")}
                       workspaces={user.workspaces}
                       activeOwnerId={user.workspace?.ownerId ?? null}
                       onSwitch={async (ownerId) => {
@@ -793,6 +798,7 @@ function Dashboard({
                 )}
                 {tab === "groups" && <ContentGroupsPanel onConnect={() => openTab("gap")} />}
                 {tab === "allsites" && <AllSitesPanel onOpen={(t) => openTab(t as Tab)} />}
+                {tab === "bing" && <BingPanel />}
                 {tab === "backlinks" && plan.id !== "free" && (
                   <BacklinksPanel onUpgrade={() => openTab("billing")} />
                 )}

@@ -14,6 +14,8 @@ export type SiteRow = {
   url: string;
   connected: boolean;
   clicks: { now: number; before: number | null } | null;
+  /** Clicks from Bing over the same windows, when Bing is connected. */
+  bing: { now: number; before: number | null } | null;
   missedPerMonth: number | null;
   health: { value: number; before: number | null } | null;
   /** The first thing on the site's This week list. */
@@ -58,8 +60,10 @@ async function siteRow(
   const { healthFor } = await import("./site-summary.server");
   const actions = await import("./actions.server");
   const { rankActions } = await import("../actions");
-  const [clicks, report, health, candidates, done] = await Promise.all([
+  const { bingClicks } = await import("./bing.server");
+  const [clicks, bing, report, health, candidates, done] = await Promise.all([
     settle(clicksFor(s.id), null),
+    settle(bingClicks(s.id), null),
     settle(latestGapReport(user.id, s.id), null),
     settle(healthFor(s.id), null),
     settle(actions.candidates(user, { id: s.id, url: s.url }), []),
@@ -77,6 +81,7 @@ async function siteRow(
     url: s.url,
     connected: Boolean(s.gscProperty),
     clicks,
+    bing,
     missedPerMonth:
       report && report.site.id === s.id
         ? analyse(report.rows, report.settings).missedClicksPerMonth

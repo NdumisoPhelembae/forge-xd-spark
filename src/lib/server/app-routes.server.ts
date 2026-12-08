@@ -281,6 +281,40 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     }
   }
 
+  // Bing Webmaster Tools (8 December 2026): the account owner connects once, read only.
+  if (path === "/app/auth/bing" && request.method === "GET") {
+    const bing = await import("./bing.server");
+    if (!bing.bingConfigured() || !isDatabaseConfigured() || !hasEncryptionKey())
+      return redirect("/app?error=bing_unavailable#bing");
+    const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
+    if (!user) return fail("signin_required");
+    if (user.role !== "owner") return fail("owner_only");
+    const { url: target, state } = bing.bingAuthorizationUrl();
+    return redirect(target, [bing.bingStateCookie(state)]);
+  }
+
+  if (path === "/app/auth/bing/callback" && request.method === "GET") {
+    const bing = await import("./bing.server");
+    const done = (to: string) => redirect(to, [bing.clearBingStateCookie()]);
+    const state = url.searchParams.get("state");
+    const expected = readCookie(request.headers.get("cookie"), bing.BING_STATE_COOKIE);
+    if (!state || !expected || state !== expected) return done("/app?error=bing_state#bing");
+    const code = url.searchParams.get("code");
+    if (url.searchParams.get("error") || !code) return done("/app?error=bing_cancelled#bing");
+    const user = await userForSession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
+    if (!user || user.role !== "owner") return done("/app?error=owner_only");
+    try {
+      await bing.connectBing(user.id, code);
+      const matched = await bing.matchSites(user.id);
+      // The first read runs in the background; the page shows it when it lands.
+      void bing.syncDue(10).catch((error) => console.error("First Bing sync failed:", error));
+      return done(matched ? "/app?connected=bing#bing" : "/app?error=bing_no_site#bing");
+    } catch (error) {
+      console.error("Connecting Bing failed:", error);
+      return done("/app?error=bing_failed#bing");
+    }
+  }
+
   if (path === "/app/auth/signout" && request.method === "POST") {
     // Same site check: only accept sign out from our own pages.
     const origin = request.headers.get("origin");

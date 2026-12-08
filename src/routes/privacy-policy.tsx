@@ -91,6 +91,10 @@ const SECTIONS: LegalSection[] = [
             property you choose to connect, if you connect one. Section 4 covers this too.
           </li>
           <li>
+            <strong className="text-foreground">Bing Webmaster Tools data</strong> for your sites,
+            if you connect Bing. Section 5 covers this.
+          </li>
+          <li>
             <strong className="text-foreground">Social listening results:</strong> publicly
             available posts, articles, reviews and forum threads that mention your brand, your
             competitors or your topics, with their title, address, a short extract and the
@@ -213,6 +217,30 @@ const SECTIONS: LegalSection[] = [
             "Google API Services User Data Policy",
           )}
           , including the Limited Use requirements.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "bing-data",
+    title: "Bing Webmaster Tools data",
+    body: (
+      <>
+        <p>
+          If you choose to connect Bing Webmaster Tools, we ask Bing for read only access. We read
+          the list of sites verified in your Bing account, to match them to your sites in ForgeXD,
+          and for those sites your clicks and impressions by day and your top searches and pages by
+          week. We never change anything in your Bing account.
+        </p>
+        <p>
+          We use this data only to show your Bing results beside your Google results in your
+          dashboard and reports. It is kept separate from your Google data and is never sold or used
+          for advertising.
+        </p>
+        <p>
+          <strong className="text-foreground">How to remove access:</strong> disconnect Bing in the
+          app, or remove ForgeXD SEO Intelligence from the API Access settings in Bing Webmaster
+          Tools. When you disconnect in the app, we delete the stored Bing data straight away.
         </p>
       </>
     ),
