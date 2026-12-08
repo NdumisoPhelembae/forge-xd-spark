@@ -11,6 +11,8 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { removeGoal, saveGoal } from "../../lib/progress-api";
 import { weekOf, type EventKind, type Period } from "../../lib/progress";
 import type { ProgressState } from "../../lib/server/progress.server";
+import { measureViews, type MeasureKey, type SinceJoined } from "../../lib/since-joined";
+import { Callout, InfoHint, StatTiles } from "./Patterns";
 
 const num = (n: number) => Math.round(n).toLocaleString("en-GB");
 const date = (iso: string, year = true) => fmtDate(iso, year);
@@ -49,6 +51,97 @@ function Section({
 }
 
 // ---------- goal ----------
+
+const MEASURE: Record<MeasureKey, { hint: string }> = {
+  clicks: {
+    hint: "Clicks in the latest 28 days, against the 28 days before you joined.",
+  },
+  impressions: {
+    hint: "How often your pages were shown in Google in the latest 28 days, against the 28 days before you joined.",
+  },
+  page1: {
+    hint: "Searches where your site ranks in the top 10, in the latest week against the last full week before you joined.",
+  },
+  ai_cited: {
+    hint: "Questions you track where an AI answer cites your site, in the latest week against the first week of tracking.",
+  },
+  ai_visits: {
+    hint: "Visits from ChatGPT, Gemini, Perplexity and other assistants in Google Analytics, in the latest 28 days against your first Analytics read.",
+  },
+  features: {
+    hint: "Your top keywords where your site holds the featured snippet or is cited in the AI Overview, now against the first check.",
+  },
+};
+
+/** What improved since the site was added. Gains lead; a fall is shown plainly, never hidden. */
+function SinceJoinedCard({ data }: { data: SinceJoined }) {
+  const since = new Map(data.measures.map((m) => [m.key, m.since]));
+  const ordered = measureViews(data).map((v) => {
+    const pct = v.pct !== null ? ` (${Math.abs(v.pct)}%)` : "";
+    const change =
+      v.diff === 0 ? (
+        <span>Same as before ({v.was})</span>
+      ) : v.diff > 0 ? (
+        <span className="inline-flex items-center gap-1 font-semibold text-brand-olive">
+          <TrendingUp size={15} aria-hidden /> Up {v.diff.toLocaleString("en-US")}
+          {pct}, from {v.was}
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1">
+          <TrendingDown size={15} aria-hidden /> Down {(-v.diff).toLocaleString("en-US")}
+          {pct}, from {v.was}
+        </span>
+      );
+    const from = since.get(v.key);
+    return {
+      label: v.label,
+      value: (
+        <span className="inline-flex items-center gap-2">
+          {v.value}
+          <InfoHint label={v.label}>{MEASURE[v.key].hint}</InfoHint>
+        </span>
+      ),
+      sub: (
+        <>
+          {change}
+          {from && <span className="block text-xs">since {fmtDate(from)}</span>}
+        </>
+      ),
+      gain: v.diff > 0,
+    };
+  });
+  const tiles = ordered;
+  const gains = tiles.filter((t) => t.gain).length;
+  return (
+    <div className="mt-10">
+      <p className="flex items-center gap-1 text-xs font-bold uppercase text-brand-orange">
+        Since you joined
+        <InfoHint label="since you joined">
+          Each number compares the same length of time before and now, so it shows what changed on
+          your site since {fmtDate(data.joinedOn)}, whatever caused it.
+        </InfoHint>
+      </p>
+      <h3 className="mt-2 font-display text-2xl font-medium">
+        {ordered.length === 0
+          ? "Your progress since you joined"
+          : gains > 0
+            ? `${gains} sign${gains === 1 ? "" : "s"} of progress since you joined on ${fmtDate(data.joinedOn)}`
+            : `How your site has moved since you joined on ${fmtDate(data.joinedOn)}`}
+      </h3>
+      {ordered.length > 0 && <StatTiles items={ordered} className="mt-5" />}
+      {data.firstCheckOn && (
+        <Callout
+          kind="note"
+          className="mt-4"
+          title={`Clicks and impressions compare from ${fmtDate(data.firstCheckOn)}`}
+        >
+          That is when 28 full days after you joined are in Search Console, so they can be set
+          against the 28 days before.
+        </Callout>
+      )}
+    </div>
+  );
+}
 
 function sixMonths(): string {
   const d = new Date();
@@ -700,6 +793,7 @@ export function ProgressPanel({
         </button>
       ) : (
         <>
+          {state.sinceJoined && <SinceJoinedCard data={state.sinceJoined} />}
           <Section
             eyebrow="Goal"
             title="Where you are heading"

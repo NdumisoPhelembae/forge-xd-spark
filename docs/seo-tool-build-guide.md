@@ -1623,3 +1623,15 @@ titles cannot close a structural gap from AI Overviews). Now:
 - The CTR editor, the connector, This week and digests use the same blended benchmark. CTR test
   verdicts still judge against the SOP table plus the comparison group (unchanged).
 When Google adds AI clicks to the Search Console API, per keyword AI clicks replace the estimate.
+
+## Progress since you joined (8 December 2026)
+
+The Progress tab opens with "Since you joined": up to six measures, each comparing the same length of time before and now, from data the tool already keeps (nothing extra is fetched or paid for).
+
+- Clicks and impressions: the 28 days before the site was added against the latest 28 days. Shown only once the latest 28 days start after joining, and only when the before window has at least 21 days of data; until then a note gives the first comparison date.
+- Searches on page one: queries in the top 10 in the last full week before joining against the latest week.
+- Cited in AI answers: tracked questions cited in the first week of tracking against the latest week.
+- Visits from AI assistants: the first Analytics read against the latest, when the two do not overlap.
+- Featured snippets and AI Overviews: top keywords checked at least twice a week apart, first check against latest.
+
+Gains lead and are highlighted; falls are shown plainly. Wording is always "since you joined", never a claim that ForgeXD caused it. The first weekly digest of each month opens with the same numbers (shared wording in `src/lib/since-joined.ts`). Code: `src/lib/server/since-joined.server.ts`. Note: `before` is a reserved word in MySQL, so never use it as a column alias.

@@ -337,7 +337,7 @@ export async function withCpcFor(report: StoredGapReport, plan: PlanId): Promise
   return cpcs ? { ...report, cpcs } : report;
 }
 
-async function deviceFor(siteId: number): Promise<"mobile" | "desktop"> {
+export async function deviceFor(siteId: number): Promise<"mobile" | "desktop"> {
   const row = await first<{ device: string }>(
     "SELECT device FROM matrix_settings WHERE site_id = ?",
     [siteId],

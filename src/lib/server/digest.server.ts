@@ -2,7 +2,8 @@
 // Search Console does not tell you itself: missed clicks in clicks and dollars
 // and how they moved, the biggest gap, CTR verdicts, Site Health and site audit
 // issues, AI crawlers blocked, quick wins, pages losing clicks, pages Google
-// has not indexed and competitor moves. Accounts with nothing to report get nothing. Server only.
+// has not indexed and competitor moves. The first digest of each month also opens
+// with progress since the site was added. Accounts with nothing to report get nothing. Server only.
 import { exec, first, rows } from "./db.server";
 import { analyse } from "../visibility-gap";
 import type { PlanId } from "../plans";
@@ -37,6 +38,29 @@ export async function buildDigest(
   const out: string[] = [];
   for (const site of sites) {
     const lines: string[] = [];
+    // The first digest of each month opens with progress since the site was added,
+    // the same numbers as the "Since you joined" card on the Progress tab.
+    if (now.getUTCDate() <= 7) {
+      const progress = await (
+        await import("./since-joined.server")
+      )
+        .sinceJoined(Number(site.id), userId)
+        .catch(() => null);
+      if (progress) {
+        const { sinceJoinedLines } = await import("../since-joined");
+        lines.push(
+          ...sinceJoinedLines(
+            progress,
+            new Date(`${progress.joinedOn}T00:00:00Z`).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            }),
+          ),
+        );
+      }
+    }
     const latest = await reports.latestGapReport(userId, Number(site.id));
     if (latest) {
       const report = await withCpcFor(latest, plan);

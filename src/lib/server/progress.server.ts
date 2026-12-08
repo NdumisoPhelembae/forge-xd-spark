@@ -33,6 +33,8 @@ export type ProgressState = {
   brand: BrandSearch | null;
   /** Google ranking updates in the last 16 months, drawn on the timeline (details are in the Google updates tab). */
   updates: Array<{ title: string; begin: string }>;
+  /** What improved since the site was added: clicks, impressions, page one, AI and search features. */
+  sinceJoined: import("./since-joined.server").SinceJoined | null;
 };
 
 const FIELD: Record<string, string> = {
@@ -195,6 +197,7 @@ export async function progressFor(user: { id: number; plan: PlanId }): Promise<P
     last28: null,
     brand: null,
     updates: [],
+    sinceJoined: null,
   };
   if (!available || !site) return base;
   const siteId = Number(site.id);
@@ -224,6 +227,11 @@ export async function progressFor(user: { id: number; plan: PlanId }): Promise<P
     updates: (await (await import("./google-updates.server")).recentUpdates().catch(() => [])).map(
       (u) => ({ title: u.title, begin: u.begin }),
     ),
+    sinceJoined: await (
+      await import("./since-joined.server")
+    )
+      .sinceJoined(siteId, user.id)
+      .catch(() => null),
   };
 }
 
