@@ -78,7 +78,14 @@ export const organizationSchema = {
   description: SITE_DESCRIPTION,
   slogan: "Forge What's Next",
   founder: personSchema,
-  areaServed: ["South Africa", "United Kingdom", "United States"],
+  // ForgeXD sells worldwide: priority markets first, home market included (8 December 2026).
+  areaServed: [
+    { "@type": "Country", name: "United States" },
+    { "@type": "Country", name: "United Kingdom" },
+    { "@type": "Country", name: "Canada" },
+    { "@type": "Country", name: "Australia" },
+    { "@type": "Country", name: "South Africa" },
+  ],
   knowsAbout: [
     "Web design",
     "Web development",
