@@ -471,7 +471,7 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   {
     id: "rankings",
     label: "Rankings",
-    tabs: ["gap", "opportunities", "landing", "matrix", "cannibal"],
+    tabs: ["gap", "opportunities", "landing", "matrix", "cannibal", "bing"],
   },
   { id: "updates", label: "Google updates", tabs: ["updates"] },
   { id: "content", label: "Content", tabs: ["groups", "ctr", "gaps", "clusters"] },
@@ -522,6 +522,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "cannibal", label: "Cannibalisation" },
   { id: "groups", label: "Content groups" },
   { id: "allsites", label: "All sites" },
+  { id: "bing", label: "Bing" },
   { id: "geo", label: "GEO" },
   { id: "gaps", label: "Content calendar" },
   { id: "mentions", label: "Mentions" },
