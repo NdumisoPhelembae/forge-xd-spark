@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { submitToBing } from "../../lib/bing-api";
 import type { BingState } from "../../lib/server/bing.server";
 import type { Split } from "../../lib/engines";
-import { fmtDate, fmtNum } from "../../lib/format";
+import { fmtNum, localDate } from "../../lib/format";
 import { Callout, ErrorMessage } from "./Patterns";
 
 const label = "text-xs font-bold uppercase text-brand-orange";
@@ -159,7 +159,7 @@ export function BingCompare({
                 </a>
                 <span className="shrink-0 text-muted-foreground">
                   {fmtNum(m.clicks)} Google clicks
-                  {m.submittedAt ? `, sent to Bing ${fmtDate(m.submittedAt)}` : ""}
+                  {m.submittedAt ? `, sent to Bing ${localDate(m.submittedAt)}` : ""}
                 </span>
               </li>
             ))}

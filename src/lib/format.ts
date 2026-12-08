@@ -61,3 +61,15 @@ export function fileKind(url: string): string | null {
     ?.toLowerCase();
   return ext ? (FILES[ext] ?? null) : null;
 }
+
+/**
+ * A moment (not a calendar day) in the reader's own time zone, such as when
+ * something was sent: "9 Dec 2026". Only for screens drawn in the browser.
+ */
+export function localDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}

@@ -7,7 +7,7 @@ import { Check, Loader2 } from "lucide-react";
 import { applyForWork, getWork } from "../../lib/partners-api";
 import type { WorkState } from "../../lib/server/partners.server";
 import { BUDGETS, INTERESTS, TIMELINES, type Application } from "../../lib/partners";
-import { fmtDate, fmtNum } from "../../lib/format";
+import { fmtNum, localDate } from "../../lib/format";
 import { Callout, ErrorMessage } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
@@ -170,7 +170,7 @@ export function WorkPanel() {
           <>
             {state.lastApplied && (
               <Callout kind="note" className="mt-6">
-                You applied on {fmtDate(state.lastApplied)}. You can send an update below.
+                You applied on {localDate(state.lastApplied)}. You can send an update below.
               </Callout>
             )}
             <form onSubmit={submit} className="mt-6 max-w-3xl space-y-5">

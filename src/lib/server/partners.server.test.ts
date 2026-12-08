@@ -38,7 +38,7 @@ describe("partner applications", { skip: !hasDb }, () => {
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });
     const host = `${sub}.example.com`;
     await sites.addSite(userId, "pro", `https://${host}`);
-    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const sent: Array<{ to: string; subject: string; text: string; replyTo?: string }> = [];
     mail.setSendHook(async (m) => {
       sent.push(m);
     });
@@ -60,6 +60,8 @@ describe("partner applications", { skip: !hasDb }, () => {
     await partners.apply(user, input);
     assert.equal(sent.length, 1);
     assert.match(sent[0]!.subject, new RegExp(host));
+    assert.equal(sent[0]!.replyTo, `${sub}@example.com`, "Reply goes to the applicant");
+    assert.match(sent[0]!.text, /Fit: Fits Growth Engine or Scale/);
     assert.match(sent[0]!.text, /Budget: \$2,500 to \$5,000 a month/);
     assert.match(sent[0]!.text, new RegExp(`Site: (https://)?${host}`));
     await assert.rejects(partners.apply(user, input), /already have your application/);

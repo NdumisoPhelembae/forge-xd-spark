@@ -104,7 +104,19 @@ export async function apply(user: User, input: Application): Promise<void> {
     "INSERT INTO partner_applications (user_id, site_id, data, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
     [user.id, siteId, JSON.stringify({ ...clean, prefill, plan: user.plan })],
   );
+  // A first read for the reply: what the budget allows, in the offer's own terms.
+  const fit =
+    clean.budget === "Under $1,000 a month"
+      ? "Below partnership pricing: offer the Growth Roadmap ($750) first"
+      : clean.budget === "$1,000 to $2,500 a month"
+        ? clean.interest === "ForgeXD does the work"
+          ? "Fits a Growth Partnership; Growth Engine starts at $2,500"
+          : "Fits a Growth Partnership"
+        : clean.budget === "Not sure yet"
+          ? "Budget not set: start with the Growth Roadmap"
+          : "Fits Growth Engine or Scale";
   const lines: Array<[string, string]> = [
+    ["Fit", fit],
     ["From", `${user.name ?? ""} <${user.email}>`.trim()],
     ["Plan", user.plan],
     ["Site", prefill.siteUrl ?? "None"],
@@ -139,5 +151,7 @@ export async function apply(user: User, input: Application): Promise<void> {
         )
         .join("")}</table>`,
     },
+    // Reply goes straight to the applicant.
+    user.email,
   ).catch((error) => console.error("Emailing a partner application failed:", error));
 }

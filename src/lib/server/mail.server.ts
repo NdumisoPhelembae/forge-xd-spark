@@ -20,8 +20,14 @@ export function alertAddress(): string {
 let transport: Transporter | null = null;
 /** Tests replace the sender here. */
 export let sendHook:
-  ((mail: { to: string; subject: string; text: string; html: string }) => Promise<void>) | null =
-  null;
+  | ((mail: {
+      to: string;
+      subject: string;
+      text: string;
+      html: string;
+      replyTo?: string;
+    }) => Promise<void>)
+  | null = null;
 export function setSendHook(hook: typeof sendHook): void {
   sendHook = hook;
 }
@@ -96,16 +102,25 @@ export async function sendMail(
   to: string,
   subject: string,
   body: { text: string; html: string },
+  /** Where Reply goes, when that is not the sender (an applicant, say). */
+  replyTo?: string,
 ): Promise<boolean> {
   if (sendHook) {
-    await sendHook({ to, subject, ...body });
+    await sendHook({ to, subject, ...body, ...(replyTo ? { replyTo } : {}) });
     return true;
   }
   if (!mailConfigured()) return false;
   const from =
     process.env["MAIL_FROM"]?.trim() ||
     `ForgeXD SEO Intelligence <${process.env["SMTP_USER"]!.trim()}>`;
-  await transporter().sendMail({ from, to, subject, text: body.text, html: body.html });
+  await transporter().sendMail({
+    from,
+    to,
+    subject,
+    text: body.text,
+    html: body.html,
+    ...(replyTo ? { replyTo } : {}),
+  });
   return true;
 }
 
