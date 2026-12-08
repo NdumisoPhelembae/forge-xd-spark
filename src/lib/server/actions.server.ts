@@ -57,7 +57,7 @@ export async function candidates(
   const { latestGapReport } = await import("./reports.server");
   const report = await latestGapReport(user.id, site.id).catch(() => null);
   const { listTests } = await import("./ctr.server");
-  const tests = limits.ctrOptimization ? await listTests(user.id).catch(() => []) : [];
+  const tests = limits.ctrOptimization ? await listTests(user.id, site.id).catch(() => []) : [];
   const testing = new Set(
     tests.filter((t) => t.status === "testing").map((t) => t.keyword.toLowerCase()),
   );

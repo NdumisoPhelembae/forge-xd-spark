@@ -127,7 +127,7 @@ async function checklistFor(user: User, siteId: number | null): Promise<Checklis
   return steps;
 }
 
-async function healthFor(siteId: number): Promise<SiteSummary["health"]> {
+export async function healthFor(siteId: number): Promise<SiteSummary["health"]> {
   const list = await first<{
     latest: string | null;
     previous: string | null;

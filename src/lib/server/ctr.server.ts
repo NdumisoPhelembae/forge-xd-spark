@@ -750,9 +750,9 @@ function metrics(
     : { clicks: Number(c ?? 0), impressions: Number(i), ctr: Number(r), position: Number(p) };
 }
 
-export async function listTests(userId: number): Promise<CtrTest[]> {
+export async function listTests(userId: number, siteId?: number): Promise<CtrTest[]> {
   await measureDue(userId, 5).catch(() => 0);
-  const site = await activeSiteId(userId);
+  const site = siteId ?? (await activeSiteId(userId));
   if (!site) return [];
   const list = await rows<TestRow>(
     "SELECT * FROM ctr_tests WHERE user_id = ? AND site_id = ? ORDER BY created_at DESC, id DESC LIMIT 500",

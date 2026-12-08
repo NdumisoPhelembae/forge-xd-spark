@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { AllSitesPanel } from "../components/seo-intelligence/AllSitesPanel";
 import { ContentGroupsPanel } from "../components/seo-intelligence/ContentGroupsPanel";
 import { CannibalPanel } from "../components/seo-intelligence/CannibalPanel";
 import { CtrPanel } from "../components/seo-intelligence/CtrPanel";
@@ -457,13 +458,14 @@ type Tab =
   | "landing"
   | "cannibal"
   | "groups"
+  | "allsites"
   | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 // Grouped by the question a site owner asks (Ndumiso, 3 December 2026): six
 // sections, each with its tools; Google updates stands alone; Overview opens first.
 const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
-  { id: "overview", label: "Overview", tabs: ["progress", "report"] },
+  { id: "overview", label: "Overview", tabs: ["progress", "report", "allsites"] },
   {
     id: "rankings",
     label: "Rankings",
@@ -517,6 +519,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
   { id: "groups", label: "Content groups" },
+  { id: "allsites", label: "All sites" },
   { id: "geo", label: "GEO" },
   { id: "gaps", label: "Content calendar" },
   { id: "mentions", label: "Mentions" },
@@ -609,6 +612,8 @@ function Dashboard({
     g.tabs.filter(
       (t) =>
         ((t !== "aivisits" && t !== "landing") || analytics?.open) &&
+        // All sites shows once there is more than one site to compare.
+        (t !== "allsites" || (sites?.sites.length ?? 0) >= 2) &&
         // AI search on Free is the GEO page check only.
         !(FREE_HIDDEN.includes(t) && plan.id === "free"),
     );
@@ -787,6 +792,7 @@ function Dashboard({
                   <AnalyticsPanel state={analytics} notice={analyticsNotice} view="settings" />
                 )}
                 {tab === "groups" && <ContentGroupsPanel onConnect={() => openTab("gap")} />}
+                {tab === "allsites" && <AllSitesPanel onOpen={(t) => openTab(t as Tab)} />}
                 {tab === "backlinks" && plan.id !== "free" && (
                   <BacklinksPanel onUpgrade={() => openTab("billing")} />
                 )}
