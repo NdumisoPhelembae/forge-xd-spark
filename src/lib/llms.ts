@@ -10,6 +10,8 @@ import { publicPaths } from "./site-pages";
 import { publishedPosts } from "./sitemap";
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
+const USAGE =
+  "Usage: you may read, summarise and cite ForgeXD's pages with a link to the source. You may not reproduce the site, the SEO Intelligence tool or its methods, use them to train AI models, or use them to build a competing product. Terms: https://forgexd.studio/terms";
 const SUMMARY =
   "ForgeXD is a digital strategy, design, development and growth studio. It helps ambitious businesses worldwide with UX and UI design, web design and development, SEO and content strategy, and digital business strategy, and builds ForgeXD SEO Intelligence, a tool that turns Google Search Console data into a ranked list of fixes.";
 
@@ -107,6 +109,8 @@ export async function buildLlms(): Promise<string> {
     `# ${SITE_NAME}`,
     "",
     `> ${SUMMARY}`,
+    "",
+    USAGE,
     "",
     "Founded by Ndumiso Khoza. Contact: hello@forgexd.studio",
     "",

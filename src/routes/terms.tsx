@@ -184,12 +184,21 @@ const SECTIONS: LegalSection[] = [
     id: "our-ip",
     title: "Our methods and content",
     body: (
-      <p>
-        The services, software, design and the ForgeXD methods built into them (including the
-        Visibility Gap Analysis, the CTR Optimization Process and the ForgeXD GEO Framework) belong
-        to ForgeXD. You may use the reports the services produce for your own business and your
-        clients, but you may not copy or resell the services themselves.
-      </p>
+      <>
+        <p>
+          The services, software, design and the ForgeXD methods built into them (including the
+          Visibility Gap Analysis, the CTR Optimization Process and the ForgeXD GEO Framework)
+          belong to ForgeXD. You may use the reports the services produce for your own business and
+          your clients, but you may not copy or resell the services themselves.
+        </p>
+        <p>
+          You may not reverse engineer, decompile or disassemble the services; scrape them or use
+          bots, scripts or AI systems to extract their methods, prompts, scoring, data or output in
+          bulk; use them or anything taken from them to build, train or improve a competing product
+          or AI model; or try to get around any limit or security measure. Breaking this ends your
+          access at once, without a refund for the current period.
+        </p>
+      </>
     ),
   },
   {
