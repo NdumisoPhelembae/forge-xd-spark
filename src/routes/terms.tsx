@@ -92,6 +92,39 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "ai",
+    title: "AI features and credits",
+    body: (
+      <>
+        <p>
+          Some features use AI to analyse your data and write results for you, such as a new title
+          and meta description for a keyword, answers to &ldquo;Ask about this&rdquo;, and checks of
+          how AI assistants answer questions about your business. Some reports also use AI in the
+          background to make their results more accurate.
+        </p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>
+            Paid plans include a monthly allowance of AI credits, shown in your account. It resets
+            on the 1st of each month and does not carry over.
+          </li>
+          <li>
+            Top ups are optional add ons, not part of your subscription. A top up is charged to your
+            card straight away on its own invoice, and its credits are added only once the payment
+            succeeds.
+          </li>
+          <li>
+            Top up credits never expire. They stay on your account even if you cancel or move to the
+            Free plan, and can be used whenever your plan includes AI features.
+          </li>
+          <li>
+            AI can be wrong. Check what it writes before you publish it: you are responsible for
+            what goes on your website.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     id: "billing",
     title: "Billing, renewals and cancellation",
     body: (
@@ -113,8 +146,18 @@ const SECTIONS: LegalSection[] = [
             current period. Downgrades take effect at the next renewal.
           </li>
           <li>
-            Payments are not refundable, except where consumer law gives you a right to a refund or
-            where we decide to give one.
+            If you are not happy with a payment, email{" "}
+            <a href="mailto:hello@forgexd.studio" className={link}>
+              hello@forgexd.studio
+            </a>{" "}
+            within 30 days of it and we will refund it, usually within one working day. No forms and
+            no questions you have to justify. A refunded plan payment ends that plan&rsquo;s paid
+            features for the period refunded. A refunded top up removes the credits it added, or
+            what is left of them. Consumer law may give you further rights, and those always apply.
+          </li>
+          <li>
+            If you dispute a payment with your bank instead of asking us, top ups pause on your
+            account until the dispute is settled.
           </li>
           <li>If a payment fails, we may pause paid features until it is settled.</li>
           <li>
@@ -181,6 +224,19 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "public-data",
+    title: "Social listening and link data",
+    body: (
+      <p>
+        Social listening and the links features gather publicly available information: posts,
+        articles, reviews and forum threads that mention your brand, your competitors or your
+        topics, and the links between websites. It comes from public sources and our data providers,
+        so it can be incomplete or arrive late. Use it lawfully: do not use it to harass the people
+        who wrote it or to send them marketing they did not ask for.
+      </p>
+    ),
+  },
+  {
     id: "our-ip",
     title: "Our methods and content",
     body: (
@@ -207,8 +263,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         The services rely on other providers, including Google and the companies that supply our
-        hosting, payments and search data. Their terms apply to your use of their services, and we
-        are not responsible for their availability or changes to the data they provide.
+        hosting, payments, search data and AI processing. Their terms apply to your use of their
+        services, and we are not responsible for their availability or changes to the data they
+        provide.
       </p>
     ),
   },
@@ -306,7 +363,7 @@ function Terms() {
           billing work.
         </p>
       }
-      updated="28 November 2026"
+      updated="8 December 2026"
       sections={SECTIONS}
     />
   );

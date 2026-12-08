@@ -15,14 +15,14 @@ export const Route = createFileRoute("/services/ux-ui-design")({
         "script:ld+json": serviceSchema(
           "UX & UI Design",
           "/services/ux-ui-design",
-          "UX & UI design for South African businesses: user research, wireframes, polished interfaces, prototypes and design systems built around real users and business goals.",
+          "UX & UI design for businesses worldwide: user research, wireframes, polished interfaces, prototypes and design systems built around real users and business goals.",
         ),
       },
       { title: "UX & UI Design | ForgeXD" },
       {
         name: "description",
         content:
-          "UX & UI design for South African businesses: user research, wireframes, polished interfaces, prototypes and design systems built around real users and business goals.",
+          "UX & UI design for businesses worldwide: user research, wireframes, polished interfaces, prototypes and design systems built around real users and business goals.",
       },
       { property: "og:title", content: "UX & UI Design | ForgeXD" },
       {

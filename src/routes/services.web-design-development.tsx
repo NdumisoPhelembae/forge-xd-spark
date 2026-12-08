@@ -30,14 +30,14 @@ export const Route = createFileRoute("/services/web-design-development")({
         "script:ld+json": serviceSchema(
           "Web Design & Development",
           "/services/web-design-development",
-          "Strategy-led web design and development for South African businesses, from focused landing pages to custom digital platforms.",
+          "Strategy led web design and development for businesses worldwide, from focused landing pages to custom digital platforms.",
         ),
       },
       { title: "Web Design & Development | ForgeXD" },
       {
         name: "description",
         content:
-          "Strategy-led web design and development for South African businesses, from focused landing pages to custom digital platforms.",
+          "Strategy led web design and development for businesses worldwide, from focused landing pages to custom digital platforms.",
       },
       { property: "og:title", content: "Web Design & Development | ForgeXD" },
       {

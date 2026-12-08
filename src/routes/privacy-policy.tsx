@@ -91,6 +91,16 @@ const SECTIONS: LegalSection[] = [
             property you choose to connect, if you connect one. Section 4 covers this too.
           </li>
           <li>
+            <strong className="text-foreground">Social listening results:</strong> publicly
+            available posts, articles, reviews and forum threads that mention your brand, your
+            competitors or your topics, with their title, address, a short extract and the
+            author&rsquo;s name as it was published.
+          </li>
+          <li>
+            <strong className="text-foreground">Link data:</strong> publicly visible links to your
+            website and to the competitors you track.
+          </li>
+          <li>
             <strong className="text-foreground">Files you upload</strong>, such as Search Console
             exports, and the reports we create from them.
           </li>
@@ -116,6 +126,10 @@ const SECTIONS: LegalSection[] = [
         <p>We use personal information to:</p>
         <ul className="list-disc space-y-2 pl-6">
           <li>Provide the services you ask for, including reports, audits and exports.</li>
+          <li>
+            Produce the AI analyses and drafts you ask for, and the AI checks built into some
+            reports.
+          </li>
           <li>
             Create and secure your account, and send the emails the service needs, such as sign in
             links and report notices.
@@ -164,6 +178,13 @@ const SECTIONS: LegalSection[] = [
           Optimization log, the cannibalisation finder, and the AI visits and Landing pages views,
           which show visits from AI assistants and organic search per page next to your Search
           Console data. We never change anything in your Search Console or Google Analytics account.
+        </p>
+        <p>
+          <strong className="text-foreground">AI processing:</strong> some features use an AI
+          service to analyse this data for you, for example to draft a new title and meta
+          description or to explain a report. Only the data that feature needs is sent. The AI
+          service processes it only to return the result to you, under terms that do not allow it to
+          use the data to train its models.
         </p>
         <p>
           <strong className="text-foreground">What we never do:</strong> we do not sell Google user
@@ -215,9 +236,14 @@ const SECTIONS: LegalSection[] = [
             other payments.
           </li>
           <li>
-            <strong className="text-foreground">Search data providers</strong> that supply ranking
-            and keyword data. We send them keywords, website addresses and countries only, never
-            your personal details.
+            <strong className="text-foreground">Search data providers</strong> that supply ranking,
+            keyword, social listening and link data. We send them keywords, brand names, website
+            addresses and countries only, never your personal details.
+          </li>
+          <li>
+            <strong className="text-foreground">AI service providers</strong> that analyse data to
+            produce the AI features you use, under terms that do not allow them to use it to train
+            their models.
           </li>
           <li>
             <strong className="text-foreground">Google</strong>, when you connect Search Console or
@@ -394,7 +420,7 @@ function PrivacyPolicy() {
           choices you have.
         </p>
       }
-      updated="3 December 2026"
+      updated="8 December 2026"
       sections={SECTIONS}
     />
   );
