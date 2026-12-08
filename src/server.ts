@@ -69,6 +69,23 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
     const redirect = canonicalRedirect(request);
     if (redirect) return redirect;
 
+    // robots.txt and llms.txt, built by the app so they always match the live site.
+    {
+      const path = new URL(request.url).pathname;
+      if (path === "/robots.txt" || path === "/llms.txt") {
+        if (request.method !== "GET" && request.method !== "HEAD")
+          return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+        if (path === "/llms.txt") return (await import("./lib/llms")).llmsResponse(request.method);
+        const { robotsTxt } = await import("./lib/llms");
+        return new Response(request.method === "HEAD" ? null : robotsTxt(), {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        });
+      }
+    }
+
     // Dynamic sitemap, built from the static routes plus live WordPress posts.
     if (new URL(request.url).pathname === "/sitemap.xml") {
       if (request.method === "GET" || request.method === "HEAD") {

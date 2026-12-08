@@ -3,8 +3,9 @@
 // platforms always credit forgexd.studio, never a preview or Lovable subdomain.
 import { siteAuthor, type BlogPost } from "./blog";
 
-export const SITE_URL = "https://forgexd.studio";
-export const SITE_NAME = "ForgeXD";
+import { SITE_NAME, SITE_URL, absoluteUrl } from "./site-url";
+
+export { SITE_URL, SITE_NAME, absoluteUrl } from "./site-url";
 export const SITE_DESCRIPTION =
   "ForgeXD is a digital agency creating websites, UX/UI design, SEO and business strategies for ambitious brands.";
 
@@ -19,11 +20,6 @@ export const DEFAULT_OG_IMAGE = {
 };
 
 export const LOGO_URL = `${UPLOADS}/ForgeXD-Logo-For-Social-Media-2048x2048.png`;
-
-export const absoluteUrl = (path: string) => {
-  const clean = path === "/" ? "/" : `/${path.replace(/^\/+|\/+$/g, "")}`;
-  return `${SITE_URL}${clean}`;
-};
 
 export function canonicalLink(path: string) {
   return { rel: "canonical", href: absoluteUrl(path) };

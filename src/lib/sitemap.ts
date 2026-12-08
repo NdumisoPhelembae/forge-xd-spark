@@ -1,32 +1,18 @@
 // Dynamic XML sitemap served at /sitemap.xml (wired up in src/server.ts).
-// Static pages are listed here; blog posts come live from WordPress, so a new
-// article appears in the sitemap within 15 minutes of being published, with no
-// rebuild or redeploy.
-import { absoluteUrl } from "./site";
+// Pages come from the route files (site-pages.ts), so a new page is listed as
+// soon as it is deployed; blog posts come live from WordPress, so a new article
+// appears within 15 minutes of being published, with no rebuild or redeploy.
+import { absoluteUrl } from "./site-url";
+import { pageRhythm, publicPaths } from "./site-pages";
 
 const CMS_URL = "https://cms.forgexd.co.za";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 
-// Every indexable static route. Add new pages here when they are created.
-const STATIC_PAGES: Array<{ path: string; changefreq: string; priority: string }> = [
-  { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/services/web-design-development", changefreq: "monthly", priority: "0.9" },
-  { path: "/services/ux-ui-design", changefreq: "monthly", priority: "0.9" },
-  { path: "/services/digital-business-launch-package", changefreq: "monthly", priority: "0.9" },
-  { path: "/services/seo-content-strategy", changefreq: "monthly", priority: "0.9" },
-  { path: "/tools/free-on-page-seo-audit-tool", changefreq: "monthly", priority: "0.8" },
-  { path: "/seo-intelligence", changefreq: "monthly", priority: "0.8" },
-  { path: "/privacy-policy", changefreq: "yearly", priority: "0.3" },
-  { path: "/terms", changefreq: "yearly", priority: "0.3" },
-  { path: "/about", changefreq: "monthly", priority: "0.7" },
-  { path: "/blog", changefreq: "daily", priority: "0.8" },
-  { path: "/contact", changefreq: "yearly", priority: "0.6" },
-];
-
-type SitemapPost = {
+export type SitemapPost = {
   slug: string;
+  excerpt?: { rendered?: string };
   date_gmt?: string;
   modified_gmt?: string;
   title?: { rendered?: string };
@@ -51,7 +37,7 @@ async function fetchPostPage(page: number) {
     orderby: "modified",
     order: "desc",
     _embed: "wp:featuredmedia",
-    _fields: "slug,date_gmt,modified_gmt,title,_links,_embedded",
+    _fields: "slug,date_gmt,modified_gmt,title,excerpt,_links,_embedded",
   });
   const response = await fetch(`${CMS_URL}/wp-json/wp/v2/posts?${query}`, {
     headers: { Accept: "application/json" },
@@ -100,12 +86,11 @@ function buildXml(posts: SitemapPost[]): string {
     .sort()
     .at(-1);
 
-  const pageEntries = STATIC_PAGES.map((page) =>
-    urlEntry(absoluteUrl(page.path), {
+  const pageEntries = publicPaths().map((path) =>
+    urlEntry(absoluteUrl(path), {
       // The journal index changes whenever a post does.
-      lastmod: page.path === "/blog" ? newestPost : undefined,
-      changefreq: page.changefreq,
-      priority: page.priority,
+      lastmod: path === "/blog" ? newestPost : undefined,
+      ...pageRhythm(path),
     }),
   );
 
@@ -128,12 +113,33 @@ function buildXml(posts: SitemapPost[]): string {
   ].join("\n");
 }
 
+let cachedPosts: { at: number; posts: SitemapPost[] } | undefined;
+let postsInFlight: Promise<SitemapPost[]> | undefined;
+
+/** Published posts, shared by the sitemap and llms.txt, refreshed every 15 minutes. */
+export async function publishedPosts(): Promise<SitemapPost[]> {
+  if (cachedPosts && Date.now() - cachedPosts.at < CACHE_TTL_MS) return cachedPosts.posts;
+  postsInFlight ??= fetchAllPosts()
+    .then((posts) => {
+      cachedPosts = { at: Date.now(), posts };
+      return posts;
+    })
+    .catch((error) => {
+      if (cachedPosts) return cachedPosts.posts;
+      throw error;
+    })
+    .finally(() => {
+      postsInFlight = undefined;
+    });
+  return postsInFlight;
+}
+
 let cachedXml: { at: number; xml: string } | undefined;
 let inFlight: Promise<string> | undefined;
 
 async function getSitemapXml(): Promise<string> {
   if (cachedXml && Date.now() - cachedXml.at < CACHE_TTL_MS) return cachedXml.xml;
-  inFlight ??= fetchAllPosts()
+  inFlight ??= publishedPosts()
     .then((posts) => {
       const xml = buildXml(posts);
       cachedXml = { at: Date.now(), xml };
