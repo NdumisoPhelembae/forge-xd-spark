@@ -405,6 +405,10 @@ function SeoContentStrategy() {
               Tell us what you're looking to achieve and we'll recommend the right approach and
               solution for your needs.
             </p>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-primary-foreground/65">
+              Growth Roadmaps start from $750. SEO partnerships start from $1,000 a month, with the
+              Roadmap fee credited to your first month.
+            </p>
             <Link
               to="/contact"
               className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold"

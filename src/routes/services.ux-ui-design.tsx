@@ -340,7 +340,7 @@ function UxUiDesign() {
               Starting investment
             </p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-              UX &amp; UI design from <span className="text-brand-orange">R12,500.</span>
+              UX &amp; UI design from <span className="text-brand-orange">$3,000.</span>
             </h2>
             <p className="mt-6 text-base leading-7 text-muted-foreground">
               Final investment depends on the complexity, number of screens, research requirements

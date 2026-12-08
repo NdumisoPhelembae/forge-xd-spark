@@ -236,7 +236,7 @@ function WebDesignDevelopment() {
               Starting investment
             </p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-              Web design &amp; development from <span className="text-brand-orange">R10,000.</span>
+              Web design &amp; development from <span className="text-brand-orange">$2,500.</span>
             </h2>
             <p className="mt-6 text-base leading-7 text-muted-foreground">
               Final investment depends on scope, functionality and the specific requirements of your

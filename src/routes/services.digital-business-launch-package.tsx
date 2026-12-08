@@ -96,7 +96,7 @@ const packages = [
       "SEO foundation",
       "Lead capture setup",
     ],
-    action: "Starting from R10,000",
+    action: "Starting from $3,500",
   },
   {
     name: "Growth",
@@ -350,7 +350,7 @@ function DigitalBusinessLaunchPackage() {
             ))}
           </div>
           <p className="mt-6 text-sm leading-6 text-muted-foreground">
-            Packages start from R10,000. Final investment depends on your business needs, scope and
+            Packages start from $3,500. Final investment depends on your business needs, scope and
             specific requirements. Detailed pricing and inclusions are available in your proposal.
           </p>
         </div>
