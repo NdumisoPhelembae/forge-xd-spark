@@ -94,3 +94,41 @@ export function missingOnBing(
     .sort((a, b) => b.clicks - a.clicks)
     .slice(0, limit);
 }
+
+// ---------- Bing's crawl ----------
+
+export type CrawlKind = "not_found" | "server_error" | "blocked" | "unreachable" | "malware";
+
+export type CrawlIssue = { url: string; httpCode: number; inLinks: number; kind: CrawlKind };
+
+/** Bing's crawl issue flags, as its API documents them. */
+const FLAG = {
+  code4xx: 4,
+  code5xx: 8,
+  blockedByRobots: 16,
+  malware: 32,
+  importantBlocked: 64,
+  dns: 128,
+  timeout: 256,
+};
+
+/**
+ * One kind per address, worst first. Redirects alone are left out: a redirect
+ * is often intended, and the site audit already lists internal links to them.
+ */
+export function crawlKind(httpCode: number, flags: number): CrawlKind | null {
+  if (flags & FLAG.malware) return "malware";
+  if (httpCode >= 500 || flags & FLAG.code5xx) return "server_error";
+  if ((httpCode >= 400 && httpCode < 500) || flags & FLAG.code4xx) return "not_found";
+  if (flags & (FLAG.dns | FLAG.timeout)) return "unreachable";
+  if (flags & FLAG.importantBlocked) return "blocked";
+  return null;
+}
+
+export const CRAWL_ORDER: CrawlKind[] = [
+  "malware",
+  "server_error",
+  "not_found",
+  "unreachable",
+  "blocked",
+];

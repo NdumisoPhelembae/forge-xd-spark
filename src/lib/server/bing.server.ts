@@ -6,7 +6,15 @@
 import { createHash } from "node:crypto";
 import { exec, first, rows } from "./db.server";
 import { decrypt, encrypt, randomToken } from "./crypto.server";
-import { compareEngines, missingOnBing, type EngineRow, type Split } from "../engines";
+import {
+  CRAWL_ORDER,
+  compareEngines,
+  crawlKind,
+  missingOnBing,
+  type CrawlIssue,
+  type EngineRow,
+  type Split,
+} from "../engines";
 
 export const BING_CALLBACK_PATH = "/app/auth/bing/callback";
 export const BING_STATE_COOKIE = "fx_bing_state";
@@ -304,7 +312,89 @@ export async function syncSite(siteId: number, f: typeof fetch = fetch): Promise
         "clicks = VALUES(clicks), impressions = VALUES(impressions), position = VALUES(position)",
       );
   }
+  await syncCrawl(siteId, userId, site.bing_site, f).catch((error) =>
+    console.error("Bing crawl read failed for site", siteId, error),
+  );
   await exec("UPDATE sites SET bing_synced_at = UTC_TIMESTAMP() WHERE id = ?", [siteId]);
+}
+
+type CrawlStatsRow = {
+  Date: string;
+  CrawledPages?: number;
+  CrawlErrors?: number;
+  InIndex?: number;
+  Code4xx?: number;
+  Code5xx?: number;
+  BlockedByRobotsTxt?: number;
+};
+
+/** Bing's latest crawl figures and the addresses its crawler had trouble with. */
+async function syncCrawl(siteId: number, userId: number, bingSite: string, f: typeof fetch) {
+  const params = { siteUrl: bingSite };
+  const stats = await api<CrawlStatsRow[]>(userId, "GetCrawlStats", params, f);
+  const latest = [...(stats ?? [])]
+    .map((r) => ({ ...r, day: bingDay(r.Date) }))
+    .filter((r) => r.day)
+    .sort((a, b) => (a.day! < b.day! ? 1 : -1))[0];
+  const raw = await api<
+    Array<{ Url: string; HttpCode?: number; Issues?: number; InLinks?: number }>
+  >(userId, "GetCrawlIssues", params, f);
+  const issues: CrawlIssue[] = [];
+  for (const r of raw ?? []) {
+    const kind = crawlKind(Number(r.HttpCode ?? 0), Number(r.Issues ?? 0));
+    if (kind && r.Url)
+      issues.push({
+        url: r.Url,
+        httpCode: Number(r.HttpCode ?? 0),
+        inLinks: Number(r.InLinks ?? 0),
+        kind,
+      });
+  }
+  issues.sort(
+    (a, b) => CRAWL_ORDER.indexOf(a.kind) - CRAWL_ORDER.indexOf(b.kind) || b.inLinks - a.inLinks,
+  );
+  await exec(
+    `INSERT INTO bing_crawl (site_id, stats, issues, fetched_at) VALUES (?, ?, ?, UTC_TIMESTAMP())
+     ON DUPLICATE KEY UPDATE stats = VALUES(stats), issues = VALUES(issues), fetched_at = VALUES(fetched_at)`,
+    [
+      siteId,
+      latest
+        ? JSON.stringify({
+            day: latest.day,
+            crawled: Number(latest.CrawledPages ?? 0),
+            errors: Number(latest.CrawlErrors ?? 0),
+            inIndex: Number(latest.InIndex ?? 0),
+          })
+        : null,
+      JSON.stringify(issues.slice(0, 500)),
+    ],
+  );
+}
+
+export type BingCrawl = {
+  stats: { day: string; crawled: number; errors: number; inIndex: number } | null;
+  issues: CrawlIssue[];
+  checkedAt: string;
+};
+
+export async function bingCrawl(siteId: number): Promise<BingCrawl | null> {
+  const r = await first<{ stats: string | null; issues: string | null; fetched_at: Date | string }>(
+    "SELECT stats, issues, fetched_at FROM bing_crawl WHERE site_id = ?",
+    [siteId],
+  );
+  if (!r) return null;
+  const parse = <T>(v: string | null, fallback: T): T => {
+    try {
+      return v ? (JSON.parse(v) as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    stats: parse(r.stats, null),
+    issues: parse(r.issues, [] as CrawlIssue[]),
+    checkedAt: new Date(r.fetched_at).toISOString(),
+  };
 }
 
 /** Daily from the scheduler: sites whose Bing data is a day old, a few at a time. */
@@ -341,6 +431,7 @@ export async function disconnectBing(userId: number): Promise<void> {
   for (const s of sites) {
     await exec("DELETE FROM bing_daily WHERE site_id = ?", [s.id]);
     await exec("DELETE FROM bing_weekly_rows WHERE site_id = ?", [s.id]);
+    await exec("DELETE FROM bing_crawl WHERE site_id = ?", [s.id]);
   }
   await exec("UPDATE sites SET bing_site = NULL, bing_synced_at = NULL WHERE user_id = ?", [
     userId,

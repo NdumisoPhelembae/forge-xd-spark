@@ -1,6 +1,6 @@
 // Server functions for the Bing Webmaster Tools connection.
 import { createServerFn } from "@tanstack/react-start";
-import type { BingState } from "./server/bing.server";
+import type { BingCrawl, BingState } from "./server/bing.server";
 
 async function currentUser() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
@@ -69,5 +69,16 @@ export const submitToBing = createServerFn({ method: "POST" }).handler(
       console.error("Submitting to Bing failed:", error);
       return { ok: false, error: "Bing did not accept the pages just now. Try again later." };
     }
+  },
+);
+
+export const getBingCrawl = createServerFn({ method: "GET" }).handler(
+  async (): Promise<BingCrawl | null> => {
+    const user = await currentUser();
+    if (!user) return null;
+    const { bingCrawl } = await import("./server/bing.server");
+    const { activeSiteId } = await import("./server/sites.server");
+    const siteId = await activeSiteId(user.id);
+    return siteId ? bingCrawl(siteId).catch(() => null) : null;
   },
 );

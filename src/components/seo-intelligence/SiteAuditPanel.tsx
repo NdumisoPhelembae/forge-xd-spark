@@ -1,5 +1,6 @@
 // Site audit and SEO Audit Action Memo (ForgeXD SEO Audit SOP). Starts a
 // background crawl, shows progress, and renders the memo for screen and print.
+import { BingCrawlCard } from "./BingCrawlCard";
 import { PageLink } from "./PageProfile";
 import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
@@ -856,6 +857,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
         <Memo audit={state.latest} history={state.history} earnings={state.earnings} />
       )}
       {state.indexing && <Indexing data={state.indexing} />}
+      <BingCrawlCard />
     </section>
   );
 }

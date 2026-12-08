@@ -1352,6 +1352,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Bing's crawl (9 December 2026): its latest daily crawl figures and the
+    // addresses Bing's crawler had trouble with, for Site health.
+    id: "063_bing_crawl",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS bing_crawl (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        stats TEXT NULL,
+        issues MEDIUMTEXT NULL,
+        fetched_at DATETIME NOT NULL,
+        CONSTRAINT bing_crawl_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

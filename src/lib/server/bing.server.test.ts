@@ -57,36 +57,43 @@ describe("Bing data", { skip: !hasDb }, () => {
       const u = String(url);
       calls.push(u.split("?")[0]!.split("/").pop()!);
       assert.equal((init?.headers as Record<string, string>)["authorization"], "Bearer token-1");
-      const d = u.includes("GetUserSites")
-        ? [{ Url: `https://${host}/`, IsVerified: true }]
-        : u.includes("GetRankAndTrafficStats")
-          ? Array.from({ length: 10 }, (_, i) => ({ Date: day(i), Clicks: 3, Impressions: 40 }))
-          : u.includes("GetQueryStats")
-            ? [
-                {
-                  Query: "order block",
-                  Date: day(7),
-                  Clicks: 5,
-                  Impressions: 50,
-                  AvgImpressionPosition: 4,
-                },
-                {
-                  Query: "order block",
-                  Date: day(7),
-                  Clicks: 1,
-                  Impressions: 50,
-                  AvgImpressionPosition: 6,
-                },
-              ]
-            : [
-                {
-                  Query: `https://${host}/a/`,
-                  Date: day(7),
-                  Clicks: 6,
-                  Impressions: 100,
-                  AvgImpressionPosition: 5,
-                },
-              ];
+      const d = u.includes("GetCrawlStats")
+        ? [{ Date: day(9), CrawledPages: 40, CrawlErrors: 2, InIndex: 310 }]
+        : u.includes("GetCrawlIssues")
+          ? [
+              { Url: `https://${host}/gone/`, HttpCode: 404, Issues: 4, InLinks: 3 },
+              { Url: `https://${host}/moved/`, HttpCode: 301, Issues: 1, InLinks: 1 },
+            ]
+          : u.includes("GetUserSites")
+            ? [{ Url: `https://${host}/`, IsVerified: true }]
+            : u.includes("GetRankAndTrafficStats")
+              ? Array.from({ length: 10 }, (_, i) => ({ Date: day(i), Clicks: 3, Impressions: 40 }))
+              : u.includes("GetQueryStats")
+                ? [
+                    {
+                      Query: "order block",
+                      Date: day(7),
+                      Clicks: 5,
+                      Impressions: 50,
+                      AvgImpressionPosition: 4,
+                    },
+                    {
+                      Query: "order block",
+                      Date: day(7),
+                      Clicks: 1,
+                      Impressions: 50,
+                      AvgImpressionPosition: 6,
+                    },
+                  ]
+                : [
+                    {
+                      Query: `https://${host}/a/`,
+                      Date: day(7),
+                      Clicks: 6,
+                      Impressions: 100,
+                      AvgImpressionPosition: 5,
+                    },
+                  ];
       return new Response(JSON.stringify({ d }), { status: 200 });
     }) as typeof fetch;
 
@@ -109,6 +116,13 @@ describe("Bing data", { skip: !hasDb }, () => {
       [siteId],
     );
     assert.equal(Number(gsc!.n), 0, "Bing never lands in Google's tables");
+    const crawl = await bing.bingCrawl(siteId);
+    assert.equal(crawl?.stats?.inIndex, 310);
+    assert.deepEqual(
+      crawl?.issues.map((i) => [i.kind, i.inLinks]),
+      [["not_found", 3]],
+      "the redirect is left out",
+    );
     const state = await bing.bingState(userId, siteId);
     assert.equal(state.connected, true);
     assert.equal(state.site?.top[0]?.query, "order block");

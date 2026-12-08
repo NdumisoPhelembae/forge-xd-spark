@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareEngines, missingOnBing, pageKey, type EngineRow } from "./engines";
+import { compareEngines, crawlKind, missingOnBing, pageKey, type EngineRow } from "./engines";
 
 const r = (key: string, clicks: number, impressions: number, position: number): EngineRow => ({
   key,
@@ -49,5 +49,19 @@ test("pages with Google clicks that Bing never showed, matched across address fo
   assert.deepEqual(
     missing.map((p) => p.key),
     ["https://example.com/b/"],
+  );
+});
+
+test("Bing crawl issues: one kind per page, worst first, redirects left out", () => {
+  assert.equal(crawlKind(404, 4), "not_found");
+  assert.equal(crawlKind(503, 8), "server_error");
+  assert.equal(crawlKind(200, 32 | 4), "malware");
+  assert.equal(crawlKind(0, 256), "unreachable");
+  assert.equal(crawlKind(200, 64), "blocked");
+  assert.equal(crawlKind(301, 1), null);
+  assert.equal(
+    crawlKind(200, 16),
+    null,
+    "blocked on purpose is not a problem unless Bing says it matters",
   );
 });

@@ -1686,3 +1686,7 @@ In the Bing tab, from the last four weeks of each engine (`src/lib/engines.ts`, 
 - Ranks on Google, not on Bing: Google top 5 with 5 or more clicks, Bing position 10 or lower or not shown; most Google clicks first.
 - Pages Bing has not shown: Google clicks of 5 or more in four weeks and no Bing impressions in up to twelve weeks of Bing page data (needs at least four weeks). Matched without scheme, www or trailing slash.
 - Sending pages to Bing needs the owner's separate permission (`webmaster.manage`, asked through `/app/auth/bing?submit=1`; `bing_connections.can_submit`, migration 062). Up to 10 pages per click through `SubmitUrlBatch`, never the same page twice (`bing_submissions`). Connecting again read only turns the permission off. The privacy policy says so.
+
+### Bing's crawl in Site health (9 December 2026)
+
+Each daily Bing read also fetches `GetCrawlStats` (the latest day: pages crawled, crawl errors, pages in Bing's index) and `GetCrawlIssues` (addresses with problems, their HTTP code, Bing's issue flags and how many pages link to them), stored in `bing_crawl` (migration 063, deleted on disconnect). One kind per address, worst first (`crawlKind` in `src/lib/engines.ts`): malware, server errors, not found, could not reach (DNS or time out), important pages blocked by robots.txt. Redirects and ordinary robots.txt blocks are left out. Shown in the Site audit tab as "What Bing's crawler found" (`BingCrawlCard.tsx`), each kind with its fix and up to 15 addresses.
