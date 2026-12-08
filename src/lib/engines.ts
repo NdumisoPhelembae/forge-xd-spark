@@ -42,7 +42,7 @@ function byKey(rows: EngineRow[], key: (k: string) => string): Map<string, Engin
 /**
  * Searches Bing ranks in its top 5 that Google ranks 10th or lower (Google is
  * where the bigger win usually is), and searches Google ranks in its top 5
- * that Bing ranks 10th or lower or does not show at all.
+ * that Bing shows but ranks 10th or lower.
  */
 export function compareEngines(
   google: EngineRow[],
@@ -67,8 +67,11 @@ export function compareEngines(
   const betterOnGoogle: Split[] = [];
   for (const [q, gr] of g) {
     if (!(gr.position > 0 && gr.position <= 5 && gr.clicks >= 5)) continue;
-    const br = b.get(q) ?? null;
-    if (!br || (br.impressions >= 5 && br.position >= 10))
+    // A search missing from Bing's report is not evidence: far fewer people search
+    // on Bing, so many searches never appear there at all. Only searches Bing
+    // actually shows, and ranks low, count (9 December 2026).
+    const br = b.get(q);
+    if (br && br.impressions >= 5 && br.position >= 10)
       betterOnGoogle.push({ query: q, bing: br, google: gr });
   }
   return {
@@ -85,7 +88,9 @@ export function compareEngines(
 export function missingOnBing(
   googlePages: EngineRow[],
   bingPages: EngineRow[],
-  minClicks = 5,
+  // Bing sends a small share of Google's searches, so a page needs enough Google
+  // clicks before Bing showing it nowhere means something.
+  minClicks = 10,
   limit = 25,
 ): EngineRow[] {
   const seen = new Set(bingPages.filter((p) => p.impressions > 0).map((p) => pageKey(p.key)));

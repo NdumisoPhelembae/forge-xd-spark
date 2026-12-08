@@ -1683,8 +1683,8 @@ Connected once per account owner with Bing's own sign in, read only (`webmaster.
 In the Bing tab, from the last four weeks of each engine (`src/lib/engines.ts`, `compareFor` in `bing.server.ts`):
 
 - Ranks on Bing, not yet on Google: Bing top 5 with 5 or more impressions, Google position 10 or lower with 10 or more impressions; most Google impressions first. Fix: title in the search's own words, internal links.
-- Ranks on Google, not on Bing: Google top 5 with 5 or more clicks, Bing position 10 or lower or not shown; most Google clicks first.
-- Pages Bing has not shown: Google clicks of 5 or more in four weeks and no Bing impressions in up to twelve weeks of Bing page data (needs at least four weeks). Matched without scheme, www or trailing slash.
+- Ranks on Google, not on Bing: Google top 5 with 5 or more clicks, and Bing shows it (5 or more impressions) at position 10 or lower; most Google clicks first. A search missing from Bing's report is not listed: far fewer people search on Bing, so absence is not evidence (first real data, 9 December 2026, filled the list with brand and PDF searches Bing simply never reported).
+- Pages Bing has not shown: Google clicks of 10 or more in four weeks (5 until 9 December 2026: Bing sees a small share of Google's searches, so smaller pages with no Bing impressions were noise) and no Bing impressions in up to twelve weeks of Bing page data (needs at least four weeks). Matched without scheme, www or trailing slash.
 - Sending pages to Bing needs the owner's separate permission (`webmaster.manage`, asked through `/app/auth/bing?submit=1`; `bing_connections.can_submit`, migration 062). Up to 10 pages per click through `SubmitUrlBatch`, never the same page twice (`bing_submissions`). Connecting again read only turns the permission off. The privacy policy says so.
 
 ### Bing's crawl in Site health (9 December 2026)

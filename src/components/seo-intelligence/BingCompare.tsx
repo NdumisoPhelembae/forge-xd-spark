@@ -127,9 +127,10 @@ export function BingCompare({
         <>
           <h4 className="mt-8 text-lg font-semibold">Ranks on Google, not on Bing</h4>
           <p className="mt-1 text-base text-muted-foreground">
-            Google puts these in its top five; Bing ranks them low or not at all. Make sure the
-            title and headings say what people search, and that Bing has the latest version of the
-            page.
+            Google puts these in its top five; Bing shows them but ranks them tenth or lower. Make
+            sure the title and headings say what people search, and that Bing has the latest version
+            of the page. Searches Bing does not report at all are left out, because far fewer people
+            search on Bing.
           </p>
           <SplitTable rows={compare.betterOnGoogle} first="google" />
         </>

@@ -170,9 +170,12 @@ describe("Bing data", { skip: !hasDb }, () => {
     for (let w = 0; w < 4; w++) {
       await add("gsc_weekly_rows", w, "query", "order block pdf", 1, 100, 14);
       await add("gsc_weekly_rows", w, "query", "kill zone times", 10, 200, 2);
+      await add("bing_weekly_rows", w, "query", "kill zone times", 0, 8, 14);
+      await add("gsc_weekly_rows", w, "query", "not on bing at all", 10, 200, 2);
       await add("bing_weekly_rows", w, "query", "order block pdf", 1, 10, 3);
       await add("gsc_weekly_rows", w, "page", `https://${host}/seen/`, 5, 100, 4);
       await add("gsc_weekly_rows", w, "page", `https://${host}/unseen/`, 5, 100, 4);
+      await add("gsc_weekly_rows", w, "page", `https://${host}/small/`, 2, 40, 6);
       await add("bing_weekly_rows", w, "page", `https://${host}/seen/`, 1, 20, 6);
     }
     const c = await bing.compareFor(siteId);

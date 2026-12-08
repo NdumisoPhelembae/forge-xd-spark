@@ -27,12 +27,9 @@ test("searches Bing ranks well and Google does not, and the other way round", ()
     ["order block pdf"],
   );
   assert.deepEqual(
-    betterOnGoogle.map((s) => [s.query, s.bing ? "ranked" : "not shown"]),
-    [
-      ["fair value gap", "ranked"],
-      ["kill zone times", "not shown"],
-    ],
-    "case and spacing do not split a search; ranking well on both is not listed",
+    betterOnGoogle.map((s) => s.query),
+    ["fair value gap"],
+    "case and spacing do not split a search; ranking well on both is not listed; a search Bing does not report is not evidence",
   );
 });
 
