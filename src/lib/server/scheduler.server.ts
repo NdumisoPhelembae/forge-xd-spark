@@ -22,6 +22,14 @@ export async function runJobs(): Promise<void> {
           await runCannibalisation(user.id, user.plan, fetch, user.siteId);
         }
       } catch (error) {
+        // Nothing to measure yet is normal for a new property: try again tomorrow, no alert.
+        if (
+          error instanceof gsc.GscError &&
+          (error.code === "no_data" || error.code === "no_property")
+        ) {
+          await gsc.markNothingToMeasure(user.siteId);
+          continue;
+        }
         // A user who removed access is handled inside; others try again next hour.
         const { alert } = await import("./mail.server");
         await alert(

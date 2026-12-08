@@ -606,6 +606,24 @@ describe("live Search Console", { skip: !hasDb }, () => {
       (await searchConsole.dueForRefresh(500)).some((d) => d.id === userId),
       false,
     );
+    // A property with nothing to measure yet waits a day, not an hour (8 December 2026).
+    await database.exec(
+      "UPDATE reports SET created_at = UTC_TIMESTAMP() - INTERVAL 60 DAY WHERE user_id = ?",
+      [userId],
+    );
+    assert.equal(
+      (await searchConsole.dueForRefresh(1_000_000)).some((d) => d.id === userId),
+      true,
+    );
+    await searchConsole.markNothingToMeasure(Number(report!.site.id));
+    assert.equal(
+      (await searchConsole.dueForRefresh(1_000_000)).some((d) => d.id === userId),
+      false,
+    );
+    await database.exec("UPDATE sites SET gsc_empty_at = NULL WHERE id = ?", [report!.site.id]);
+    await database.exec("UPDATE reports SET created_at = UTC_TIMESTAMP() WHERE user_id = ?", [
+      userId,
+    ]);
 
     await assert.rejects(
       searchConsole.chooseProperty(userId, "starter", "https://other.org/", fetcher),

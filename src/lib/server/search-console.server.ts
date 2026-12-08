@@ -30,7 +30,8 @@ const ROW_LIMIT = 25000;
 export class GscError extends Error {
   constructor(
     message: string,
-    readonly code: "not_connected" | "reconnect" | "no_property" | "limit" | "failed" = "failed",
+    readonly code:
+      "not_connected" | "reconnect" | "no_property" | "no_data" | "limit" | "failed" = "failed",
   ) {
     super(message);
   }
@@ -231,6 +232,7 @@ export async function refreshLiveReport(
   if (!data.length) {
     throw new GscError(
       "Search Console has no search queries for this property in the last 90 days yet.",
+      "no_data",
     );
   }
   // Keep the user's brand names and cost per click from their last report.
@@ -248,6 +250,7 @@ export async function refreshLiveReport(
   if (!inScope.length) {
     throw new GscError(
       "None of this property's searches rank in positions 1 to 5 yet, so there is no click gap to measure.",
+      "no_data",
     );
   }
   return saveGapReport(
@@ -374,6 +377,7 @@ export async function dueForRefresh(
                    WHERE kind = 'visibility_gap' AND source = 'search_console' GROUP BY site_id) r
          ON r.site_id = s.id
       WHERE s.gsc_property IS NOT NULL
+        AND (s.gsc_empty_at IS NULL OR s.gsc_empty_at < UTC_TIMESTAMP() - INTERVAL 1 DAY)
         AND (r.last IS NULL OR r.last < UTC_TIMESTAMP() - INTERVAL
              (CASE WHEN u.plan = 'free' THEN 30 ELSE ? END) DAY)
       ORDER BY r.last LIMIT ?`,
@@ -384,6 +388,15 @@ export async function dueForRefresh(
     plan: planFor(d.plan).id,
     siteId: Number(d.site_id),
   }));
+}
+
+/**
+ * A property with nothing to measure yet (a new site, or none of its searches
+ * in positions 1 to 5) is not a failure: it is checked again the next day
+ * instead of every hour, and nobody is alerted (8 December 2026).
+ */
+export async function markNothingToMeasure(siteId: number): Promise<void> {
+  await exec("UPDATE sites SET gsc_empty_at = UTC_TIMESTAMP() WHERE id = ?", [siteId]);
 }
 
 /** Deletes reports older than each plan keeps (Free keeps only its latest). */

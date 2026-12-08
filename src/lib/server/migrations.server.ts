@@ -1267,6 +1267,12 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // When a site's Search Console property last had nothing to measure, so the
+    // weekly update checks it daily instead of hourly and sends no alert.
+    id: "058_gsc_empty_at",
+    statements: ["ALTER TABLE sites ADD COLUMN gsc_empty_at DATETIME NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
