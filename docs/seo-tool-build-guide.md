@@ -1669,7 +1669,7 @@ An **All sites** tab under Overview, shown once an account has two or more sites
 
 ## Bing Webmaster Tools (8 December 2026)
 
-Connected once per account owner with Bing's own sign in, read only (`webmaster.read`), from the account menu (Bing Webmaster Tools, `/app#bing`). Needs `BING_CLIENT_ID` and `BING_CLIENT_SECRET` in xCloud Environment; the redirect address registered in Bing is `https://forgexd.studio/app/auth/bing/callback`. Without them the panel says it is being switched on.
+Connected once per account owner with Bing's own sign in, read only (`webmaster.read`), from the account menu (Bing Webmaster Tools, `/app#bing`). Needs `BING_CLIENT_ID` and `BING_CLIENT_SECRET` in xCloud Environment; the redirect address registered in Bing is `https://forgexd.studio/app/auth/bing/callback`. Without them the panel says it is being switched on. Registered on 8 December 2026 under the ForgeXD Bing account; both keys are in xCloud Environment.
 
 - Rule: Bing and Google are never mixed. Bing data lives in its own tables (`bing_connections`, `bing_daily`, `bing_weekly_rows`, `sites.bing_site`, migration 061). The Visibility Gap, CTR tests and Google updates stay Google only.
 - Each ForgeXD site is matched to a verified Bing site by host, preferring https and the same www form. No match: the panel explains how to add the site in Bing (it can import from Search Console) and offers Find my sites again.
