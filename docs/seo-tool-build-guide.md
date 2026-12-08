@@ -1646,3 +1646,15 @@ Crawl sizes: Free 100 pages once a month, Starter 500 twice, Pro 2,000, Agency 5
 - Heartbeat: `site_crawls.heartbeat_at` updates every 10 pages; only a crawl silent for 15 minutes is put back in the queue, and never one still running in this process.
 - Not visited: pages users marked as not for search, utility pages (cart, checkout, account, feeds) and, when the sitemap lists the posts, numbered archive pages. Addresses kept in memory are capped at three times the page limit and links per page at 300.
 - The audit result column is LONGTEXT (migration 059).
+
+## Content groups (8 December 2026)
+
+A **Content groups** tab (Content section, first) on every plan, competing with page and topic grouping in other Search Console tools but adding what to do about each group.
+
+- Data: the weekly archive (`gsc_weekly_rows`, top pages and 2,000 searches a week). The latest four weeks against the four before; growing and decaying need eight weeks. A change counts when it is at least 10% and at least 5 clicks.
+- Pages, in this order, each page in one group only: the owner's own groups (address patterns: `/courses/*` or a word the address contains; table `content_groups`, migration 060, up to 50 groups and 20 patterns each), the homepage, files (PDF and documents), sections (the first part of the address shared by three or more pages), topics (a phrase shared by three or more addresses; longer phrases preferred; a phrase in more than half the items is too general), then Other pages. On sites of 20 or more pages where one folder holds over 80% (such as /blog/), that folder is grouped by topic instead.
+- Searches: the brand terms first, then topics the same way, then Other searches.
+- Google Analytics visits and key events per page from the latest Analytics read, when connected; files show "Not tracked", never zero.
+- Each group opens to its top 20 items and one line on what to do: the page or search that moved it most.
+- Files that earn clicks get their own fix: they cannot be tracked or convert, so each one should sit on a page with a summary and a download button.
+- Code: `src/lib/content-groups.ts` (pure), `src/lib/server/content-groups.server.ts`, `src/lib/content-groups-api.ts`, `ContentGroupsPanel.tsx`.

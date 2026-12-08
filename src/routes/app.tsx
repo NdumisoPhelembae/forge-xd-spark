@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { ContentGroupsPanel } from "../components/seo-intelligence/ContentGroupsPanel";
 import { CannibalPanel } from "../components/seo-intelligence/CannibalPanel";
 import { CtrPanel } from "../components/seo-intelligence/CtrPanel";
 import { GeoCheckPanel } from "../components/seo-intelligence/GeoCheckPanel";
@@ -455,6 +456,7 @@ type Tab =
   | "listening"
   | "landing"
   | "cannibal"
+  | "groups"
   | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
@@ -468,7 +470,7 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
     tabs: ["gap", "opportunities", "landing", "matrix", "cannibal"],
   },
   { id: "updates", label: "Google updates", tabs: ["updates"] },
-  { id: "content", label: "Content", tabs: ["ctr", "gaps", "clusters"] },
+  { id: "content", label: "Content", tabs: ["groups", "ctr", "gaps", "clusters"] },
   { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aivisits"] },
   { id: "social", label: "Social listening", tabs: ["mentions", "reviews", "listening"] },
   { id: "links", label: "Links", tabs: ["backlinks"] },
@@ -514,6 +516,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "ctr", label: "CTR Optimization" },
   { id: "changes", label: "Changes" },
   { id: "cannibal", label: "Cannibalisation" },
+  { id: "groups", label: "Content groups" },
   { id: "geo", label: "GEO" },
   { id: "gaps", label: "Content calendar" },
   { id: "mentions", label: "Mentions" },
@@ -783,6 +786,7 @@ function Dashboard({
                 {tab === "analytics" && analytics?.open && (
                   <AnalyticsPanel state={analytics} notice={analyticsNotice} view="settings" />
                 )}
+                {tab === "groups" && <ContentGroupsPanel onConnect={() => openTab("gap")} />}
                 {tab === "backlinks" && plan.id !== "free" && (
                   <BacklinksPanel onUpgrade={() => openTab("billing")} />
                 )}

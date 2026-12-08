@@ -1283,6 +1283,21 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE site_crawls MODIFY result LONGTEXT NULL",
     ],
   },
+  {
+    // Content groups the owner defines by address pattern (8 December 2026).
+    id: "060_content_groups",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS content_groups (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        name VARCHAR(60) NOT NULL,
+        patterns TEXT NOT NULL,
+        created_at DATETIME NOT NULL,
+        KEY content_groups_site (site_id),
+        CONSTRAINT content_groups_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
