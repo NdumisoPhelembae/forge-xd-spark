@@ -53,10 +53,41 @@ export type ClaudeRequest = {
  * One call to the Claude API. The rulebook and the feature's instructions go in
  * the system prompt and are cached, so repeated calls pay a fraction for them.
  */
+/**
+ * No up-front thinking (9 December 2026). Sonnet 5.5 and Haiku 5.5 think by
+ * default, and thinking counts toward max_tokens, so short budgets sized for
+ * plain answers were spent thinking and replies came back cut off or empty
+ * (answers ending mid word, rewrites failing every check, "Nothing to explain").
+ * These tasks are short and grounded in data given, so thinking adds cost, not
+ * quality. Sonnet 5.5 turns it off with "between_tools" (it rejects "disabled");
+ * Haiku 5.5 with "disabled" (it rejects "between_tools"). Both at default effort.
+ */
+export function thinkingFor(model: ModelId): { type: "between_tools" | "disabled" } {
+  return model === SONNET ? { type: "between_tools" } : { type: "disabled" };
+}
+
 export async function callClaude(
   req: ClaudeRequest,
   f: typeof fetch = fetch,
 ): Promise<ClaudeResult> {
+  const initial = await callOnce(req, f);
+  // A reply cut off by the budget is never used: one retry with twice the room.
+  if (initial.stopReason !== "max_tokens") return initial.result;
+  console.warn(`Claude reply hit max_tokens (${req.maxTokens}); retrying with more room.`);
+  const second = await callOnce({ ...req, maxTokens: req.maxTokens * 2 }, f);
+  const result = {
+    ...second.result,
+    costUsd: initial.result.costUsd + second.result.costUsd,
+  };
+  if (second.stopReason === "max_tokens")
+    throw new ClaudeError("AI could not finish its answer just now. Please try again.");
+  return result;
+}
+
+async function callOnce(
+  req: ClaudeRequest,
+  f: typeof fetch,
+): Promise<{ result: ClaudeResult; stopReason: string | null }> {
   const key = process.env["ANTHROPIC_API_KEY"]?.trim();
   if (!key) throw new ClaudeError("AI is not set up yet.");
   if ((await spentToday()) + (req.estimateUsd ?? 0.05) > dailyLimit()) {
@@ -78,6 +109,7 @@ export async function callClaude(
     body: JSON.stringify({
       model: req.model,
       max_tokens: req.maxTokens,
+      thinking: thinkingFor(req.model),
       system: [
         { type: "text", text: RULEBOOK, cache_control: { type: "ephemeral" } },
         { type: "text", text: req.task, cache_control: { type: "ephemeral" } },
@@ -87,6 +119,7 @@ export async function callClaude(
   });
   const body = (await response.json().catch(() => ({}))) as {
     content?: Array<{ type: string; text?: string }>;
+    stop_reason?: string | null;
     usage?: {
       input_tokens?: number;
       output_tokens?: number;
@@ -111,12 +144,17 @@ export async function callClaude(
   };
   const costUsd = costOf(req.model, usage);
   await recordSpend(costUsd);
+  if (body.stop_reason === "refusal")
+    throw new ClaudeError("AI could not answer that one. Please rephrase and try again.");
   const text = (body.content ?? [])
     .filter((c) => c.type === "text")
     .map((c) => c.text ?? "")
     .join("")
     .trim();
-  return { text, usage, costUsd, model: req.model };
+  return {
+    result: { text, usage, costUsd, model: req.model },
+    stopReason: body.stop_reason ?? null,
+  };
 }
 
 /** Pulls the first JSON object or array out of a reply (answers are asked for as JSON). */

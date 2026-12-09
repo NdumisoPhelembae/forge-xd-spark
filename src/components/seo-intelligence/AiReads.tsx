@@ -87,7 +87,13 @@ export function WatchReadBox({
         </button>
       </div>
     );
-  if (read === null) return null;
+  if (read === null)
+    return (
+      <p className="border-t border-foreground/10 px-5 py-3 text-sm text-muted-foreground">
+        AI could not read both pages. One may be a file (such as a PDF), blocked to visitors, or too
+        thin to judge. No credits were used.
+      </p>
+    );
   return (
     <div className="border-t border-brand-orange/30 bg-background px-5 py-4">
       <p className={aiLabel}>

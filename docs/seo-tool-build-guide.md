@@ -1729,3 +1729,9 @@ Three additions that turn the fix list into leads and money. The two estimates c
 Remove the Experimental tag only after checking estimates against real outcomes on several sites.
 
 Follow up the same day: Sales by channel moved to its own top tab (after Overview). "Search against ads, in money" carries the Experimental tag. When the tracking check says key events count ordinary visits, or there are none, every lead based figure (leads a month, cost of one lead, leads times lead value) shows "Fix tracking first" instead of a number; revenue based worth still shows. The monthly email line and the Since you joined search leads measure are skipped for those sites too.
+
+## AI replies cut off: thinking off (9 December 2026)
+
+Sonnet 5.5 and Haiku 5.5 think by default, and thinking counts toward `max_tokens`. Our budgets (300 to 1,800) were sized for plain answers, so replies came back cut off mid word, rewrites failed every check, insights read "Nothing to explain", and people were charged for half answers. `callClaude` now sends `thinking: {"type": "between_tools"}` for Sonnet 5.5 (it rejects "disabled") and `{"type": "disabled"}` for Haiku 5.5 (it rejects "between_tools"), both at default effort. A reply with `stop_reason: "max_tokens"` is never used: it is retried once with twice the room, then fails with a message (nothing is charged on failure). `stop_reason: "refusal"` fails with a message. Tested in `claude.server.test.ts`. Check the thinking settings again whenever the models change.
+
+Cannibalisation the same day: a file (PDF and the like) in a group means the best HTML page owns the search and the file gets a noindex (X-Robots-Tag) or a canonical to the page, unless the verdict is low. Watch advice no longer says "No change for now" next to an AI read that suggests a change, and a failed read says so instead of disappearing. The rulebook now forbids quoting data field names.

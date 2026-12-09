@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { runCannibal, type CannibalState } from "../../lib/cannibal";
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { VERDICT_ORDER, type CannibalGroup, type Verdict } from "../../lib/cannibalisation";
+import { FILE_RE } from "../../lib/content-groups";
 import { getWatchReads } from "../../lib/ai-layer-api";
 import type { WatchRead } from "../../lib/ai-layer";
 import { WatchReadBox } from "./AiReads";
@@ -59,11 +60,35 @@ const INTENT: Record<string, string> = {
   transactional: "Transactional",
 };
 
-function Action({ group }: { group: CannibalGroup }) {
+function Action({ group, read }: { group: CannibalGroup; read?: WatchRead | null | undefined }) {
   const main = group.pages.find((p) => p.main);
   const others = group.pages.filter((p) => !p.main);
   if (!main) return null;
   const one = others.length === 1;
+  // A file (a PDF, say) ranking next to a page is a clear case whatever Google's
+  // results say: a file cannot be improved, linked well or convert, so the page owns the search.
+  const files = group.pages.filter((p) => FILE_RE.test(path(p.page)));
+  const owner = group.pages
+    .filter((p) => !FILE_RE.test(path(p.page)))
+    .sort((a, b) => b.share - a.share || a.position - b.position)[0];
+  if (files.length && owner && group.verdict !== "low")
+    return (
+      <>
+        Let <strong className="font-semibold">{path(owner.page)}</strong> own this search.{" "}
+        {files.length === 1 ? "The file" : "The files"}{" "}
+        {files.map((f, i) => (
+          <span key={f.page}>
+            {i > 0 && ", "}
+            <strong className="font-semibold">{path(f.page)}</strong>
+          </span>
+        ))}{" "}
+        {files.length === 1 ? "takes" : "take"} impressions a file cannot turn into leads. Keep the
+        file for readers and link to it from that page, but stop Google showing it in search: send a{" "}
+        <strong className="font-semibold">noindex</strong> instruction for it (an X-Robots-Tag
+        header, set on your server or by your SEO plugin), or point its canonical to the page. Do
+        not delete it without a 301.
+      </>
+    );
   if (group.verdict === "competing")
     return (
       <>
@@ -83,7 +108,17 @@ function Action({ group }: { group: CannibalGroup }) {
       </>
     );
   if (group.verdict === "watch")
-    return <>No change for now. This is checked again with next week&apos;s update.</>;
+    return read ? (
+      <>
+        Google&apos;s results have not confirmed this yet, so treat the AI read below as the guide
+        for now. The check runs again with next week&apos;s update.
+      </>
+    ) : (
+      <>
+        Waiting for Google&apos;s results to confirm whether these pages compete. Read both pages
+        with AI below for a view now, or check again next week.
+      </>
+    );
   return <>Nothing to do. The lower page is not taking clicks from the main one.</>;
 }
 
@@ -178,7 +213,7 @@ function Group({
       </div>
       <p className="border-t border-foreground/10 px-5 py-4 text-base leading-7">
         <span className="font-semibold">What to do: </span>
-        <Action group={group} />
+        <Action group={group} read={read?.value} />
       </p>
       {read && onRead && <WatchReadBox read={read.value} loading={read.loading} onRead={onRead} />}
     </li>
