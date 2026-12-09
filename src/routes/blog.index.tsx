@@ -51,13 +51,11 @@ function BlogIndex() {
         <div className="hero-overlay absolute inset-0" aria-hidden="true" />
         <SiteHeader />
         <div className="relative mx-auto max-w-[1400px] px-5 pb-[8svh] pt-[6svh] md:px-10 lg:px-16">
-          <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">
-            The ForgeXD Journal
-          </p>
-          <h1 className="max-w-4xl font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
+          <p className="eyebrow mb-4 text-brand-orange">The ForgeXD Journal</p>
+          <h1 className="type-h1 max-w-4xl">
             Ideas worth <span className="text-brand-orange">forging.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-7 text-primary-foreground/68 md:text-lg">
+          <p className="type-lead mt-6 max-w-xl text-primary-foreground/70">
             Notes, guides and templates on strategy, design and growth, written for people building
             what's next.
           </p>
@@ -79,14 +77,12 @@ function BlogIndex() {
               />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase text-brand-orange">
+              <p className="eyebrow text-brand-orange">
                 Featured · {featured.categories.join(" · ")}
               </p>
-              <h2 className="mt-4 font-display text-3xl font-medium leading-tight md:text-5xl">
-                {featured.title}
-              </h2>
-              <p className="mt-5 text-base leading-7 text-muted-foreground">{featured.excerpt}</p>
-              <p className="mt-6 flex items-center gap-3 text-sm text-muted-foreground">
+              <h2 className="type-h2 mt-4">{featured.title}</h2>
+              <p className="type-body mt-5 text-muted-foreground">{featured.excerpt}</p>
+              <p className="type-small mt-6 flex items-center gap-3 text-muted-foreground">
                 {formatDate(featured.publishedAt)} · {featured.readTime}{" "}
                 <ArrowUpRight
                   className="text-brand-olive transition-transform group-hover:-translate-y-1 group-hover:translate-x-1"
@@ -136,13 +132,9 @@ function BlogIndex() {
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                   </div>
-                  <p className="mt-6 text-xs font-bold uppercase text-brand-orange">
-                    {p.categories.join(" · ")}
-                  </p>
-                  <h3 className="mt-3 font-display text-2xl font-medium leading-snug group-hover:text-brand-ember">
-                    {p.title}
-                  </h3>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{p.excerpt}</p>
+                  <p className="eyebrow mt-6 text-brand-orange">{p.categories.join(" · ")}</p>
+                  <h3 className="type-h3 mt-3 group-hover:text-brand-ember">{p.title}</h3>
+                  <p className="type-body mt-3 text-muted-foreground">{p.excerpt}</p>
                   <p className="mt-5 text-xs text-muted-foreground">
                     {formatDate(p.publishedAt)} · {p.readTime}
                   </p>
@@ -156,7 +148,7 @@ function BlogIndex() {
         </div>
       </section>
 
-      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
+      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/70 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />

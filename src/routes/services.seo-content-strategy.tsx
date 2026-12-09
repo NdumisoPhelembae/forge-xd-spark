@@ -1,7 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { FooterLinks } from "../components/FooterLinks";
 import {
-  ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
@@ -206,34 +205,29 @@ function SeoContentStrategy() {
           </Link>
           <Link
             to="/"
-            className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/75 transition-colors hover:text-brand-orange"
+            className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/70 transition-colors hover:text-brand-orange"
           >
             <ArrowLeft size={17} /> Back to home
           </Link>
         </header>
 
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-[9svh] pt-[9svh] md:px-10 md:pb-[11svh] md:pt-[12svh] lg:px-16">
-          <div className="max-w-4xl">
-            <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">
-              SEO & Content Strategy
-            </p>
-            <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">SEO & Content Strategy</p>
+            <h1 className="type-h1">
               Search visibility <span className="text-brand-orange">that compounds.</span>
             </h1>
             <div className="mt-8 flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
-              <p className="max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
+              <p className="type-lead max-w-2xl text-primary-foreground/70">
                 Your customers are already searching. ForgeXD helps your business become visible
                 when those searches happen. We combine technical SEO, search strategy, content
                 optimisation and ongoing measurement to build sustainable organic growth around the
                 things your customers actually care about.
               </p>
-              <Link
-                to="/contact"
-                className="flex shrink-0 items-center gap-3 text-sm font-semibold uppercase"
-              >
-                Start a project{" "}
-                <span className="flex h-10 w-10 items-center justify-center bg-brand-orange">
-                  <ArrowDownRight size={18} />
+              <Link to="/contact" className="btn btn-secondary shrink-0">
+                Start a project
+                <span className="btn-icon">
+                  <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
                 </span>
               </Link>
             </div>
@@ -251,12 +245,12 @@ function SeoContentStrategy() {
 
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our approach</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">Our approach</p>
+            <h2 className="type-h2">
               SEO isn't just <span className="text-brand-orange">about rankings.</span>
             </h2>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground">
+            <p className="type-body mt-6 max-w-2xl text-muted-foreground">
               A ranking is only useful if it brings the right person to your business. So we look at
               the complete journey from search to conversion.
             </p>
@@ -265,8 +259,8 @@ function SeoContentStrategy() {
             {journey.map(({ icon: Icon, title, copy }) => (
               <article key={title} className="border-b border-r border-foreground/20 p-6">
                 <Icon className="text-brand-olive" size={27} strokeWidth={1.6} />
-                <h3 className="mt-10 font-display text-xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{copy}</p>
+                <h3 className="type-title mt-10">{title}</h3>
+                <p className="type-body mt-3 text-muted-foreground">{copy}</p>
               </article>
             ))}
           </div>
@@ -275,12 +269,12 @@ function SeoContentStrategy() {
 
       <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">What we do</p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">What we do</p>
+            <h2 className="type-h2">
               A complete <span className="text-brand-orange">SEO service.</span>
             </h2>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-primary-foreground/65">
+            <p className="type-body mt-6 max-w-2xl text-primary-foreground/70">
               We take a holistic approach to SEO, covering the technical foundation, on page
               optimisation, content strategy, authority building and ongoing performance
               measurement.
@@ -290,12 +284,12 @@ function SeoContentStrategy() {
             {services.map(({ icon: Icon, title, items }) => (
               <article key={title} className="border border-primary-foreground/15 p-7">
                 <Icon className="text-brand-orange" size={27} strokeWidth={1.6} />
-                <h3 className="mt-6 font-display text-xl">{title}</h3>
+                <h3 className="type-title mt-6">{title}</h3>
                 <ul className="mt-6 space-y-3">
                   {items.map((item) => (
                     <li
                       key={item}
-                      className="flex items-center gap-3 text-sm text-primary-foreground/72"
+                      className="type-small flex items-center gap-3 text-primary-foreground/70"
                     >
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center border border-brand-orange">
                         <Check size={13} className="text-brand-orange" />
@@ -312,14 +306,12 @@ function SeoContentStrategy() {
 
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-              Built around what matters
-            </p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">Built around what matters</p>
+            <h2 className="type-h2">
               More than <span className="text-brand-orange">just traffic.</span>
             </h2>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground">
+            <p className="type-body mt-6 max-w-2xl text-muted-foreground">
               We focus on the metrics that actually move your business forward.
             </p>
           </div>
@@ -327,8 +319,8 @@ function SeoContentStrategy() {
             {outcomes.map(({ icon: Icon, title, copy }) => (
               <article key={title} className="border-b border-r border-foreground/20 p-7">
                 <Icon className="text-brand-olive" size={27} strokeWidth={1.6} />
-                <h3 className="mt-8 font-display text-xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{copy}</p>
+                <h3 className="type-title mt-8">{title}</h3>
+                <p className="type-body mt-3 text-muted-foreground">{copy}</p>
               </article>
             ))}
           </div>
@@ -337,8 +329,8 @@ function SeoContentStrategy() {
 
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our process</p>
-          <h2 className="font-display text-4xl font-medium md:text-6xl">
+          <p className="eyebrow mb-4 text-brand-orange">Our process</p>
+          <h2 className="type-h2">
             A clear and collaborative <span className="text-brand-orange">process.</span>
           </h2>
           <div className="mt-14 grid border-t border-foreground/20 md:grid-cols-5">
@@ -350,8 +342,8 @@ function SeoContentStrategy() {
                 <span className="flex h-11 w-11 items-center justify-center bg-brand-orange text-xs font-bold text-primary-foreground">
                   {number}
                 </span>
-                <h3 className="mt-8 font-display text-2xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{copy}</p>
+                <h3 className="type-h3 mt-8">{title}</h3>
+                <p className="type-body mt-3 text-muted-foreground">{copy}</p>
               </article>
             ))}
           </div>
@@ -361,13 +353,11 @@ function SeoContentStrategy() {
       <section className="bg-brand-olive px-5 py-20 text-secondary-foreground md:px-10 md:py-24 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Tools we work with</p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
-              Industry leading tools.
-            </h2>
+            <p className="eyebrow mb-4 text-brand-orange">Tools we work with</p>
+            <h2 className="type-h2">Industry leading tools.</h2>
           </div>
           <div>
-            <p className="max-w-2xl text-lg leading-8 text-secondary-foreground/75">
+            <p className="type-lead max-w-2xl text-secondary-foreground/70">
               We use a range of trusted tools to research, analyse, optimise and measure
               performance.
             </p>
@@ -385,30 +375,23 @@ function SeoContentStrategy() {
 
       <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="relative mx-auto max-w-[1400px]">
-          <div className="max-w-4xl">
-            <p className="mb-5 text-xs font-bold uppercase text-brand-orange">
-              Ready to grow organically
-            </p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              Let's build search visibility for your business.
-            </h2>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-primary-foreground/65">
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">Ready to grow organically</p>
+            <h2 className="type-h2">Let's build search visibility for your business.</h2>
+            <p className="type-body mt-6 max-w-2xl text-primary-foreground/70">
               Tell us what you're looking to achieve and we'll recommend the right approach and
               solution for your needs.
             </p>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-primary-foreground/65">
+            <p className="type-body mt-4 max-w-2xl text-primary-foreground/70">
               Growth Roadmaps start from $750. SEO partnerships start from $1,000 a month, with the
               Roadmap fee credited to your first month.
             </p>
-            <Link
-              to="/contact"
-              className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold"
-            >
-              Start a project <ArrowUpRight size={17} />
+            <Link to="/contact" className="btn btn-primary mt-8">
+              Start a project <ArrowUpRight size={20} aria-hidden />
             </Link>
           </div>
         </div>
-        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />
         </footer>

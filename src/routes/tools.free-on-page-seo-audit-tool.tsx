@@ -249,13 +249,9 @@ function FreeSeoAuditPage() {
         <div className="service-hero-overlay absolute inset-0" />
         <SiteHeader />
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-16 pt-14 md:px-10 md:pb-20 lg:px-16">
-          <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">
-            Free SEO audit tool
-          </p>
-          <h1 className="max-w-5xl font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-            Free On-Page SEO Audit Tool - No Sign Up
-          </h1>
-          <p className="mt-8 max-w-2xl text-lg leading-8 text-primary-foreground/72">
+          <p className="eyebrow mb-4 text-brand-orange">Free SEO audit tool</p>
+          <h1 className="type-h1 max-w-5xl">Free On-Page SEO Audit Tool - No Sign Up</h1>
+          <p className="type-lead mt-8 max-w-2xl text-primary-foreground/70">
             This free on-page SEO audit tool checks any page before it goes live. Paste your
             content, upload a file or enter a URL, and you get a scored audit with clear, specific
             fixes in seconds.
@@ -281,12 +277,10 @@ function FreeSeoAuditPage() {
       {/* What we check */}
       <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">What we check</p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
-              Five areas, one clear score.
-            </h2>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-primary-foreground/65">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">What we check</p>
+            <h2 className="type-h2">Five areas, one clear score.</h2>
+            <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
               Our free on-page SEO audit tool groups around 30 checks into five areas. Because each
               check is weighted by how much it matters for ranking and for readers, the score shows
               you where to focus first.
@@ -296,8 +290,8 @@ function FreeSeoAuditPage() {
             {CATEGORIES.map(({ name, icon: Icon, copy }) => (
               <article key={name} className="border border-primary-foreground/15 p-6">
                 <Icon className="text-brand-orange" size={26} strokeWidth={1.6} />
-                <p className="mt-8 font-display text-xl">{name}</p>
-                <p className="mt-3 text-lg leading-8 text-primary-foreground/65">{copy}</p>
+                <p className="type-title mt-8">{name}</p>
+                <p className="type-lead mt-3 text-primary-foreground/70">{copy}</p>
               </article>
             ))}
           </div>
@@ -307,12 +301,12 @@ function FreeSeoAuditPage() {
       {/* How it works */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">How it works</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">How it works</p>
+            <h2 className="type-h2">
               How the free <span className="whitespace-nowrap">on-page</span> SEO audit tool works
             </h2>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
+            <p className="type-lead mt-6 max-w-2xl text-muted-foreground">
               Every audit follows the same four steps, whether you paste a rough draft or check a
               page that has been live for years.
             </p>
@@ -326,8 +320,8 @@ function FreeSeoAuditPage() {
                 <span className="flex h-11 w-11 items-center justify-center bg-brand-orange text-xs font-bold text-primary-foreground">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <p className="mt-8 font-display text-2xl">{step.title}</p>
-                <p className="mt-3 text-lg leading-8 text-muted-foreground">{step.copy}</p>
+                <p className="type-h3 mt-8">{step.title}</p>
+                <p className="type-lead mt-3 text-muted-foreground">{step.copy}</p>
               </li>
             ))}
           </ol>
@@ -369,12 +363,12 @@ function FreeSeoAuditPage() {
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Scoring</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
+            <p className="eyebrow mb-4 text-brand-orange">Scoring</p>
+            <h2 className="type-h2">
               How the <span className="whitespace-nowrap">on-page</span> SEO audit score is
               calculated
             </h2>
-            <div className="mt-6 space-y-4 text-lg leading-8 text-muted-foreground">
+            <div className="type-lead mt-6 space-y-4 text-muted-foreground">
               <p>
                 Not every check matters equally. For example, a missing keyphrase in your title
                 costs more than a few long sentences, so each check carries a weight from 1 to 9.
@@ -397,7 +391,7 @@ function FreeSeoAuditPage() {
                 className="flex items-center gap-5 border-b border-foreground/20 py-5"
               >
                 <span className={`h-10 w-2 shrink-0 ${band.tone}`} />
-                <span className="w-28 shrink-0 font-display text-2xl">{band.range}</span>
+                <span className="type-h3 w-28 shrink-0">{band.range}</span>
                 <span className="text-lg text-muted-foreground">{band.label}</span>
               </div>
             ))}
@@ -408,13 +402,13 @@ function FreeSeoAuditPage() {
       {/* Standards */}
       <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">The standards</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">The standards</p>
+            <h2 className="type-h2">
               The standards behind every <span className="whitespace-nowrap">on-page</span> SEO
               audit check
             </h2>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-primary-foreground/65">
+            <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
               These targets come from how Google displays search results and from the readability
               standards the leading SEO plugins use. In other words, the free on-page SEO audit tool
               holds your page to the same bar your SEO plugin does, then explains why each target
@@ -428,11 +422,11 @@ function FreeSeoAuditPage() {
             ] as const
           ).map(([heading, rows]) => (
             <div key={heading} className="mt-12 first:mt-0">
-              <h3 className="font-display text-2xl">{heading}</h3>
+              <h3 className="type-h3">{heading}</h3>
               <div className="mt-6 overflow-x-auto">
                 <table className="w-full min-w-[720px] border-collapse text-left text-lg leading-8">
                   <thead>
-                    <tr className="border-b border-primary-foreground/25 text-xs uppercase text-primary-foreground/55">
+                    <tr className="border-b border-primary-foreground/25 text-xs uppercase text-primary-foreground/70">
                       <th scope="col" className="w-1/5 py-4 pr-6 font-semibold">
                         Check
                       </th>
@@ -450,11 +444,11 @@ function FreeSeoAuditPage() {
                         key={row.check}
                         className="border-b border-primary-foreground/15 align-top"
                       >
-                        <th scope="row" className="py-5 pr-6 font-display text-lg font-medium">
+                        <th scope="row" className="type-title py-5 pr-6">
                           {row.check}
                         </th>
                         <td className="py-5 pr-6 text-primary-foreground/85">{row.target}</td>
-                        <td className="py-5 leading-6 text-primary-foreground/65">{row.why}</td>
+                        <td className="py-5 leading-6 text-primary-foreground/70">{row.why}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -468,9 +462,9 @@ function FreeSeoAuditPage() {
       {/* When to use it */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-4xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">When to use it</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">When to use it</p>
+            <h2 className="type-h2">
               When to run an <span className="whitespace-nowrap">on-page</span> SEO audit
             </h2>
           </div>
@@ -480,17 +474,17 @@ function FreeSeoAuditPage() {
               return (
                 <article key={use.title} className="border-b border-r border-foreground/20 p-7">
                   <Icon className="text-brand-olive" size={27} strokeWidth={1.6} />
-                  <h3 className="mt-8 font-display text-xl">{use.title}</h3>
-                  <p className="mt-3 text-lg leading-8 text-muted-foreground">{use.copy}</p>
+                  <h3 className="type-title mt-8">{use.title}</h3>
+                  <p className="type-lead mt-3 text-muted-foreground">{use.copy}</p>
                 </article>
               );
             })}
           </div>
           <div className="mt-14 flex flex-col gap-6 border-t border-foreground/20 pt-10">
-            <h3 className="font-display text-2xl md:text-3xl">
+            <h3 className="type-h3">
               What an <span className="whitespace-nowrap">on-page</span> SEO audit does not cover
             </h3>
-            <div className="space-y-4 text-lg leading-8 text-muted-foreground">
+            <div className="type-lead space-y-4 text-muted-foreground">
               <p>
                 On-page checks are only one part of search performance. Backlinks, site speed, crawl
                 errors and how Google indexes your site all sit outside the page itself, so this
@@ -517,21 +511,21 @@ function FreeSeoAuditPage() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Questions</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
+            <p className="eyebrow mb-4 text-brand-orange">Questions</p>
+            <h2 className="type-h2">
               Questions about the <span className="whitespace-nowrap">on-page</span> SEO audit
             </h2>
           </div>
           <div className="border-t border-foreground/20">
             {FAQS.map((item) => (
               <details key={item.q} className="group border-b border-foreground/20 py-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-lg md:text-xl">
+                <summary className="type-title flex cursor-pointer list-none items-center justify-between gap-6">
                   {item.q}
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-foreground/25 text-brand-orange transition-transform group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className="mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">{item.a}</p>
+                <p className="type-lead mt-4 max-w-2xl text-muted-foreground">{item.a}</p>
               </details>
             ))}
           </div>
@@ -541,34 +535,27 @@ function FreeSeoAuditPage() {
       {/* CTA */}
       <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="relative mx-auto max-w-[1400px]">
-          <div className="max-w-4xl">
-            <p className="mb-5 text-xs font-bold uppercase text-brand-orange">
-              Need more than one page?
-            </p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              Let&rsquo;s grow your whole site&rsquo;s search visibility.
-            </h2>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-primary-foreground/65">
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">Need more than one page?</p>
+            <h2 className="type-h2">Let&rsquo;s grow your whole site&rsquo;s search visibility.</h2>
+            <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
               ForgeXD audits technical health, content and search data across your entire website,
               then builds the plan to fix what holds it back.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
-              <Link
-                to="/services/seo-content-strategy"
-                className="inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold transition-colors hover:bg-brand-ember"
-              >
-                SEO & content strategy <ArrowUpRight size={17} />
+              <Link to="/services/seo-content-strategy" className="btn btn-primary">
+                SEO & content strategy <ArrowUpRight size={20} aria-hidden />
               </Link>
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-3 border border-primary-foreground/30 px-6 py-4 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-              >
-                Start a project
+              <Link to="/contact" className="btn btn-secondary">
+                Start a project{" "}
+                <span className="btn-icon">
+                  <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+                </span>
               </Link>
             </div>
           </div>
         </div>
-        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />
         </footer>

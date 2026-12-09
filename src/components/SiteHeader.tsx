@@ -23,7 +23,7 @@ export function SiteHeader() {
           <img src={logoAsset} alt="ForgeXD logo" className="h-[50px] w-auto md:h-[60px]" />
         </Link>
         <nav
-          className="hidden items-center gap-8 text-sm text-primary-foreground/75 xl:flex"
+          className="hidden items-center gap-8 text-sm text-primary-foreground/70 xl:flex"
           aria-label="Main navigation"
         >
           {NAV_ITEMS.map((item) =>
@@ -43,11 +43,11 @@ export function SiteHeader() {
             ),
           )}
         </nav>
-        <Link
-          to="/contact"
-          className="hidden items-center gap-2 border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange xl:flex"
-        >
-          Start a project <ArrowUpRight size={16} />
+        <Link to="/contact" className="btn btn-secondary hidden xl:inline-flex">
+          Start a project{" "}
+          <span className="btn-icon">
+            <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+          </span>
         </Link>
         <button
           type="button"
@@ -88,9 +88,12 @@ export function SiteHeader() {
             <Link
               to="/contact"
               onClick={() => setMenuOpen(false)}
-              className="mt-4 flex items-center justify-center gap-2 border border-primary-foreground/30 px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:border-brand-orange hover:text-brand-orange"
+              className="btn btn-secondary mt-4 justify-center"
             >
-              Start a project <ArrowUpRight size={16} />
+              Start a project{" "}
+              <span className="btn-icon">
+                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+              </span>
             </Link>
           </nav>
         </div>

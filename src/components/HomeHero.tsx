@@ -66,21 +66,16 @@ export function HomeHero({ header }: { header: ReactNode }) {
         className="relative z-10 mx-auto max-w-[1400px] px-5 pb-[9svh] pt-[5svh] md:px-10 md:pt-[6svh] lg:px-16"
       >
         <div className="max-w-5xl">
-          <h1 className="font-display text-[2.6rem] font-bold leading-[1.12] tracking-[-0.01em] md:text-6xl lg:text-[4.5rem]">
-            We Shape Digital Experiences for what’s Next
-          </h1>
-          <p className="mt-6 max-w-[680px] text-base leading-[1.45] text-white md:text-lg">
+          <h1 className="type-h1">We Shape Digital Experiences for what’s Next</h1>
+          <p className="type-lead mt-6 max-w-[680px] text-white">
             We turn business challenges and ambitious ideas into purposeful digital experiences,
             bringing strategy, design, technology and growth together to move your business forward.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-5 md:gap-[39px]">
-            <a
-              href="#services"
-              className="box-border flex h-[46px] items-center gap-2 border border-[#7C845E] p-[10px] text-base font-semibold text-white transition-colors hover:border-brand-orange md:text-lg"
-            >
+            <a href="#services" className="btn btn-secondary">
               Explore our work
-              <span className="flex h-[26px] w-[26px] items-center justify-center bg-brand-orange">
-                <ArrowUpRight size={18} strokeWidth={2.5} />
+              <span className="btn-icon">
+                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
               </span>
             </a>
           </div>

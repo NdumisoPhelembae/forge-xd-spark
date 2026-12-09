@@ -75,11 +75,9 @@ function Contact() {
         <SiteHeader />
 
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-16 pt-14 md:px-10 md:pb-20 lg:px-16">
-          <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">Contact ForgeXD</p>
-          <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-            Let&rsquo;s forge what&rsquo;s next.
-          </h1>
-          <p className="mt-8 max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
+          <p className="eyebrow mb-4 text-brand-orange">Contact ForgeXD</p>
+          <h1 className="type-h1">Let&rsquo;s forge what&rsquo;s next.</h1>
+          <p className="type-lead mt-8 max-w-2xl text-primary-foreground/70">
             Have a challenge worth solving? Let&rsquo;s explore what we can build together.
           </p>
         </div>
@@ -89,20 +87,14 @@ function Contact() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto grid max-w-[1400px] gap-14 lg:grid-cols-[0.8fr_1fr] lg:gap-20">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-              Start something meaningful
-            </p>
-            <h2 className="font-display text-3xl font-medium leading-tight md:text-5xl">
-              Tell us where you are and where you want to go.
-            </h2>
-            <p className="mt-6 max-w-lg text-base leading-7 text-muted-foreground">
+            <p className="eyebrow mb-4 text-brand-orange">Start something meaningful</p>
+            <h2 className="type-h2">Tell us where you are and where you want to go.</h2>
+            <p className="type-body mt-6 max-w-lg text-muted-foreground">
               Share a little about your business and what you want to achieve. We read every message
               and reply with practical next steps, not a sales pitch.
             </p>
             <div className="mt-10 border-t border-foreground/15">
-              <p className="mt-8 text-xs font-bold uppercase text-brand-orange">
-                What happens next
-              </p>
+              <p className="eyebrow mt-8 text-brand-orange">What happens next</p>
               <ol className="mt-4 space-y-4 text-sm leading-6 text-muted-foreground">
                 <li className="flex gap-3">
                   <span className="font-bold text-foreground">01</span> We review your message and
@@ -123,8 +115,8 @@ function Contact() {
           <div className="border border-foreground/15 bg-background p-7 md:p-10">
             {status === "done" ? (
               <div className="flex h-full min-h-80 flex-col items-start justify-center">
-                <h3 className="font-display text-3xl font-medium">Message sent.</h3>
-                <p className="mt-4 max-w-md text-base leading-7 text-muted-foreground">
+                <h3 className="type-h3">Message sent.</h3>
+                <p className="type-body mt-4 max-w-md text-muted-foreground">
                   Thank you for reaching out. We&rsquo;ll get back to you within two business days.
                 </p>
                 <Link
@@ -138,7 +130,7 @@ function Contact() {
               <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <label className="block">
-                    <span className="text-xs font-bold uppercase text-foreground">First name</span>
+                    <span className="eyebrow text-foreground">First name</span>
                     <input
                       name="firstName"
                       required
@@ -148,7 +140,7 @@ function Contact() {
                     />
                   </label>
                   <label className="block">
-                    <span className="text-xs font-bold uppercase text-foreground">Last name</span>
+                    <span className="eyebrow text-foreground">Last name</span>
                     <input
                       name="lastName"
                       required
@@ -160,7 +152,7 @@ function Contact() {
                 </div>
                 <div className="grid gap-6 sm:grid-cols-2">
                   <label className="block">
-                    <span className="text-xs font-bold uppercase text-foreground">Email</span>
+                    <span className="eyebrow text-foreground">Email</span>
                     <input
                       name="email"
                       type="email"
@@ -171,7 +163,7 @@ function Contact() {
                     />
                   </label>
                   <label className="block">
-                    <span className="text-xs font-bold uppercase text-foreground">
+                    <span className="eyebrow text-foreground">
                       Phone{" "}
                       <span className="font-normal normal-case text-muted-foreground">
                         (optional)
@@ -187,7 +179,7 @@ function Contact() {
                   </label>
                 </div>
                 <label className="block">
-                  <span className="text-xs font-bold uppercase text-foreground">Your message</span>
+                  <span className="eyebrow text-foreground">Your message</span>
                   <textarea
                     name="message"
                     required
@@ -199,7 +191,7 @@ function Contact() {
                 {status === "error" && error && (
                   <p
                     role="alert"
-                    className="border-l-2 border-brand-ember pl-4 text-sm text-brand-ember"
+                    className="type-small border-l-2 border-brand-ember pl-4 text-brand-ember"
                   >
                     {error}
                   </p>
@@ -207,9 +199,10 @@ function Contact() {
                 <button
                   type="submit"
                   disabled={status === "submitting"}
-                  className="inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-70"
+                  className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {status === "submitting" ? "Sending…" : "Send message"} <ArrowUpRight size={17} />
+                  {status === "submitting" ? "Sending…" : "Send message"}{" "}
+                  <ArrowUpRight size={20} aria-hidden />
                 </button>
               </form>
             )}
@@ -218,7 +211,7 @@ function Contact() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
+      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/70 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />

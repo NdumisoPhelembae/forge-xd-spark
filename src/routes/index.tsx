@@ -75,13 +75,9 @@ function Index() {
       <section id="services" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-14">
-            <p className="mb-6 text-xs font-medium uppercase tracking-[0.02em] text-brand-orange md:text-sm">
-              What we do
-            </p>
-            <h2 className="font-display text-4xl font-semibold leading-tight md:text-6xl">
-              Built to create Momentum
-            </h2>
-            <p className="mt-7 max-w-[600px] text-base leading-[1.45] text-foreground/85 md:text-lg">
+            <p className="eyebrow mb-4 text-brand-orange">What we do</p>
+            <h2 className="type-h2">Built to create Momentum</h2>
+            <p className="type-lead mt-7 max-w-[600px] text-foreground/85">
               From the first challenge to what comes next, we connect strategy, design and
               technology to turn ambitious ideas into meaningful digital progress.
             </p>
@@ -93,10 +89,8 @@ function Index() {
               const row = (
                 <>
                   <span className="text-sm font-medium text-brand-orange">{number}</span>
-                  <h3 className="font-display text-2xl font-semibold md:text-3xl">{title}</h3>
-                  <p className="max-w-[540px] text-sm leading-[1.45] text-foreground">
-                    {description}
-                  </p>
+                  <h3 className="type-h3">{title}</h3>
+                  <p className="type-body max-w-[540px] text-foreground">{description}</p>
                   <ArrowUpRight className="service-arrow text-foreground" size={20} />
                 </>
               );
@@ -152,10 +146,8 @@ function Index() {
       >
         <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our approach</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              Clarity before complexity.
-            </h2>
+            <p className="eyebrow mb-4 text-brand-orange">Our approach</p>
+            <h2 className="type-h2">Clarity before complexity.</h2>
           </div>
           <div className="grid gap-px bg-secondary-foreground/15 sm:grid-cols-3">
             {[
@@ -165,8 +157,8 @@ function Index() {
             ].map(([title, copy], index) => (
               <div key={title} className="bg-brand-olive p-7 md:min-h-56">
                 <span className="text-xs text-brand-silver">0{index + 1}</span>
-                <h3 className="mt-12 font-display text-2xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-secondary-foreground/70">{copy}</p>
+                <h3 className="type-h3 mt-12">{title}</h3>
+                <p className="type-body mt-3 text-secondary-foreground/70">{copy}</p>
               </div>
             ))}
           </div>
@@ -178,27 +170,20 @@ function Index() {
         className="bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16"
       >
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-5 text-xs font-bold uppercase text-brand-orange">
-            Start something meaningful
-          </p>
-          <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-            Let’s forge what’s next.
-          </h2>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-primary-foreground/65">
+          <p className="eyebrow mb-4 text-brand-orange">Start something meaningful</p>
+          <h2 className="type-h2">Let’s forge what’s next.</h2>
+          <p className="type-body mt-5 max-w-2xl text-primary-foreground/70">
             Have a challenge worth solving? Let’s explore what we can build together.
           </p>
           <div className="mt-7 border-b border-primary-foreground/30 pb-8">
-            <Link
-              to="/contact"
-              className="box-border inline-flex h-[46px] items-center gap-2 border border-[#7C845E] p-[10px] text-base font-semibold text-primary-foreground transition-colors hover:border-brand-orange md:text-lg"
-            >
+            <Link to="/contact" className="btn btn-secondary">
               Book a call
-              <span className="flex h-[26px] w-[26px] items-center justify-center bg-brand-orange">
-                <ArrowUpRight size={18} strokeWidth={2.5} />
+              <span className="btn-icon">
+                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
               </span>
             </Link>
           </div>
-          <footer className="mt-8 flex flex-col gap-4 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
+          <footer className="mt-8 flex flex-col gap-4 text-sm text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 ForgeXD</span>
             <FooterLinks />
           </footer>

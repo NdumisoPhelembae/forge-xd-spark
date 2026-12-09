@@ -74,16 +74,11 @@ export function ClientsSection() {
     <section aria-labelledby="clients-heading" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
       <div className="mx-auto max-w-[1400px]">
         <div className="mb-14">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-            Selected partnerships
-          </p>
-          <h2
-            id="clients-heading"
-            className="font-display text-4xl font-medium leading-tight md:text-6xl"
-          >
+          <p className="eyebrow mb-4 text-brand-orange">Selected partnerships</p>
+          <h2 id="clients-heading" className="type-h2">
             Brands we&rsquo;ve worked with.
           </h2>
-          <p className="mt-6 text-lg leading-8 text-muted-foreground">
+          <p className="type-lead mt-6 text-muted-foreground">
             Different industries. Different challenges. Thoughtful digital solutions.
           </p>
         </div>
@@ -104,11 +99,9 @@ export function ClientsSection() {
                 />
               </div>
               <div className="flex flex-1 flex-col p-8">
-                <p className="text-xs font-bold uppercase text-brand-orange">{client.industry}</p>
-                <h3 className="mt-3 font-display text-2xl font-medium leading-snug md:text-3xl">
-                  {client.headline}
-                </h3>
-                <p className="mt-4 text-base leading-7 text-muted-foreground">{client.copy}</p>
+                <p className="eyebrow text-brand-orange">{client.industry}</p>
+                <h3 className="type-h3 mt-3">{client.headline}</h3>
+                <p className="type-body mt-4 text-muted-foreground">{client.copy}</p>
                 <ul
                   className="mt-6 flex flex-wrap gap-2"
                   aria-label={`What we did for ${client.name}`}
@@ -116,7 +109,7 @@ export function ClientsSection() {
                   {client.services.map((service) => (
                     <li
                       key={service}
-                      className="border border-foreground/20 px-3 py-2 text-sm font-semibold"
+                      className="type-small border border-foreground/20 px-3 py-2 font-semibold"
                     >
                       {service}
                     </li>

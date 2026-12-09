@@ -211,6 +211,153 @@
   );
 }
 
+/*
+ * ForgeXD type system. Every public page takes its text and buttons from these
+ * classes, so a size or weight changes in one place.
+ *   Fonts: Sora (headings, statements) and Manrope (everything else).
+ *   Headings: one weight, Sora 600. Scale: H1 72, H2 48, small H2 30, H3 24, title 20 (desktop).
+ *   Text: lead 18, body 16, small 14. Labels: 12 / 700 / 0.08em capitals.
+ *   Buttons: 46px tall, 18px / 600 text, one arrow (up right).
+ */
+@layer components {
+  .type-h1,
+  .type-h2,
+  .type-h2-sm,
+  .type-h3,
+  .type-title,
+  .type-statement {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .type-h1 {
+    font-size: 2.5rem;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .type-h2 {
+    font-size: 2rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .type-h2-sm {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+  .type-h3 {
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+  .type-title {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+  .type-statement {
+    font-weight: 500;
+    font-size: 1.375rem;
+    line-height: 1.45;
+  }
+  .type-lead {
+    font-size: 1.0625rem;
+    line-height: 1.75;
+  }
+  .type-body {
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+  .type-small {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  @media (min-width: 768px) {
+    .type-h1 {
+      font-size: 3.75rem;
+    }
+    .type-h2 {
+      font-size: 3rem;
+    }
+    .type-h2-sm {
+      font-size: 1.875rem;
+    }
+    .type-h3 {
+      font-size: 1.5rem;
+    }
+    .type-title {
+      font-size: 1.25rem;
+    }
+    .type-statement {
+      font-size: 1.5rem;
+    }
+    .type-lead {
+      font-size: 1.125rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .type-h1 {
+      font-size: 4.5rem;
+    }
+  }
+
+  /* Buttons: the Home design is the standard (46px, 10px padding, 8px gap, 18px text). */
+  .btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 46px;
+    padding: 10px;
+    border: 1px solid transparent;
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      color 150ms,
+      background-color 150ms,
+      border-color 150ms;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  /* Orange fill: the one main action in a section. No icon box, so it gets 16px sides. */
+  .btn-primary {
+    padding-inline: 16px;
+    background-color: var(--color-brand-orange);
+    border-color: var(--color-brand-orange);
+    color: var(--color-primary-foreground);
+  }
+  .btn-primary:hover {
+    background-color: var(--color-brand-ember);
+    border-color: var(--color-brand-ember);
+  }
+  /* Olive outline with the orange icon box: every other action. Text takes the section's colour. */
+  .btn-secondary {
+    border-color: #7c845e;
+    color: inherit;
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-brand-orange);
+  }
+  .btn-icon {
+    display: flex;
+    height: 26px;
+    width: 26px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-brand-orange);
+    color: var(--color-primary-foreground);
+  }
+}
+
 /* Home hero: dark overlay that deepens towards the text side. */
 .hero-overlay {
   background:
@@ -255,8 +402,8 @@
 }
 
 .article-body {
-  font-size: 1.0625rem;
-  line-height: 1.85;
+  font-size: 1.125rem;
+  line-height: 1.75;
   color: var(--color-foreground);
 }
 .article-body > * + * {
@@ -265,9 +412,16 @@
 .article-body h2 {
   font-family: var(--font-display);
   font-size: 1.875rem;
-  line-height: 1.2;
-  font-weight: 500;
+  line-height: 1.25;
+  font-weight: 600;
   margin-top: 2.2em;
+}
+.article-body h3 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 600;
+  margin-top: 1.8em;
 }
 .article-body strong {
   font-weight: 700;
@@ -295,7 +449,8 @@
   padding: 0.25rem 0 0.25rem 1.5rem;
   font-family: var(--font-display);
   font-size: 1.5rem;
-  line-height: 1.4;
+  line-height: 1.45;
+  font-weight: 500;
 }
 .article-body a {
   color: var(--color-primary);

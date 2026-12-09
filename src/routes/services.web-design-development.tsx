@@ -1,7 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { FooterLinks } from "../components/FooterLinks";
 import {
-  ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
@@ -144,32 +143,25 @@ function WebDesignDevelopment() {
           </Link>
           <Link
             to="/"
-            className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/75 transition-colors hover:text-brand-orange"
+            className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/70 transition-colors hover:text-brand-orange"
           >
             <ArrowLeft size={17} /> Back to home
           </Link>
         </header>
 
         <div className="relative z-10 mx-auto flex min-h-[600px] max-w-[1400px] items-end px-5 pb-16 pt-20 md:min-h-[640px] md:px-10 md:pb-20 lg:px-16">
-          <div className="max-w-4xl">
-            <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">
-              Web design &amp; development
-            </p>
-            <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-              Digital experiences built for real business results.
-            </h1>
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">Web design &amp; development</p>
+            <h1 className="type-h1">Digital experiences built for real business results.</h1>
             <div className="mt-8 flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
-              <p className="max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
+              <p className="type-lead max-w-2xl text-primary-foreground/70">
                 We design and build websites that look considered, work seamlessly and help your
                 business grow, from focused landing pages to ecommerce and custom platforms.
               </p>
-              <a
-                href="#approach"
-                className="flex shrink-0 items-center gap-3 text-sm font-semibold uppercase"
-              >
-                How we work{" "}
-                <span className="flex h-10 w-10 items-center justify-center bg-brand-orange">
-                  <ArrowDownRight size={18} />
+              <a href="#approach" className="btn btn-secondary shrink-0">
+                How we work
+                <span className="btn-icon">
+                  <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
                 </span>
               </a>
             </div>
@@ -180,13 +172,11 @@ function WebDesignDevelopment() {
       <section id="approach" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our approach</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              We start with the problem, not the platform.
-            </h2>
+            <p className="eyebrow mb-4 text-brand-orange">Our approach</p>
+            <h2 className="type-h2">We start with the problem, not the platform.</h2>
           </div>
           <div className="flex items-end">
-            <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
+            <p className="type-lead max-w-2xl text-muted-foreground">
               Every business is different. We first understand what you need to achieve, then
               recommend the right technology, whether that is a modern website, an ecommerce
               platform, a membership system or a custom solution.
@@ -197,11 +187,9 @@ function WebDesignDevelopment() {
 
       <section className="border-y border-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-3xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">What we can build</p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
-              Web solutions for different business needs.
-            </h2>
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">What we can build</p>
+            <h2 className="type-h2">Web solutions for different business needs.</h2>
           </div>
           <div className="grid border-l border-t border-primary-foreground/15 sm:grid-cols-2 lg:grid-cols-5">
             {solutions.map(({ icon: Icon, title, copy }) => (
@@ -210,8 +198,8 @@ function WebDesignDevelopment() {
                 className="border-b border-r border-primary-foreground/15 p-6 lg:min-h-72"
               >
                 <Icon className="text-brand-orange" size={26} strokeWidth={1.6} />
-                <h3 className="mt-12 font-display text-xl font-medium">{title}</h3>
-                <p className="mt-4 text-sm leading-6 text-primary-foreground/62">{copy}</p>
+                <h3 className="type-title mt-12">{title}</h3>
+                <p className="type-body mt-4 text-primary-foreground/70">{copy}</p>
               </article>
             ))}
           </div>
@@ -232,21 +220,16 @@ function WebDesignDevelopment() {
             <div className="absolute bottom-0 left-0 h-2 w-1/3 bg-brand-orange" />
           </div>
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-              Starting investment
-            </p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
+            <p className="eyebrow mb-4 text-brand-orange">Starting investment</p>
+            <h2 className="type-h2">
               Web design &amp; development from <span className="text-brand-orange">$2,500.</span>
             </h2>
-            <p className="mt-6 text-base leading-7 text-muted-foreground">
+            <p className="type-body mt-6 text-muted-foreground">
               Final investment depends on scope, functionality and the specific requirements of your
               project. You will receive a clear proposal after we understand the work.
             </p>
-            <Link
-              to="/contact"
-              className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground"
-            >
-              Discuss your project <ArrowUpRight size={17} />
+            <Link to="/contact" className="btn btn-primary mt-8">
+              Discuss your project <ArrowUpRight size={20} aria-hidden />
             </Link>
           </div>
         </div>
@@ -254,20 +237,16 @@ function WebDesignDevelopment() {
 
       <section className="bg-brand-olive px-5 py-20 text-secondary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-12 max-w-3xl">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-              Every build is designed around
-            </p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
-              More than just a website.
-            </h2>
+          <div className="mb-12">
+            <p className="eyebrow mb-4 text-brand-orange">Every build is designed around</p>
+            <h2 className="type-h2">More than just a website.</h2>
           </div>
           <div className="grid border-l border-t border-secondary-foreground/20 md:grid-cols-2 lg:grid-cols-3">
             {foundations.map(({ icon: Icon, title, copy }) => (
               <article key={title} className="border-b border-r border-secondary-foreground/20 p-7">
                 <Icon className="text-brand-silver" size={25} strokeWidth={1.6} />
-                <h3 className="mt-8 font-display text-xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-secondary-foreground/72">{copy}</p>
+                <h3 className="type-title mt-8">{title}</h3>
+                <p className="type-body mt-3 text-secondary-foreground/70">{copy}</p>
               </article>
             ))}
           </div>
@@ -277,13 +256,11 @@ function WebDesignDevelopment() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Technology</p>
-            <h2 className="font-display text-4xl font-medium md:text-6xl">
-              The right tools for the job.
-            </h2>
+            <p className="eyebrow mb-4 text-brand-orange">Technology</p>
+            <h2 className="type-h2">The right tools for the job.</h2>
           </div>
           <div>
-            <p className="text-lg leading-8 text-muted-foreground">
+            <p className="type-lead text-muted-foreground">
               We choose technology around your goals, budget, required functionality and long term
               plans, not trends. That may include a modern website platform, ecommerce, a headless
               setup or custom development.
@@ -304,10 +281,8 @@ function WebDesignDevelopment() {
 
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our process</p>
-          <h2 className="font-display text-4xl font-medium md:text-6xl">
-            Clear, collaborative and built around momentum.
-          </h2>
+          <p className="eyebrow mb-4 text-brand-orange">Our process</p>
+          <h2 className="type-h2">Clear, collaborative and built around momentum.</h2>
           <div className="mt-14 grid border-t border-foreground/20 md:grid-cols-4">
             {process.map(([number, title, copy]) => (
               <article
@@ -317,8 +292,8 @@ function WebDesignDevelopment() {
                 <span className="flex h-11 w-11 items-center justify-center bg-brand-orange text-xs font-bold text-primary-foreground">
                   {number}
                 </span>
-                <h3 className="mt-8 font-display text-2xl">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{copy}</p>
+                <h3 className="type-h3 mt-8">{title}</h3>
+                <p className="type-body mt-3 text-muted-foreground">{copy}</p>
               </article>
             ))}
           </div>
@@ -327,24 +302,19 @@ function WebDesignDevelopment() {
 
       <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="relative mx-auto max-w-[1400px]">
-          <div className="max-w-4xl">
-            <p className="mb-5 text-xs font-bold uppercase text-brand-orange">Ready to build?</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              Let’s create something that works for your business.
-            </h2>
-            <p className="mt-6 max-w-2xl text-base leading-7 text-primary-foreground/65">
+          <div>
+            <p className="eyebrow mb-4 text-brand-orange">Ready to build?</p>
+            <h2 className="type-h2">Let’s create something that works for your business.</h2>
+            <p className="type-body mt-6 max-w-2xl text-primary-foreground/70">
               Tell us what you want to achieve and we’ll recommend the right approach and solution
               for your needs.
             </p>
-            <Link
-              to="/contact"
-              className="mt-8 inline-flex items-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold"
-            >
-              Start a project <ArrowUpRight size={17} />
+            <Link to="/contact" className="btn btn-primary mt-8">
+              Start a project <ArrowUpRight size={20} aria-hidden />
             </Link>
           </div>
         </div>
-        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="relative mx-auto mt-20 flex max-w-[1400px] flex-col gap-4 border-t border-primary-foreground/20 pt-8 text-sm text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />
         </footer>

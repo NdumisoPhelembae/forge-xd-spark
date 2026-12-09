@@ -72,7 +72,7 @@ export const Route = createFileRoute("/blog/$slug")({
 function PostNotFound() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-brand-ink px-5 text-center text-primary-foreground">
-      <h1 className="font-display text-4xl">This article doesn't exist.</h1>
+      <h1 className="type-h1">This article doesn't exist.</h1>
       <Link to="/blog" className="text-brand-orange">
         Back to the journal
       </Link>
@@ -97,17 +97,13 @@ function BlogPost() {
         <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-[5svh] md:px-0">
           <Link
             to="/blog"
-            className="mb-8 inline-flex items-center gap-2 text-sm text-primary-foreground/60 hover:text-brand-orange"
+            className="mb-8 inline-flex items-center gap-2 text-sm text-primary-foreground/70 hover:text-brand-orange"
           >
             <ArrowLeft size={16} /> Journal
           </Link>
-          <p className="text-xs font-bold uppercase text-brand-orange">
-            {post.categories.join(" · ")}
-          </p>
-          <h1 className="mt-4 font-display text-4xl font-medium leading-[1.1] md:text-6xl">
-            {post.title}
-          </h1>
-          <p className="mt-6 text-sm text-primary-foreground/60">
+          <p className="eyebrow text-brand-orange">{post.categories.join(" · ")}</p>
+          <h1 className="type-h1 mt-4">{post.title}</h1>
+          <p className="type-small mt-6 text-primary-foreground/70">
             {post.author.name} · {formatDate(post.publishedAt)} · {post.readTime}
           </p>
         </div>
@@ -126,10 +122,10 @@ function BlogPost() {
       <article className="mx-auto max-w-3xl px-5 pb-16 pt-28 md:px-0">
         {post.takeaways.length > 0 && (
           <aside className="my-12 border-l-2 border-brand-orange bg-accent p-6 md:p-8">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-ember">Key takeaways</p>
+            <p className="eyebrow mb-4 text-brand-ember">Key takeaways</p>
             <ul className="space-y-2">
               {post.takeaways.map((t) => (
-                <li key={t} className="flex gap-3 text-sm leading-6">
+                <li key={t} className="type-body flex gap-3">
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 bg-brand-olive" />
                   {t}
                 </li>
@@ -146,15 +142,15 @@ function BlogPost() {
               className="h-16 w-16 shrink-0 rounded-full object-cover"
             />
             <div>
-              <p className="font-display text-xl font-medium">{siteAuthor.name}</p>
-              <p className="mt-1 text-sm font-semibold text-brand-orange">{siteAuthor.role}</p>
+              <p className="type-title">{siteAuthor.name}</p>
+              <p className="type-small mt-1 font-semibold text-brand-orange">{siteAuthor.role}</p>
             </div>
           </div>
           <div className="mt-8">
-            <p className="text-xs font-bold uppercase tracking-wide text-foreground">Credentials</p>
+            <p className="eyebrow text-foreground">Credentials</p>
             <ul className="mt-3 space-y-2">
               {siteAuthor.credentials.map((c) => (
-                <li key={c} className="flex gap-3 text-sm leading-6 text-foreground/80">
+                <li key={c} className="type-body flex gap-3 text-foreground/80">
                   <span className="mt-2.5 h-1.5 w-1.5 shrink-0 bg-brand-olive" />
                   {c}
                 </li>
@@ -162,10 +158,8 @@ function BlogPost() {
             </ul>
           </div>
           <div className="mt-8">
-            <p className="text-xs font-bold uppercase tracking-wide text-foreground">
-              Professional summary
-            </p>
-            <p className="mt-3 text-sm leading-6 text-foreground/80">{siteAuthor.summary}</p>
+            <p className="eyebrow text-foreground">Professional summary</p>
+            <p className="type-body mt-3 text-foreground/80">{siteAuthor.summary}</p>
           </div>
         </aside>
         <div className="mt-16">
@@ -178,7 +172,7 @@ function BlogPost() {
 
       <section className="border-t border-foreground/20 px-5 py-16 md:px-10 md:py-24 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <h2 className="mb-10 font-display text-3xl font-medium md:text-4xl">Keep reading</h2>
+          <h2 className="type-h2-sm mb-10">Keep reading</h2>
           <div className="grid gap-10 md:grid-cols-3">
             {related.map((p) => (
               <Link key={p.id} to="/blog/$slug" params={{ slug: p.slug }} className="group">
@@ -190,19 +184,15 @@ function BlogPost() {
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 </div>
-                <p className="mt-5 text-xs font-bold uppercase text-brand-orange">
-                  {p.categories.join(" · ")}
-                </p>
-                <h3 className="mt-2 font-display text-xl font-medium leading-snug group-hover:text-brand-ember">
-                  {p.title}
-                </h3>
+                <p className="eyebrow mt-5 text-brand-orange">{p.categories.join(" · ")}</p>
+                <h3 className="type-title mt-2 group-hover:text-brand-ember">{p.title}</h3>
               </Link>
             ))}
           </div>
         </div>
       </section>
 
-      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
+      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/70 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Check, LoaderCircle } from "lucide-react";
+import { ArrowUpRight, Check, LoaderCircle } from "lucide-react";
 import signaturePattern from "../assets/forgexd-signature-pattern.png";
 import { subscribeToNewsletter } from "../lib/newsletter";
 
@@ -35,11 +35,11 @@ export function NewsletterSignup({
         className="pointer-events-none absolute -right-32 -top-24 w-[520px] rotate-12 opacity-30"
       />
       <div className="relative max-w-xl">
-        <p className="mb-4 text-xs font-bold uppercase text-brand-orange">The ForgeXD letter</p>
-        <h3 className="font-display text-3xl font-medium leading-tight md:text-4xl">{title}</h3>
-        <p className="mt-4 text-sm leading-6 text-primary-foreground/68">{copy}</p>
+        <p className="eyebrow mb-4 text-brand-orange">The ForgeXD letter</p>
+        <h3 className="type-h2-sm">{title}</h3>
+        <p className="type-body mt-4 text-primary-foreground/70">{copy}</p>
         {status === "done" ? (
-          <p className="mt-8 flex items-center gap-3 text-sm font-semibold">
+          <p className="type-small mt-8 flex items-center gap-3 font-semibold">
             <span className="flex h-8 w-8 items-center justify-center bg-brand-orange">
               <Check size={16} />
             </span>
@@ -65,7 +65,7 @@ export function NewsletterSignup({
             <button
               type="submit"
               disabled={status === "submitting"}
-              className="flex items-center justify-center gap-2 bg-brand-orange px-6 py-3 text-sm font-semibold transition-colors hover:bg-brand-ember disabled:opacity-70"
+              className="btn btn-primary disabled:opacity-70"
             >
               {status === "submitting" ? (
                 <>
@@ -73,14 +73,14 @@ export function NewsletterSignup({
                 </>
               ) : (
                 <>
-                  Subscribe <ArrowRight size={16} />
+                  Subscribe <ArrowUpRight size={20} aria-hidden />
                 </>
               )}
             </button>
           </form>
         )}
         {status === "error" && (
-          <p className="mt-4 text-sm text-brand-orange">
+          <p className="type-small mt-4 text-brand-orange">
             We couldn't add you just now. Please check your email address and try again.
           </p>
         )}

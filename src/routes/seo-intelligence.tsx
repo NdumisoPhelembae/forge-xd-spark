@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PLANS as PLAN_DATA, PLAN_FEATURES } from "../lib/plans";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Check, ListOrdered, MousePointerClick, Timer } from "lucide-react";
+import { ArrowUpRight, Check, ListOrdered, MousePointerClick, Timer } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
 import { NewsletterSignup } from "../components/NewsletterSignup";
 import { SiteHeader } from "../components/SiteHeader";
@@ -262,36 +262,38 @@ function PlanPrice({ plan, period }: { plan: Plan; period: "month" | "year" }) {
   if (plan.monthly === null)
     return (
       <>
-        <p className="mt-5 font-display text-4xl font-medium">Custom</p>
-        <p className="mt-2 min-h-10 text-sm text-muted-foreground" />
+        <p className="mt-5 font-display text-4xl font-semibold">Custom</p>
+        <p className="type-small mt-2 min-h-10 text-muted-foreground" />
       </>
     );
   if (!plan.monthly || !plan.yearly)
     return (
       <>
-        <p className="mt-5 font-display text-4xl font-medium">$0</p>
-        <p className="mt-2 min-h-10 text-sm text-muted-foreground">Free for as long as you like</p>
+        <p className="mt-5 font-display text-4xl font-semibold">$0</p>
+        <p className="type-small mt-2 min-h-10 text-muted-foreground">
+          Free for as long as you like
+        </p>
       </>
     );
   const saving = plan.monthly * 12 - plan.yearly;
   return period === "year" ? (
     <>
-      <p className="mt-5 font-display text-4xl font-medium">
+      <p className="mt-5 font-display text-4xl font-semibold">
         {usd(plan.yearly)}
         <span className="text-base font-normal text-muted-foreground"> a year</span>
       </p>
-      <p className="mt-2 min-h-10 text-sm text-muted-foreground">
+      <p className="type-small mt-2 min-h-10 text-muted-foreground">
         Works out at {usd(Math.round((plan.yearly / 12) * 100) / 100)} a month. You save{" "}
         {usd(saving)}.
       </p>
     </>
   ) : (
     <>
-      <p className="mt-5 font-display text-4xl font-medium">
+      <p className="mt-5 font-display text-4xl font-semibold">
         {usd(plan.monthly)}
         <span className="text-base font-normal text-muted-foreground"> a month</span>
       </p>
-      <p className="mt-2 min-h-10 text-sm text-muted-foreground">
+      <p className="type-small mt-2 min-h-10 text-muted-foreground">
         Or {usd(plan.yearly)} a year, two months free
       </p>
     </>
@@ -311,7 +313,7 @@ function ExampleReport() {
       className="relative border border-primary-foreground/15 bg-[#f7f5f0] p-5 text-foreground shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)] md:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-bold uppercase text-brand-orange">Visibility Gap report</p>
+        <p className="eyebrow text-brand-orange">Visibility Gap report</p>
         <span className="border border-foreground/20 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
           Example data
         </span>
@@ -365,7 +367,7 @@ function ExampleReport() {
 }
 
 const primaryButton =
-  "inline-flex items-center justify-center gap-3 bg-brand-orange px-6 py-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
+  "btn btn-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange";
 
 function SeoIntelligencePage() {
   const [period, setPeriod] = useState<"month" | "year">("month");
@@ -376,33 +378,31 @@ function SeoIntelligencePage() {
         <SiteHeader />
         <div className="relative z-10 mx-auto grid max-w-[1400px] items-center gap-12 px-5 pb-16 pt-14 md:px-10 md:pb-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-16">
           <div>
-            <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">ForgeXD</p>
-            <h1 className="font-display text-5xl font-medium leading-[1.05] md:text-7xl">
-              SEO Intelligence
-            </h1>
-            <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/80 md:text-base">
+            <p className="eyebrow mb-4 text-brand-orange">ForgeXD</p>
+            <h1 className="type-h1">SEO Intelligence</h1>
+            <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/70 md:text-base">
               UNDERSTAND. ANALYSE. OPTIMISE.
             </p>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-primary-foreground/72">
+            <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
               Turn website content into actionable SEO insights. Identify weaknesses, uncover
               optimisation opportunities and prioritise improvements that matter.
             </p>
-            <p className="mt-4 max-w-2xl text-lg leading-8 text-primary-foreground/72">
+            <p className="type-lead mt-4 max-w-2xl text-primary-foreground/70">
               A Search Console SEO tool for site owners, marketers and agencies: see which keywords
               lose clicks, what to fix first and whether each fix worked.
             </p>
             <div className="mt-10 flex flex-wrap gap-4">
               <a href="/app" className={primaryButton}>
-                Start free <ArrowRight size={17} />
+                Start free <ArrowUpRight size={20} aria-hidden />
               </a>
-              <a
-                href="#plans"
-                className="inline-flex items-center gap-3 border border-primary-foreground/30 px-6 py-4 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-              >
-                See plans
+              <a href="#plans" className="btn btn-secondary">
+                See plans{" "}
+                <span className="btn-icon">
+                  <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+                </span>
               </a>
             </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-primary-foreground/72">
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-primary-foreground/70">
               {[
                 "Free plan, no card needed",
                 "Read only access to Search Console",
@@ -421,11 +421,9 @@ function SeoIntelligencePage() {
       {/* The problem */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Why it exists</p>
-          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-            Ranking is not the same as being clicked
-          </h2>
-          <p className="mt-6 max-w-4xl text-lg leading-8 text-muted-foreground">
+          <p className="eyebrow mb-4 text-brand-orange">Why it exists</p>
+          <h2 className="type-h2">Ranking is not the same as being clicked</h2>
+          <p className="type-lead mt-6 max-w-4xl text-muted-foreground">
             Search Console holds the answers, but not in a form that tells you what to do on Monday
             morning. These are the three gaps SEO Intelligence closes.
           </p>
@@ -433,8 +431,8 @@ function SeoIntelligencePage() {
             {PROBLEMS.map(({ icon: Icon, title, copy }) => (
               <div key={title} className="border border-foreground/15 bg-card p-8">
                 <Icon size={24} className="text-brand-orange" aria-hidden />
-                <h3 className="mt-5 font-display text-2xl font-medium">{title}</h3>
-                <p className="mt-4 text-base leading-7 text-muted-foreground">{copy}</p>
+                <h3 className="type-h3 mt-5">{title}</h3>
+                <p className="type-body mt-4 text-muted-foreground">{copy}</p>
               </div>
             ))}
           </div>
@@ -444,19 +442,17 @@ function SeoIntelligencePage() {
       {/* Understand, Analyse, Optimise */}
       <section className="bg-muted/40 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">How it works</p>
-          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-            How the Search Console SEO tool turns data into a fix list
-          </h2>
+          <p className="eyebrow mb-4 text-brand-orange">How it works</p>
+          <h2 className="type-h2">How the Search Console SEO tool turns data into a fix list</h2>
           <div className="mt-14 grid gap-px border border-foreground/15 bg-foreground/15 lg:grid-cols-3">
             {STAGES.map((stage) => (
               <div key={stage.title} className="bg-background p-8 md:p-10">
                 <p className="text-xs font-bold text-brand-orange">{stage.step}</p>
-                <h3 className="mt-4 font-display text-3xl font-medium">{stage.title}</h3>
-                <p className="mt-4 text-lg leading-8 text-muted-foreground">{stage.copy}</p>
+                <h3 className="type-h3 mt-4">{stage.title}</h3>
+                <p className="type-lead mt-4 text-muted-foreground">{stage.copy}</p>
                 <ul className="mt-6 space-y-3">
                   {stage.points.map((point) => (
-                    <li key={point} className="flex items-start gap-3 text-base">
+                    <li key={point} className="type-body flex items-start gap-3">
                       <Check size={18} className="mt-1 shrink-0 text-brand-orange" />
                       {point}
                     </li>
@@ -472,13 +468,9 @@ function SeoIntelligencePage() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
-              Built on our methods
-            </p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-              The same SEO process we run for clients
-            </h2>
-            <p className="mt-6 text-lg leading-8 text-muted-foreground">
+            <p className="eyebrow mb-4 text-brand-orange">Built on our methods</p>
+            <h2 className="type-h2">The same SEO process we run for clients</h2>
+            <p className="type-lead mt-6 text-muted-foreground">
               Every report in SEO Intelligence follows a ForgeXD method developed while growing our
               own websites through search. You get the reasoning behind each recommendation, not
               just a score.
@@ -487,8 +479,8 @@ function SeoIntelligencePage() {
           <div className="grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2">
             {METHODS.map((method) => (
               <div key={method.name} className="bg-background p-7">
-                <h3 className="font-display text-xl font-medium">{method.name}</h3>
-                <p className="mt-3 text-base leading-7 text-muted-foreground">{method.copy}</p>
+                <h3 className="type-title">{method.name}</h3>
+                <p className="type-body mt-3 text-muted-foreground">{method.copy}</p>
               </div>
             ))}
           </div>
@@ -498,16 +490,16 @@ function SeoIntelligencePage() {
       {/* Who it is for */}
       <section className="bg-muted/40 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Who it is for</p>
-          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
+          <p className="eyebrow mb-4 text-brand-orange">Who it is for</p>
+          <h2 className="type-h2">
             One SEO tool, from your first site to your clients&apos; sites
           </h2>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
             {AUDIENCES.map((a) => (
               <div key={a.who} className="flex flex-col border border-foreground/15 bg-card p-8">
-                <p className="text-xs font-bold uppercase text-brand-orange">{a.plan}</p>
-                <h3 className="mt-3 font-display text-2xl font-medium">{a.who}</h3>
-                <p className="mt-4 flex-1 text-base leading-7 text-muted-foreground">{a.copy}</p>
+                <p className="eyebrow text-brand-orange">{a.plan}</p>
+                <h3 className="type-h3 mt-3">{a.who}</h3>
+                <p className="type-body mt-4 flex-1 text-muted-foreground">{a.copy}</p>
               </div>
             ))}
           </div>
@@ -517,12 +509,10 @@ function SeoIntelligencePage() {
       {/* Plans */}
       <section id="plans" className="scroll-mt-8 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Plans</p>
-          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-            Start free. Upgrade when you are ready to fix.
-          </h2>
+          <p className="eyebrow mb-4 text-brand-orange">Plans</p>
+          <h2 className="type-h2">Start free. Upgrade when you are ready to fix.</h2>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
-            <p className="max-w-2xl text-lg leading-8 text-muted-foreground">
+            <p className="type-lead max-w-2xl text-muted-foreground">
               Prices in US dollars, excluding VAT. Pay monthly, or yearly and get two months free.
             </p>
             <div
@@ -565,23 +555,23 @@ function SeoIntelligencePage() {
                   plan.featured ? "border-brand-orange bg-card" : "border-foreground/15 bg-card"
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-brand-orange">{plan.job}</p>
-                <h3 className="mt-3 font-display text-2xl font-medium">{plan.name}</h3>
+                <p className="eyebrow text-brand-orange">{plan.job}</p>
+                <h3 className="type-h3 mt-3">{plan.name}</h3>
                 <PlanPrice plan={plan} period={period} />
                 <ul className="mt-6 flex-1 space-y-3">
                   {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-3 text-base leading-6">
+                    <li key={feature} className="type-body flex items-start gap-3">
                       <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
                       {feature}
                     </li>
                   ))}
                 </ul>
                 {plan.monthly === null ? (
-                  <Link
-                    to="/contact"
-                    className="mt-8 inline-flex items-center justify-center border border-foreground/25 px-5 py-4 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-                  >
-                    Talk to us
+                  <Link to="/contact" className="btn btn-secondary mt-8">
+                    Talk to us{" "}
+                    <span className="btn-icon">
+                      <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+                    </span>
                   </Link>
                 ) : (
                   <a
@@ -592,13 +582,14 @@ function SeoIntelligencePage() {
                         : "mt-8 inline-flex items-center justify-center border border-foreground/25 px-5 py-4 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
                     }
                   >
-                    {plan.monthly === 0 ? "Start free" : `Start with ${plan.name}`}
+                    {plan.monthly === 0 ? "Start free" : `Start with ${plan.name}`}{" "}
+                    <ArrowUpRight size={20} aria-hidden />
                   </a>
                 )}
               </div>
             ))}
           </div>
-          <p className="mt-6 max-w-3xl text-sm leading-6 text-muted-foreground">
+          <p className="type-body mt-6 max-w-3xl text-muted-foreground">
             Paid plans start from your free account: sign in with Google, then upgrade under Plan
             and billing. Agency can add 3 sites for $49 or 250 competitor keywords for $25 a month.
           </p>
@@ -609,21 +600,19 @@ function SeoIntelligencePage() {
       <section className="px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-12">
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Questions</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
-              Questions about SEO Intelligence
-            </h2>
+            <p className="eyebrow mb-4 text-brand-orange">Questions</p>
+            <h2 className="type-h2">Questions about SEO Intelligence</h2>
           </div>
           <div className="border-t border-foreground/20">
             {FAQS.map((item) => (
               <details key={item.q} className="group border-b border-foreground/20 py-6">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-lg md:text-xl">
+                <summary className="type-title flex cursor-pointer list-none items-center justify-between gap-6">
                   {item.q}
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-foreground/25 text-brand-orange transition-transform group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className="mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">
+                <p className="type-lead mt-4 max-w-2xl text-muted-foreground">
                   {item.a}
                   {item.q.startsWith("How is this different") && (
                     <>
@@ -660,16 +649,14 @@ function SeoIntelligencePage() {
       <section className="px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 border border-foreground/15 bg-card p-8 md:flex-row md:items-center md:p-12">
           <div className="max-w-4xl">
-            <h2 className="font-display text-3xl font-medium leading-tight md:text-4xl">
-              Find the clicks your rankings are missing
-            </h2>
-            <p className="mt-4 text-lg leading-8 text-muted-foreground">
+            <h2 className="type-h2-sm">Find the clicks your rankings are missing</h2>
+            <p className="type-lead mt-4 text-muted-foreground">
               Sign in with Google, connect Search Console and see your first Visibility Gap report.
               Free plan, no card needed.
             </p>
           </div>
           <a href="/app" className={`${primaryButton} shrink-0`}>
-            Start free <ArrowRight size={17} />
+            Start free <ArrowUpRight size={20} aria-hidden />
           </a>
         </div>
       </section>
@@ -684,7 +671,7 @@ function SeoIntelligencePage() {
         </div>
       </section>
 
-      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/55 md:px-10 lg:px-16">
+      <footer className="bg-brand-ink px-5 py-10 text-sm text-primary-foreground/70 md:px-10 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <span>© 2026 ForgeXD</span>
           <FooterLinks />
