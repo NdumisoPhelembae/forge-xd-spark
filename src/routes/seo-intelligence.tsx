@@ -470,7 +470,7 @@ function SeoIntelligencePage() {
 
       {/* Methods */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
               Built on our methods

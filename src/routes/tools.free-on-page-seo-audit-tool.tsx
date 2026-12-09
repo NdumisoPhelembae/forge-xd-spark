@@ -367,7 +367,7 @@ function FreeSeoAuditPage() {
 
       {/* Scoring */}
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Scoring</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">

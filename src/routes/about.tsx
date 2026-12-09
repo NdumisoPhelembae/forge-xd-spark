@@ -2,7 +2,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { FooterLinks } from "../components/FooterLinks";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
-import signaturePattern from "../assets/forgexd-signature-pattern.png";
 import heroImage from "../assets/about-hero.jpg";
 import { canonicalLink, socialMeta, personSchema } from "../lib/site";
 
@@ -79,12 +78,6 @@ function About() {
           className="absolute inset-0 h-full w-full object-cover opacity-60"
         />
         <div className="service-hero-overlay absolute inset-0" />
-        <img
-          src={signaturePattern}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 rotate-12 object-contain opacity-25 md:right-4 md:h-[36rem] md:w-[36rem]"
-        />
 
         <header className="relative z-10 mx-auto flex max-w-[1400px] items-center justify-between px-5 py-6 md:px-10 lg:px-16">
           <Link to="/" aria-label="ForgeXD home">
@@ -302,13 +295,6 @@ function About() {
 
       {/* CTA */}
       <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
-        <img
-          src={signaturePattern}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          className="pointer-events-none absolute -right-20 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 object-contain opacity-20 md:right-0 md:h-[36rem] md:w-[36rem]"
-        />
         <div className="signature-cta-overlay absolute inset-0" />
         <div className="relative mx-auto max-w-[1400px]">
           <div>

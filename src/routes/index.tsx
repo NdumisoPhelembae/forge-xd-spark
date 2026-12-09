@@ -1,13 +1,10 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
+import { ClientsSection } from "../components/ClientsSection";
 import { HomeHero } from "../components/HomeHero";
 import { SiteHeader } from "../components/SiteHeader";
 import { canonicalLink, socialMeta } from "../lib/site";
-import ghostTradersLogo from "../assets/ghosttraders-client-logo.png";
-import msnOrganicsLogo from "../assets/msn-organics-client-logo.webp";
-import kgakgathuLogo from "../assets/kgakgathu-client-logo.webp";
-import flourBloomLogo from "../assets/flour-bloom-client-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -75,46 +72,7 @@ function Index() {
     <main className="overflow-hidden bg-background text-foreground">
       <HomeHero header={<SiteHeader />} />
 
-      <section
-        aria-label="Businesses we have worked with"
-        className="border-b border-foreground/10 px-5 py-5 md:px-10 lg:px-16"
-      >
-        <h2 className="sr-only">Businesses we have worked with</h2>
-        <ul className="mx-auto grid max-w-[1400px] grid-cols-2 items-center gap-x-8 gap-y-4 md:grid-cols-4">
-          <li className="flex h-24 items-center justify-center">
-            <img
-              src={ghostTradersLogo}
-              alt="Ghost Traders"
-              className="max-h-20 max-w-40 object-contain"
-              loading="lazy"
-            />
-          </li>
-          <li className="flex h-24 items-center justify-center">
-            <img
-              src={msnOrganicsLogo}
-              alt="MSN Organics"
-              className="max-h-20 max-w-40 object-contain"
-              loading="lazy"
-            />
-          </li>
-          <li className="flex h-24 items-center justify-center">
-            <img
-              src={kgakgathuLogo}
-              alt="KGAKGATHU"
-              className="max-h-20 max-w-40 object-contain"
-              loading="lazy"
-            />
-          </li>
-          <li className="flex h-24 items-center justify-center">
-            <img
-              src={flourBloomLogo}
-              alt="Flour Bloom"
-              className="max-h-20 max-w-40 object-contain brightness-75"
-              loading="lazy"
-            />
-          </li>
-        </ul>
-      </section>
+      <ClientsSection />
 
       <section id="services" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
@@ -192,7 +150,7 @@ function Index() {
         id="approach"
         className="bg-brand-olive px-5 py-20 text-secondary-foreground md:px-10 md:py-28 lg:px-16"
       >
-        <div className="mx-auto grid max-w-[1400px] gap-16 lg:grid-cols-[1fr_1.4fr]">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our approach</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">

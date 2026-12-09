@@ -300,7 +300,7 @@ function UxUiDesign() {
       </section>
 
       <section className="border-y border-foreground/15 px-5 py-16 md:px-10 md:py-20 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:items-center lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">
               What you leave with
