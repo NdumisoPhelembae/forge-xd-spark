@@ -30,8 +30,8 @@ export function SpendCard() {
   if (!view) return null;
   return (
     <section className="mt-8 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Owner only</p>
-      <h2 className="mt-2 font-display text-2xl font-medium">What paid data and AI cost</h2>
+      <p className="t-label text-brand-orange">Owner only</p>
+      <h2 className="t-page mt-2">What paid data and AI cost</h2>
       <p className="mt-2 text-base leading-7 text-muted-foreground">
         Across every account. Only you see this.
       </p>

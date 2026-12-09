@@ -46,7 +46,7 @@ export function PrintHeader({
           />
         )}
         {!brand.logo && (
-          <p className="font-display text-2xl font-medium" style={{ color: brand.color }}>
+          <p className="t-number" style={{ color: brand.color }}>
             {brand.name}
           </p>
         )}
@@ -63,7 +63,7 @@ export function PrintFooter({ preview = false }: { preview?: boolean }) {
   const brand = useContext(BrandingContext);
   return (
     <div
-      className={`mt-10 ${preview ? "block" : "hidden print:block"} border-t border-foreground/20 pt-3 text-xs text-muted-foreground`}
+      className={`mt-10 border-t border-foreground/20 pt-3 text-sm text-muted-foreground ${preview ? "block" : "hidden print:block"}`}
     >
       {brand ? (
         <>

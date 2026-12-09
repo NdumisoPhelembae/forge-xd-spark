@@ -170,9 +170,7 @@ function LogForm({
       : null;
   return (
     <form onSubmit={onSubmit} className="mt-6 border border-foreground/15 bg-background p-5 md:p-6">
-      <p className="font-display text-xl font-medium">
-        {draft.id ? "Edit entry" : "Log a finding"}
-      </p>
+      <p className="t-sub">{draft.id ? "Edit entry" : "Log a finding"}</p>
       <div className="mt-5 grid gap-5 md:grid-cols-3">
         <Field label="Date">
           <input
@@ -346,7 +344,7 @@ function CalendarForm({
   const set = <K extends keyof CalDraft>(k: K, v: CalDraft[K]) => setDraft({ ...draft, [k]: v });
   return (
     <form onSubmit={onSubmit} className="mt-6 border border-foreground/15 bg-background p-5 md:p-6">
-      <p className="font-display text-xl font-medium">
+      <p className="t-sub">
         {draft.id
           ? "Edit calendar item"
           : draft.logId
@@ -568,12 +566,8 @@ export function GapsPanel({
   if (!state.available) {
     return (
       <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">
-          Gap tracker and content calendar
-        </p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Turn what your audience asks into what you publish
-        </h2>
+        <p className="t-label text-brand-orange">Gap tracker and content calendar</p>
+        <h2 className="t-page mt-4">Turn what your audience asks into what you publish</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           The ForgeXD social listening process: log brand mentions, competitor moves and audience
           questions, check each one against your existing content, score the gaps and move the best
@@ -681,10 +675,10 @@ export function GapsPanel({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">
+      <p className="t-label text-brand-orange">
         {mode === "listening" ? "Listening log and gap shortlist" : "Content calendar"}
       </p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+      <h2 className="t-page mt-4">
         {mode === "listening"
           ? `What your audience asks, scored for ${state.siteUrl}`
           : `What ${state.siteUrl} publishes next`}
@@ -712,7 +706,7 @@ export function GapsPanel({
           ].map(([dayName, text]) => (
             <div key={dayName} className="bg-card p-4">
               <p className="text-sm font-semibold">{dayName}</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{text}</p>
+              <p className="t-body mt-1 text-muted-foreground">{text}</p>
             </div>
           ))}
         </div>
@@ -773,7 +767,7 @@ export function GapsPanel({
               </button>
             )}
           </div>
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+          <p className="t-body mt-4 text-muted-foreground">
             New gaps and questions are checked against{" "}
             {state.inventory.fetchedAt ? state.inventory.note.replace(/\.$/, "") : "your sitemap"}{" "}
             and the searches you already rank for.{" "}
@@ -805,7 +799,7 @@ export function GapsPanel({
           ) : (
             <div className="mt-6 overflow-x-auto border border-foreground/15">
               <table className="w-full min-w-[820px] text-left text-sm">
-                <thead className="bg-background text-xs uppercase text-muted-foreground">
+                <thead className="t-label bg-background text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Type</th>
@@ -966,10 +960,8 @@ export function GapsPanel({
                     )}
                   </div>
                   <div className="flex flex-col items-start gap-3 md:items-end">
-                    <p className="font-display text-3xl font-medium">
-                      <span className="block text-xs font-bold uppercase text-muted-foreground">
-                        Gap score
-                      </span>
+                    <p className="t-number">
+                      <span className="t-label block text-muted-foreground">Gap score</span>
                       {gapScore(e)}
                       <span className="text-base text-muted-foreground"> / 15</span>
                     </p>
@@ -1050,7 +1042,7 @@ export function GapsPanel({
           ) : (
             <div className="mt-6 overflow-x-auto border border-foreground/15">
               <table className="w-full min-w-[960px] text-left text-sm">
-                <thead className="bg-background text-xs uppercase text-muted-foreground">
+                <thead className="t-label bg-background text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Working headline</th>
                     <th className="px-4 py-3">Focus keyword</th>
@@ -1084,13 +1076,13 @@ export function GapsPanel({
                             )}
                           </p>
                           {i.angle && <p className="mt-1 text-muted-foreground">{i.angle}</p>}
-                          <p className="mt-1 text-xs text-muted-foreground">
+                          <p className="mt-1 text-sm text-muted-foreground">
                             {i.contentType} · {i.source} · {i.priority}
                             {i.feedsInto && ` · feeds ${i.feedsInto}`}
                           </p>
                           {(clusterName.get(i.clusterId ?? 0) ||
                             (state.briefs ?? {})[i.focusKeyword]) && (
-                            <p className="mt-2 flex flex-wrap gap-2 text-xs">
+                            <p className="mt-2 flex flex-wrap gap-2 text-sm">
                               {clusterName.get(i.clusterId ?? 0) && (
                                 <a
                                   href="#clusters"
@@ -1226,7 +1218,7 @@ export function GapsPanel({
           )}
 
           <div className="mt-10 border-t border-foreground/10 pt-6">
-            <p className="text-xs font-bold uppercase text-brand-orange">Monthly review</p>
+            <p className="t-label text-brand-orange">Monthly review</p>
             <p className="mt-2 text-base leading-7">
               Which published topics are earning clicks? Use this to keep the alert terms and
               platforms that surface real value, and drop the noise.

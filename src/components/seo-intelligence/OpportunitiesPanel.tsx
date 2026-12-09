@@ -42,8 +42,8 @@ function Section({
 }) {
   return (
     <section className="mt-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
-      <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
+      <p className="t-label text-brand-orange">{eyebrow}</p>
+      <h3 className="t-section mt-2">{title}</h3>
       <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
@@ -108,10 +108,8 @@ export function OpportunitiesPanel({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Opportunities</p>
-      <h2 className="mt-3 font-display text-3xl font-medium">
-        Quick wins, pages losing clicks and rising searches
-      </h2>
+      <p className="t-label text-brand-orange">Opportunities</p>
+      <h2 className="t-page mt-3">Quick wins, pages losing clicks and rising searches</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Searches close to page one, pages losing clicks and searches getting more popular, comparing
         the last 28 days with the 28 before. The Visibility Gap fixes clicks on searches you already
@@ -171,7 +169,7 @@ export function OpportunitiesPanel({
               <TopSpotsProvider keywords={t.quickWins.slice(0, 25).map((q) => q.query)}>
                 <div className="mt-4 overflow-x-auto border border-foreground/15 bg-background">
                   <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+                    <thead className="t-label border-b border-foreground/15 text-muted-foreground">
                       <tr>
                         <th className={TH}>Search</th>
                         <th className={`${TH} text-right`}>Position</th>
@@ -192,7 +190,7 @@ export function OpportunitiesPanel({
                               {q.page && (
                                 <PageLink
                                   url={q.page}
-                                  className="mt-1 block max-w-[300px] truncate text-xs text-muted-foreground"
+                                  className="mt-1 block max-w-[300px] truncate text-sm text-muted-foreground"
                                 />
                               )}
                             </td>
@@ -206,12 +204,12 @@ export function OpportunitiesPanel({
                             <TopSpotCell keyword={q.query} className="px-4 py-3" />
                             <td className="px-4 py-3">
                               {q.links === undefined ? (
-                                <span className="text-xs text-muted-foreground">
+                                <span className="text-sm text-muted-foreground">
                                   Run a site audit
                                 </span>
                               ) : q.links.length === 0 ? (
                                 <span
-                                  className="text-xs text-muted-foreground"
+                                  className="text-sm text-muted-foreground"
                                   title="No other page on your site mentions this search, so there is nowhere natural to add a link from yet"
                                 >
                                   No pages to link from
@@ -247,7 +245,7 @@ export function OpportunitiesPanel({
                                 </p>
                                 <ul className="mt-3 space-y-2">
                                   {q.links.map((l) => (
-                                    <li key={l.from} className="text-sm leading-6">
+                                    <li key={l.from} className="t-body">
                                       <a
                                         href={l.from}
                                         target="_blank"
@@ -286,7 +284,7 @@ export function OpportunitiesPanel({
             ) : (
               <div className="mt-4 overflow-x-auto border border-foreground/15 bg-background">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+                  <thead className="t-label border-b border-foreground/15 text-muted-foreground">
                     <tr>
                       <th className={TH}>Page</th>
                       <th className={`${TH} text-right`}>Clicks</th>
@@ -346,7 +344,7 @@ export function OpportunitiesPanel({
             ) : (
               <div className="mt-4 overflow-x-auto border border-foreground/15 bg-background">
                 <table className="w-full min-w-[560px] text-left text-sm">
-                  <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+                  <thead className="t-label border-b border-foreground/15 text-muted-foreground">
                     <tr>
                       <th className={TH}>Search</th>
                       <th className={`${TH} text-right`}>Impressions</th>
@@ -361,7 +359,7 @@ export function OpportunitiesPanel({
                         <td className="px-4 py-3 font-medium">
                           {r.query}
                           {r.isNew && (
-                            <span className="ml-2 border border-brand-olive px-1.5 text-xs font-bold uppercase text-brand-olive">
+                            <span className="t-label ml-2 border border-brand-olive px-1.5 text-brand-olive">
                               New
                             </span>
                           )}
@@ -387,7 +385,7 @@ export function OpportunitiesPanel({
 
           {!free && (
             <section className="mt-10">
-              <p className="text-xs font-bold uppercase text-brand-orange">Ask your assistant</p>
+              <p className="t-label text-brand-orange">Ask your assistant</p>
               <p className="mt-2 text-base leading-7 text-muted-foreground">
                 With the ForgeXD MCP Connector added to your assistant, these questions are answered
                 from your own data.

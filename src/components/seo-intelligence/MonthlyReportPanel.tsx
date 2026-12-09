@@ -67,10 +67,10 @@ function Totals({ r }: { r: MonthlyReport }) {
         const vsYear = counted ? change(n[c.key], r.lastYear?.[c.key]) : null;
         return (
           <div key={c.key} className="bg-background p-4">
-            <p className="text-xs font-bold uppercase text-muted-foreground">{c.label}</p>
-            <p className="mt-1 font-display text-2xl font-medium">{c.value}</p>
+            <p className="t-label text-muted-foreground">{c.label}</p>
+            <p className="t-number mt-1">{c.value}</p>
             {c.key === "clicks" && <Leads page={null} clicks={n.clicks} />}
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-sm text-muted-foreground">
               {counted
                 ? vsPrev
                   ? `${vsPrev} on ${before(r)}`
@@ -83,7 +83,7 @@ function Totals({ r }: { r: MonthlyReport }) {
                 <span className="block">{show(r.lastYear)} a year ago</span>
               )}
             </p>
-            {c.lowerBetter && <p className="text-xs text-muted-foreground">Lower is better</p>}
+            {c.lowerBetter && <p className="text-sm text-muted-foreground">Lower is better</p>}
           </div>
         );
       })}
@@ -94,9 +94,7 @@ function Totals({ r }: { r: MonthlyReport }) {
 function Moves({ title, list, up }: { title: string; list: PageMove[]; up: boolean }) {
   return (
     <div className="min-w-0">
-      <p className={`text-xs font-bold uppercase ${up ? "text-brand-olive" : "text-brand-orange"}`}>
-        {title}
-      </p>
+      <p className={`t-label ${up ? "text-brand-olive" : "text-brand-orange"}`}>{title}</p>
       {list.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">None moved by 10 clicks or more.</p>
       ) : (
@@ -181,7 +179,7 @@ function LogWork({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-const H = "mt-10 font-display text-2xl font-medium print:mt-8 print:break-after-avoid";
+const H = "t-section mt-10 print:mt-8 print:break-after-avoid";
 
 const SECONDARY_BTN =
   "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold hover:border-foreground/60 disabled:opacity-60";
@@ -337,7 +335,7 @@ function ShareBar({ month, span }: { month: string; span: number }) {
               Cancel
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             The email carries the link, not the report. Replies go to your sign in email.
           </p>
         </div>
@@ -350,7 +348,7 @@ function ShareBar({ month, span }: { month: string; span: number }) {
       )}
       {shares && shares.length > 0 && (
         <div className="mt-5 border-t border-foreground/10 pt-4">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Shared reports</p>
+          <p className="t-label text-muted-foreground">Shared reports</p>
           <ul className="mt-2 divide-y divide-foreground/10 text-sm">
             {shares.map((sh) => (
               <li key={sh.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
@@ -594,8 +592,8 @@ export function MonthlyReportPanel({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">Reports</p>
-          <h2 className="mt-3 font-display text-3xl font-medium">Your SEO in one report</h2>
+          <p className="t-label text-brand-orange">Reports</p>
+          <h2 className="t-page mt-3">Your SEO in one report</h2>
           <p className="mt-3 text-lg leading-8 text-muted-foreground">
             Where the site was, what was done, what happened to its pages, Google updates and what
             comes next.{" "}

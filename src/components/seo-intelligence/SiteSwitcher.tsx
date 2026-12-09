@@ -50,7 +50,7 @@ export function SiteSwitcher({ state, onUpgrade }: { state: SitesState; onUpgrad
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-          <span className="text-xs font-bold uppercase text-brand-orange">Site</span>
+          <span className="t-label text-brand-orange">Site</span>
           {multi && sites.length > 1 ? (
             <label className="min-w-0">
               <span className="sr-only">Choose a site</span>

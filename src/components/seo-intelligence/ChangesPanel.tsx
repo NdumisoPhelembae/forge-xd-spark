@@ -64,10 +64,8 @@ function Clicks({ c }: { c: PageChange }) {
 export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgrade: () => void }) {
   return (
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Page changes</p>
-      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">
-        What changed on your top pages, and what it did to clicks
-      </h2>
+      <p className="t-label text-brand-orange">Page changes</p>
+      <h2 className="t-page mt-3">What changed on your top pages, and what it did to clicks</h2>
       <p className="mt-4 text-base leading-7 text-muted-foreground">
         Every week the tool checks your top {state.limit || 10} pages for changes, such as a new
         title, a redirect or a page that stopped loading. Two weeks after a change, it shows what
@@ -100,7 +98,7 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
           </p>
           {state.changes.length === 0 ? (
             <div className="mt-8 border border-dashed border-foreground/20 px-6 py-10 text-center">
-              <p className="font-display text-xl">No changes found yet</p>
+              <p className="t-sub">No changes found yet</p>
               <p className="mx-auto mt-2 text-base text-muted-foreground">
                 When a title, status code, redirect or internal links change on one of your top
                 pages, it shows here with the date we noticed it.
@@ -109,7 +107,7 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
           ) : (
             <div className="mt-8 overflow-x-auto border border-foreground/15">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                <thead className="t-label bg-background text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Noticed</th>
                     <th className="px-4 py-3">Page</th>
@@ -141,12 +139,12 @@ export function ChangesPanel({ state, onUpgrade }: { state: ChangesState; onUpgr
                             {d.from} <ArrowRight size={13} className="shrink-0" /> {d.to}
                           </span>
                           {c.inCtrLog && (
-                            <span className="mt-1 block text-xs text-brand-olive">
+                            <span className="mt-1 block text-sm text-brand-olive">
                               Your rewrite in the CTR log
                             </span>
                           )}
                           {c.source === "crawl" && (
-                            <span className="mt-1 block text-xs text-muted-foreground">
+                            <span className="mt-1 block text-sm text-muted-foreground">
                               Found by the site audit
                             </span>
                           )}

@@ -65,8 +65,8 @@ export function FirstSteps({
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">First steps</p>
-          <h2 className="mt-2 font-display text-2xl font-medium">
+          <p className="t-label text-brand-orange">First steps</p>
+          <h2 className="t-page mt-2">
             {done} of {steps.length} done
           </h2>
         </div>
@@ -98,7 +98,7 @@ export function FirstSteps({
             <li key={s.id} className="py-3">
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-bold ${
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-sm font-bold ${
                     s.done
                       ? "border-brand-olive bg-brand-olive text-primary-foreground"
                       : "border-foreground/30"
@@ -112,9 +112,7 @@ export function FirstSteps({
                   >
                     {s.label}
                   </p>
-                  {!s.done && (
-                    <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{s.why}</p>
-                  )}
+                  {!s.done && <p className="t-body mt-0.5 text-muted-foreground">{s.why}</p>}
                 </div>
                 {!s.done && !open && (s.href || s.tab) && (
                   <div className="w-full pl-10 sm:w-auto sm:pl-0">

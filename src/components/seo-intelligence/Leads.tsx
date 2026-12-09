@@ -43,7 +43,7 @@ export function Leads({
   page,
   clicks,
   change = false,
-  className = "block text-xs text-muted-foreground",
+  className = "block text-sm text-muted-foreground",
 }: {
   page: string | null;
   clicks: number;

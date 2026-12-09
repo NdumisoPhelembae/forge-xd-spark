@@ -143,7 +143,7 @@ function ClusterCard({
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="font-display text-2xl font-medium">{cluster.name}</h3>
+            <h3 className="t-section">{cluster.name}</h3>
             <p className="mt-1 break-all text-sm text-muted-foreground">
               Destination:{" "}
               <a
@@ -207,7 +207,7 @@ function ClusterCard({
       {cluster.posts.length > 0 && (
         <div className="mt-5 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-background text-xs uppercase text-muted-foreground">
+            <thead className="t-label bg-background text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Post</th>
                 <th className="px-4 py-3">Type</th>
@@ -307,7 +307,7 @@ function ClusterCard({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             Add the address here once a piece is live, so its links are checked with the rest.
           </p>
         </div>
@@ -367,9 +367,7 @@ function ClusterCard({
 
       {r && (
         <div className="mt-8">
-          <p className="text-xs font-bold uppercase text-brand-orange">
-            Checked {fmtDate(r.checkedAt)}
-          </p>
+          <p className="t-label text-brand-orange">Checked {fmtDate(r.checkedAt)}</p>
           <ul className="mt-3 divide-y divide-foreground/10 border border-foreground/15">
             {r.checks.map((c) => (
               <li key={c.id} className="grid gap-3 p-4 md:grid-cols-[1fr_auto]">
@@ -390,9 +388,7 @@ function ClusterCard({
                     </ul>
                   )}
                 </div>
-                <span
-                  className={`h-fit border px-2.5 py-1 text-xs font-bold uppercase ${STATUS[c.status].style}`}
-                >
+                <span className={`t-label h-fit border px-2.5 py-1 ${STATUS[c.status].style}`}>
                   {STATUS[c.status].label}
                 </span>
               </li>
@@ -463,10 +459,8 @@ export function ClustersPanel({
   if (!state.available)
     return shell(
       <>
-        <p className="text-xs font-bold uppercase text-brand-orange">Cluster architecture audit</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Is every post pulling buyers toward your offer?
-        </h2>
+        <p className="t-label text-brand-orange">Cluster architecture audit</p>
+        <h2 className="t-page mt-4">Is every post pulling buyers toward your offer?</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Checks each content cluster against the ForgeXD Topical Authority Playbook: the six
           decision driving post types, links between the posts, a link from every post to the
@@ -485,10 +479,8 @@ export function ClustersPanel({
 
   return shell(
     <>
-      <p className="text-xs font-bold uppercase text-brand-orange">Clusters</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Clusters on {state.siteUrl}
-      </h2>
+      <p className="t-label text-brand-orange">Clusters</p>
+      <h2 className="t-page mt-4">Clusters on {state.siteUrl}</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         A cluster is a group of articles on one topic that all link to the page that sells your
         offer. Build one per offer, with posts on cost, comparisons, questions, examples and lists.

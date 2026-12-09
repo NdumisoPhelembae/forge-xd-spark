@@ -57,8 +57,8 @@ export function BingCrawlCard() {
     .filter((g) => g.items.length);
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:hidden">
-      <p className="text-xs font-bold uppercase text-brand-orange">Bing</p>
-      <h3 className="mt-4 font-display text-2xl font-medium">What Bing&rsquo;s crawler found</h3>
+      <p className="t-label text-brand-orange">Bing</p>
+      <h3 className="t-section mt-4">What Bing&rsquo;s crawler found</h3>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Bing crawls your site on its own schedule and reports the pages it could not read. These
         come straight from Bing, checked on {fmtDate(data.checkedAt)}.

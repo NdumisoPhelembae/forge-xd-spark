@@ -161,10 +161,10 @@ function Editor({
     <div className="mt-8 border-t border-foreground/10 pt-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase text-muted-foreground">
+          <p className="t-label text-muted-foreground">
             Rewrite {start.attempt > 1 ? `attempt ${start.attempt}` : ""}
           </p>
-          <h3 className="mt-2 font-display text-2xl font-medium">{start.keyword}</h3>
+          <h3 className="t-section mt-2">{start.keyword}</h3>
           <p className="mt-2 text-base text-muted-foreground">
             Position {start.position.toFixed(1)} · CTR {pct(start.ctr)}
             {start.expectedCtr !== null && ` · benchmark ${pct(start.expectedCtr)}`} ·{" "}
@@ -216,7 +216,7 @@ function Editor({
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         <div>
-          <p className="text-xs font-bold uppercase text-muted-foreground">Now on the page</p>
+          <p className="t-label text-muted-foreground">Now on the page</p>
           {!start.pageRead && (
             <p className="mt-2 text-sm text-muted-foreground">
               The page could not be read, so paste its current title and meta description.
@@ -244,7 +244,7 @@ function Editor({
           />
         </div>
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">Your rewrite</p>
+          <p className="t-label text-brand-orange">Your rewrite</p>
           {!free && (
             <div className="mt-3 border border-foreground/15 bg-background p-3">
               <button
@@ -261,11 +261,7 @@ function Editor({
                 <ul className="mt-3 space-y-3">
                   {ai.options.map((o) => (
                     <li key={o.title} className="border-t border-foreground/10 pt-3 text-sm">
-                      {o.angle && (
-                        <p className="text-xs font-bold uppercase text-muted-foreground">
-                          {o.angle}
-                        </p>
-                      )}
+                      {o.angle && <p className="t-label text-muted-foreground">{o.angle}</p>}
                       <p className="mt-1 font-semibold">{o.title}</p>
                       <p className="mt-1 text-muted-foreground">{o.meta}</p>
                       <button
@@ -280,7 +276,7 @@ function Editor({
                       </button>
                     </li>
                   ))}
-                  <li className="text-xs text-muted-foreground">
+                  <li className="text-sm text-muted-foreground">
                     Every option passed the checks below. {ai.credits} credit
                     {ai.credits === 1 ? "" : "s"} used. You can edit before saving.
                   </li>
@@ -368,7 +364,7 @@ function LeadChangeLine({ change, value }: { change: LeadChange; value: LeadValu
     text = `Leads from Google search ${change.pageBefore} → ${change.pageAfter}. With the rest of your site taken into account, it would have had about ${formatLeads(change.expected)}, so about ${formatLeads(n)} ${change.verdict === "up" ? "more" : "fewer"} lead${n === 1 ? "" : "s"} in 28 days${worth}.`;
   }
   return (
-    <p className="mt-2 flex items-start gap-2 text-sm leading-6">
+    <p className="t-body mt-2 flex items-start gap-2">
       <BadgeDollarSign
         size={16}
         className={`mt-1 shrink-0 ${
@@ -445,7 +441,7 @@ function TestCard({
                 : `Measured after ${date(test.measureOn)}.`}
           </p>
           {test.status !== "testing" && test.confidence && (
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <p className="t-body mt-2 text-muted-foreground">
               {test.controlKeywords && test.lift !== null
                 ? `Compared with ${test.controlKeywords} similar keywords on your site over the same weeks: click rate ${test.lift >= 0 ? "+" : ""}${Math.round(test.lift * 100)}%. `
                 : "Not enough similar keywords on your site to compare against, so this uses the expected click rate for the position. "}
@@ -461,7 +457,7 @@ function TestCard({
             </p>
           )}
           {test.status !== "testing" && test.quality && (
-            <p className="mt-2 flex items-start gap-2 text-sm leading-6">
+            <p className="t-body mt-2 flex items-start gap-2">
               <Users
                 size={16}
                 className={`mt-1 shrink-0 ${
@@ -482,7 +478,7 @@ function TestCard({
             <LeadChangeLine change={test.quality.leads} value={leadValue} />
           )}
           {test.status === "visibility_up" && (
-            <p className="mt-3 flex items-start gap-2 text-sm leading-6">
+            <p className="t-body mt-3 flex items-start gap-2">
               <Eye size={16} className="mt-1 shrink-0 text-brand-olive" />
               Impressions grew a lot while the click rate held. Google may be answering more of this
               search itself, for example in AI Overviews, so the page is seen more but clicked less.
@@ -490,7 +486,7 @@ function TestCard({
             </p>
           )}
           {test.serpWarning && test.status !== "visibility_up" && (
-            <p className="mt-3 flex items-start gap-2 text-sm leading-6">
+            <p className="t-body mt-3 flex items-start gap-2">
               <AlertTriangle size={16} className="mt-1 shrink-0 text-brand-orange" />
               CTR fell while the position held. The results page itself may have changed (ads, a
               featured snippet, an AI answer or People Also Ask). Check the search results before
@@ -499,9 +495,7 @@ function TestCard({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 md:justify-end">
-          <span className={`border px-2.5 py-1 text-xs font-bold uppercase ${status.style}`}>
-            {status.label}
-          </span>
+          <span className={`t-label border px-2.5 py-1 ${status.style}`}>{status.label}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-5 border-t border-foreground/10 px-5 py-3">
@@ -542,7 +536,7 @@ function TestCard({
             ["New meta description", test.newMeta],
           ].map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs font-bold uppercase text-muted-foreground">{label}</dt>
+              <dt className="t-label text-muted-foreground">{label}</dt>
               <dd className="mt-1">{value || "None"}</dd>
             </div>
           ))}
@@ -605,10 +599,8 @@ export function CtrPanel({
   return (
     <section className="mt-10 space-y-6">
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">CTR Optimization</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Rewrite the titles losing clicks, then measure what changed
-        </h2>
+        <p className="t-label text-brand-orange">CTR Optimization</p>
+        <h2 className="t-page mt-4">Rewrite the titles losing clicks, then measure what changed</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Pick a keyword that is missing clicks, rewrite its title and description, and publish
           them. The {TEST_DAYS} days after the change are compared with the {TEST_DAYS} days before,
@@ -621,9 +613,7 @@ export function CtrPanel({
 
         {!state.available ? (
           <div className="mt-8 border border-brand-orange/40 bg-background p-6">
-            <p className="font-display text-xl font-medium">
-              The CTR Optimization log is on Starter
-            </p>
+            <p className="t-sub">The CTR Optimization log is on Starter</p>
             <p className="mt-2 text-base leading-7 text-muted-foreground">
               Starter adds live Search Console data, this log with its {TEST_DAYS} day check, and
               the cannibalisation finder.
@@ -634,7 +624,7 @@ export function CtrPanel({
           </div>
         ) : !state.connected ? (
           <div className="mt-8 border border-foreground/15 bg-background p-6">
-            <p className="font-display text-xl font-medium">Connect Search Console first</p>
+            <p className="t-sub">Connect Search Console first</p>
             <p className="mt-2 text-base leading-7 text-muted-foreground">
               Each test is measured from your Search Console data, so it needs the live connection.
             </p>
@@ -676,7 +666,7 @@ export function CtrPanel({
                 <ul className="mt-3 space-y-3">
                   {drafts.map((d) => (
                     <li key={d.id} className="border border-foreground/15 bg-background p-5">
-                      <p className="font-display text-lg font-medium">{d.keyword}</p>
+                      <p className="t-sub">{d.keyword}</p>
                       <p className="mt-1 break-all text-sm text-muted-foreground">{d.pageUrl}</p>
                       <p className="mt-3 text-base font-semibold">{d.newTitle}</p>
                       <p className="mt-1 text-base text-muted-foreground">{d.newMeta}</p>
@@ -766,7 +756,7 @@ export function CtrPanel({
       {state.available && state.tests.length > 0 && (
         <div className="border border-foreground/15 bg-card p-6 md:p-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="font-display text-2xl font-medium">Your log</h2>
+            <h2 className="t-page">Your log</h2>
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"

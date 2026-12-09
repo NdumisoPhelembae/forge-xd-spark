@@ -27,8 +27,8 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
   const rows = all ? data.rows : data.rows.slice(0, SHOW);
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">AI search picture</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+      <p className="t-label text-brand-orange">AI search picture</p>
+      <h2 className="t-page mt-4">
         Where AI answers show up for your pages, and whether they cite you
       </h2>
       <p className="mt-3 text-base leading-7 text-muted-foreground">
@@ -41,7 +41,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
       </p>
       <div className="mt-6 overflow-x-auto border border-foreground/15">
         <table className="w-full min-w-[820px] text-left text-sm">
-          <thead className="bg-background text-xs uppercase text-muted-foreground">
+          <thead className="t-label bg-background text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Page</th>
               <th className="px-4 py-3">AI Overviews</th>
@@ -87,7 +87,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
                     {r.geo ? (
                       <>
                         <p className="font-semibold">{r.geo.score}</p>
-                        <p className="text-xs text-muted-foreground">{fmtDate(r.geo.checkedOn)}</p>
+                        <p className="text-sm text-muted-foreground">{fmtDate(r.geo.checkedOn)}</p>
                       </>
                     ) : (
                       <span className="text-muted-foreground">Not checked</span>
@@ -102,7 +102,7 @@ export function AiSearchPicture({ onCheck }: { onCheck: (url: string) => void })
                       <>
                         <p className="font-semibold">{fmtNum(r.aiVisits)}</p>
                         {r.aiFrom.length > 0 && (
-                          <p className="text-xs text-muted-foreground">{r.aiFrom.join(", ")}</p>
+                          <p className="text-sm text-muted-foreground">{r.aiFrom.join(", ")}</p>
                         )}
                       </>
                     )}

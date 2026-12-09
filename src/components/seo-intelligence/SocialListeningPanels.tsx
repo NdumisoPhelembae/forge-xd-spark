@@ -23,7 +23,7 @@ import { fmtDate, fmtNum } from "../../lib/format";
 import { Callout, ErrorMessage, InfoHint, calloutAction } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:cursor-not-allowed disabled:opacity-50";
 const secondary =
@@ -55,7 +55,7 @@ function Upgrade({ onUpgrade, title }: { onUpgrade: () => void; title: string })
   return (
     <section className={`mt-10 ${card}`}>
       <p className={label}>Social listening</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">{title}</h2>
+      <h2 className="t-page mt-4">{title}</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Every week the tool searches news, blogs and forums for your brand, your competitors and the
         questions your audience asks, and logs what it finds. Reviews from Google, Trustpilot,
@@ -102,9 +102,7 @@ function Seat({ state, reload }: { state: ListeningState; reload: () => Promise<
   return (
     <section className={`mt-10 ${card}`}>
       <p className={label}>Social listening</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Social listening is off for {state.siteUrl}
-      </h2>
+      <h2 className="t-page mt-4">Social listening is off for {state.siteUrl}</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Your plan includes social listening on {limit} site{limit === 1 ? "" : "s"}, and{" "}
         {used === 0 ? "none are" : `${used} ${used === 1 ? "is" : "are"}`} switched on.{" "}
@@ -172,26 +170,22 @@ function MentionItem({ m, who }: { m: MentionRow; who: string }) {
         </a>
         <span className="flex shrink-0 flex-wrap gap-2">
           {m.tone && (
-            <span
-              className={`border px-2 py-0.5 text-[11px] font-bold uppercase ${TONE_STYLE[m.tone]}`}
-            >
-              {m.tone}
-            </span>
+            <span className={`t-label border px-2 py-0.5 ${TONE_STYLE[m.tone]}`}>{m.tone}</span>
           )}
           {m.logged && (
-            <span className="border border-foreground/20 px-2 py-0.5 text-[11px] font-bold uppercase text-muted-foreground">
+            <span className="t-label border border-foreground/20 px-2 py-0.5 text-muted-foreground">
               In your log
             </span>
           )}
         </span>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-sm text-muted-foreground">
         {who} · {m.domain}
         {m.pageType && ` · ${m.pageType.replace("message-boards", "forum")}`}
         {m.published && ` · ${fmtDate(m.published)}`}
         {m.emotions.length > 0 && ` · ${m.emotions.join(", ")}`}
       </p>
-      {m.snippet && <p className="mt-1 text-sm leading-6 text-muted-foreground">{m.snippet}</p>}
+      {m.snippet && <p className="t-body mt-1 text-muted-foreground">{m.snippet}</p>}
     </li>
   );
 }
@@ -244,7 +238,7 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>Social listening</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        <h2 className="t-page mt-4">
           {state.mentions.length
             ? `${fmtNum(state.mentions.filter((m) => m.kind === "brand").length)} new mentions of ${state.brand || "you"} in the last 30 days`
             : "What people say about you and your competitors"}
@@ -412,7 +406,7 @@ export function MentionsPanel({ onUpgrade }: { onUpgrade: () => void }) {
                           style={{ width: `${(t.split.negative / total) * 100}%` }}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-sm text-muted-foreground">
                         {Math.round((t.split.positive / total) * 100)}% positive,{" "}
                         {Math.round((t.split.neutral / total) * 100)}% neutral,{" "}
                         {Math.round((t.split.negative / total) * 100)}% negative
@@ -549,9 +543,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>Reviews</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          What customers say about you and your competitors
-        </h2>
+        <h2 className="t-page mt-4">What customers say about you and your competitors</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Your ratings show your reputation, and AI assistants read them before recommending a
           business. Your competitors&apos; 1 and 2 star reviews are pain points nobody is answering:
@@ -583,10 +575,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
                   const id = `rv-${subject}-${source}`;
                   return (
                     <div key={source}>
-                      <label
-                        htmlFor={id}
-                        className="text-xs font-bold uppercase text-muted-foreground"
-                      >
+                      <label htmlFor={id} className="t-label text-muted-foreground">
                         {SOURCE_NAME[source]}
                       </label>
                       <input
@@ -621,7 +610,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
           <p className={label}>Ratings</p>
           <div className="mt-6 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Business</th>
                   <th className="px-4 py-3">Where</th>
@@ -674,7 +663,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
             <ul className="mt-4 divide-y divide-foreground/10 border border-foreground/15">
               {state.unanswered.map((r) => (
                 <li key={r.id} className="px-4 py-3 text-sm">
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {SOURCE_NAME[r.source]} · {r.rating} star{r.rating === 1 ? "" : "s"}
                     {r.published && ` · ${fmtDate(r.published)}`}
                   </p>
@@ -713,7 +702,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
                     className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {r.subject} · {SOURCE_NAME[r.source]} · {r.rating} star
                         {r.rating === 1 ? "" : "s"}
                         {r.published && ` · ${fmtDate(r.published)}`}
@@ -721,9 +710,7 @@ export function ReviewsPanel({ onUpgrade }: { onUpgrade: () => void }) {
                       <p className="mt-1 leading-6">{r.text || "No text, rating only."}</p>
                     </div>
                     {done ? (
-                      <span className="text-xs font-bold uppercase text-brand-olive">
-                        In your log
-                      </span>
+                      <span className="t-label text-brand-olive">In your log</span>
                     ) : (
                       <button type="button" onClick={() => void logIt(r.id)} className={secondary}>
                         <Plus size={14} /> Log as gap

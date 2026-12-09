@@ -57,10 +57,8 @@ export function ThisWeek({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">This week</p>
-      <h2 className="mt-3 font-display text-3xl font-medium">
-        What to do next, worth the most first
-      </h2>
+      <p className="t-label text-brand-orange">This week</p>
+      <h2 className="t-page mt-3">What to do next, worth the most first</h2>
       <p className="mt-3 text-base leading-7 text-muted-foreground">
         Gathered from every tool and ranked by the clicks a month at stake. Mark one done when you
         have made the change: it goes on your timeline and is checked 28 days later.
@@ -75,15 +73,11 @@ export function ThisWeek({
         <ol className="mt-6 divide-y divide-foreground/10 border border-foreground/15">
           {list.map((a, i) => (
             <li key={a.key} className="grid gap-3 p-4 md:grid-cols-[2rem_1fr_auto] md:items-start">
-              <span className="font-display text-xl font-medium tabular-nums text-muted-foreground">
-                {i + 1}
-              </span>
+              <span className="t-number text-muted-foreground">{i + 1}</span>
               <div className="min-w-0">
-                <p className="text-xs font-bold uppercase text-muted-foreground">
-                  {KIND_LABEL[a.kind]}
-                </p>
+                <p className="t-label text-muted-foreground">{KIND_LABEL[a.kind]}</p>
                 <p className="mt-1 text-base font-semibold">{a.title}</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{a.detail}</p>
+                <p className="t-body mt-1 text-muted-foreground">{a.detail}</p>
                 <p className="mt-1 text-sm font-semibold text-brand-orange">{a.valueLabel}</p>
                 {a.page && openPage && (
                   <button

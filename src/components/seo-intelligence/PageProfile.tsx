@@ -30,7 +30,7 @@ export function PageLink({
   const file = fileKind(url);
   // Files (PDFs and the like) earn clicks too, but readers should not mistake them for articles.
   const tag = file ? (
-    <span className="ml-1.5 inline-block border border-foreground/25 px-1.5 text-[12px] font-semibold uppercase leading-5 text-muted-foreground no-underline">
+    <span className="t-label ml-1.5 inline-block border border-foreground/25 px-1.5 text-muted-foreground no-underline">
       {file}
     </span>
   ) : null;
@@ -97,7 +97,7 @@ function Spark({ weekly }: { weekly: PageProfile["weekly"] }) {
           className="stroke-brand-orange"
         />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-xs text-muted-foreground">
+      <figcaption className="mt-1 flex justify-between text-sm text-muted-foreground">
         <span>{fmtMonth(data[0]!.week)}</span>
         <span>Clicks a week, last {data.length} weeks</span>
         <span>{fmtMonth(data[data.length - 1]!.week)}</span>
@@ -117,11 +117,11 @@ function Block({
 }) {
   return (
     <section className="border-t border-foreground/10 py-4">
-      <h3 className="text-xs font-bold uppercase text-muted-foreground">{title}</h3>
+      <h3 className="t-label text-muted-foreground">{title}</h3>
       {empty ? (
         <p className="mt-2 text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <div className="mt-2 text-sm leading-6">{children}</div>
+        <div className="t-body mt-2">{children}</div>
       )}
     </section>
   );
@@ -158,10 +158,8 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase text-brand-orange">Page profile</p>
-            <h2 className="mt-2 break-all font-display text-2xl font-medium">
-              {url.replace(/^https?:\/\/[^/]+/, "") || "/"}
-            </h2>
+            <p className="t-label text-brand-orange">Page profile</p>
+            <h2 className="t-page mt-2 break-all">{url.replace(/^https?:\/\/[^/]+/, "") || "/"}</h2>
             <a
               href={url}
               target="_blank"
@@ -206,8 +204,8 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
                   : []),
               ].map(([k, v]) => (
                 <div key={k} className="bg-background p-3">
-                  <dt className="text-xs font-bold uppercase text-muted-foreground">{k}</dt>
-                  <dd className="mt-1 font-display text-xl font-medium">{v}</dd>
+                  <dt className="t-label text-muted-foreground">{k}</dt>
+                  <dd className="t-sub mt-1">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -223,7 +221,7 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
               }
             >
               <table className="w-full text-left">
-                <thead className="text-xs text-muted-foreground">
+                <thead className="text-sm text-muted-foreground">
                   <tr>
                     <th className="py-1 font-semibold">Search</th>
                     <th className="py-1 text-right font-semibold">Clicks</th>
@@ -291,7 +289,7 @@ function Panel({ url, onClose }: { url: string; onClose: () => void }) {
                 {p.audit.map((i, k) => (
                   <li key={k}>
                     <span className="font-semibold">{i.title}</span>{" "}
-                    <span className="text-xs uppercase text-muted-foreground">{i.severity}</span>
+                    <span className="t-label text-muted-foreground">{i.severity}</span>
                     <span className="block text-muted-foreground">{i.detail}</span>
                   </li>
                 ))}

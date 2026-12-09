@@ -229,7 +229,7 @@ export function UploadPanel({
           </button>
         )}
       </div>
-      <p className="text-sm leading-6 text-muted-foreground">
+      <p className="t-body text-muted-foreground">
         Your file is read in your browser. Only the query rows are saved, and the Free plan keeps
         your latest report only.
       </p>

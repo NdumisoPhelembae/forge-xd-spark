@@ -175,7 +175,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
   if (!state.available) {
     return (
       <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">Team and clients</p>
+        <p className="t-label text-brand-orange">Team and clients</p>
         <p className="mt-4 text-lg">Team and client seats are on Agency.</p>
       </section>
     );
@@ -198,10 +198,8 @@ export function TeamPanel({ state }: { state: TeamState }) {
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Team and clients</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Who can work in your account
-      </h2>
+      <p className="t-label text-brand-orange">Team and clients</p>
+      <h2 className="t-page mt-4">Who can work in your account</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Team members use every tool on every site of your account. Billing and the Search Console
         connection stay with you.
@@ -211,7 +209,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
         onSubmit={onInvite}
         className="mt-8 border border-foreground/15 bg-background p-5 md:p-6"
       >
-        <p className="font-display text-xl font-medium">Add someone</p>
+        <p className="t-sub">Add someone</p>
         <div className="mt-4 grid gap-4 md:grid-cols-[1.4fr_1fr]">
           <label className="block">
             <span className="text-sm font-semibold">Their Google email address</span>
@@ -271,7 +269,7 @@ export function TeamPanel({ state }: { state: TeamState }) {
         ...(clients.length ? [["Clients", clients, "Client access is paused."]] : []),
       ].map(([title, list, note]) => (
         <div key={title as string} className="mt-8">
-          <p className="text-xs font-bold uppercase text-muted-foreground">{title as string}</p>
+          <p className="t-label text-muted-foreground">{title as string}</p>
           <p className="mt-1 text-sm text-muted-foreground">{note as string}</p>
           {(list as Member[]).length > 0 && (
             <ul className="mt-3 divide-y divide-foreground/10 border border-foreground/15">

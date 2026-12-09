@@ -11,7 +11,7 @@ import { fmtDate, fmtNum } from "../../lib/format";
 import { Callout } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember";
 const secondary =
@@ -29,9 +29,9 @@ function path(url: string): string {
 function Stat({ name, value, note }: { name: string; value: string; note?: string }) {
   return (
     <div className="border border-foreground/15 bg-background p-4">
-      <p className="text-xs font-bold uppercase text-muted-foreground">{name}</p>
-      <p className="mt-2 font-display text-2xl font-medium tabular-nums">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+      <p className="t-label text-muted-foreground">{name}</p>
+      <p className="t-number mt-2">{value}</p>
+      {note && <p className="mt-1 text-sm text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -49,7 +49,7 @@ function Domains({
 }) {
   return (
     <div>
-      <h3 className="font-display text-lg font-medium">{title}</h3>
+      <h3 className="t-section">{title}</h3>
       {list.length === 0 ? (
         <p className="mt-2 text-base text-muted-foreground">{empty}</p>
       ) : (
@@ -67,7 +67,7 @@ function Domains({
               >
                 {d.domain}
               </a>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="shrink-0 text-sm text-muted-foreground">
                 {d.rank !== null && `strength ${fmtNum(d.rank)}`}
                 {lost
                   ? d.lostDate && ` · lost ${fmtDate(d.lostDate)}`
@@ -118,7 +118,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>Backlinks</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        <h2 className="t-page mt-4">
           {s ? `${fmtNum(s.referringDomains)} sites link to you` : "The sites that link to you"}
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
@@ -161,7 +161,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
 
       <div className={card}>
         <p className={label}>Links landing on broken pages</p>
-        <h3 className="mt-4 font-display text-xl font-medium md:text-2xl">
+        <h3 className="t-section mt-4">
           {state.broken.length
             ? `${fmtNum(state.broken.length)} broken page${state.broken.length === 1 ? " has" : "s have"} links from other sites`
             : "No broken pages with links found"}
@@ -174,7 +174,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
         {state.broken.length > 0 && (
           <div className="mt-6 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Broken page</th>
                   <th className="px-4 py-3">Status</th>
@@ -277,9 +277,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
 
       <div className={card}>
         <p className={label}>Competitor link gap</p>
-        <h3 className="mt-4 font-display text-xl font-medium md:text-2xl">
-          Sites that link to your competitors but not to you
-        </h3>
+        <h3 className="t-section mt-4">Sites that link to your competitors but not to you</h3>
         {!state.pro ? (
           <div className="mt-6 border border-brand-orange/40 bg-background p-5">
             <p className="text-base">
@@ -337,7 +335,7 @@ export function BacklinksPanel({ onUpgrade }: { onUpgrade: () => void }) {
                         {d.domain}
                       </a>
                       {d.rank !== null && (
-                        <span className="shrink-0 text-xs text-muted-foreground">
+                        <span className="shrink-0 text-sm text-muted-foreground">
                           strength {fmtNum(d.rank)}
                         </span>
                       )}

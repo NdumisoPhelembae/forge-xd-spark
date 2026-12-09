@@ -187,7 +187,7 @@ function GapTable({
       </div>
       <div className="mt-3 max-h-[75vh] overflow-auto border border-foreground/15 print:max-h-none print:overflow-visible print:border-0">
         <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-base print:min-w-0 print:text-xs">
-          <thead className="text-xs font-bold uppercase text-muted-foreground">
+          <thead className="t-label text-muted-foreground">
             <tr>
               <SortHeader label="Keyword" column="query" align="left" {...header} />
               <SortHeader label="Position" column="position" {...header} />
@@ -257,14 +257,14 @@ function GapTable({
                   <td className={`${cell} sticky left-0 bg-card`}>
                     {row.query}
                     {row.placeholder && (
-                      <span className="ml-2 inline-block border border-foreground/20 px-2 py-0.5 text-xs text-muted-foreground">
+                      <span className="ml-2 inline-block border border-foreground/20 px-2 py-0.5 text-sm text-muted-foreground">
                         2.5% placeholder
                       </span>
                     )}
                     <FeatureTags features={serp?.[row.query.toLowerCase()]} site={site} />
                     {row.aiAnswer && !serp?.[row.query.toLowerCase()]?.aiOverview && (
                       <span
-                        className="ml-2 inline-block border border-brand-orange/50 px-2 py-0.5 text-xs text-brand-orange"
+                        className="ml-2 inline-block border border-brand-orange/50 px-2 py-0.5 text-sm text-brand-orange"
                         title="A question search at the top of Google: these usually show an AI answer, which takes clicks a title cannot win back."
                       >
                         {row.aiAnswer === "seen" ? "AI answer" : "Likely AI answer"}
@@ -297,7 +297,7 @@ function GapTable({
                         <>
                           {usd(adsCpc[row.query.toLowerCase()]!)}
                           {before?.[row.query.toLowerCase()] && (
-                            <span className="block text-xs text-muted-foreground">
+                            <span className="block text-sm text-muted-foreground">
                               was {usd(before[row.query.toLowerCase()]!.cpc)}
                             </span>
                           )}
@@ -375,7 +375,7 @@ function LeadsCell({ value, className }: { value: KeywordLeads | undefined; clas
       }
     >
       <span className="font-semibold">{formatLeads(value.leads)}</span>
-      <span className="block text-xs text-muted-foreground">
+      <span className="block text-sm text-muted-foreground">
         at {rate} {value.page ? "page rate" : "site rate"}
       </span>
     </td>
@@ -470,7 +470,7 @@ function LeadsCallout({ leads }: { leads: MissedLeads }) {
 function MissedWorth({ worth }: { worth: Worth }) {
   const leads = `${formatLeads(worth.leadsLow)} to ${formatLeads(worth.leadsHigh)} leads a month`;
   return (
-    <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-6 text-muted-foreground">
+    <p className="t-body mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
       <span>
         Fixing these keywords could be worth{" "}
         <strong className="text-foreground">
@@ -871,19 +871,19 @@ function GapReportBody({
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:mt-0 print:border-0 print:p-0">
       <PrintHeader title="Visibility Gap report" subtitle={report.site.url} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-bold uppercase text-brand-orange">Visibility Gap report</p>
+        <p className="t-label text-brand-orange">Visibility Gap report</p>
         {report.source === "search_console" ? (
-          <span className="inline-flex items-center gap-2 border border-brand-olive px-3 py-1 text-xs font-bold uppercase text-brand-olive">
+          <span className="t-label inline-flex items-center gap-2 border border-brand-olive px-3 py-1 text-brand-olive">
             <span className="h-2 w-2 rounded-full bg-brand-olive" aria-hidden /> Live from Search
             Console
           </span>
         ) : (
-          <span className="inline-flex items-center gap-2 border border-foreground/25 px-3 py-1 text-xs font-bold uppercase text-muted-foreground">
+          <span className="t-label inline-flex items-center gap-2 border border-foreground/25 px-3 py-1 text-muted-foreground">
             From your uploaded export
           </span>
         )}
       </div>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+      <h2 className="t-page mt-4">
         {rows.length
           ? `${rows.length} keyword${rows.length === 1 ? "" : "s"} in your top five are earning fewer clicks than they should`
           : "Your top five rankings are earning the clicks they should"}
@@ -1053,7 +1053,7 @@ function GapReportBody({
             className="flex w-full items-center justify-between gap-4 text-left"
           >
             <span>
-              <span className="block font-display text-xl font-medium">Brand searches</span>
+              <span className="t-sub block">Brand searches</span>
               <span className="mt-1 block text-base text-muted-foreground">
                 <strong className="text-foreground">{analysis.branded.scored.length}</strong> brand
                 keyword{analysis.branded.scored.length === 1 ? "" : "s"},{" "}
@@ -1104,7 +1104,7 @@ function BrandTable({ rows, months }: { rows: ScoredRow[]; months: number }) {
   return (
     <div className="mt-5 overflow-x-auto border border-foreground/15 bg-background">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b border-foreground/15 text-xs uppercase text-muted-foreground">
+        <thead className="t-label border-b border-foreground/15 text-muted-foreground">
           <tr>
             <th className="px-4 py-3 font-semibold">Keyword</th>
             <th className="px-4 py-3 text-right font-semibold">Position</th>
@@ -1159,9 +1159,7 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
   return (
     <div className="mt-8 border border-foreground/15 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="text-xs font-bold uppercase text-muted-foreground">
-          How your missed clicks changed
-        </p>
+        <p className="t-label text-muted-foreground">How your missed clicks changed</p>
         <p className="text-sm">
           {change === 0
             ? "No change since the first report"
@@ -1193,14 +1191,14 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
             <title>{`${short(p.createdAt)}: ${num(p.missedClicksPerMonth)} missed clicks a month, ${num(p.keywordsToFix)} keywords to fix`}</title>
           </circle>
         ))}
-        <text x={pad} y={height - 6} className="fill-muted-foreground text-[11px]">
+        <text x={pad} y={height - 6} className="fill-muted-foreground text-xs">
           {short(first.createdAt)}
         </text>
         <text
           x={width - pad}
           y={height - 6}
           textAnchor="end"
-          className="fill-muted-foreground text-[11px]"
+          className="fill-muted-foreground text-xs"
         >
           {short(last.createdAt)}
         </text>

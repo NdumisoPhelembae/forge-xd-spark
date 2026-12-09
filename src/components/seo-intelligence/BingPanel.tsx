@@ -12,7 +12,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { Callout, ErrorMessage, StatTiles } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember";
 const secondary =
@@ -109,9 +109,7 @@ export function BingPanel() {
     <section className={`mt-10 ${card}`}>
       {confirmDialog}
       <p className={label}>Bing Webmaster Tools</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Your clicks from Bing, beside Google
-      </h2>
+      <h2 className="t-page mt-4">Your clicks from Bing, beside Google</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Bing sends real visitors, and several AI assistants find pages through Bing's index. Connect
         it once and ForgeXD reads your Bing clicks and searches every day, read only. Bing's numbers
@@ -199,7 +197,7 @@ export function BingPanel() {
               {s.site.top.length > 0 && (
                 <div className="mt-6 overflow-x-auto border border-foreground/15">
                   <table className="w-full min-w-[640px] text-left text-sm">
-                    <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                    <thead className="t-label bg-background text-muted-foreground">
                       <tr>
                         <th className="px-4 py-3">Top searches on Bing, last 4 weeks</th>
                         <th className="px-4 py-3 text-right">Clicks</th>

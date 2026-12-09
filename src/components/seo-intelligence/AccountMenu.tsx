@@ -110,11 +110,11 @@ export function AccountMenu({
           <div className="border-b border-foreground/10 px-4 py-4">
             {name && <p className="font-semibold">{name}</p>}
             <p className="mt-0.5 break-all text-sm text-muted-foreground">{email}</p>
-            <p className="mt-2 text-xs font-bold uppercase text-brand-orange">{planName} plan</p>
+            <p className="t-label mt-2 text-brand-orange">{planName} plan</p>
           </div>
           {workspaces.length > 0 && (
             <div className="border-b border-foreground/10 py-1">
-              <p className="px-4 pt-2 text-xs font-bold uppercase text-muted-foreground">Work in</p>
+              <p className="t-label px-4 pt-2 text-muted-foreground">Work in</p>
               {[
                 {
                   ownerId: null,
@@ -142,7 +142,7 @@ export function AccountMenu({
                   <span className="flex-1">
                     {w.ownerName}
                     {w.role && (
-                      <span className="block text-xs font-normal text-muted-foreground">
+                      <span className="block text-sm font-normal text-muted-foreground">
                         {w.role === "client" ? "Client, view only" : "Team member"}
                       </span>
                     )}

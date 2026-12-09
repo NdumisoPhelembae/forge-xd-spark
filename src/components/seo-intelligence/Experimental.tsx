@@ -9,7 +9,7 @@ export const EXPERIMENTAL_NOTE =
 export function Experimental() {
   return (
     <span
-      className="eyebrow inline-flex items-center gap-1 border border-brand-orange/40 px-1.5 py-0.5 align-middle text-[10px] text-brand-orange"
+      className="eyebrow inline-flex items-center gap-1 border border-brand-orange/40 px-1.5 py-0.5 align-middle text-brand-orange"
       title={EXPERIMENTAL_NOTE}
       tabIndex={0}
       aria-label={EXPERIMENTAL_NOTE}

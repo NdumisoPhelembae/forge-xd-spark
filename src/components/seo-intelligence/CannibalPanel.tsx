@@ -145,9 +145,7 @@ function Group({
             impressions went to the {others.length === 1 ? "other page" : "other pages"}
           </p>
         </div>
-        <span className={`border px-2.5 py-1 text-xs font-bold uppercase ${v.badge}`}>
-          {v.label}
-        </span>
+        <span className={`t-label border px-2.5 py-1 ${v.badge}`}>{v.label}</span>
       </div>
       {group.reason && (
         <p className="border-t border-foreground/10 px-5 py-3 text-base leading-7">
@@ -155,7 +153,7 @@ function Group({
         </p>
       )}
       {intents.length > 0 && (
-        <p className="flex flex-wrap gap-2 px-5 pb-3 text-xs text-muted-foreground">
+        <p className="flex flex-wrap gap-2 px-5 pb-3 text-sm text-muted-foreground">
           {intents.map(([q, label]) => (
             <span key={q} className="border border-foreground/15 px-2 py-1">
               {q}: <span className="font-semibold text-foreground">{INTENT[label] ?? label}</span>
@@ -165,7 +163,7 @@ function Group({
       )}
       <div className="overflow-x-auto border-t border-foreground/10">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="text-xs font-bold uppercase text-muted-foreground">
+          <thead className="t-label text-muted-foreground">
             <tr>
               <th className="px-5 py-2">Page</th>
               <th className="px-5 py-2">Earns most from</th>
@@ -187,7 +185,7 @@ function Group({
                     {path(p.page)}
                   </a>
                   {p.main && (
-                    <span className="ml-2 inline-block bg-brand-olive px-2 py-0.5 text-xs font-bold uppercase text-primary-foreground">
+                    <span className="t-label ml-2 inline-block bg-brand-olive px-2 py-0.5 text-primary-foreground">
                       Main page
                     </span>
                   )}
@@ -291,8 +289,8 @@ export function CannibalPanel({
   return (
     <section className="mt-10 space-y-6">
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">Cannibalisation</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        <p className="t-label text-brand-orange">Cannibalisation</p>
+        <h2 className="t-page mt-4">
           {latest
             ? competing
               ? `${num(competing)} search${competing === 1 ? " has" : "es have"} pages competing for it`
@@ -310,9 +308,7 @@ export function CannibalPanel({
 
         {!state.available ? (
           <div className="mt-8 border border-brand-orange/40 bg-background p-6">
-            <p className="font-display text-xl font-medium">
-              The cannibalisation finder is on Starter
-            </p>
+            <p className="t-sub">The cannibalisation finder is on Starter</p>
             <p className="mt-2 text-base leading-7 text-muted-foreground">
               Starter adds live Search Console data, the CTR Optimization log and this finder.
             </p>
@@ -322,7 +318,7 @@ export function CannibalPanel({
           </div>
         ) : !state.connected ? (
           <div className="mt-8 border border-foreground/15 bg-background p-6">
-            <p className="font-display text-xl font-medium">Connect Search Console first</p>
+            <p className="t-sub">Connect Search Console first</p>
             <p className="mt-2 text-base leading-7 text-muted-foreground">
               The finder needs to see which pages rank for each search, which only Search Console
               knows.

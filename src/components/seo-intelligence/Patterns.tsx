@@ -70,7 +70,7 @@ export function Callout({
           {s.icon}
           <div className="min-w-0">
             {title && (
-              <p className="text-base font-semibold leading-6">
+              <p className="t-body font-semibold">
                 {s.label && (
                   <span className={kind === "fix" ? "text-brand-ember" : "text-amber-800"}>
                     {s.label}:{" "}
@@ -80,9 +80,7 @@ export function Callout({
               </p>
             )}
             {children && (
-              <div className={`text-base leading-7 ${title ? "mt-1 text-muted-foreground" : ""}`}>
-                {children}
-              </div>
+              <div className={`t-body t-measure ${title ? "mt-1" : ""}`}>{children}</div>
             )}
           </div>
         </div>
@@ -108,7 +106,7 @@ export function Callout({
         )}
       </div>
       {details && open && (
-        <div className="mt-4 border-t border-foreground/10 pl-8 pt-4 text-base leading-7">
+        <div className="t-body t-measure mt-4 border-t border-foreground/10 pl-8 pt-4">
           {details}
         </div>
       )}
@@ -126,7 +124,7 @@ export function Steps({ items }: { items: ReactNode[] }) {
     <ol className="space-y-2">
       {items.map((item, i) => (
         <li key={i} className="flex gap-3">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center bg-foreground text-xs font-bold text-background">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center bg-foreground text-sm font-bold text-background">
             {i + 1}
           </span>
           <span>{item}</span>
@@ -152,10 +150,8 @@ export function StatTiles({
     >
       {items.map((item) => (
         <div key={item.label} className="bg-card p-4 md:p-5">
-          <dt className="text-xs font-bold uppercase text-muted-foreground">{item.label}</dt>
-          <dd className="mt-2 font-display text-2xl font-medium tabular-nums md:text-3xl">
-            {item.value}
-          </dd>
+          <dt className="t-label text-muted-foreground">{item.label}</dt>
+          <dd className="t-number mt-2">{item.value}</dd>
           {item.sub && <dd className="mt-1 text-sm text-muted-foreground">{item.sub}</dd>}
         </div>
       ))}
@@ -204,7 +200,7 @@ export function MethodNotes({
         />
         {title}
       </summary>
-      <ul className="mt-3 list-disc space-y-2 pl-11 text-base leading-7 text-muted-foreground">
+      <ul className="t-body t-measure mt-3 list-disc space-y-2 pl-11 text-muted-foreground">
         {shown.map((item, i) => (
           <li key={i}>{item}</li>
         ))}

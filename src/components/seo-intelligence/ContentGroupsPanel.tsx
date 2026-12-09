@@ -17,7 +17,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { Callout, ErrorMessage, InfoHint, MethodNotes } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 const secondary =
@@ -130,7 +130,7 @@ function ItemRows({
 }) {
   return (
     <table className="w-full min-w-[640px] text-left text-sm">
-      <thead className="text-xs font-bold uppercase text-muted-foreground">
+      <thead className="t-label text-muted-foreground">
         <tr>
           <th className="px-4 py-2">{of === "pages" ? "Page" : "Search"}</th>
           <th className="px-4 py-2 text-right">Clicks</th>
@@ -159,7 +159,7 @@ function ItemRows({
             </td>
             <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
               {fmtNum(i.now.clicks)}{" "}
-              <span className="text-xs">
+              <span className="text-sm">
                 <Change now={i.now.clicks} before={i.prev.clicks} compared={compared} />
               </span>
             </td>
@@ -206,7 +206,7 @@ function GroupTable({
   return (
     <div className="mt-4 overflow-x-auto border border-foreground/15">
       <table className="w-full min-w-[760px] text-left text-sm">
-        <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+        <thead className="t-label bg-background text-muted-foreground">
           <tr>
             <th className="px-4 py-3">Group</th>
             <th className="px-4 py-3 text-right">Clicks</th>
@@ -236,7 +236,7 @@ function GroupTable({
                     />
                     <span>
                       {g.name}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">
                         {KIND_TAG[g.kind] ? `${KIND_TAG[g.kind]}, ` : ""}
                         {plural(
                           g.count,
@@ -254,13 +254,13 @@ function GroupTable({
                     <TrendingUp size={14} aria-hidden className="mr-1 inline text-brand-olive" />
                   ) : null}
                   {fmtNum(g.now.clicks)}{" "}
-                  <span className="text-xs">
+                  <span className="text-sm">
                     <Change now={g.now.clicks} before={g.prev.clicks} compared={compared} />
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                   {fmtNum(g.now.impressions)}{" "}
-                  <span className="text-xs">
+                  <span className="text-sm">
                     <Change
                       now={g.now.impressions}
                       before={g.prev.impressions}
@@ -278,7 +278,7 @@ function GroupTable({
                     ) : (
                       <>
                         {fmtNum(g.sessions)}{" "}
-                        <span className="text-xs">
+                        <span className="text-sm">
                           <Change now={g.sessions} before={g.prevSessions ?? 0} compared />
                         </span>
                       </>
@@ -349,7 +349,7 @@ function DecayHeatmap({ decay }: { decay: DecayMatrix }) {
   return (
     <div className={card}>
       <p className={label}>Content decay</p>
-      <h2 className="mt-4 flex items-center gap-1 font-display text-2xl font-medium md:text-3xl">
+      <h2 className="t-page mt-4 flex items-center gap-1">
         Which pages are fading over time
         <InfoHint label="content decay">
           Each square is a page's clicks in one month, shaded against that page's own best month:
@@ -415,7 +415,7 @@ function DecayHeatmap({ decay }: { decay: DecayMatrix }) {
                 {o === "clicks" ? "Most clicks" : "Most faded"}
               </button>
             ))}
-            <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Below its best
               {[10, 35, 60, 85, 100].map((pct) => (
                 <span
@@ -432,7 +432,7 @@ function DecayHeatmap({ decay }: { decay: DecayMatrix }) {
           </div>
           <div className="mt-4 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="sticky left-0 z-10 bg-background px-4 py-3">Page</th>
                   {decay.months.map((m) => (
@@ -589,7 +589,7 @@ function YourGroups({ rules, reload }: { rules: GroupRule[]; reload: () => void 
     <div className={card}>
       {confirmDialog}
       <p className={label}>Your groups</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">Group pages your way</h2>
+      <h2 className="t-page mt-4">Group pages your way</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Suggested groups come from your addresses and the words in them. Add your own for the parts
         of the site you plan and report on, such as a product line or a campaign. Your groups come
@@ -680,9 +680,7 @@ export function ContentGroupsPanel({ onConnect }: { onConnect: () => void }) {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>Content groups</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Which parts of your site are growing, and which are fading
-        </h2>
+        <h2 className="t-page mt-4">Which parts of your site are growing, and which are fading</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Your pages grouped by section and topic, and your searches grouped by topic, so you can
           see where to publish more and what to refresh first.
@@ -748,7 +746,7 @@ export function ContentGroupsPanel({ onConnect }: { onConnect: () => void }) {
       {w && (
         <div className={card}>
           <p className={label}>Pages</p>
-          <h2 className="mt-4 flex items-center gap-1 font-display text-2xl font-medium md:text-3xl">
+          <h2 className="t-page mt-4 flex items-center gap-1">
             Pages by section and topic
             <InfoHint label="page groups">
               Your own groups first, then the homepage, files, sections that share the start of
@@ -780,7 +778,7 @@ export function ContentGroupsPanel({ onConnect }: { onConnect: () => void }) {
       {w && state.searches.length > 0 && (
         <div className={card}>
           <p className={label}>Searches</p>
-          <h2 className="mt-4 flex items-center gap-1 font-display text-2xl font-medium md:text-3xl">
+          <h2 className="t-page mt-4 flex items-center gap-1">
             Searches by topic
             <InfoHint label="search topics">
               Searches for your brand first, then topics shared by three or more searches. A word

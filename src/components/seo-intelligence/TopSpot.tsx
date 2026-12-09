@@ -114,7 +114,7 @@ export function TopSpotCell({ keyword, className }: { keyword: string; className
           Not checked yet
         </span>
       )}
-      <span className="block text-xs print:hidden">
+      <span className="block text-sm print:hidden">
         {tracked ? (
           <a href="#matrix" className="text-muted-foreground hover:text-brand-orange">
             In your matrix

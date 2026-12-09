@@ -29,7 +29,7 @@ import { Experimental } from "./Experimental";
 import { useIsOwner } from "./plan-context";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 
@@ -334,7 +334,7 @@ function Report({
       <div className="mt-8 flex flex-col gap-8 lg:flex-row lg:items-center">
         <Donut list={list} by={by} />
         <div className="min-w-0 flex-1">
-          <p className="font-display text-2xl font-medium">
+          <p className="t-number">
             Search brought {pct(search)} of your {by === "revenue" ? "revenue" : "leads"} from{" "}
             {month(first)} to {month(last)}
             {ai > 0 ? `; AI assistants ${pct(ai)}.` : "."}
@@ -380,7 +380,7 @@ function Report({
 
       <div className="mt-10 overflow-x-auto border border-foreground/15">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+          <thead className="t-label bg-background text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Channel, last 12 months</th>
               <th className="px-4 py-3 text-right">Visits</th>
@@ -411,7 +411,7 @@ function Report({
         </table>
       </div>
 
-      <h3 className="mt-10 font-display text-2xl font-medium">Leads by channel, month by month</h3>
+      <h3 className="t-section mt-10">Leads by channel, month by month</h3>
       <p className="mt-2 text-base text-muted-foreground">
         Search leads keep coming and build on each other; paid leads stop the month the spend stops.
       </p>
@@ -421,7 +421,7 @@ function Report({
 
       {m && !preview && (
         <>
-          <h3 className="mt-10 flex flex-wrap items-center gap-3 font-display text-2xl font-medium">
+          <h3 className="t-section mt-10 flex flex-wrap items-center gap-3">
             Search against ads, in money <Experimental />
           </h3>
           {!leadsTrusted && (
@@ -490,7 +490,7 @@ function Report({
       </Callout>
       {state.brand && (
         <div className="mt-6">
-          <h3 className="flex items-center gap-1 font-display text-xl font-medium">
+          <h3 className="t-section flex items-center gap-1">
             Searches for your name, month by month
             <InfoHint label="searches for your name">
               Google clicks on searches that include your brand. A steady rise often means more
@@ -574,9 +574,7 @@ export function SalesPanel({
   return (
     <section className={`mt-10 ${card}`}>
       <p className={label}>Sales by channel</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Where your leads and sales come from
-      </h2>
+      <h2 className="t-page mt-4">Where your leads and sales come from</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Visibility only matters if it turns into business. This is every channel&rsquo;s share of
         your leads and sales over the last 12 months, from Google Analytics, so you can see what
@@ -681,7 +679,7 @@ const OPEN_EVENTS = [
 function TrackingCheck({ tracking }: { tracking: Tracking }) {
   if (tracking.status === "ok")
     return (
-      <p className="mt-6 text-sm leading-6 text-muted-foreground">
+      <p className="t-body mt-6 text-muted-foreground">
         <strong className="text-foreground">Tracking is set up.</strong> Leads are visits that
         trigger {tracking.names.length ? eventNames(tracking.names) : "one of your key events"}
         {tracking.revenue ? ", and purchases record revenue" : ""}.
@@ -689,7 +687,7 @@ function TrackingCheck({ tracking }: { tracking: Tracking }) {
     );
   if (tracking.status === "revenue_only")
     return (
-      <p className="mt-6 text-sm leading-6 text-muted-foreground">
+      <p className="t-body mt-6 text-muted-foreground">
         <strong className="text-foreground">Sales are recorded, leads are not.</strong> Revenue
         shows below. To count enquiries and sign ups as leads too, mark those events as key events
         in Google Analytics (Admin, then Data display, then Events: click the star next to each).

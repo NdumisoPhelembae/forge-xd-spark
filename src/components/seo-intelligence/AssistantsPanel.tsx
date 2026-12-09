@@ -47,10 +47,8 @@ export function AssistantsPanel({
   return (
     <section className="mt-6 border border-foreground/15 bg-card p-6 md:p-10">
       {confirmDialog}
-      <p className="text-xs font-bold uppercase text-brand-orange">ForgeXD MCP Connector</p>
-      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">
-        Ask your AI assistant about your SEO
-      </h2>
+      <p className="t-label text-brand-orange">ForgeXD MCP Connector</p>
+      <h2 className="t-page mt-3">Ask your AI assistant about your SEO</h2>
       <p className="mt-4 text-base leading-7 text-muted-foreground">
         Connect SEO Intelligence to Claude, or any assistant that supports MCP connectors, with the
         ForgeXD MCP Connector. Then ask in your own words. The assistant reads your Visibility Gap,
@@ -93,7 +91,7 @@ export function AssistantsPanel({
 
           <div className="mt-8 grid gap-8 lg:grid-cols-2">
             <div>
-              <h3 className="font-display text-xl font-medium">Connect Claude</h3>
+              <h3 className="t-section">Connect Claude</h3>
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-base leading-7">
                 <li>
                   In Claude, open <strong>Settings</strong>, then <strong>Connectors</strong>.
@@ -110,14 +108,14 @@ export function AssistantsPanel({
                   In a new chat, turn the ForgeXD MCP Connector on from the tools menu and ask away.
                 </li>
               </ol>
-              <h3 className="mt-6 font-display text-xl font-medium">Other assistants</h3>
+              <h3 className="t-section mt-6">Other assistants</h3>
               <p className="mt-2 text-base leading-7 text-muted-foreground">
                 Any assistant or app that supports remote MCP servers with sign in works the same
                 way: add a remote server, paste the address, and approve it here.
               </p>
             </div>
             <div>
-              <h3 className="font-display text-xl font-medium">Try asking</h3>
+              <h3 className="t-section">Try asking</h3>
               <ul className="mt-3 space-y-2">
                 {QUESTIONS.map((q) => (
                   <li key={q} className="flex gap-2 text-base leading-7">
@@ -125,7 +123,7 @@ export function AssistantsPanel({
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 flex gap-2 text-sm leading-6 text-muted-foreground">
+              <p className="t-body mt-4 flex gap-2 text-muted-foreground">
                 <ShieldCheck size={18} className="shrink-0 text-brand-olive" />
                 Your assistant sees the same sites and data you see here, for the account you are
                 working in when you approve it. Your assistant's own privacy terms apply to what you
@@ -136,7 +134,7 @@ export function AssistantsPanel({
         </>
       )}
 
-      <h3 className="mt-10 font-display text-xl font-medium">Connected assistants</h3>
+      <h3 className="t-section mt-10">Connected assistants</h3>
       {state.assistants.length === 0 ? (
         <p className="mt-3 text-base text-muted-foreground">None yet.</p>
       ) : (

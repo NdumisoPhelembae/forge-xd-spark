@@ -12,7 +12,7 @@ export function AskAssistant({ question, label }: { question: string; label: str
   return (
     <div className="flex flex-wrap items-center gap-3 border border-foreground/15 bg-background px-4 py-3">
       <MessageSquare size={16} className="shrink-0 text-brand-orange" />
-      <p className="min-w-0 flex-1 text-sm leading-6">
+      <p className="t-body min-w-0 flex-1">
         <span className="font-semibold">{label}</span>
         <span className="block text-muted-foreground">“{question}”</span>
       </p>

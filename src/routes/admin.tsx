@@ -77,7 +77,7 @@ function NotAllowed() {
   return (
     <div className="mx-auto max-w-xl py-16">
       <p className={label}>Admin</p>
-      <h1 className="mt-3 font-display text-3xl font-medium">This page is for the site owner</h1>
+      <h1 className="t-page mt-3">This page is for the site owner</h1>
       <p className="mt-4 text-lg leading-8 text-muted-foreground">
         Sign in with an admin account to see it. If you are the owner and see this, sign in to SEO
         Intelligence first, then come back.
@@ -96,7 +96,7 @@ function Admin({ overview: o }: { overview: AdminOverview }) {
   return (
     <>
       <p className={label}>Admin</p>
-      <h1 className="mt-2 font-display text-4xl font-medium md:text-5xl">
+      <h1 className="t-page mt-2">
         {o.users.total.toLocaleString("en-US")} account{o.users.total === 1 ? "" : "s"}
       </h1>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
@@ -134,7 +134,7 @@ function Admin({ overview: o }: { overview: AdminOverview }) {
               </li>
             ))}
           </ul>
-          <p className="mt-4 border-t border-foreground/10 pt-4 text-sm leading-6 text-muted-foreground">
+          <p className="t-body mt-4 border-t border-foreground/10 pt-4 text-muted-foreground">
             {o.connected.searchConsole} connected Search Console, {o.connected.analytics} Google
             Analytics, {o.connected.sites} sites in total.
             {o.paying.cancelling > 0 && ` ${o.paying.cancelling} subscription(s) set to cancel.`}
@@ -200,9 +200,9 @@ function SystemStatus({ o }: { o: AdminOverview }) {
 function Stat({ name, value, note }: { name: string; value: string; note?: string }) {
   return (
     <div className="border-foreground/15 p-5 odd:border-r md:border-r md:last:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0">
-      <p className="text-xs font-bold uppercase text-muted-foreground">{name}</p>
-      <p className="mt-2 font-display text-3xl font-medium tabular-nums">{value}</p>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+      <p className="t-label text-muted-foreground">{name}</p>
+      <p className="t-number mt-2">{value}</p>
+      {note && <p className="mt-1 text-sm text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -226,7 +226,7 @@ function Signups({ days }: { days: AdminOverview["signups"] }) {
           />
         ))}
       </div>
-      <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+      <div className="mt-2 flex justify-between text-sm text-muted-foreground">
         <span>{fmtDate(list[0]!.day)}</span>
         <span>Today</span>
       </div>
@@ -469,7 +469,7 @@ function UserDetail({
         {d === null && <p className="mt-6">This account no longer exists.</p>}
         {d && (
           <>
-            <h2 className="mt-2 break-all font-display text-2xl font-medium">{d.user.email}</h2>
+            <h2 className="t-page mt-2 break-all">{d.user.email}</h2>
             <p className="mt-1 text-muted-foreground">
               {d.user.name ?? "No name"} · account {d.user.id}
             </p>
@@ -533,7 +533,7 @@ function UserDetail({
 
             <div className="mt-10 border-t border-foreground/15 pt-6">
               <h3 className="text-sm font-semibold">Remove this account</h3>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              <p className="t-body mt-1 text-muted-foreground">
                 Deletes the account and everything saved for it: sites, reports, Google connections
                 and history. A paid subscription is cancelled in Stripe at once. This cannot be
                 undone.
@@ -615,7 +615,7 @@ function UserDetail({
 function Fact({ name, value }: { name: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs font-bold uppercase text-muted-foreground">{name}</dt>
+      <dt className="t-label text-muted-foreground">{name}</dt>
       <dd className="mt-1">{value}</dd>
     </div>
   );

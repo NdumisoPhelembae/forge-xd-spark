@@ -356,10 +356,8 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
           <img src={logoAsset} alt="ForgeXD" width={160} height={67} className="h-12 w-auto" />
         </Link>
         <div className="my-16">
-          <p className="text-xs font-semibold uppercase text-brand-orange">ForgeXD</p>
-          <h1 className="mt-4 font-display text-5xl font-medium leading-[1.05] md:text-6xl">
-            SEO Intelligence
-          </h1>
+          <p className="t-label text-brand-orange">ForgeXD</p>
+          <h1 className="t-page mt-4">SEO Intelligence</h1>
           <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/80">
             UNDERSTAND. ANALYSE. OPTIMISE.
           </p>
@@ -375,14 +373,14 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
         <div className="w-full max-w-md">
           {unavailable ? (
             <>
-              <h2 className="font-display text-3xl font-medium">Sign in is unavailable</h2>
+              <h2 className="t-page">Sign in is unavailable</h2>
               <p className="mt-4 text-lg leading-8 text-muted-foreground">
                 Sign in is not available right now. Please try again in a few minutes.
               </p>
             </>
           ) : (
             <>
-              <h2 className="font-display text-3xl font-medium">Sign in to SEO Intelligence</h2>
+              <h2 className="t-page">Sign in to SEO Intelligence</h2>
               <p className="mt-4 text-lg leading-8 text-muted-foreground">
                 Use your Google account. It is the same account you use for Search Console, and a
                 free account is created the first time you sign in.
@@ -397,7 +395,7 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
                 <GoogleMark />
                 Continue with Google
               </a>
-              <p className="mt-6 text-sm leading-6 text-muted-foreground">
+              <p className="t-body mt-6 text-muted-foreground">
                 Signing in only shares your name, email address and profile picture. Search Console
                 access is asked for separately, only when you choose to connect it. By continuing
                 you agree to our{" "}
@@ -737,7 +735,7 @@ function Dashboard({
                       <button
                         type="button"
                         onClick={() => user.role === "owner" && openTab("billing")}
-                        className="border border-brand-orange px-3 py-1 text-xs font-bold uppercase text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
+                        className="t-label border border-brand-orange px-3 py-1 text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground"
                       >
                         {plan.name}
                       </button>
@@ -765,10 +763,8 @@ function Dashboard({
 
                 <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-14 print:max-w-none print:p-0">
                   <div className="print:hidden">
-                    <p className="text-xs font-bold uppercase text-brand-orange">Dashboard</p>
-                    <h1 className="mt-3 font-display text-4xl font-medium leading-tight md:text-5xl">
-                      Welcome, {firstName}
-                    </h1>
+                    <p className="t-label text-brand-orange">Dashboard</p>
+                    <h1 className="t-page mt-3">Welcome, {firstName}</h1>
                   </div>
                   {sites && <SiteSwitcher state={sites} onUpgrade={() => openTab("billing")} />}
                   {summary && (
@@ -1037,15 +1033,15 @@ function Dashboard({
                           // Ad value needs paid cost per click data, so Free does not show it.
                           plan.id === "free" && label === "Ad value" ? null : (
                             <div key={label} className="bg-card p-7">
-                              <p className="flex items-center gap-2 text-xs font-bold uppercase text-muted-foreground">
+                              <p className="t-label flex items-center gap-2 text-muted-foreground">
                                 <Icon size={15} className="text-brand-orange" /> {label}
                               </p>
                               <p
-                                className={`mt-4 font-display text-4xl font-medium ${analysis ? "" : "text-foreground/30"}`}
+                                className={`t-number mt-4 ${analysis ? "" : "text-foreground/30"}`}
                               >
                                 {kpiValues[index]}
                               </p>
-                              <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p>
+                              <p className="t-body mt-2 text-muted-foreground">{hint}</p>
                             </div>
                           ),
                         )}
@@ -1055,7 +1051,7 @@ function Dashboard({
                         className={`mt-10 grid gap-6 print:hidden ${plan.id === "free" ? "lg:grid-cols-[1.4fr_1fr]" : ""}`}
                       >
                         <section className="border border-foreground/15 bg-card p-8 md:p-10">
-                          <p className="flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+                          <p className="t-label flex items-center gap-2 text-brand-orange">
                             <Globe size={15} /> Search Console data
                           </p>
                           {appError && <ErrorMessage className="mt-4">{appError}</ErrorMessage>}
@@ -1068,9 +1064,7 @@ function Dashboard({
                             />
                           ) : report && !uploading ? (
                             <>
-                              <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-                                {report.site.url}
-                              </h2>
+                              <h2 className="t-page mt-4">{report.site.url}</h2>
                               <p className="mt-4 text-lg leading-8 text-muted-foreground">
                                 Your report uses the export you uploaded. Upload a fresh one
                                 whenever you want new numbers.
@@ -1087,7 +1081,7 @@ function Dashboard({
                             </>
                           ) : (
                             <>
-                              <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+                              <h2 className="t-page mt-4">
                                 {report
                                   ? "Upload a new export"
                                   : "Your first report starts with a Search Console export"}
@@ -1117,7 +1111,7 @@ function Dashboard({
                                   : {})}
                               />
                               {!gsc?.available && (
-                                <p className="mt-6 border-t border-foreground/10 pt-5 text-sm leading-6 text-muted-foreground">
+                                <p className="t-body mt-6 border-t border-foreground/10 pt-5 text-muted-foreground">
                                   Want this without exports? Starter connects straight to Search
                                   Console and updates every week.{" "}
                                   <button
@@ -1136,10 +1130,8 @@ function Dashboard({
                         {/* Paid plans see their plan in Plan and billing; here it is only an upgrade prompt. */}
                         {plan.id === "free" && (
                           <section className="self-start border border-foreground/15 bg-card p-8 md:p-10">
-                            <p className="text-xs font-bold uppercase text-brand-orange">
-                              Your plan
-                            </p>
-                            <h2 className="mt-4 font-display text-2xl font-medium">
+                            <p className="t-label text-brand-orange">Your plan</p>
+                            <h2 className="t-page mt-4">
                               {plan.name}
                               <span className="ml-3 text-base font-normal text-muted-foreground">
                                 {plan.job}

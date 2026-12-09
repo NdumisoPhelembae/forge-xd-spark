@@ -65,9 +65,7 @@ const PRIORITY_RANK: Record<Priority, number> = { High: 0, Mid: 1, Low: 2 };
 
 function Tag({ children, style }: { children: ReactNode; style: string }) {
   return (
-    <span
-      className={`inline-block whitespace-nowrap border px-2 py-0.5 text-xs font-bold uppercase ${style}`}
-    >
+    <span className={`t-label inline-block whitespace-nowrap border px-2 py-0.5 ${style}`}>
       {children}
     </span>
   );
@@ -98,14 +96,14 @@ function Move({ now, before }: { now: number | null; before: number | null | und
   if (before === undefined) return null;
   const m = movement(now, before);
   if (m === null || m === 0)
-    return <span className="ml-1 text-xs text-muted-foreground">no change</span>;
+    return <span className="ml-1 text-sm text-muted-foreground">no change</span>;
   return m > 0 ? (
-    <span className="ml-1 inline-flex items-center text-xs font-semibold text-brand-olive">
+    <span className="ml-1 inline-flex items-center text-sm font-semibold text-brand-olive">
       <ArrowUp size={12} />
       {before === null ? "new" : m}
     </span>
   ) : (
-    <span className="ml-1 inline-flex items-center text-xs font-semibold text-brand-orange">
+    <span className="ml-1 inline-flex items-center text-sm font-semibold text-brand-orange">
       <ArrowDown size={12} />
       {now === null ? "out" : -m}
     </span>
@@ -184,7 +182,7 @@ function HistoryChart({ points, domains }: { points: Point[]; domains: string[] 
           {points[points.length - 1]!.on}
         </text>
       </svg>
-      <p className="mt-1 flex flex-wrap gap-4 text-xs text-muted-foreground">
+      <p className="mt-1 flex flex-wrap gap-4 text-sm text-muted-foreground">
         {series.map((s) => (
           <span key={s.name} className="inline-flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4" style={{ background: s.color }} />
@@ -230,9 +228,7 @@ function SerpList({
   };
   return (
     <div>
-      <p className="text-xs font-bold uppercase text-muted-foreground">
-        Top 20 checked {fmtDate(serp.fetchedAt)}
-      </p>
+      <p className="t-label text-muted-foreground">Top 20 checked {fmtDate(serp.fetchedAt)}</p>
       {serp.items.length === 0 ? (
         <p className="mt-2 text-sm text-brand-orange">
           The search came back with no organic results
@@ -306,7 +302,7 @@ function Setup({
   };
   return (
     <div className="mt-8 border border-foreground/15 bg-background p-5 md:p-6">
-      <p className="font-display text-xl font-medium">Where you compete, and against whom</p>
+      <p className="t-sub">Where you compete, and against whom</p>
       <div className="mt-5 grid gap-5 md:grid-cols-[1fr_1fr]">
         <label className="block">
           <span className="text-sm font-semibold">Country</span>
@@ -583,10 +579,8 @@ export function MatrixPanel({
   if (!state.available)
     return shell(
       <>
-        <p className="text-xs font-bold uppercase text-brand-orange">Competitor Keyword Matrix</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Where competitors beat you, and where nobody is winning yet
-        </h2>
+        <p className="t-label text-brand-orange">Competitor Keyword Matrix</p>
+        <h2 className="t-page mt-4">Where competitors beat you, and where nobody is winning yet</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Weekly positions for your keywords against up to 3 competitors, each labelled Dominated,
           Untapped, Defend or Contest with a priority and a strategy, and saved so you can see how
@@ -610,10 +604,8 @@ export function MatrixPanel({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">Competitor Keyword Matrix</p>
-          <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-            {state.siteUrl} against its competitors
-          </h2>
+          <p className="t-label text-brand-orange">Competitor Keyword Matrix</p>
+          <h2 className="t-page mt-4">{state.siteUrl} against its competitors</h2>
           {state.settings && !editing && (
             <p className="mt-2 text-base text-muted-foreground">
               {[state.settings.location, ...state.settings.extraLocations]
@@ -762,7 +754,7 @@ export function MatrixPanel({
             ].sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
             return (
               <div className="mt-8 border border-foreground/15 bg-card p-5">
-                <p className="text-xs font-bold uppercase text-muted-foreground">Visibility</p>
+                <p className="t-label text-muted-foreground">Visibility</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   The share of clicks each site's positions earn on these keywords, based on the
                   click rate at each position. 100% means first for every keyword.
@@ -800,7 +792,7 @@ export function MatrixPanel({
                 className={`bg-card p-5 text-left ${gapFilter === g ? "outline outline-2 outline-brand-orange" : ""}`}
               >
                 <Tag style={GAP_STYLE[g]}>{g}</Tag>
-                <p className="mt-3 font-display text-3xl font-medium">{counts[g]}</p>
+                <p className="t-number mt-3">{counts[g]}</p>
                 <p className="mt-1 text-sm font-semibold">{MEANING[g]}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{STRATEGY[g].strategy}</p>
               </button>
@@ -831,7 +823,7 @@ export function MatrixPanel({
             </div>
           )}
 
-          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
             {(["top3", "page1", "beyond"] as const).map((b) => (
               <span key={b} className="inline-flex items-center gap-1.5">
                 <span className={`h-2 w-2 rounded-full ${BAND_DOT[b]}`} aria-hidden />
@@ -841,7 +833,7 @@ export function MatrixPanel({
           </p>
           <div className="mt-3 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[980px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-3 py-3">Keyword</th>
                   <th className="px-3 py-3">You</th>
@@ -870,7 +862,7 @@ export function MatrixPanel({
                           competitors={comps}
                         />
                         {r.gap && (
-                          <p className="mt-1 text-xs text-muted-foreground">
+                          <p className="mt-1 text-sm text-muted-foreground">
                             {gapExplained(r, comps)?.detail}
                           </p>
                         )}
@@ -879,13 +871,13 @@ export function MatrixPanel({
                             href={r.yourUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="mt-1 block max-w-xs truncate text-xs text-muted-foreground hover:text-brand-orange"
+                            className="mt-1 block max-w-xs truncate text-sm text-muted-foreground hover:text-brand-orange"
                           >
                             {r.yourUrl}
                           </a>
                         )}
                         {!r.checkedOn && (
-                          <p className="mt-1 text-xs text-muted-foreground">
+                          <p className="mt-1 text-sm text-muted-foreground">
                             Waiting for the first check
                           </p>
                         )}
@@ -1039,7 +1031,7 @@ export function MatrixPanel({
               Boolean(await act("add", () => addMatrixKeywords({ data: { keywords: list } })))
             }
           />
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-3 text-sm text-muted-foreground">
             Competitor data allowance used this month:{" "}
             {Math.min(100, Math.round((state.spend.month / state.spend.budget) * 100))}%. Positions
             refresh weekly; each week is saved, so the history grows with every check.

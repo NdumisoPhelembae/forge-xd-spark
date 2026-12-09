@@ -21,9 +21,7 @@ const RATING_STYLE: Record<Rating, string> = {
 
 export function RatingTag({ rating }: { rating: Rating }) {
   return (
-    <span
-      className={`inline-block shrink-0 border px-2.5 py-1 text-xs font-bold uppercase ${RATING_STYLE[rating]}`}
-    >
+    <span className={`t-label inline-block shrink-0 border px-2.5 py-1 ${RATING_STYLE[rating]}`}>
       {RATING_LABEL[rating]}
     </span>
   );
@@ -34,8 +32,8 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
     <div className="mt-10 border-t border-foreground/10 pt-8">
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Latest check</p>
-          <h3 className="mt-2 font-display text-2xl font-medium">{result.title || result.url}</h3>
+          <p className="t-label text-muted-foreground">Latest check</p>
+          <h3 className="t-section mt-2">{result.title || result.url}</h3>
           <a
             href={result.url}
             target="_blank"
@@ -47,7 +45,7 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
           <p className="mt-1 text-sm text-muted-foreground">Checked {fmtDate(checkedAt)}</p>
         </div>
         <div className="text-right">
-          <p className="font-display text-5xl font-medium">{result.score}</p>
+          <p className="t-number">{result.score}</p>
           <p className="mt-1 text-sm text-muted-foreground">out of 100</p>
           <div className="mt-2">
             <RatingTag rating={result.rating} />
@@ -57,7 +55,7 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
 
       {result.groups.map((group) => (
         <section key={group.id} className="mt-10">
-          <h4 className="text-xs font-bold uppercase text-brand-orange">
+          <h4 className="t-label text-brand-orange">
             {group.id === "access" ? "First" : group.id === "level1" ? "Level 1" : "Level 2"} ·{" "}
             {group.label}
           </h4>
@@ -70,14 +68,12 @@ function GeoResultView({ result, checkedAt }: { result: GeoResult; checkedAt: st
                   {check.fix && <p className="mt-2">{check.fix}</p>}
                   {check.examples && (
                     <div className="mt-4">
-                      <p className="text-xs font-bold uppercase text-muted-foreground">
-                        {check.examples.label}
-                      </p>
+                      <p className="t-label text-muted-foreground">{check.examples.label}</p>
                       <ul className="mt-2 space-y-2">
                         {check.examples.items.map((item) => (
                           <li
                             key={item}
-                            className="border-l-2 border-foreground/20 bg-background px-3 py-2 text-sm leading-6"
+                            className="t-body border-l-2 border-foreground/20 bg-background px-3 py-2"
                           >
                             {item}
                           </li>
@@ -161,10 +157,8 @@ export function GeoCheckPanel({
       id="geo-page-check"
       className="mt-10 scroll-mt-6 border border-foreground/15 bg-card p-6 md:p-10"
     >
-      <p className="text-xs font-bold uppercase text-brand-orange">GEO page check</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Is this page ready to be cited by AI search?
-      </h2>
+      <p className="t-label text-brand-orange">GEO page check</p>
+      <h2 className="t-page mt-4">Is this page ready to be cited by AI search?</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         GEO means getting your pages quoted in AI answers, like Google&apos;s AI Overviews and
         ChatGPT. This checks one page for what those tools look for: a direct answer at the top, a
@@ -173,9 +167,7 @@ export function GeoCheckPanel({
 
       {limitReached ? (
         <div className="mt-8 border border-brand-orange/40 bg-background p-6">
-          <p className="font-display text-xl font-medium">
-            You have used your {current.limit} free GEO checks this month
-          </p>
+          <p className="t-sub">You have used your {current.limit} free GEO checks this month</p>
           <p className="mt-2 text-base leading-7 text-muted-foreground">
             Your checks reset on the 1st of next month. Starter includes 20 GEO checks a month, plus
             live Search Console data and the CTR Optimization log.

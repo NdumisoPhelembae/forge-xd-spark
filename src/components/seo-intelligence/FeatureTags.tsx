@@ -25,7 +25,7 @@ export function FeatureTags({
   const tags = featureTags(features, site, competitors);
   if (!tags.length) return null;
   const questions = tags.find((t) => t.questions?.length)?.questions ?? [];
-  const style = "whitespace-nowrap border px-1.5 py-0.5 text-xs font-semibold leading-4";
+  const style = "whitespace-nowrap border px-1.5 py-0.5 text-sm font-semibold leading-5";
   return (
     <>
       <span className="mt-1.5 flex flex-wrap gap-1.5">
@@ -50,8 +50,8 @@ export function FeatureTags({
         )}
       </span>
       {open && questions.length > 0 && (
-        <span className="mt-2 block border-l-2 border-brand-olive bg-muted/40 py-2 pl-3 pr-2 text-sm leading-6">
-          <span className="block text-xs font-bold uppercase text-muted-foreground">
+        <span className="t-body mt-2 block border-l-2 border-brand-olive bg-muted/40 py-2 pl-3 pr-2">
+          <span className="t-label block text-muted-foreground">
             Google also shows these questions
           </span>
           <span className="mt-1 block">
@@ -61,7 +61,7 @@ export function FeatureTags({
               </span>
             ))}
           </span>
-          <span className="mt-1 block text-xs text-muted-foreground">
+          <span className="mt-1 block text-sm text-muted-foreground">
             Answer them on the ranking page, each under its own heading, to earn a place in the box.
           </span>
         </span>

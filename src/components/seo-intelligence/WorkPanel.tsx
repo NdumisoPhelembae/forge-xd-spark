@@ -11,7 +11,7 @@ import { fmtNum, localDate } from "../../lib/format";
 import { Callout, ErrorMessage } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 bg-brand-orange px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 const field =
@@ -100,7 +100,7 @@ export function WorkPanel() {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>Work with ForgeXD</p>
-        <h2 className="mt-4 font-display text-3xl font-medium md:text-4xl">
+        <h2 className="t-page mt-4">
           Your data shows where growth is being lost. We build and run the strategy to recover it.
         </h2>
         <p className="mt-4 text-lg leading-8 text-muted-foreground">
@@ -127,16 +127,14 @@ export function WorkPanel() {
 
       <div className={card}>
         <p className={label}>How it works</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Four steps, each earning the next
-        </h2>
+        <h2 className="t-page mt-4">Four steps, each earning the next</h2>
         <ol className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 md:grid-cols-2 xl:grid-cols-4">
           {STEPS.map((s) => (
             <li key={s.n} className="flex flex-col bg-card p-5">
-              <p className="text-xs font-bold uppercase text-muted-foreground">
+              <p className="t-label text-muted-foreground">
                 {s.n} {s.name}
               </p>
-              <p className="mt-3 font-display text-xl font-medium">{s.offer}</p>
+              <p className="t-sub mt-3">{s.offer}</p>
               <p className="mt-1 text-sm font-semibold text-brand-orange">{s.price}</p>
               <p className="mt-3 text-base leading-7 text-muted-foreground">{s.text}</p>
               {s.here && (
@@ -157,7 +155,7 @@ export function WorkPanel() {
 
       <div className={card} id="work-apply">
         <p className={label}>Apply</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        <h2 className="t-page mt-4">
           {state.waitlist ? "Join the waiting list" : "Start with a conversation"}
         </h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">

@@ -85,7 +85,7 @@ function SuggestionCard({
                 href={p.url}
                 target="_blank"
                 rel="noreferrer"
-                className="block break-all text-xs text-muted-foreground hover:text-brand-orange"
+                className="block break-all text-sm text-muted-foreground hover:text-brand-orange"
               >
                 {p.url}
               </a>
@@ -173,7 +173,7 @@ export function ClusterSuggestions({
   };
   return (
     <div className="mt-8 border border-brand-orange/40 bg-background p-5 md:p-6">
-      <p className="font-display text-xl font-medium">Not sure what clusters you have?</p>
+      <p className="t-sub">Not sure what clusters you have?</p>
       <p className="mt-2 text-base leading-7 text-muted-foreground">
         We read your latest site audit, find the pages that sell an offer, and group your articles
         around them by topic and by the links already between them. Check each suggestion before you

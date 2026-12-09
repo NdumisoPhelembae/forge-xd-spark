@@ -9,7 +9,7 @@ import type { Split } from "../../lib/engines";
 import { fmtNum, localDate } from "../../lib/format";
 import { Callout, ErrorMessage } from "./Patterns";
 
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
 
@@ -27,7 +27,7 @@ function SplitTable({ rows, first }: { rows: Split[]; first: "bing" | "google" }
   return (
     <div className="mt-4 overflow-x-auto border border-foreground/15">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+        <thead className="t-label bg-background text-muted-foreground">
           <tr>
             <th className="px-4 py-3">Search</th>
             <th className="px-4 py-3 text-right">
@@ -102,7 +102,7 @@ export function BingCompare({
   return (
     <div className="mt-10 border-t border-foreground/10 pt-8">
       <p className={label}>Google and Bing compared</p>
-      <h3 className="mt-3 font-display text-2xl font-medium">Where the two engines disagree</h3>
+      <h3 className="t-section mt-3">Where the two engines disagree</h3>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         The last four weeks on each engine. When one ranks a page well and the other does not, the
         page already answers the search, and the gap usually has a specific fix.

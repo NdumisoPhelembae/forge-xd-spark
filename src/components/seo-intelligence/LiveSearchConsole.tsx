@@ -177,7 +177,7 @@ export function LiveSearchConsole({
 
       {!state.connected || reconnect ? (
         <>
-          <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+          <h2 className="t-page mt-4">
             {reconnect ? "Reconnect Search Console" : "Connect Search Console"}
           </h2>
           <p className="mt-4 text-lg leading-8 text-muted-foreground">
@@ -191,7 +191,7 @@ export function LiveSearchConsole({
               Upload an export instead
             </button>
           </div>
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+          <p className="t-body mt-4 text-muted-foreground">
             Pick the Google account that has your Search Console, even if it is not the one you
             signed in with. On Google&apos;s screen, tick the box that allows viewing Search Console
             data.
@@ -199,7 +199,7 @@ export function LiveSearchConsole({
         </>
       ) : !state.property || changing ? (
         <>
-          <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+          <h2 className="t-page mt-4">
             {changing ? "Change property" : "Search Console connected"}
           </h2>
           <PropertyPicker
@@ -209,9 +209,7 @@ export function LiveSearchConsole({
         </>
       ) : (
         <>
-          <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-            {siteUrl ?? state.property}
-          </h2>
+          <h2 className="t-page mt-4">{siteUrl ?? state.property}</h2>
           <p className="mt-3 flex items-center gap-2 text-base font-semibold">
             <span className="h-2 w-2 rounded-full bg-brand-olive" aria-hidden /> Live from Search
             Console

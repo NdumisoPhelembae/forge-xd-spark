@@ -53,10 +53,8 @@ export function BrandingPanel({
   if (!state.available) {
     return (
       <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">Report branding</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Your brand on every report
-        </h2>
+        <p className="t-label text-brand-orange">Report branding</p>
+        <h2 className="t-page mt-4">Your brand on every report</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Agency puts your name, logo and colour on the Visibility Gap and Site audit PDFs instead
           of ForgeXD, so you can send them to clients as your own.
@@ -91,10 +89,8 @@ export function BrandingPanel({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Report branding</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-        Your brand on every report
-      </h2>
+      <p className="t-label text-brand-orange">Report branding</p>
+      <h2 className="t-page mt-4">Your brand on every report</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         When you or your team use Save as PDF on the Visibility Gap or Site audit, the report
         carries your name, logo and colour, and ForgeXD does not appear.
@@ -209,9 +205,7 @@ export function BrandingPanel({
       )}
 
       <div className="mt-10">
-        <p className="text-xs font-bold uppercase text-muted-foreground">
-          Preview of a printed page
-        </p>
+        <p className="t-label text-muted-foreground">Preview of a printed page</p>
         <div className="mt-3 border border-foreground/15 bg-white p-6 text-foreground">
           <BrandingContext.Provider value={preview}>
             <PrintHeader title="Visibility Gap report" subtitle="example.com" preview />

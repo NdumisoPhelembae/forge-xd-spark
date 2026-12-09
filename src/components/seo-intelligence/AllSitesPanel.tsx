@@ -11,7 +11,7 @@ import { fmtNum } from "../../lib/format";
 import { Callout, ErrorMessage, StatTiles } from "./Patterns";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 const secondary =
   "inline-flex min-h-11 items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-60";
 
@@ -94,7 +94,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
   return (
     <section className={`mt-10 ${card}`}>
       <p className={label}>All sites</p>
-      <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">Every site at a glance</h2>
+      <h2 className="t-page mt-4">Every site at a glance</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Clicks over the latest 28 days against the 28 before, clicks a month missed in the
         Visibility Gap, Site Health, and the first thing to do on each site. Sites that need
@@ -124,7 +124,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
           {error && <ErrorMessage>{error}</ErrorMessage>}
           <div className="mt-6 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Site</th>
                   <th className="px-4 py-3 text-right">Google clicks, 28 days</th>
@@ -148,12 +148,12 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                         {host(s.url)}
                       </button>
                       {needsAttention(s) && (
-                        <span className="text-xs font-semibold text-brand-orange">
+                        <span className="text-sm font-semibold text-brand-orange">
                           Needs attention
                         </span>
                       )}
                       {!s.connected && (
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block text-sm text-muted-foreground">
                           Search Console not connected
                         </span>
                       )}
@@ -162,7 +162,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                       {s.clicks ? (
                         <>
                           {fmtNum(s.clicks.now)}{" "}
-                          <span className="text-xs">
+                          <span className="text-sm">
                             <Pct now={s.clicks.now} before={s.clicks.before} />
                           </span>
                         </>
@@ -175,7 +175,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                         {s.bing ? (
                           <>
                             {fmtNum(s.bing.now)}{" "}
-                            <span className="text-xs">
+                            <span className="text-sm">
                               <Pct now={s.bing.now} before={s.bing.before} />
                             </span>
                           </>
@@ -193,7 +193,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                           {s.health.value}%
                           {s.health.before !== null && s.health.before !== s.health.value && (
                             <span
-                              className={`ml-1 text-xs ${
+                              className={`ml-1 text-sm ${
                                 s.health.value > s.health.before
                                   ? "text-brand-olive"
                                   : "text-brand-orange"
@@ -218,7 +218,7 @@ export function AllSitesPanel({ onOpen }: { onOpen: (tab: string) => void }) {
                         >
                           <span>
                             {s.first.title}
-                            <span className="block text-xs text-muted-foreground">
+                            <span className="block text-sm text-muted-foreground">
                               {s.first.valueLabel}
                             </span>
                           </span>

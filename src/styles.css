@@ -304,6 +304,69 @@
     }
   }
 
+  /*
+   * SEO Intelligence type scale (9 December 2026). The tool's own roles, on the
+   * website's fonts and weights, sized for a working screen. Nothing below 12px;
+   * 12px is for labels only; every sentence is at least 14px; reading text is 16px.
+   *   t-page 30 / t-section 22 / t-number 30: Sora 600.
+   *   t-sub 18 / 700, t-body 16, t-secondary 14: Manrope.
+   *   t-label: 12 / 700 / 0.08em capitals.
+   */
+  .t-page,
+  .t-section,
+  .t-number {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .t-page {
+    font-size: 1.625rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .t-section {
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+  .t-number {
+    font-size: 1.625rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-sub {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.45;
+    font-weight: 700;
+  }
+  .t-body {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .t-secondary {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .t-label {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  /* Reading width for paragraphs people read: about 75 characters. */
+  .t-measure {
+    max-width: 75ch;
+  }
+  @media (min-width: 768px) {
+    .t-page,
+    .t-number {
+      font-size: 1.875rem;
+    }
+    .t-section {
+      font-size: 1.375rem;
+    }
+  }
+
   /* Buttons: the Home design is the standard (46px, 10px padding, 8px gap, 18px text). */
   .btn {
     box-sizing: border-box;

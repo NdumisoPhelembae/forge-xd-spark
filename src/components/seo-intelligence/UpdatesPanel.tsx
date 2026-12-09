@@ -323,7 +323,7 @@ function Graph({
                   x={edge ? W - P.r - 2 : x1 + 3}
                   y={low ? P.t + 6 : P.t - 6}
                   textAnchor={edge ? "end" : "start"}
-                  className="fill-foreground/70 text-[10px] font-semibold"
+                  className="fill-foreground/70 text-xs font-semibold"
                 >
                   {label}
                 </text>
@@ -373,7 +373,7 @@ function Graph({
               x={xAt(p.start)}
               y={H - 10}
               textAnchor={xAt(p.start) < 40 ? "start" : xAt(p.start) > W - 40 ? "end" : "middle"}
-              className="fill-muted-foreground text-[11px]"
+              className="fill-muted-foreground text-xs"
             >
               {monthLabel(p.start)}
             </text>
@@ -382,7 +382,7 @@ function Graph({
       </svg>
       {h && (
         <div
-          className="pointer-events-none absolute top-8 z-10 min-w-[11rem] border border-foreground/15 bg-card px-3 py-2 text-xs shadow-sm"
+          className="pointer-events-none absolute top-8 z-10 min-w-[11rem] border border-foreground/15 bg-card px-3 py-2 text-sm shadow-sm"
           style={{
             left: `${(xOf(h) / W) * 100}%`,
             transform: xOf(h) > W / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
@@ -548,7 +548,7 @@ function Profile({
   return (
     <div className="mt-6 space-y-4">
       <div className={card}>
-        <p className="font-display text-xl font-medium leading-8">{profile.record}</p>
+        <p className="t-sub">{profile.record}</p>
         {profile.extremes.length > 0 && (
           <p className="mt-2 text-base leading-7">{profile.extremes.join(" ")}</p>
         )}
@@ -579,13 +579,13 @@ function Profile({
       </div>
       {profile.byKind.length > 0 && (
         <div className={card}>
-          <p className="text-xs font-bold uppercase text-muted-foreground">By kind of update</p>
+          <p className="t-label text-muted-foreground">By kind of update</p>
           <ul className="mt-3 space-y-3">
             {profile.byKind.map((k) => (
               <li key={k.kind}>
                 <p className="text-base font-semibold">{k.sentence}</p>
                 {k.advice && (
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  <p className="t-body mt-1 text-muted-foreground">
                     <strong className="text-foreground">What to check:</strong> {k.advice}
                   </p>
                 )}
@@ -597,9 +597,7 @@ function Profile({
       <div className="grid gap-4 lg:grid-cols-2">
         {profile.sections.length > 0 && (
           <div className={card}>
-            <p className="text-xs font-bold uppercase text-muted-foreground">
-              Sections of your site
-            </p>
+            <p className="t-label text-muted-foreground">Sections of your site</p>
             <ul className="mt-3 space-y-1.5 text-sm">
               {profile.sections.map((s) => (
                 <li key={s.section} className="flex items-start gap-2">
@@ -618,8 +616,8 @@ function Profile({
         )}
         {profile.recovery.length > 0 && (
           <div className={card}>
-            <p className="text-xs font-bold uppercase text-muted-foreground">Recovery</p>
-            <ul className="mt-3 space-y-1.5 text-sm leading-6">
+            <p className="t-label text-muted-foreground">Recovery</p>
+            <ul className="t-body mt-3 space-y-1.5">
               {profile.recovery.map((r) => (
                 <li key={r.id}>{r.sentence}</li>
               ))}
@@ -629,7 +627,7 @@ function Profile({
       </div>
       {profile.boosted.length > 0 && (
         <div className={card}>
-          <p className="text-xs font-bold uppercase text-brand-olive">
+          <p className="t-label text-brand-olive">
             Pages Google keeps rewarding: gained in two or more updates
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -673,7 +671,7 @@ function PagesAtRisk({ profile, site }: { profile: UpdateProfile; site: string }
             <li key={p.page} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0">
                 <PageLink url={p.page} className="break-all font-semibold" />
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-sm text-muted-foreground">
                   Lost in {p.times} updates: {p.updates.join(", ")}
                 </span>
               </span>
@@ -731,7 +729,7 @@ function Delta({
       <ArrowRight size={12} className="text-muted-foreground" />
       <span className="font-semibold">{shown(after)}</span>
       <span
-        className={`text-right text-xs font-semibold ${
+        className={`text-right text-sm font-semibold ${
           good === null ? "text-muted-foreground" : good ? "text-brand-olive" : "text-brand-orange"
         }`}
       >
@@ -794,16 +792,14 @@ function MoverTable({
     kind === "search" ? key : key.replace(/^https?:\/\/[^/]+/, "") || "/";
   return (
     <div className="min-w-0">
-      <p className={`text-xs font-bold uppercase ${up ? "text-brand-olive" : "text-brand-orange"}`}>
-        {title}
-      </p>
+      <p className={`t-label ${up ? "text-brand-olive" : "text-brand-orange"}`}>{title}</p>
       {list.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">
           None with {MIN_MOVER_CLICKS} or more clicks in either period.
         </p>
       ) : (
         <table className="mt-2 w-full table-fixed text-left text-sm">
-          <thead className="text-xs text-muted-foreground">
+          <thead className="text-sm text-muted-foreground">
             <tr>
               <th className="py-1 pr-2 font-semibold">{kind === "page" ? "Page" : "Search"}</th>
               <th className="w-28 py-1 pr-2 text-right font-semibold">Clicks</th>
@@ -867,7 +863,7 @@ function Detail({ impact }: { impact: UpdateImpact }) {
   const ao = impact.aiOverview;
   return (
     <div className="border-t border-foreground/10 bg-background px-5 py-5">
-      <ul className="space-y-1.5 text-sm leading-6">
+      <ul className="t-body space-y-1.5">
         {impact.lastYear !== undefined && (
           <li>
             <span className="font-semibold">Allowing for the season: </span>
@@ -979,14 +975,14 @@ function UpdateCard({
             {u.title}
             {!u.end ? (
               <span
-                className="border border-brand-orange/50 bg-brand-orange/10 px-2 py-0.5 text-xs font-bold uppercase text-brand-orange"
+                className="t-label border border-brand-orange/50 bg-brand-orange/10 px-2 py-0.5 text-brand-orange"
                 title="Google is still rolling this update out. The numbers will change until it finishes."
               >
                 Rolling out
               </span>
             ) : !w?.final ? (
               <span
-                className="border border-foreground/25 px-2 py-0.5 text-xs font-bold uppercase text-muted-foreground"
+                className="t-label border border-foreground/25 px-2 py-0.5 text-muted-foreground"
                 title={`Finished rolling out. The full ${UPDATE_WINDOW_DAYS} days after it are not in yet.`}
               >
                 Still measuring
@@ -1045,7 +1041,7 @@ function UpdateCard({
                         : "clicks steady"}
               </p>
               {!w.final && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Early read: {w.days} of {UPDATE_WINDOW_DAYS} days. Full read in{" "}
                   {days(u.daysToFinal)}.
                 </p>
@@ -1125,8 +1121,8 @@ function Section({
 }) {
   return (
     <section className="mt-12 border-t border-foreground/10 pt-8 break-inside-avoid-page">
-      <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
-      <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
+      <p className="t-label text-brand-orange">{eyebrow}</p>
+      <h3 className="t-section mt-2">{title}</h3>
       <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
@@ -1227,10 +1223,8 @@ export function UpdatesPanel({
       <PrintHeader title="Google updates report" subtitle={site} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">Google updates</p>
-          <h2 className="mt-3 font-display text-3xl font-medium">
-            How Google&apos;s updates have treated you
-          </h2>
+          <p className="t-label text-brand-orange">Google updates</p>
+          <h2 className="t-page mt-3">How Google&apos;s updates have treated you</h2>
           <p className="mt-3 text-lg leading-8 text-muted-foreground">
             Your clicks over time with every Google update shaded where it rolled out, what the
             updates add up to for your site, and each update in detail.
@@ -1243,7 +1237,7 @@ export function UpdatesPanel({
             className="inline-flex items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold hover:border-foreground/60 print:hidden"
           >
             {state.report ? <Printer size={15} /> : <Lock size={15} />} Client report (PDF)
-            {!state.report && <span className="text-xs text-muted-foreground">Pro</span>}
+            {!state.report && <span className="text-sm text-muted-foreground">Pro</span>}
           </button>
         )}
       </div>
@@ -1352,7 +1346,7 @@ export function UpdatesPanel({
                 weekly={byWeek}
                 onBand={jump}
               />
-              <p className="text-xs leading-5 text-muted-foreground">
+              <p className="text-sm leading-5 text-muted-foreground">
                 Each line has its own scale so they can be compared; hover for the numbers. Position
                 is drawn upside down, so up is better.{" "}
                 {months > archiveMonths + 1 &&
@@ -1379,9 +1373,7 @@ export function UpdatesPanel({
                   <div className="h-28 border border-foreground/15 bg-background" />
                 </div>
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                  {state.teaser && (
-                    <p className="font-display text-xl font-medium">{state.teaser}</p>
-                  )}
+                  {state.teaser && <p className="t-sub">{state.teaser}</p>}
                   <button type="button" onClick={onUpgrade} className={cta}>
                     See your full update profile on Starter <ArrowRight size={16} />
                   </button>

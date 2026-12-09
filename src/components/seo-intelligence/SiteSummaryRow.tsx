@@ -49,10 +49,10 @@ function Card({
   const change = metric ? Change({ metric }) : null;
   const body = (
     <>
-      <p className="text-xs font-bold uppercase text-muted-foreground">{label}</p>
+      <p className="t-label text-muted-foreground">{label}</p>
       {metric ? (
         <>
-          <p className="mt-2 font-display text-3xl font-medium tabular-nums">
+          <p className="t-number mt-2">
             {fmtNum(metric.value, metric.value % 1 ? 1 : 0)}
             {metric.unit}
           </p>
@@ -61,7 +61,7 @@ function Card({
           </p>
         </>
       ) : (
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{empty}</p>
+        <p className="t-body mt-2 text-muted-foreground">{empty}</p>
       )}
     </>
   );

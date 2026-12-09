@@ -56,7 +56,7 @@ export function MatrixIdeas({
 
   return (
     <section className="mt-10 border border-foreground/15 bg-background p-5 md:p-6">
-      <p className="flex items-center gap-2 font-display text-xl font-medium">
+      <p className="t-sub flex items-center gap-2">
         <Lightbulb size={20} className="text-brand-orange" /> Keyword ideas from your competitors
       </p>
       <p className="mt-2 text-base leading-7 text-muted-foreground">
@@ -124,7 +124,7 @@ export function MatrixIdeas({
           </div>
           <div className="mt-4 overflow-x-auto border border-foreground/15 bg-card">
             <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-3 py-3" aria-label="Pick" />
                   <th className="px-3 py-3">Search</th>

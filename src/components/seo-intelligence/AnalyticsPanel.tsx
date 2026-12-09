@@ -44,8 +44,8 @@ function Change({ now, before }: { now: number; before: number }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub: React.ReactNode }) {
   return (
     <div className="bg-card p-5">
-      <p className="text-xs font-bold uppercase text-muted-foreground">{label}</p>
-      <p className="mt-2 font-display text-3xl font-medium tabular-nums">{value}</p>
+      <p className="t-label text-muted-foreground">{label}</p>
+      <p className="t-number mt-2">{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{sub}</p>
     </div>
   );
@@ -237,8 +237,8 @@ export function AnalyticsPanel({
   return (
     <section className="border border-foreground/15 bg-card p-6 md:p-10">
       {confirmDialog}
-      <p className="text-xs font-bold uppercase text-brand-orange">{copy.eyebrow}</p>
-      <h2 className="mt-3 font-display text-3xl font-medium leading-tight">{copy.title}</h2>
+      <p className="t-label text-brand-orange">{copy.eyebrow}</p>
+      <h2 className="t-page mt-3">{copy.title}</h2>
       <p className="mt-4 text-base leading-7 text-muted-foreground">{copy.intro}</p>
 
       {notice && view === "settings" && state.connected && !state.property && (
@@ -253,7 +253,7 @@ export function AnalyticsPanel({
           <p className="mt-8 text-lg">Add a site above first.</p>
         ) : notReady ? (
           <div className="mt-8 border border-foreground/15 bg-background p-6">
-            <p className="font-display text-xl">
+            <p className="t-sub">
               {state.connected ? "Choose your Analytics property" : "Connect Google Analytics"}
             </p>
             <p className="mt-2 text-base text-muted-foreground">
@@ -318,7 +318,7 @@ export function AnalyticsPanel({
                       }`}
                     >
                       <span className="font-semibold">{a.assistant}</span> {fmt(a.sessions)}{" "}
-                      <span className="text-xs">
+                      <span className="text-sm">
                         <Change now={a.sessions} before={a.prevSessions} />
                       </span>
                     </button>
@@ -343,9 +343,7 @@ export function AnalyticsPanel({
             )}
             {aiPages.length === 0 ? (
               <div className="mt-6 border border-dashed border-foreground/20 px-6 py-8 text-center">
-                <p className="font-display text-lg">
-                  No visits from AI assistants in these 56 days
-                </p>
+                <p className="t-sub">No visits from AI assistants in these 56 days</p>
                 <p className="mx-auto mt-2 text-base text-muted-foreground">
                   The GEO page check shows what makes a page easier for assistants to cite.
                 </p>
@@ -353,7 +351,7 @@ export function AnalyticsPanel({
             ) : (
               <div className="mt-6 overflow-x-auto border border-foreground/15">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                  <thead className="t-label bg-background text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Page</th>
                       <th className="px-4 py-3 text-right">Visits</th>
@@ -381,7 +379,7 @@ export function AnalyticsPanel({
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}
-                            <span className="text-xs">
+                            <span className="text-sm">
                               <Change now={p.sessions} before={p.prevSessions} />
                             </span>
                           </td>
@@ -470,7 +468,7 @@ export function AnalyticsPanel({
             ) : (
               <div className="mt-6 overflow-x-auto border border-foreground/15">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+                  <thead className="t-label bg-background text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Page</th>
                       <th className="px-4 py-3 text-right">Visits</th>
@@ -504,7 +502,7 @@ export function AnalyticsPanel({
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                             {fmt(p.sessions)}{" "}
-                            <span className="text-xs">
+                            <span className="text-sm">
                               <Change now={p.sessions} before={p.prevSessions} />
                             </span>
                           </td>
@@ -549,7 +547,7 @@ export function AnalyticsPanel({
       ) : !state.connected ? (
         state.canConnect ? (
           <div className="mt-8 border border-foreground/15 bg-background p-6">
-            <p className="font-display text-xl">Connect Google Analytics</p>
+            <p className="t-sub">Connect Google Analytics</p>
             <p className="mt-2 text-base text-muted-foreground">
               Pick the Google account that has your Analytics, even if it is not the one you signed
               in with or the one you used for Search Console. Google will ask you to allow read only

@@ -23,7 +23,7 @@ const primary =
 const secondary =
   "inline-flex items-center gap-2 border border-foreground/25 px-4 py-2 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange disabled:opacity-50";
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
-const label = "text-xs font-bold uppercase text-brand-orange";
+const label = "t-label text-brand-orange";
 
 function Cell({ cell, onOpen }: { cell: PlatformCell | undefined; onOpen: () => void }) {
   if (!cell) return <span className="text-sm text-muted-foreground">Waiting</span>;
@@ -41,11 +41,9 @@ function Cell({ cell, onOpen }: { cell: PlatformCell | undefined; onOpen: () => 
         : "border-foreground/20 text-muted-foreground";
   return (
     <button type="button" onClick={onOpen} className="text-left">
-      <span className={`inline-block border px-2 py-0.5 text-xs font-bold uppercase ${tone}`}>
-        {text}
-      </span>
+      <span className={`t-label inline-block border px-2 py-0.5 ${tone}`}>{text}</span>
       {cell.weeks > 1 && (
-        <span className="mt-1 block text-xs text-muted-foreground">
+        <span className="mt-1 block text-sm text-muted-foreground">
           Cited {cell.citedWeeks} of the last {cell.weeks} weeks
         </span>
       )}
@@ -88,15 +86,15 @@ function Detail({
     <>
       <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
         <div>
-          <p className="text-xs font-bold uppercase text-muted-foreground">
+          <p className="t-label text-muted-foreground">
             {PLATFORM_NAME[platform]}, week of {fmtDate(data.week)}
           </p>
-          <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap border border-foreground/10 bg-background p-4 text-sm leading-6">
+          <div className="t-body mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap border border-foreground/10 bg-background p-4">
             {data.answer || "The answer had no text."}
           </div>
         </div>
         <div>
-          <p className="text-xs font-bold uppercase text-muted-foreground">Sources cited</p>
+          <p className="t-label text-muted-foreground">Sources cited</p>
           {data.sources.length ? (
             <ol className="mt-2 space-y-1 text-sm">
               {data.sources.map((s, i) => (
@@ -118,9 +116,7 @@ function Detail({
           )}
           {data.fanout.length > 0 && (
             <>
-              <p className="mt-4 text-xs font-bold uppercase text-muted-foreground">
-                What it searched for
-              </p>
+              <p className="t-label mt-4 text-muted-foreground">What it searched for</p>
               <ul className="mt-2 space-y-1 text-sm">
                 {data.fanout.map((q) => (
                   <li key={q}>{q}</li>
@@ -198,9 +194,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
     return (
       <section className={`mt-10 ${card}`}>
         <p className={label}>AI answers</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          See whether ChatGPT and Gemini cite you
-        </h2>
+        <h2 className="t-page mt-4">See whether ChatGPT and Gemini cite you</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Track the questions your customers ask AI assistants, every week. Starter tracks 10
           questions on ChatGPT and Gemini.
@@ -220,7 +214,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
     <section className="mt-10 space-y-6">
       <div className={card}>
         <p className={label}>AI answers</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
+        <h2 className="t-page mt-4">
           {h
             ? `Cited in ${fmtNum(h.cited)} of ${fmtNum(h.answers)} AI answers this week`
             : "What AI assistants say when people ask about your topic"}
@@ -336,7 +330,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
         {state.questions.length > 0 && (
           <div className="mt-6 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Question</th>
                   {state.platforms.map((p) => (
@@ -421,7 +415,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
           >
             {state.trend.map((t) => (
               <div key={t.week} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-xs tabular-nums text-muted-foreground">{t.cited}</span>
+                <span className="text-sm tabular-nums text-muted-foreground">{t.cited}</span>
                 <div
                   className="relative w-full bg-foreground/10"
                   style={{ height: `${(t.answers / maxTrend) * 120}px` }}
@@ -431,7 +425,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                     style={{ height: `${t.answers ? (t.cited / t.answers) * 100 : 0}%` }}
                   />
                 </div>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {fmtDate(t.week).replace(/ \d{4}$/, "")}
                 </span>
               </div>
@@ -460,7 +454,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                   {s.domain}
                   {s.you && " (you)"}
                   {s.competitor && (
-                    <span className="ml-2 border border-brand-orange px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-orange">
+                    <span className="t-label ml-2 border border-brand-orange px-1.5 py-0.5 text-brand-orange">
                       Competitor
                     </span>
                   )}
@@ -501,9 +495,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                   </span>
                   {state.canPlan &&
                     (done ? (
-                      <span className="text-xs font-bold uppercase text-brand-olive">
-                        In your content plan
-                      </span>
+                      <span className="t-label text-brand-olive">In your content plan</span>
                     ) : (
                       <button
                         type="button"
@@ -522,7 +514,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
 
       <div className={card}>
         <p className={label}>What AI knows about you</p>
-        <h3 className="mt-4 font-display text-xl font-medium md:text-2xl">
+        <h3 className="t-section mt-4">
           The brand as ChatGPT, Claude and Gemini know it, with web search off
         </h3>
         <p className="mt-3 text-base leading-7 text-muted-foreground">
@@ -547,7 +539,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
         ) : (
           <div className="mt-6 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Assistant</th>
                   <th className="px-4 py-3">Question</th>
@@ -562,7 +554,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                       <td className="px-4 py-3">
                         <span className="font-semibold">{MODEL_NAME[k.model]}</span>
                         {k.modelName && (
-                          <span className="block text-xs text-muted-foreground">{k.modelName}</span>
+                          <span className="block text-sm text-muted-foreground">{k.modelName}</span>
                         )}
                       </td>
                       <td className="max-w-[300px] px-4 py-3">{k.question}</td>
@@ -573,7 +565,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                           className="text-left"
                         >
                           <span
-                            className={`inline-block border px-2 py-0.5 text-xs font-bold uppercase ${
+                            className={`t-label inline-block border px-2 py-0.5 ${
                               k.knows
                                 ? "border-brand-olive text-brand-olive"
                                 : "border-foreground/20 text-muted-foreground"
@@ -581,7 +573,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                           >
                             {k.knows ? "Knows you" : "Does not know you"}
                           </span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
+                          <span className="mt-1 block text-sm text-muted-foreground">
                             Read the answer
                           </span>
                         </button>
@@ -593,10 +585,10 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                     {knownOpen === i && (
                       <tr>
                         <td colSpan={4} className="bg-background px-4 py-5">
-                          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap text-sm leading-6">
+                          <div className="t-body max-h-72 overflow-y-auto whitespace-pre-wrap">
                             {k.answer || "The answer had no text."}
                           </div>
-                          <p className="mt-3 text-xs text-muted-foreground">
+                          <p className="mt-3 text-sm text-muted-foreground">
                             Check that what it says is right. A wrong description is worth fixing on
                             your About page and in the places that describe you.
                           </p>
@@ -607,7 +599,7 @@ export function AiAnswersPanel({ onUpgrade }: { onUpgrade: () => void }) {
                 ))}
               </tbody>
             </table>
-            <p className="px-4 py-3 text-xs text-muted-foreground">
+            <p className="px-4 py-3 text-sm text-muted-foreground">
               Checked in {monthName(state.knownRows[0]!.month)}. Repeats every month.
             </p>
           </div>

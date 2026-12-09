@@ -43,8 +43,8 @@ function Section({
 }) {
   return (
     <section className="mt-12 border-t border-foreground/10 pt-8 first:mt-8 first:border-t-0 first:pt-0">
-      <p className="text-xs font-bold uppercase text-brand-orange">{eyebrow}</p>
-      <h3 className="mt-2 font-display text-2xl font-medium">{title}</h3>
+      <p className="t-label text-brand-orange">{eyebrow}</p>
+      <h3 className="t-section mt-2">{title}</h3>
       <p className="mt-2 text-base leading-7 text-muted-foreground">{intro}</p>
       {children}
     </section>
@@ -111,7 +111,7 @@ function SinceJoinedCard({ data }: { data: SinceJoined }) {
       sub: (
         <>
           {change}
-          {from && <span className="block text-xs">since {fmtDate(from)}</span>}
+          {from && <span className="block text-sm">since {fmtDate(from)}</span>}
         </>
       ),
       gain: v.diff > 0,
@@ -121,14 +121,14 @@ function SinceJoinedCard({ data }: { data: SinceJoined }) {
   const gains = tiles.filter((t) => t.gain).length;
   return (
     <div className="mt-10">
-      <p className="flex items-center gap-1 text-xs font-bold uppercase text-brand-orange">
+      <p className="t-label flex items-center gap-1 text-brand-orange">
         Since you joined
         <InfoHint label="since you joined">
           Each number compares the same length of time before and now, so it shows what changed on
           your site since {fmtDate(data.joinedOn)}, whatever caused it.
         </InfoHint>
       </p>
-      <h3 className="mt-2 font-display text-2xl font-medium">
+      <h3 className="t-section mt-2">
         {ordered.length === 0
           ? "Your progress since you joined"
           : gains > 0
@@ -301,7 +301,7 @@ function GoalCard({ state }: { state: ProgressState }) {
       {confirmDialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-display text-xl font-medium">
+          <p className="t-sub">
             {num(goal.target)} {goal.metric} in 28 days by {date(goal.targetDate)}
           </p>
           {goal.metric === "clicks" && rates && (
@@ -312,7 +312,7 @@ function GoalCard({ state }: { state: ProgressState }) {
             </p>
           )}
         </div>
-        <span className={`border px-2.5 py-1 text-xs font-bold uppercase ${STATE[s.state].style}`}>
+        <span className={`t-label border px-2.5 py-1 ${STATE[s.state].style}`}>
           {STATE[s.state].label}
         </span>
       </div>
@@ -416,7 +416,7 @@ function TimelineChart({
             x={P.l - 8}
             y={y(max * f * 0.9) + 4}
             textAnchor="end"
-            className="fill-muted-foreground text-[11px]"
+            className="fill-muted-foreground text-xs"
           >
             {num(max * f * 0.9)}
           </text>
@@ -436,7 +436,7 @@ function TimelineChart({
             x={W - P.r}
             y={y(goalWeekly) - 5}
             textAnchor="end"
-            className="fill-brand-olive text-[11px] font-semibold"
+            className="fill-brand-olive text-xs font-semibold"
           >
             Goal pace {num(goalWeekly)} a week
           </text>
@@ -455,11 +455,7 @@ function TimelineChart({
               strokeDasharray="3 3"
               className="stroke-brand-orange/60"
             />
-            <text
-              x={x(i) + 3}
-              y={H - P.b - 4}
-              className="fill-brand-orange text-[10px] font-semibold"
-            >
+            <text x={x(i) + 3} y={H - P.b - 4} className="fill-brand-orange text-xs font-semibold">
               <title>{`${u.title}, started ${date(u.begin)}`}</title>G
             </text>
           </g>
@@ -496,7 +492,7 @@ function TimelineChart({
           x={x(i)}
           y={H - 8}
           textAnchor="middle"
-          className="fill-muted-foreground text-[11px]"
+          className="fill-muted-foreground text-xs"
         >
           {month(w.start)}
         </text>
@@ -540,7 +536,7 @@ function Timeline({ state }: { state: ProgressState }) {
             {r === 26 ? "6 months" : "16 months"}
           </button>
         ))}
-        <span className="ml-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+        <span className="ml-2 flex flex-wrap gap-3 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 border-l border-dashed border-brand-orange" aria-hidden />
             Google update
@@ -590,7 +586,7 @@ function Timeline({ state }: { state: ProgressState }) {
               <span className="text-sm text-muted-foreground tabular-nums">{date(e.on)}</span>
               <span className="min-w-0">
                 <span
-                  className={`mr-2 inline-block border px-1.5 py-0.5 text-xs font-bold uppercase ${KIND[e.kind].tag}`}
+                  className={`t-label mr-2 inline-block border px-1.5 py-0.5 ${KIND[e.kind].tag}`}
                 >
                   {KIND[e.kind].label}
                 </span>
@@ -641,7 +637,7 @@ function Timeline({ state }: { state: ProgressState }) {
           {showAll ? "Show the latest 15" : `Show all ${shown.length}`}
         </button>
       )}
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+      <p className="t-body mt-3 text-muted-foreground">
         Each line compares your whole site&apos;s clicks in the 4 weeks before that week with the 4
         weeks after. Several things often happen at once, and seasons move clicks too, so read it as
         a pointer, not proof. The CTR Optimization and Changes tabs measure each page on its own.
@@ -667,10 +663,8 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
     <>
       <dl className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
         <div className="bg-background p-4">
-          <dt className="text-xs font-bold uppercase text-muted-foreground">
-            Brand clicks, last 28 days
-          </dt>
-          <dd className="mt-1 font-display text-2xl font-medium tabular-nums">
+          <dt className="t-label text-muted-foreground">Brand clicks, last 28 days</dt>
+          <dd className="t-number mt-1">
             {num(brand.now.clicks)}
             {change !== null && (
               <span
@@ -682,18 +676,12 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
           </dd>
         </div>
         <div className="bg-background p-4">
-          <dt className="text-xs font-bold uppercase text-muted-foreground">
-            Brand impressions, last 28 days
-          </dt>
-          <dd className="mt-1 font-display text-2xl font-medium tabular-nums">
-            {num(brand.now.impressions)}
-          </dd>
+          <dt className="t-label text-muted-foreground">Brand impressions, last 28 days</dt>
+          <dd className="t-number mt-1">{num(brand.now.impressions)}</dd>
         </div>
         <div className="bg-background p-4">
-          <dt className="text-xs font-bold uppercase text-muted-foreground">
-            Share of all your clicks
-          </dt>
-          <dd className="mt-1 font-display text-2xl font-medium tabular-nums">
+          <dt className="t-label text-muted-foreground">Share of all your clicks</dt>
+          <dd className="t-number mt-1">
             {brand.share === null ? "None yet" : `${Math.round(brand.share * 100)}%`}
           </dd>
         </div>
@@ -715,7 +703,7 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
               </div>
             ))}
           </div>
-          <div className="mt-1 flex gap-1 text-xs text-muted-foreground">
+          <div className="mt-1 flex gap-1 text-sm text-muted-foreground">
             {months.map((m, i) => (
               <span key={m.start} className="flex-1 text-center">
                 {i % 2 === 0 || months.length <= 8 ? month(m.start) : ""}
@@ -741,7 +729,7 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
       {brand.top.length > 0 && (
         <div className="mt-6 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[520px] text-left text-sm">
-            <thead className="bg-background text-xs uppercase text-muted-foreground">
+            <thead className="t-label bg-background text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Brand search</th>
                 <th className="px-4 py-3 text-right">Clicks</th>
@@ -766,7 +754,7 @@ function BrandSection({ brand }: { brand: NonNullable<ProgressState["brand"]> })
           </table>
         </div>
       )}
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+      <p className="t-body mt-3 text-muted-foreground">
         Brand terms: {brand.terms.join(", ")}. Change them in the Visibility Gap settings. Google
         hides searches only a few people make, so these totals are a floor.
       </p>
@@ -789,8 +777,8 @@ export function ProgressPanel({
     "mt-6 inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-brand-ember";
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Progress</p>
-      <h2 className="mt-3 font-display text-3xl font-medium">What you did, and what happened</h2>
+      <p className="t-label text-brand-orange">Progress</p>
+      <h2 className="t-page mt-3">What you did, and what happened</h2>
       <p className="mt-3 text-lg leading-8 text-muted-foreground">
         Your goal, every change you made marked on your clicks from Google, and whether more people
         are searching for your brand.

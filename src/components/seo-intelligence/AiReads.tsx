@@ -19,7 +19,7 @@ import { fmtDate } from "../../lib/format";
 import { useAiOn } from "./useAiOn";
 import { ErrorMessage } from "./Patterns";
 
-const aiLabel = "inline-flex items-center gap-2 text-xs font-bold uppercase text-brand-orange";
+const aiLabel = "t-label inline-flex items-center gap-2 text-brand-orange";
 const aiButton =
   "inline-flex items-center gap-2 border border-brand-orange/50 px-4 py-2 text-sm font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -31,7 +31,7 @@ function ErrorLine({ text }: { text: string | null }) {
 function Used({ credits }: { credits: number | null }) {
   if (credits === null) return null;
   return (
-    <p className="mt-2 text-xs text-muted-foreground">
+    <p className="mt-2 text-sm text-muted-foreground">
       {credits === 0
         ? "Saved earlier, no credits used."
         : `${credits} credit${credits === 1 ? "" : "s"} used.`}
@@ -99,11 +99,11 @@ export function WatchReadBox({
       <p className={aiLabel}>
         <Sparkles size={14} /> {SAME[read.same]}
       </p>
-      <ul className="mt-3 space-y-2 text-sm leading-6">
+      <ul className="t-body mt-3 space-y-2">
         {read.pages.map((p) => (
           <li key={p.url}>
             <span className="font-semibold">{pathOf(p.url)}: </span>
-            <span className="text-muted-foreground">{p.intent}</span>
+            <span>{p.intent}</span>
           </li>
         ))}
       </ul>
@@ -112,7 +112,7 @@ export function WatchReadBox({
         <span className="font-semibold">Suggested: </span>
         {read.action}
       </p>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-sm text-muted-foreground">
         An AI read of both pages&apos; titles, headings and opening text. The verdict stays on Watch
         until Google&apos;s results confirm it.
       </p>
@@ -183,7 +183,7 @@ export function QuestionThemes() {
         ))}
       </ul>
       {reads.writtenAt && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-3 text-sm text-muted-foreground">
           Grouped on {fmtDate(reads.writtenAt)}. Refreshed weekly when new questions come in.
         </p>
       )}
@@ -209,7 +209,7 @@ export function PainPointGroups() {
             <p className="font-semibold">{c.competitor}</p>
             <ul className="mt-3 space-y-3">
               {c.groups.map((g) => (
-                <li key={g.title} className="text-sm leading-6">
+                <li key={g.title} className="t-body">
                   <span className="font-semibold">{g.title}</span>{" "}
                   <span className="text-muted-foreground">
                     · {g.items.length} review{g.items.length === 1 ? "" : "s"}
@@ -253,10 +253,10 @@ export function ReviewReplyButton({ reviewId }: { reviewId: number }) {
         <p className={aiLabel}>
           <Sparkles size={14} /> Reply draft
         </p>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{reply}</p>
+        <p className="t-body mt-2 whitespace-pre-wrap">{reply}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <CopyButton text={reply} label="Copy reply" />
-          <span className="text-xs text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             Replace [contact details], check it reads like you, then post it on the review site.
           </span>
         </div>
@@ -305,8 +305,8 @@ export function ReportSummaryBox({ summary }: { summary: ReportSummary | null | 
   if (!summary) return null;
   return (
     <div className="mt-6 border-l-4 border-brand-orange bg-background px-5 py-4 print:break-inside-avoid">
-      <p className="text-xs font-bold uppercase text-brand-orange">Summary</p>
-      <p className="mt-2 font-display text-xl font-medium leading-8">{summary.headline}</p>
+      <p className="t-label text-brand-orange">Summary</p>
+      <p className="t-sub mt-2">{summary.headline}</p>
       {summary.points.length > 0 && (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-base leading-7">
           {summary.points.map((p) => (
@@ -344,7 +344,7 @@ export function BriefWriteupBox({ briefId }: { briefId: number }) {
         <p className={aiLabel}>
           <Sparkles size={14} /> Write it up with AI
         </p>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        <p className="t-body mt-2 text-muted-foreground">
           Turns this brief into an H1, an opening paragraph, a full outline and the questions to
           answer, ready to hand to a writer. About {FEATURE_ESTIMATE.brief} credits, and saved here
           once written.
@@ -380,7 +380,7 @@ export function BriefWriteupBox({ briefId }: { briefId: number }) {
       <p className={aiLabel}>
         <Sparkles size={14} /> Writer&apos;s plan
       </p>
-      <p className="mt-3 font-display text-xl font-medium">{w.h1}</p>
+      <p className="t-sub mt-3">{w.h1}</p>
       {w.angle && (
         <p className="mt-2 text-base leading-7">
           <span className="font-semibold">Angle: </span>
@@ -442,13 +442,13 @@ export function WhyCitedBox({
           <Sparkles size={14} /> Why they&apos;re cited and you&apos;re not
         </p>
         <p className="mt-3 text-sm font-semibold">What the cited pages do</p>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6">
+        <ul className="t-body mt-1 list-disc space-y-1 pl-5">
           {result.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
         <p className="mt-4 text-sm font-semibold">What to change</p>
-        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-6">
+        <ol className="t-body mt-1 list-decimal space-y-1 pl-5">
           {result.changes.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -477,7 +477,7 @@ export function WhyCitedBox({
       <p className={aiLabel}>
         <Sparkles size={14} /> Why they&apos;re cited and you&apos;re not
       </p>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+      <p className="t-body mt-2 text-muted-foreground">
         AI reads this answer and the pages it cited, then says what to change. Add the page of yours
         that should be cited for a side by side read. About {FEATURE_ESTIMATE.why_cited} credits.
       </p>

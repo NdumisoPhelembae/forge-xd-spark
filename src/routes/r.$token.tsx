@@ -27,8 +27,8 @@ function SharedReportPage() {
   if (!shared) {
     return (
       <main className="mx-auto max-w-2xl px-6 py-24">
-        <p className="text-xs font-bold uppercase text-brand-orange">Shared report</p>
-        <h1 className="mt-3 font-display text-3xl font-medium">This link no longer works</h1>
+        <p className="t-label text-brand-orange">Shared report</p>
+        <h1 className="t-page mt-3">This link no longer works</h1>
         <p className="mt-4 text-lg leading-8 text-muted-foreground">
           The person who shared this report has stopped sharing it, or the link is not complete. Ask
           them for a new link.

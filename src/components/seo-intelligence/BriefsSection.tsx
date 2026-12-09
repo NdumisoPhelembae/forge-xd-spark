@@ -41,7 +41,7 @@ export function BriefButton({
     );
   if (existing?.status === "waiting")
     return (
-      <span className="whitespace-nowrap text-xs text-muted-foreground">Brief on its way</span>
+      <span className="whitespace-nowrap text-sm text-muted-foreground">Brief on its way</span>
     );
   return (
     <span className="inline-block">
@@ -70,7 +70,7 @@ export function BriefButton({
         {busy ? "Requesting" : "Get a brief"}
       </button>
       {error && (
-        <span role="alert" className="mt-1 block max-w-56 text-xs leading-5 text-destructive">
+        <span role="alert" className="mt-1 block max-w-56 text-sm leading-5 text-destructive">
           {error}
         </span>
       )}
@@ -170,7 +170,7 @@ function BriefView({
       <Block title="Pages ranking now">
         <ol className="space-y-1">
           {brief.pages.map((p) => (
-            <li key={p.url} className="text-sm leading-6">
+            <li key={p.url} className="t-body">
               {p.rank}.{" "}
               <a
                 href={p.url}
@@ -237,7 +237,7 @@ export function BriefsSection({ state, site }: { state: BriefsState | null; site
   if (!state?.available || !state.briefs.length) return null;
   return (
     <section className="mt-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Content briefs</p>
+      <p className="t-label text-brand-orange">Content briefs</p>
       <p className="mt-2 text-base leading-7 text-muted-foreground">
         What to write or update for a search, from the pages ranking now. {state.left} of{" "}
         {state.limit} briefs left this month.

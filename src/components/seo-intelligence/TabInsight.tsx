@@ -6,7 +6,7 @@ import { Loader2, Send, Sparkles } from "lucide-react";
 import { askAboutTab, getInsight, type InsightState } from "../../lib/insight-api";
 import { FEATURE_ESTIMATE } from "../../lib/ai-credits";
 import { fmtDate } from "../../lib/format";
-import { Callout, ErrorMessage } from "./Patterns";
+import { ErrorMessage } from "./Patterns";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -63,7 +63,7 @@ export function TabInsight({ tab }: { tab: string }) {
       aria-label="What this means for you"
       className="mt-10 border border-brand-orange/30 bg-card p-6 md:p-8"
     >
-      <p className="inline-flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+      <p className="t-label inline-flex items-center gap-2 text-brand-orange">
         <Sparkles size={14} /> What this means for you
       </p>
       {state === undefined ? (
@@ -78,23 +78,26 @@ export function TabInsight({ tab }: { tab: string }) {
         </p>
       ) : (
         <>
-          <p className="mt-3 font-display text-xl font-medium leading-8">{i.headline}</p>
+          <p className="t-sub t-measure mt-3">{i.headline}</p>
           {i.points.length > 0 && (
-            <ul className="mt-4 space-y-3">
+            <ul className="t-body t-measure mt-3 space-y-2">
               {i.points.map((p) => (
-                <li key={p.title} className="text-base leading-7">
-                  <span className="font-semibold">{p.title}.</span>{" "}
-                  <span className="text-muted-foreground">{p.detail}</span>
+                <li key={p.title} className="flex gap-3">
+                  <span aria-hidden className="mt-[0.6em] h-1.5 w-1.5 shrink-0 bg-brand-orange" />
+                  <span>
+                    <span className="font-semibold">{p.title}.</span> {p.detail}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
           {i.next && (
-            <Callout kind="insight" className="mt-4" title="Do this first">
-              {i.next}
-            </Callout>
+            <div className="t-measure mt-4 border-l-2 border-brand-orange py-1 pl-4">
+              <p className="t-label text-brand-orange">Do this first</p>
+              <p className="t-body mt-1">{i.next}</p>
+            </div>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-3 text-sm text-muted-foreground">
             Written from this tab&apos;s data{state.writtenAt && ` on ${fmtDate(state.writtenAt)}`}.
             The tool works out the numbers; AI explains them.
           </p>
@@ -118,7 +121,7 @@ export function TabInsight({ tab }: { tab: string }) {
                   {turns.map((t, n) => (
                     <li
                       key={n}
-                      className={`whitespace-pre-wrap text-sm leading-6 ${t.role === "user" ? "font-semibold" : "border-l-2 border-foreground/20 pl-3 text-muted-foreground"}`}
+                      className={`t-body t-measure whitespace-pre-wrap ${t.role === "user" ? "font-semibold" : ""}`}
                     >
                       {t.content}
                     </li>
@@ -151,7 +154,7 @@ export function TabInsight({ tab }: { tab: string }) {
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Ask
                 </button>
               </form>
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Answers come only from this tab&apos;s data.
                 {used > 0 && ` ${used} credit${used === 1 ? "" : "s"} used so far.`}
               </p>

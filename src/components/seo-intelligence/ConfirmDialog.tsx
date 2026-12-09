@@ -33,7 +33,7 @@ export function useConfirm(): [(ask: Ask) => Promise<boolean>, ReactNode] {
         className="w-full max-w-md border border-foreground/15 bg-card p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="confirm-title" className="font-display text-xl font-medium">
+        <h2 id="confirm-title" className="t-page">
           {open.title}
         </h2>
         {open.body && (

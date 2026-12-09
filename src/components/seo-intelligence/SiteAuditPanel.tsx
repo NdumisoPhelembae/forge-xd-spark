@@ -38,7 +38,7 @@ const SEVERITY_STYLE: Record<Severity, string> = {
 function SeverityTag({ severity }: { severity: Severity }) {
   return (
     <span
-      className={`inline-block shrink-0 border px-2.5 py-1 text-xs font-bold uppercase ${SEVERITY_STYLE[severity]}`}
+      className={`t-label inline-block shrink-0 border px-2.5 py-1 ${SEVERITY_STYLE[severity]}`}
     >
       {severity}
     </span>
@@ -82,14 +82,14 @@ function SkipButton({ url }: { url: string }) {
     else await router.invalidate();
   }
   const choice =
-    "inline-flex min-h-9 items-center border border-foreground/25 bg-card px-3 text-xs font-semibold hover:border-foreground/60 disabled:opacity-50";
+    "inline-flex min-h-9 items-center border border-foreground/25 bg-card px-3 text-sm font-semibold hover:border-foreground/60 disabled:opacity-50";
   return (
     <span className="print:hidden">
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-xs font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          className="text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
           Not for search?
         </button>
@@ -112,7 +112,7 @@ function SkipButton({ url }: { url: string }) {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+            className="text-sm font-semibold text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
@@ -188,7 +188,7 @@ function Group({
     <section className="break-inside-avoid-page border border-foreground/15 p-5 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h4 className="font-display text-xl font-medium">{group.title}</h4>
+          <h4 className="t-section">{group.title}</h4>
           <p className="mt-1 text-sm text-muted-foreground">
             {group.issues.length} affected · fix in week {group.week}
             {earned > 0 && (
@@ -273,8 +273,8 @@ function Memo({
       <PrintHeader title="SEO Audit Action Memo" subtitle={audit.siteUrl} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase text-brand-orange">SEO Audit Action Memo</p>
-          <h3 className="mt-2 font-display text-3xl font-medium">{audit.siteUrl}</h3>
+          <p className="t-label text-brand-orange">SEO Audit Action Memo</p>
+          <h3 className="t-section mt-2">{audit.siteUrl}</h3>
           <p className="mt-2 text-base text-muted-foreground">
             Crawled {longDate(audit.finishedAt ?? audit.createdAt)} · {r.summary.pagesCrawled}{" "}
             addresses checked, {r.summary.htmlPages} pages read · {r.summary.sitemapPages} in the
@@ -303,7 +303,7 @@ function Memo({
 
       <div className="mt-6 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-4">
         <div className="bg-card p-5">
-          <p className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
+          <p className="t-label flex items-center gap-1 text-muted-foreground">
             Site Health
             <InfoHint label="site health">
               Site Health starts at 100% and loses points for each kind of problem: more for
@@ -312,7 +312,7 @@ function Memo({
             </InfoHint>
           </p>
           <p
-            className={`mt-3 font-display text-4xl font-medium ${
+            className={`t-number mt-3 ${
               health.score >= 80
                 ? "text-brand-olive"
                 : health.score >= 60
@@ -326,7 +326,7 @@ function Memo({
         {(["Critical", "High", "Medium"] as const).map((s) => (
           <div key={s} className="bg-card p-5">
             <SeverityTag severity={s} />
-            <p className="mt-3 font-display text-4xl font-medium">{r.summary.counts[s]}</p>
+            <p className="t-number mt-3">{r.summary.counts[s]}</p>
           </div>
         ))}
       </div>
@@ -410,7 +410,7 @@ function Memo({
 
       {ai && (
         <section className="mt-10 break-inside-avoid-page">
-          <h4 className="text-xs font-bold uppercase text-brand-orange">AI search readiness</h4>
+          <h4 className="t-label text-brand-orange">AI search readiness</h4>
           <ul className="mt-4 divide-y divide-foreground/10 border border-foreground/15">
             <ReadyRow
               ok={ai.blocked.length === 0}
@@ -449,10 +449,10 @@ function Memo({
       )}
 
       <section id="audit-plan" className="mt-10 scroll-mt-24 break-inside-avoid-page">
-        <h4 className="text-xs font-bold uppercase text-brand-orange">Priority action plan</h4>
+        <h4 className="t-label text-brand-orange">Priority action plan</h4>
         <div className="mt-4 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-background text-xs uppercase text-muted-foreground">
+            <thead className="t-label bg-background text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Week</th>
                 <th className="px-4 py-3">Action</th>
@@ -476,9 +476,7 @@ function Memo({
 
       {r.groups.length > 0 && (
         <section className="mt-10">
-          <h4 className="text-xs font-bold uppercase text-brand-orange">
-            Errors, their impact and how to fix them
-          </h4>
+          <h4 className="t-label text-brand-orange">Errors, their impact and how to fix them</h4>
           <div className="mt-4 space-y-4">
             {r.groups.map((g) => (
               <Group
@@ -493,12 +491,12 @@ function Memo({
       )}
 
       <section className="mt-10 break-inside-avoid-page">
-        <h4 className="text-xs font-bold uppercase text-brand-orange">Core Web Vitals</h4>
+        <h4 className="t-label text-brand-orange">Core Web Vitals</h4>
         <p className="mt-2 text-sm text-muted-foreground">{r.speedNote}</p>
         {r.speed.length > 0 && (
           <div className="mt-4 overflow-x-auto border border-foreground/15">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-background text-xs uppercase text-muted-foreground">
+              <thead className="t-label bg-background text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Page</th>
                   <th className="px-4 py-3 text-right">LCP</th>
@@ -535,7 +533,7 @@ function Memo({
 
       {earlier.length > 0 && (
         <section className="mt-10 print:hidden">
-          <h4 className="text-xs font-bold uppercase text-muted-foreground">Earlier crawls</h4>
+          <h4 className="t-label text-muted-foreground">Earlier crawls</h4>
           <ul className="mt-3 space-y-2 text-sm">
             {earlier.map((h) => (
               <li
@@ -626,8 +624,8 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
     data.previousNotIndexed === null ? null : data.notIndexed - data.previousNotIndexed;
   return (
     <div className="mt-10 border-t border-foreground/10 pt-8 print:hidden">
-      <p className="text-xs font-bold uppercase text-brand-orange">Indexing</p>
-      <h3 className="mt-2 font-display text-2xl font-medium">Is Google indexing your pages?</h3>
+      <p className="t-label text-brand-orange">Indexing</p>
+      <h3 className="t-section mt-2">Is Google indexing your pages?</h3>
       <p className="mt-2 flex items-center gap-1 text-base text-muted-foreground">
         Google's own answer from Search Console · checked {longDate(data.checkedOn)}
         <InfoHint label="this check">
@@ -637,18 +635,16 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
       </p>
       <div className="mt-5 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-3">
         <div className="bg-card p-5">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Pages checked</p>
-          <p className="mt-2 font-display text-3xl font-medium">{data.checked}</p>
+          <p className="t-label text-muted-foreground">Pages checked</p>
+          <p className="t-number mt-2">{data.checked}</p>
         </div>
         <div className="bg-card p-5">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Indexed</p>
-          <p className="mt-2 font-display text-3xl font-medium text-brand-olive">{data.indexed}</p>
+          <p className="t-label text-muted-foreground">Indexed</p>
+          <p className="t-number mt-2 text-brand-olive">{data.indexed}</p>
         </div>
         <div className="bg-card p-5">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Not indexed</p>
-          <p
-            className={`mt-2 font-display text-3xl font-medium ${data.notIndexed ? "text-brand-orange" : ""}`}
-          >
+          <p className="t-label text-muted-foreground">Not indexed</p>
+          <p className={`t-number mt-2 ${data.notIndexed ? "text-brand-orange" : ""}`}>
             {data.notIndexed}
           </p>
           {change !== null && change !== 0 && (
@@ -682,7 +678,7 @@ function Indexing({ data }: { data: NonNullable<AuditState["indexing"]> }) {
       {data.problems.length > 0 && (
         <div className="mt-6 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-background text-xs uppercase text-muted-foreground">
+            <thead className="t-label bg-background text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Page</th>
                 <th className="px-4 py-3">Google says</th>
@@ -759,10 +755,8 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
   if (!state.available) {
     return (
       <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">Site audit</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Find what is holding the whole site back
-        </h2>
+        <p className="t-label text-brand-orange">Site audit</p>
+        <h2 className="t-page mt-4">Find what is holding the whole site back</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           A crawl of up to 2,000 pages that finds broken pages, broken and redirected internal
           links, missing titles and descriptions, and slow pages, then turns them into the ForgeXD
@@ -788,10 +782,8 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
   return (
     <section className="mt-10 border border-foreground/15 bg-card p-6 md:p-10 print:border-0 print:p-0">
       <div className="print:hidden">
-        <p className="text-xs font-bold uppercase text-brand-orange">Site audit</p>
-        <h2 className="mt-4 font-display text-2xl font-medium md:text-3xl">
-          Technical audit of {state.siteUrl}
-        </h2>
+        <p className="t-label text-brand-orange">Site audit</p>
+        <h2 className="t-page mt-4">Technical audit of {state.siteUrl}</h2>
         <p className="mt-3 text-lg leading-8 text-muted-foreground">
           Crawls up to <strong className="text-foreground">{state.pageLimit}</strong> pages and
           checks page speed on your most visited ones. It takes a few minutes; you can leave this

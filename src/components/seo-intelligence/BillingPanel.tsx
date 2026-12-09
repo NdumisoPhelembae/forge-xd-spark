@@ -82,7 +82,7 @@ function Invoices() {
 
   return (
     <div className="border border-foreground/15 bg-card p-6 md:p-10">
-      <h2 className="font-display text-2xl font-medium">Invoices</h2>
+      <h2 className="t-page">Invoices</h2>
       {!invoices && !failed && (
         <p className="mt-6 flex items-center gap-3 text-base text-muted-foreground">
           <Loader2 size={18} className="animate-spin" /> Loading your invoices
@@ -100,7 +100,7 @@ function Invoices() {
       {invoices && invoices.length > 0 && (
         <div className="mt-6 overflow-x-auto border border-foreground/15">
           <table className="w-full min-w-[620px] text-left text-base">
-            <thead className="bg-background text-xs font-bold uppercase text-muted-foreground">
+            <thead className="t-label bg-background text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Description</th>
@@ -195,10 +195,10 @@ export function BillingPanel({
       )}
 
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
-        <p className="text-xs font-bold uppercase text-brand-orange">Your plan</p>
+        <p className="t-label text-brand-orange">Your plan</p>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h2 className="font-display text-3xl font-medium">
+            <h2 className="t-page">
               {current.name}
               <span className="ml-3 text-base font-normal text-muted-foreground">
                 {current.job}
@@ -269,9 +269,7 @@ export function BillingPanel({
 
       <div className="border border-foreground/15 bg-card p-6 md:p-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-display text-2xl font-medium">
-            {hasSubscription ? "Change plan" : "Upgrade"}
-          </h2>
+          <h2 className="t-page">{hasSubscription ? "Change plan" : "Upgrade"}</h2>
           <div
             role="radiogroup"
             aria-label="Billing period"
@@ -308,10 +306,10 @@ export function BillingPanel({
             const isCurrent = plan === id && sub?.interval === interval;
             return (
               <div key={id} className="flex flex-col bg-card p-7">
-                <p className="text-xs font-bold uppercase text-brand-orange">{p.job}</p>
-                <h3 className="mt-3 font-display text-2xl font-medium">{p.name}</h3>
+                <p className="t-label text-brand-orange">{p.job}</p>
+                <h3 className="t-section mt-3">{p.name}</h3>
                 <p className="mt-4">
-                  <span className="font-display text-4xl font-medium">${price}</span>
+                  <span className="t-number">${price}</span>
                   <span className="ml-1 text-base text-muted-foreground">
                     / {interval === "month" ? "month" : "year"}
                   </span>
@@ -360,7 +358,7 @@ export function BillingPanel({
             );
           })}
         </div>
-        <p className="mt-6 text-sm leading-6 text-muted-foreground">
+        <p className="t-body mt-6 text-muted-foreground">
           Prices in US dollars. Cancel any time from the billing page; you keep your plan until the
           end of the period you paid for. Need more sites or custom terms?{" "}
           <a
@@ -431,8 +429,8 @@ function AddonPanel({
 
   return (
     <div className="border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="text-xs font-bold uppercase text-brand-orange">Agency add-ons</p>
-      <h2 className="mt-3 font-display text-2xl font-medium">Add-on packs</h2>
+      <p className="t-label text-brand-orange">Agency add-ons</p>
+      <h2 className="t-page mt-3">Add-on packs</h2>
       <p className="mt-3 text-base leading-7 text-muted-foreground">
         Grow past the plan without moving to Enterprise. Packs are billed{" "}
         {interval === "month" ? "monthly" : "yearly"} with your plan. Adding a pack charges the
@@ -459,10 +457,7 @@ function AddonPanel({
               >
                 −
               </button>
-              <span
-                className="w-10 text-center font-display text-2xl tabular-nums"
-                aria-live="polite"
-              >
+              <span className="t-number w-10 text-center" aria-live="polite">
                 {packs[k]}
               </span>
               <button
@@ -589,8 +584,8 @@ function AddonDialog({
         aria-labelledby="addon-title"
         className="w-full max-w-lg border border-foreground/15 bg-card p-7 shadow-2xl md:p-9"
       >
-        <p className="text-xs font-bold uppercase text-brand-orange">Agency add-ons</p>
-        <h2 id="addon-title" className="mt-3 font-display text-3xl font-medium">
+        <p className="t-label text-brand-orange">Agency add-ons</p>
+        <h2 id="addon-title" className="t-page mt-3">
           {fewer ? "Remove packs" : "Add packs"}
         </h2>
         <p className="mt-3 text-base leading-7 text-muted-foreground">{packText(to)}</p>
@@ -610,7 +605,7 @@ function AddonDialog({
                   <span className="mt-1 block text-sm">For the rest of this billing period</span>
                 )}
               </dt>
-              <dd className="font-display text-2xl font-medium">
+              <dd className="t-number">
                 {preview.when === "renewal" ? "No charge" : money(preview.dueNowCents)}
               </dd>
             </div>
@@ -746,8 +741,8 @@ function ChangePlanDialog({
         aria-labelledby="change-plan-title"
         className="w-full max-w-lg border border-foreground/15 bg-card p-7 shadow-2xl md:p-9"
       >
-        <p className="text-xs font-bold uppercase text-brand-orange">{target.job}</p>
-        <h2 id="change-plan-title" className="mt-3 font-display text-3xl font-medium">
+        <p className="t-label text-brand-orange">{target.job}</p>
+        <h2 id="change-plan-title" className="t-page mt-3">
           {verb} to {target.name}
         </h2>
 
@@ -761,7 +756,7 @@ function ChangePlanDialog({
           <dl className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10 text-base">
             <div className="flex items-start justify-between gap-6 py-4">
               <dt className="text-muted-foreground">Today</dt>
-              <dd className="font-display text-2xl font-medium">No charge</dd>
+              <dd className="t-number">No charge</dd>
             </div>
             <div className="flex justify-between gap-6 py-4">
               <dt className="text-muted-foreground">You keep {PLANS[from].name} until</dt>
@@ -785,7 +780,7 @@ function ChangePlanDialog({
                 {preview.dueNowCents >= 0 ? "You pay now" : "Credit to your next invoice"}
                 <span className="mt-1 block text-sm">For the rest of this billing period</span>
               </dt>
-              <dd className="font-display text-2xl font-medium">{money(preview.dueNowCents)}</dd>
+              <dd className="t-number">{money(preview.dueNowCents)}</dd>
             </div>
             {preview.card && preview.dueNowCents > 0 && (
               <div className="flex justify-between gap-6 py-4">

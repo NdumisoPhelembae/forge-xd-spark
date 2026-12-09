@@ -47,10 +47,10 @@ export function AiCreditsCard() {
 
   return (
     <div className="border border-foreground/15 bg-card p-6 md:p-10">
-      <p className="inline-flex items-center gap-2 text-xs font-bold uppercase text-brand-orange">
+      <p className="t-label inline-flex items-center gap-2 text-brand-orange">
         <Sparkles size={14} /> AI credits
       </p>
-      <h2 className="mt-3 font-display text-2xl font-medium">
+      <h2 className="t-page mt-3">
         {fmtNum(b.total)} credit{b.total === 1 ? "" : "s"} left
       </h2>
       <p className="mt-3 text-base leading-7 text-muted-foreground">
@@ -61,25 +61,25 @@ export function AiCreditsCard() {
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <div className="border border-foreground/15 bg-background p-4">
-          <p className="text-xs font-bold uppercase text-muted-foreground">This month</p>
-          <p className="mt-2 font-display text-2xl tabular-nums">
+          <p className="t-label text-muted-foreground">This month</p>
+          <p className="t-number mt-2">
             {fmtNum(b.monthlyLeft)}{" "}
             <span className="text-base text-muted-foreground">of {fmtNum(b.monthly)}</span>
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Used first. Renews on {fmtDate(b.resetsOn)}.
           </p>
         </div>
         <div className="border border-foreground/15 bg-background p-4">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Top-up credits</p>
-          <p className="mt-2 font-display text-2xl tabular-nums">{fmtNum(b.topup)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="t-label text-muted-foreground">Top-up credits</p>
+          <p className="t-number mt-2">{fmtNum(b.topup)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
             Never expire. Used after this month&apos;s.
           </p>
         </div>
         <div className="border border-foreground/15 bg-background p-4">
-          <p className="text-xs font-bold uppercase text-muted-foreground">Top up</p>
-          <p className="mt-2 text-sm leading-6">
+          <p className="t-label text-muted-foreground">Top up</p>
+          <p className="t-body mt-2">
             {fmtNum(TOPUP.credits)} credits for ${TOPUP.usd}, charged now to your card on file.
           </p>
           <button
@@ -92,13 +92,13 @@ export function AiCreditsCard() {
             credits
           </button>
           {b.topupBlocked && (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               Top-ups are paused because of a payment dispute. Email hello@forgexd.studio to sort it
               out.
             </p>
           )}
           {b.pendingTopup && (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               Your last top-up payment is still going through. The credits appear once it does.
             </p>
           )}
@@ -125,7 +125,7 @@ export function AiCreditsCard() {
                   {FEATURE_NAME[h.feature as keyof typeof FEATURE_NAME] ?? h.feature}
                   {h.kind === "clawback" && " (taken back after a refund or dispute)"}
                   {h.kind === "topup" && h.paid === false && " (payment pending)"}
-                  <span className="ml-2 text-xs text-muted-foreground">{fmtDate(h.when)}</span>
+                  <span className="ml-2 text-sm text-muted-foreground">{fmtDate(h.when)}</span>
                 </span>
                 <span className={`tabular-nums ${h.credits > 0 ? "text-brand-olive" : ""}`}>
                   {h.credits > 0 ? "+" : ""}
