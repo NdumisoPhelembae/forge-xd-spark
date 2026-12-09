@@ -212,7 +212,10 @@ const PLANS: Plan[] = [
   },
 ];
 
-/** What each plan card shows: who it is for and up to four things it adds. The full list is in COMPARE. */
+/**
+ * What each plan card shows: who it is for and the five things that make the plan worth its
+ * price, with AI credits on every paid plan. The full list is in COMPARE.
+ */
 const CARD: Record<
   "Free" | "Starter" | "Pro" | "Agency",
   { who: string; plus?: string; highlights: string[] }
@@ -223,6 +226,7 @@ const CARD: Record<
       "1 site, with your Search Console connected",
       "Visibility Gap every month",
       "Every Google update measured against your clicks",
+      "Your Bing clicks next to Google",
       "Site audit of up to 100 pages",
     ],
   },
@@ -231,6 +235,7 @@ const CARD: Record<
     plus: "Everything in Free, plus",
     highlights: [
       "Weekly Search Console refresh",
+      "CTR rewrites with no monthly cap",
       "Cannibalisation finder",
       "AI answers and backlinks",
       "150 AI credits a month",
@@ -241,15 +246,22 @@ const CARD: Record<
     plus: "Everything in Starter, plus",
     highlights: [
       "Up to 3 sites",
-      "Client reports",
-      "Social listening and reviews",
+      "Sales by channel: leads and revenue from search, AI and ads",
       "Competitor Keyword Matrix",
+      "Social listening and reviews",
+      "400 AI credits a month",
     ],
   },
   Agency: {
     who: "For agencies running client sites.",
     plus: "Everything in Pro, plus",
-    highlights: ["10 sites", "White label PDF reports", "500 competitor keywords", "3 team seats"],
+    highlights: [
+      "10 sites, add more as you grow",
+      "White label PDF reports",
+      "500 competitor keywords",
+      "3 team seats",
+      "1,500 AI credits a month",
+    ],
   },
 };
 
@@ -285,6 +297,10 @@ const COMPARE: {
         feature: "Sales by channel: leads and revenue from search, AI and ads",
         plans: [false, false, true, true, true],
       },
+      {
+        feature: "All sites: every site on one screen",
+        plans: [false, false, true, true, true],
+      },
     ],
   },
   {
@@ -300,8 +316,22 @@ const COMPARE: {
         plans: [true, true, true, true, true],
       },
       {
-        feature: "Google Ads cost per click on your top 10 keywords to fix",
-        plans: [false, true, true, true, true],
+        feature: "Bing: clicks and positions next to Google, and pages missing from Bing",
+        plans: [true, true, true, true, true],
+      },
+      {
+        feature: "Content groups: clicks by section of your site, and pages losing clicks",
+        plans: [true, true, true, true, true],
+      },
+      {
+        feature: "Google Ads cost per click",
+        plans: [
+          false,
+          "Top 10 keywords to fix",
+          "Top 10 to fix, plus your top 100 searches",
+          "Top 10 to fix, plus your top 100 searches",
+          "Top 10 to fix, plus your top 100 searches",
+        ],
       },
       {
         feature: "Cannibalisation finder that reads search intent",
@@ -336,6 +366,10 @@ const COMPARE: {
         feature: "GEO page checks",
         plans: ["5 a month", "20 a month", "Unlimited", "Unlimited", "Unlimited"],
       },
+      {
+        feature: "GEO site scans",
+        plans: ["1 a month", "4 a month", "No monthly cap", "No monthly cap", "No monthly cap"],
+      },
       { feature: "Cluster audit", plans: [false, false, true, true, true] },
       {
         feature: "AI answers tracked weekly",
@@ -343,7 +377,7 @@ const COMPARE: {
           false,
           "10 questions on ChatGPT and Gemini",
           "25 questions on ChatGPT, Gemini and Google AI Mode",
-          "30 questions per site",
+          "30 questions per site on ChatGPT, Gemini and Google AI Mode",
           "Custom",
         ],
       },
@@ -378,8 +412,8 @@ const COMPARE: {
         plans: [
           false,
           false,
-          "50 keywords, up to 3 countries",
-          "500 keywords, 3 competitors per site, up to 5 countries",
+          "50 keywords, 3 competitors, up to 3 countries",
+          "500 keywords, up to 150 per site, 3 competitors per site, up to 5 countries",
           "Custom",
         ],
       },
@@ -402,14 +436,14 @@ const COMPARE: {
     group: "Site audit",
     rows: [
       { feature: "Pages per crawl", plans: ["100", "500", "2,000", "5,000", "10,000"] },
-      { feature: "Crawls a month", plans: ["1", "2", "4", "4 per site", "Custom"] },
+      { feature: "Crawls a month", plans: ["1", "2", "4 per site", "4 per site", "Custom"] },
     ],
   },
   {
     group: "Reports and team",
     rows: [
       {
-        feature: "Progress, This week and a monthly PDF report",
+        feature: "Progress, This week, Since you joined and a monthly PDF report",
         plans: [true, true, true, true, true],
       },
       { feature: "PDF and CSV export", plans: [false, true, true, true, true] },
@@ -452,6 +486,10 @@ const FAQS = [
   {
     q: "Can agencies use it for clients?",
     a: "Yes. The Agency plan covers 10 sites, 3 team seats and PDF reports with your agency's logo, name and colour. Add 3 more sites for $49 a month or 250 competitor keywords for $25 a month.",
+  },
+  {
+    q: "Can ForgeXD do this for me?",
+    a: "Yes. Alongside the software, ForgeXD works with a small number of businesses each quarter. Growth Roadmaps start from $750 and partnerships from $1,000 a month, all run on SEO Intelligence so you see the same data we work from. Apply from the Work with ForgeXD tab in the app, or talk to us first.",
   },
   {
     q: "Why do results take 28 days to measure?",
@@ -816,6 +854,32 @@ function SeoIntelligencePage() {
                 <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
               </span>
             </Link>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-8 bg-brand-ink p-7 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-10">
+            <div className="max-w-3xl">
+              <p className="eyebrow text-brand-orange">Work with ForgeXD</p>
+              <h3 className="type-h3 mt-3">Rather have us run it with you?</h3>
+              <p className="type-body mt-3 text-primary-foreground/75">
+                Every partnership runs on SEO Intelligence, so you see the same data we work from.
+                We plan the fixes, ship them with your team or for you, and report progress in
+                clicks, leads and revenue. Limited places each quarter.
+              </p>
+              <p className="type-small mt-4 font-semibold">
+                Growth Roadmaps from $750 · Partnerships from $1,000 a month
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-start gap-4">
+              <a href="/app#work" className={primaryButton}>
+                Apply to work with us <ArrowUpRight size={20} aria-hidden />
+              </a>
+              <Link
+                to="/contact"
+                className="type-small underline underline-offset-4 hover:text-brand-orange"
+              >
+                Talk to us first
+              </Link>
+            </div>
           </div>
 
           <details className="group mt-10 border-y border-foreground/20">

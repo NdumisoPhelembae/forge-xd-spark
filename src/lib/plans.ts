@@ -296,6 +296,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Visibility Gap, refreshed automatically every month",
     "Quick wins, pages losing clicks and rising searches, monthly",
     "Every Google update measured against your clicks",
+    "Bing clicks and positions next to Google",
     "Progress, This week and a monthly report as a PDF",
     "Google Analytics: landing pages and leads",
     "2 CTR Optimization rewrites a month, measured after 28 days",
