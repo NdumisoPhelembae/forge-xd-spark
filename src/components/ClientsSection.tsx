@@ -1,16 +1,12 @@
 import { ArrowUpRight } from "lucide-react";
 import ghostTradersLogo from "../assets/ghosttraders-client-logo.png";
-import msnOrganicsLogo from "../assets/msn-organics-client-logo.webp";
-import kgakgathuLogo from "../assets/kgakgathu-client-logo.webp";
 import flourBloomLogo from "../assets/flour-bloom-client-logo.png";
 
 type Client = {
   name: string;
   logo: string;
-  /** Logo height class, sized to each file so none is blown up past its own pixels. */
+  /** Logo height class for each file. Every logo sits on an onyx panel (#353839). */
   logoClass: string;
-  /** Flour Bloom's gold logo needs a dark panel; the others sit on white. */
-  darkPanel?: boolean;
   industry: string;
   headline: string;
   copy: string;
@@ -33,7 +29,6 @@ const CLIENTS: Client[] = [
     name: "Flour Bloom",
     logo: flourBloomLogo,
     logoClass: "h-28",
-    darkPanel: true,
     industry: "Celebrations & Hospitality",
     headline: "Creating a luxury digital celebration experience.",
     copy: "A bespoke website and brand experience featuring celebration planning, a build your celebration configurator and Bloom Stories.",
@@ -48,8 +43,8 @@ const CLIENTS: Client[] = [
   },
   {
     name: "MSN Organics",
-    logo: msnOrganicsLogo,
-    logoClass: "h-24",
+    logo: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/MSN-Logo-Transparent.webp",
+    logoClass: "h-28",
     industry: "Natural Wellness",
     headline: "Building a natural product identity.",
     copy: "Branding and product packaging concepts for the natural wellness market.",
@@ -57,8 +52,8 @@ const CLIENTS: Client[] = [
   },
   {
     name: "KGAKGATHU",
-    logo: kgakgathuLogo,
-    logoClass: "h-[38px]",
+    logo: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/KGAKGATHU-LOGO-TRANSPARENT.webp",
+    logoClass: "h-20",
     industry: "Natural Health & Wellness",
     headline: "Creating a distinctive product presence.",
     copy: "Product packaging and visual branding for natural health products.",
@@ -92,11 +87,7 @@ export function ClientsSection() {
         <ul className="grid gap-6 md:grid-cols-2">
           {CLIENTS.map((client) => (
             <li key={client.name} className="flex flex-col border border-foreground/15 bg-card">
-              <div
-                className={`flex h-48 items-center justify-center border-b border-foreground/15 px-8 ${
-                  client.darkPanel ? "bg-brand-ink" : "bg-white"
-                }`}
-              >
+              <div className="flex h-48 items-center justify-center border-b border-foreground/15 bg-[#353839] px-8">
                 <img
                   src={client.logo}
                   alt={`${client.name} logo`}

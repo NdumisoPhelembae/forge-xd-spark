@@ -72,8 +72,6 @@ function Index() {
     <main className="overflow-hidden bg-background text-foreground">
       <HomeHero header={<SiteHeader />} />
 
-      <ClientsSection />
-
       <section id="services" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-14">
@@ -145,6 +143,8 @@ function Index() {
           </div>
         </div>
       </section>
+
+      <ClientsSection />
 
       <section
         id="approach"
