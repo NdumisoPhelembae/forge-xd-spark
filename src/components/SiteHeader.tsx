@@ -9,7 +9,6 @@ const NAV_ITEMS = [
   { label: "Blog", to: "/blog" as const },
   { label: "Free SEO Audit", to: "/tools/free-on-page-seo-audit-tool" as const },
   { label: "SEO Intelligence", to: "/seo-intelligence" as const },
-  { label: "Approach", href: "/#approach" },
   { label: "Contact", to: "/contact" as const },
 ];
 
