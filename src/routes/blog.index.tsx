@@ -135,7 +135,7 @@ function BlogIndex() {
                   <p className="eyebrow mt-6 text-brand-orange">{p.categories.join(" · ")}</p>
                   <h3 className="type-h3 mt-3 group-hover:text-brand-ember">{p.title}</h3>
                   <p className="type-body mt-3 text-muted-foreground">{p.excerpt}</p>
-                  <p className="mt-5 text-xs text-muted-foreground">
+                  <p className="type-small mt-5 text-muted-foreground">
                     {formatDate(p.publishedAt)} · {p.readTime}
                   </p>
                 </Link>

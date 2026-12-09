@@ -151,7 +151,7 @@ function UxUiDesign() {
                 </span>
               </a>
             </div>
-            <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold uppercase tracking-wide text-primary-foreground/70">
+            <div className="eyebrow mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground/70">
               {["Research", "Structure", "Interface", "Prototype"].map((step, index) => (
                 <span key={step} className="flex items-center gap-4">
                   {index > 0 && (

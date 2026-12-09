@@ -110,7 +110,7 @@ function About() {
                 </span>
               </a>
             </div>
-            <div className="mt-12 hidden flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold uppercase tracking-wide text-primary-foreground/70 sm:flex">
+            <div className="eyebrow mt-12 hidden flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground/70 sm:flex">
               {["Strategy", "Design", "Build", "Scale"].map((step, index) => (
                 <span key={step} className="flex items-center gap-4">
                   {index > 0 && (

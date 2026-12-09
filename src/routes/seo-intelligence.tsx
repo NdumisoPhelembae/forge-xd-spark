@@ -536,7 +536,7 @@ function SeoIntelligencePage() {
                   {value === "month" ? "Monthly" : "Yearly"}
                   {value === "year" && (
                     <span
-                      className={`ml-2 text-xs font-bold uppercase ${
+                      className={`eyebrow ml-2 ${
                         period === "year" ? "text-brand-orange" : "text-brand-orange/80"
                       }`}
                     >
