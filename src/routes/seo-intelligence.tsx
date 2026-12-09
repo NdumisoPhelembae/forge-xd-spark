@@ -567,32 +567,23 @@ function SeoIntelligencePage() {
                   ))}
                 </ul>
                 {plan.monthly === null ? (
-                  <Link to="/contact" className="btn btn-secondary mt-8">
-                    Talk to us{" "}
+                  <Link to="/contact" className="btn btn-secondary mt-8 self-start">
+                    Talk to us
                     <span className="btn-icon">
                       <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
                     </span>
                   </Link>
                 ) : (
-                  <a
-                    href="/app"
-                    className={
-                      plan.featured || plan.monthly === 0
-                        ? `${primaryButton} mt-8`
-                        : "mt-8 inline-flex items-center justify-center border border-foreground/25 px-5 py-4 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
-                    }
-                  >
-                    {plan.monthly === 0 ? "Start free" : `Start with ${plan.name}`}{" "}
-                    <ArrowUpRight size={20} aria-hidden />
+                  <a href="/app" className="btn btn-secondary mt-8 self-start">
+                    {plan.monthly === 0 ? "Start free" : `Start with ${plan.name}`}
+                    <span className="btn-icon">
+                      <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+                    </span>
                   </a>
                 )}
               </div>
             ))}
           </div>
-          <p className="type-body mt-6 max-w-3xl text-muted-foreground">
-            Paid plans start from your free account: sign in with Google, then upgrade under Plan
-            and billing. Agency can add 3 sites for $49 or 250 competitor keywords for $25 a month.
-          </p>
         </div>
       </section>
 
