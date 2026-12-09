@@ -7,6 +7,8 @@ import { fmtDate } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, Check, Download, Loader2, Printer, Radar, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { getPageChecks } from "../../lib/page-checks-api";
+import type { PageCheck } from "../../lib/server/page-checks.server";
 import {
   ERROR_LOG_COLUMNS,
   LCP_LIMIT,
@@ -857,6 +859,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
       {state.latest && (
         <Memo audit={state.latest} history={state.history} earnings={state.earnings} />
       )}
+      <PageChecks />
       {state.indexing && <Indexing data={state.indexing} />}
       <BingCrawlCard />
     </section>
@@ -893,5 +896,65 @@ function PageSplit({ result }: { result: StoredAudit["result"] }) {
         ]}
       />
     </div>
+  );
+}
+
+/** Single pages checked for one search: for now the free audit run before signing up. */
+function PageChecks() {
+  const [checks, setChecks] = useState<PageCheck[]>([]);
+  useEffect(() => {
+    let live = true;
+    getPageChecks()
+      .then((c) => live && setChecks(c))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!checks.length) return null;
+  return (
+    <section className="mt-10 border-t border-foreground/10 pt-8">
+      <p className="t-label text-brand-orange">Page checks</p>
+      <h3 className="t-section mt-2">Single pages checked for one search</h3>
+      <ul className="mt-5 space-y-4">
+        {checks.map((c) => (
+          <li key={c.id} className="border border-foreground/15 bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <a
+                  href={c.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="t-body break-all font-semibold hover:text-brand-orange"
+                >
+                  {c.url.replace(/^https?:\/\//, "")}
+                </a>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Checked for &ldquo;{c.keyphrase}&rdquo; on {fmtDate(c.checkedAt)}
+                  {c.source === "free_audit" ? " with the free on-page audit" : ""}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="t-number">{c.score}</p>
+                <p className="text-sm text-muted-foreground">{c.band}</p>
+              </div>
+            </div>
+            {c.fixes.length > 0 && (
+              <div className="mt-4 border-t border-foreground/10 pt-4">
+                <p className="text-sm font-semibold">Fix these first</p>
+                <ol className="t-body t-measure mt-2 list-decimal space-y-1 pl-5">
+                  {c.fixes.map((f) => (
+                    <li key={f.title}>
+                      <span className="font-semibold">{f.title}.</span>{" "}
+                      <span className="text-muted-foreground">{f.message}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

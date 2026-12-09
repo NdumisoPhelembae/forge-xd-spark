@@ -7,6 +7,8 @@ import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
 import { SalesPanel } from "../components/seo-intelligence/SalesPanel";
 import { OverviewCards } from "../components/seo-intelligence/OverviewCards";
+import { claimFreeAudit } from "../lib/page-checks-api";
+import { PENDING_KEY } from "../lib/page-checks";
 import { WorkPanel } from "../components/seo-intelligence/WorkPanel";
 import { BingPanel } from "../components/seo-intelligence/BingPanel";
 import { AllSitesPanel } from "../components/seo-intelligence/AllSitesPanel";
@@ -481,8 +483,6 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
     label: "Overview",
     tabs: ["progress", "report", "allsites", "work"],
   },
-  // Its own tab (9 December 2026): where leads and sales come from is the question owners ask first.
-  { id: "sales", label: "Sales by channel", tabs: ["sales"] },
   {
     id: "rankings",
     label: "Rankings",
@@ -493,6 +493,8 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aivisits"] },
   { id: "social", label: "Social listening", tabs: ["mentions", "reviews", "listening"] },
   { id: "links", label: "Links", tabs: ["backlinks"] },
+  // Its own tab (9 December 2026), between Links and Site health (Ndumiso's order).
+  { id: "sales", label: "Sales by channel", tabs: ["sales"] },
   { id: "health", label: "Site health", tabs: ["audit", "changes"] },
 ];
 const TOOL_TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
@@ -613,6 +615,33 @@ function Dashboard({
   connectedNotice: string | null;
 }) {
   const plan = planFor(user.plan);
+  // A free on-page audit run before signing up comes into the account (9 December 2026).
+  useEffect(() => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(PENDING_KEY);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    void claimFreeAudit({ data: (parsed ?? {}) as Record<string, unknown> })
+      .then((r) => {
+        try {
+          localStorage.removeItem(PENDING_KEY);
+        } catch {
+          // Nothing to clear.
+        }
+        // A new account's first site was just added from the audit: load it.
+        if (r.saved && r.addedSite) window.location.reload();
+      })
+      .catch(() => undefined);
+  }, []);
   const activeSiteUrl = sites?.sites.find((s) => s.id === sites.activeId)?.url ?? null;
   const [tab, setTab] = useState<Tab>(() => {
     if (billingNotice) return "billing";

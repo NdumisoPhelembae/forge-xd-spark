@@ -2,6 +2,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   CircleAlert,
   CircleCheck,
   CircleX,
@@ -35,6 +36,7 @@ import {
   type OgImageCheck,
   type SocialPreview,
 } from "../../lib/seo-audit";
+import { PENDING_KEY, type PendingFreeAudit } from "../../lib/page-checks";
 import { CATEGORIES } from "./categories";
 import { EmbedSnippet } from "./EmbedSnippet";
 
@@ -129,6 +131,8 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
   const [fileName, setFileName] = useState("");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [redirectNote, setRedirectNote] = useState("");
+  /** The page address of a URL audit, so it can be carried into an account. */
+  const [auditedUrl, setAuditedUrl] = useState("");
   const [busy, setBusy] = useState<"" | "file" | "url">("");
   const [error, setError] = useState("");
 
@@ -208,11 +212,13 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
     setError("");
     setRedirectNote("");
     if (source !== "url") {
+      setAuditedUrl("");
       audit(content);
       return;
     }
     setBusy("url");
     setResult(null);
+    setAuditedUrl("");
     try {
       const response = await fetchPage({ data: { url: url.trim() } });
       if (!response.ok) {
@@ -239,6 +245,7 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
           } before landing on ${response.url}. We audited the final page.`,
         );
       }
+      setAuditedUrl(response.url);
       audit(response.html, {
         title,
         description,
@@ -518,12 +525,77 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
       {/* Results */}
       <div ref={resultsRef} className="mx-auto max-w-[1400px] scroll-mt-8">
         {result && <Results result={result} redirectNote={redirectNote} />}
+        {result && !embedded && <NextStep result={result} url={auditedUrl} keyphrase={keyphrase} />}
       </div>
     </>
   );
 }
 
 // ---------- pieces ----------
+
+/**
+ * The front door to SEO Intelligence (9 December 2026): after a free audit, the
+ * next step is every page with real Google data. A URL audit is kept in this
+ * browser and saved to the account after Google sign in, under that site.
+ */
+function NextStep({
+  result,
+  url,
+  keyphrase,
+}: {
+  result: AuditResult;
+  url: string;
+  keyphrase: string;
+}) {
+  let host = "";
+  try {
+    host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
+  } catch {
+    host = "";
+  }
+  useEffect(() => {
+    if (!url) return;
+    const pending: PendingFreeAudit = {
+      url,
+      keyphrase: keyphrase.trim(),
+      score: result.score,
+      band: result.band,
+      fixes: prioritisedFixes(result.checks)
+        .slice(0, 5)
+        .map((c) => ({ title: c.title, message: c.message })),
+      checkedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    } catch {
+      // Private browsing: the audit simply is not carried over.
+    }
+  }, [result, url, keyphrase]);
+  return (
+    <div className="mt-6 grid gap-6 border border-foreground/15 bg-brand-ink p-6 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:p-9">
+      <div>
+        <p className="eyebrow text-brand-orange">SEO Intelligence</p>
+        <h3 className="type-h3 mt-3">
+          That was one page. See every page, with your real Google data.
+        </h3>
+        <p className="type-body mt-3 max-w-[70ch] text-primary-foreground/75">
+          Connect your Search Console and see the searches {host ? "this page" : "each page"}{" "}
+          actually ranks for, the clicks it is missing, and a check of every page
+          {host ? ` on ${host}` : ""}.{host ? " This audit comes with you." : ""}
+        </p>
+      </div>
+      <div className="flex flex-col items-start gap-3">
+        <a
+          href="/app#audit"
+          className="btn btn-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
+        >
+          Start free with Google <ArrowUpRight size={20} aria-hidden />
+        </a>
+        <span className="text-sm text-primary-foreground/70">The Free plan costs nothing.</span>
+      </div>
+    </div>
+  );
+}
 
 function Optional() {
   return <span className="font-normal normal-case text-muted-foreground">(optional)</span>;

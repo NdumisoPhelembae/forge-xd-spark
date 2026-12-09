@@ -1396,6 +1396,26 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
     id: "066_crawl_health_score",
     statements: ["ALTER TABLE site_crawls ADD COLUMN health_score DECIMAL(5,1) NULL"],
   },
+  {
+    // Page checks (9 December 2026): one page checked for one search, starting
+    // with the free on-page audit a visitor ran before signing up.
+    id: "067_page_checks",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS page_checks (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        site_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(2048) NOT NULL,
+        keyphrase VARCHAR(300) NOT NULL,
+        score TINYINT UNSIGNED NOT NULL,
+        band VARCHAR(60) NOT NULL,
+        fixes TEXT NOT NULL,
+        source VARCHAR(20) NOT NULL,
+        checked_at DATETIME NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY page_checks_site (site_id, checked_at)
+      )`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
