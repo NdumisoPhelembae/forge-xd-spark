@@ -137,7 +137,7 @@ const inclusions = [
   {
     icon: Search,
     title: "SEO foundation",
-    copy: "On-page optimisation, technical setup and search visibility essentials.",
+    copy: "On page optimisation, technical setup and search visibility essentials.",
   },
   {
     icon: BarChart3,

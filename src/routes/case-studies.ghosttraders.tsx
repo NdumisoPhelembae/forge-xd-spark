@@ -59,7 +59,7 @@ const WORK = [
     items: [
       "Keyword research and competitor gap analysis in SEMrush",
       "Every piece mapped to one search intent",
-      "On-page optimisation with Yoast SEO",
+      "On page optimisation with Yoast SEO",
       "Titles, meta descriptions, headings and alt text treated as conversion elements",
     ],
   },
