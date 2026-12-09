@@ -64,6 +64,32 @@ async function bingTotals(siteId: number, joinedOn: string): Promise<Measure | n
   return { key: "bing_clicks", before: Number(before.clicks), now: Number(now.clicks) };
 }
 
+/** Leads from search: the last full month before joining against the latest full month. */
+async function searchLeads(siteId: number, joinedOn: string): Promise<Measure | null> {
+  const { latestReportFor } = await import("./analytics.server");
+  const ga = await latestReportFor(siteId);
+  const ch = ga?.channels;
+  if (!ch) return null;
+  const { SEARCH_KEYS } = await import("../channels");
+  const joinMonth = joinedOn.slice(0, 7);
+  const before = ch.months
+    .map((m, i) => [m, i] as const)
+    .filter(([m]) => m < joinMonth)
+    .at(-1);
+  const now = ch.months.length - 1;
+  if (!before || ch.months[now]! <= joinMonth) return null;
+  const leads = (i: number) =>
+    ch.byChannel
+      .filter((c) => SEARCH_KEYS.includes(c.key))
+      .reduce((n, c) => n + c.months[i]!.leads, 0);
+  return {
+    key: "search_leads",
+    before: leads(before[1]),
+    now: leads(now),
+    since: `${before[0]}-01`,
+  };
+}
+
 async function pageOne(siteId: number, joinedOn: string): Promise<Measure | null> {
   const weeks = await first<{ prior: Date | string | null; latest: Date | string | null }>(
     `SELECT MAX(CASE WHEN week <= ? THEN week END) AS prior, MAX(week) AS latest
@@ -208,15 +234,16 @@ export async function sinceJoined(siteId: number, userId: number): Promise<Since
   if (!site) return null;
   const joinedOn = day(site.created_at);
   const settle = <T>(p: Promise<T>) => p.catch(() => null);
-  const [totals, bing, page1, cited, visits, features] = await Promise.all([
+  const [totals, bing, leads, page1, cited, visits, features] = await Promise.all([
     settle(searchTotals(siteId, joinedOn)),
     settle(bingTotals(siteId, joinedOn)),
+    settle(searchLeads(siteId, joinedOn)),
     settle(pageOne(siteId, joinedOn)),
     settle(aiCited(siteId)),
     settle(aiVisits(siteId)),
     settle(searchFeatures(siteId, userId)),
   ]);
-  const measures = [...(totals ?? []), bing, page1, cited, visits, features].filter(
+  const measures = [...(totals ?? []), bing, leads, page1, cited, visits, features].filter(
     (m): m is Measure => Boolean(m),
   );
   return {

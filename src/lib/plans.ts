@@ -32,6 +32,8 @@ export type PlanLimits = {
   gapPdf: boolean;
   /** Google Ads cost per click for the top Visibility Gap keywords, from search volume data. */
   autoCpc: boolean;
+  /** Sales by channel: leads and revenue by channel, and search against ads in money. */
+  salesByChannel: boolean;
   /** Pages per site checked weekly for changes (title, meta, H1, status, links, content). */
   watchPages: number;
 };
@@ -86,6 +88,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: 1,
       gapPdf: true,
       autoCpc: false,
+      salesByChannel: false,
       watchPages: 0,
     },
   },
@@ -116,6 +119,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: 4,
       gapPdf: true,
       autoCpc: true,
+      salesByChannel: false,
       watchPages: 10,
     },
   },
@@ -150,6 +154,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      salesByChannel: true,
       watchPages: 25,
     },
   },
@@ -185,6 +190,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      salesByChannel: true,
       watchPages: 25,
     },
   },
@@ -220,6 +226,7 @@ export const PLANS: Record<PlanId, Plan> = {
       citationPerMonth: null,
       gapPdf: true,
       autoCpc: true,
+      salesByChannel: true,
       watchPages: 50,
     },
   },
@@ -319,6 +326,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Everything in Starter",
     "Client reports for 1, 3, 6 or 12 months: download, share by link or email",
     "Site audit: 2,000 pages per crawl, 4 crawls a month",
+    "Sales by channel: the leads and revenue search, AI and ads bring in",
     "Cluster audit and unlimited GEO page checks",
     "400 AI credits a month",
     "AI answers: 25 questions weekly on ChatGPT, Gemini and Google AI Mode",

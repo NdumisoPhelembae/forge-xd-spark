@@ -1703,3 +1703,15 @@ The partnership model from the "Work with ForgeXD: the partnership model" doc, i
 ## Deploys and missing files (9 December 2026)
 
 xCloud rebuilds the app in place: the build empties `.output` and refills it while the old process still runs, and only then restarts it. A file the old process loads lazily in those seconds is briefly missing (`ERR_MODULE_NOT_FOUND` for a path under `/.output/`). On 9 December a scheduler tick hit this 37 seconds into a deploy and emailed "An unexpected error escaped a handler". `isDeployRace` (`src/lib/deploy-race.ts`) now recognises it and `alert()` logs it instead of emailing; the next tick runs on the new build. Any other missing module still alerts.
+
+## Sales by channel (9 December 2026)
+
+Answers "should we invest in SEO or keep paying for ads?" and "which brings sales: AI, search or direct?" in the owner's own numbers. **Sales by channel** tab under Overview, second. Pro, Agency and Enterprise (`salesByChannel`); Free and Starter see the tab with sample numbers, greyed, and a See plans link.
+
+- **Data:** each Google Analytics read (weekly, or Update now) also reads the last 12 full months by `yearMonth`, `sessionDefaultChannelGroup` and `sessionSource`: sessions, leads (sessions × `sessionKeyEventRate`, so a visit counts once) and `totalRevenue`; plus `advertiserAdCost` by month when Google Ads is linked (otherwise that report fails quietly). Stored as `channels` on the report. Reports without it count as older format, so Update now works the same day.
+- **Channels** (`src/lib/channels.ts`): AI assistants by source first (any channel group), then Google search, Bing search, other search engines, paid ads (paid groups, cross-network, display, paid social), direct, other websites, social, email, other.
+- **Tab:** donut of each channel's share of leads (or revenue when tracked), with a list; a 12 month table of visits, leads, conversion rate and revenue; leads by channel month by month (top 6 plus everything else); search against ads in money (search clicks bought as ads, leads a month from search and from ads, cost of one lead from each, what search leads are worth); the honest AI note (AI visits often show as Direct, and people search the name after an AI answer) with branded search clicks by month.
+- **Search clicks bought as ads:** the top 100 non branded clicked searches over four weeks × their Google Ads price (the price queue now includes them for these plans, kept 90 days), the site's typical price for any without one, as a month.
+- **Owner values** (optional, `sites.seo_spend_usd`, `sites.lead_value_usd`, migration 065): SEO spend a month gives search cost per lead; lead value turns leads into dollars when the site tracks no revenue.
+- **Elsewhere:** Leads from search in Since you joined; the first digest each month says search's share of last month's leads; Work with ForgeXD shows search's share of leads and the application email includes it.
+- Colours follow the channel, never its rank, from the validated categorical set; every chart has a list or table beside it.

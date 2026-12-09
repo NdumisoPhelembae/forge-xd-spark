@@ -2,7 +2,14 @@
 // email, so both always say the same thing. Pure: safe in the browser and tests.
 
 export type MeasureKey =
-  "clicks" | "impressions" | "bing_clicks" | "page1" | "ai_cited" | "ai_visits" | "features";
+  | "clicks"
+  | "impressions"
+  | "bing_clicks"
+  | "search_leads"
+  | "page1"
+  | "ai_cited"
+  | "ai_visits"
+  | "features";
 
 export type Measure = {
   key: MeasureKey;
@@ -26,6 +33,7 @@ export const MEASURE_LABEL: Record<MeasureKey, string> = {
   clicks: "Clicks from Google",
   impressions: "Impressions",
   bing_clicks: "Clicks from Bing",
+  search_leads: "Leads from search",
   page1: "Searches on page one",
   ai_cited: "Cited in AI answers",
   ai_visits: "Visits from AI assistants",

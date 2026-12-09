@@ -9,6 +9,7 @@
 //
 // Until Google approves the scope, only the owner accounts see the tab, as
 // Google asks for unverified scopes. GA4_PUBLIC=1 opens it to paid plans.
+import { buildChannelReport, fullMonths, type ChannelReport, type ChannelRow } from "../channels";
 import { exec, first, rows } from "./db.server";
 import { accessTokenFor, day, GscError } from "./search-console.server";
 import { OWNER_EMAILS } from "./billing.server";
@@ -335,6 +336,8 @@ export type Ga4Report = {
   /** Key events across the whole property, to tell "none set up" apart from "none from search". */
   propertyKeyEvents: number;
   propertySessions: number;
+  /** Leads and revenue by channel over the last 12 full months (reports from 9 December 2026). */
+  channels?: ChannelReport;
 };
 
 export function windows(now = new Date()) {
@@ -446,9 +449,15 @@ export async function readReport(
     )
     .catch(() => undefined);
 
+  const channels = await readChannels(run, now).catch((error) => {
+    console.error("Analytics channels failed:", error);
+    return undefined;
+  });
+
   return {
     start: w.start,
     end: w.end,
+    ...(channels ? { channels } : {}),
     ai: summariseAi(aiRows),
     ...(names ? { keyEventNames: names } : {}),
     organic: {
@@ -464,6 +473,58 @@ export async function readReport(
     propertySessions: num(totalRow?.metricValues?.[0]?.value),
     propertyKeyEvents: num(totalRow?.metricValues?.[1]?.value),
   };
+}
+
+/**
+ * Leads and revenue by channel and month over the last 12 full months, and
+ * Google Ads spend by month when Ads is linked to Analytics.
+ */
+async function readChannels(
+  run: (body: unknown) => Promise<Record<string, unknown>>,
+  now: Date,
+): Promise<ChannelReport> {
+  const months = fullMonths(now.toISOString().slice(0, 10), 12);
+  const [y, m] = months.at(-1)!.split("-").map(Number) as [number, number];
+  const lastDay = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const dateRanges = [{ startDate: `${months[0]}-01`, endDate: lastDay }];
+  const month = (v: string | undefined) =>
+    v && v.length === 6 ? `${v.slice(0, 4)}-${v.slice(4)}` : "";
+  const data = await run({
+    dateRanges,
+    dimensions: [
+      { name: "yearMonth" },
+      { name: "sessionDefaultChannelGroup" },
+      { name: "sessionSource" },
+    ],
+    // Visits with a key event, so a key event firing twice in a visit is one lead.
+    metrics: [{ name: "sessions" }, { name: "sessionKeyEventRate" }, { name: "totalRevenue" }],
+    limit: 10000,
+  });
+  const rows: ChannelRow[] = ((data["rows"] ?? []) as ReportRow[]).map((r) => {
+    const sessions = num(r.metricValues?.[0]?.value);
+    return {
+      month: month(r.dimensionValues?.[0]?.value),
+      group: r.dimensionValues?.[1]?.value ?? "",
+      source: r.dimensionValues?.[2]?.value ?? "",
+      sessions,
+      leads: Math.round(sessions * Math.min(1, num(r.metricValues?.[1]?.value))),
+      revenue: num(r.metricValues?.[2]?.value),
+    };
+  });
+  // Ad spend only exists when Google Ads is linked; without it this report fails, and that is fine.
+  const cost = await run({
+    dateRanges,
+    dimensions: [{ name: "yearMonth" }],
+    metrics: [{ name: "advertiserAdCost" }],
+  })
+    .then((d) => {
+      const out: Record<string, number> = {};
+      for (const r of (d["rows"] ?? []) as ReportRow[])
+        out[month(r.dimensionValues?.[0]?.value)] = num(r.metricValues?.[0]?.value);
+      return out;
+    })
+    .catch(() => null);
+  return buildChannelReport(rows, months, cost);
 }
 
 /** Pulls and stores a fresh report for a site. */
@@ -518,9 +579,10 @@ export function olderFormat(data: unknown): boolean {
     const pages = report?.ai?.pages ?? [];
     if (pages.length > 0 && !pages.some((p) => p.byAssistant)) return true;
     // Before 2 December 2026: no visits with a key event, needed for missed leads.
-    return Boolean(
-      report && report.organic.sessions > 0 && report.organic.keySessions === undefined,
-    );
+    if (report && report.organic.sessions > 0 && report.organic.keySessions === undefined)
+      return true;
+    // Before 9 December 2026: no sales by channel.
+    return Boolean(report && report.propertySessions > 0 && !report.channels);
   } catch {
     return false;
   }

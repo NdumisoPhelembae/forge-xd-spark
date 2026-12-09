@@ -6,7 +6,7 @@
 // with progress since the site was added. Accounts with nothing to report get nothing. Server only.
 import { exec, first, rows } from "./db.server";
 import { analyse } from "../visibility-gap";
-import type { PlanId } from "../plans";
+import { planFor, type PlanId } from "../plans";
 
 /** ISO week, such as "2026-W49", so each week's digest is sent once. */
 export function isoWeek(date: Date): string {
@@ -59,6 +59,16 @@ export async function buildDigest(
             }),
           ),
         );
+      }
+      // Sales by channel: search's share of last month's leads.
+      if (planFor(plan).limits.salesByChannel) {
+        const ga = await (
+          await import("./analytics.server")
+        )
+          .latestReportFor(Number(site.id))
+          .catch(() => null);
+        const line = ga?.channels ? (await import("../channels")).lastMonthLine(ga.channels) : null;
+        if (line) lines.push(line);
       }
     }
     const latest = await reports.latestGapReport(userId, Number(site.id));

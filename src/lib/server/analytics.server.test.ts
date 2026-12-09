@@ -122,6 +122,20 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
             row(["chatgpt.com", "/guide", "before"], [3, 2, 0]),
           ],
         });
+      if (dims[0]?.name === "yearMonth" && dims.length === 3) {
+        const last = new Date();
+        last.setUTCDate(0);
+        const ym = last.toISOString().slice(0, 7).replace("-", "");
+        return Response.json({
+          rows: [
+            row([ym, "Organic Search", "google"], [500, 0.1, 0]),
+            row([ym, "Referral", "chatgpt.com"], [20, 0.25, 0]),
+            row([ym, "Paid Search", "google"], [100, 0.05, 250]),
+          ],
+        });
+      }
+      // Google Ads is not linked: the spend report fails, and the read carries on.
+      if (dims[0]?.name === "yearMonth") return new Response("{}", { status: 400 });
       if (dims[0]?.name === "landingPage")
         return Response.json({
           rows: [
@@ -138,7 +152,24 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
       /not on your Google account/,
     );
     await ga4.chooseGa4Property(userId, siteId, "properties/123", f);
-    assert.equal(bodies.length, 3, "three reports per read");
+    assert.equal(
+      bodies.length,
+      5,
+      "five reports per read: AI, search, totals, channels and ad spend",
+    );
+    const stored = await ga4.latestReportFor(siteId);
+    const channels = stored?.channels;
+    assert.ok(channels, "sales by channel stored with the report");
+    assert.equal(channels.months.length, 12);
+    assert.deepEqual(
+      channels.byChannel.map((c) => [c.key, c.total.leads, c.total.revenue]),
+      [
+        ["google", 50, 0],
+        ["ai", 5, 0],
+        ["paid", 5, 250],
+      ],
+    );
+    assert.equal(channels.adCost, null, "no Ads link, no spend");
 
     const user = { id: userId, email: `${sub}@example.com`, plan: "pro" as const, role: "owner" };
     process.env["GA4_PUBLIC"] = "1";

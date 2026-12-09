@@ -109,8 +109,10 @@ export async function queueKeywords(
   siteId: number,
   location: number,
   report: StoredGapReport,
+  /** More searches to price: the top clicked searches, for sales by channel. */
+  extra: string[] = [],
 ): Promise<number> {
-  const wanted = topKeywords(report);
+  const wanted = [...topKeywords(report), ...extra.filter(priceable)];
   await exec("DELETE FROM cpc_keywords WHERE site_id = ?", [siteId]);
   for (const keyword of new Set(wanted))
     await exec("INSERT IGNORE INTO cpc_keywords (site_id, keyword, location) VALUES (?, ?, ?)", [
@@ -135,7 +137,14 @@ export async function queueAll(): Promise<void> {
     if (location === null) continue;
     const report = await latestGapReport(Number(s.user_id), siteId);
     if (report) {
-      await queueKeywords(siteId, location, report);
+      // Sales by channel prices the top 100 clicked searches too, so search can
+      // be costed as ads; shared and kept 90 days, so each is paid for rarely.
+      const extra = planFor(s.plan).limits.salesByChannel
+        ? (await (await import("./sales.server")).clickedQueries(siteId, 100).catch(() => [])).map(
+            (q) => q.query,
+          )
+        : [];
+      await queueKeywords(siteId, location, report, extra);
       // What Google shows on the top keywords (AI Overview, snippet, ads), weekly and shared.
       await requestGapSerps(Number(s.user_id), planFor(s.plan).id, siteId, location, report).catch(
         (error) => {

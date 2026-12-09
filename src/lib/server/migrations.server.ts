@@ -1382,6 +1382,14 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Sales by channel (9 December 2026): what the owner spends on SEO a month
+    // and what one lead is worth, both optional, so leads can be shown in money.
+    id: "065_sales_values",
+    statements: [
+      "ALTER TABLE sites ADD COLUMN seo_spend_usd DECIMAL(10,2) NULL, ADD COLUMN lead_value_usd DECIMAL(10,2) NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

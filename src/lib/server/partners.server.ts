@@ -16,6 +16,8 @@ export type Prefill = {
   adValuePerMonth: number | null;
   clicks28: number | null;
   problems: string[];
+  /** Search's share of leads over 12 months, when Analytics has sales by channel. */
+  searchLeadShare?: number | null;
 };
 
 export type WorkState = {
@@ -44,6 +46,14 @@ export async function prefillFor(user: User): Promise<Prefill> {
     const a = analyse(report.rows, report.settings, report.cpcs);
     out.missedClicksPerMonth = a.missedClicksPerMonth;
     out.adValuePerMonth = a.hasCpc ? Math.round(a.adValuePerMonth) : null;
+  }
+  const ga = await (await import("./analytics.server")).latestReportFor(siteId).catch(() => null);
+  if (ga?.channels) {
+    const { shares, SEARCH_KEYS } = await import("../channels");
+    const list = shares(ga.channels, "leads");
+    out.searchLeadShare = list.length
+      ? list.filter((s) => SEARCH_KEYS.includes(s.key)).reduce((n, s) => n + s.share, 0)
+      : null;
   }
   const { clicksFor } = await import("./all-sites.server");
   out.clicks28 = (await clicksFor(siteId).catch(() => null))?.now ?? null;
@@ -132,6 +142,10 @@ export async function apply(user: User, input: Application): Promise<void> {
       prefill.adValuePerMonth === null ? "Not priced" : `$${prefill.adValuePerMonth}`,
     ],
     ["Top problems", prefill.problems.join("; ") || "None listed"],
+    [
+      "Leads from search, 12 months",
+      prefill.searchLeadShare == null ? "Unknown" : `${Math.round(prefill.searchLeadShare * 100)}%`,
+    ],
     ["Goal", clean.goal],
     ["Budget", clean.budget],
     ["Start", clean.timeline],

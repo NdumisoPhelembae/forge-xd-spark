@@ -5,6 +5,7 @@ import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
+import { SalesPanel } from "../components/seo-intelligence/SalesPanel";
 import { WorkPanel } from "../components/seo-intelligence/WorkPanel";
 import { BingPanel } from "../components/seo-intelligence/BingPanel";
 import { AllSitesPanel } from "../components/seo-intelligence/AllSitesPanel";
@@ -463,13 +464,18 @@ type Tab =
   | "allsites"
   | "bing"
   | "work"
+  | "sales"
   | "billing";
 
 // Tools only. Plan and billing opens from the account menu.
 // Grouped by the question a site owner asks (Ndumiso, 3 December 2026): six
 // sections, each with its tools; Google updates stands alone; Overview opens first.
 const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
-  { id: "overview", label: "Overview", tabs: ["progress", "report", "allsites", "work"] },
+  {
+    id: "overview",
+    label: "Overview",
+    tabs: ["progress", "sales", "report", "allsites", "work"],
+  },
   {
     id: "rankings",
     label: "Rankings",
@@ -526,6 +532,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "allsites", label: "All sites" },
   { id: "bing", label: "Bing" },
   { id: "work", label: "Work with ForgeXD" },
+  { id: "sales", label: "Sales by channel" },
   { id: "geo", label: "GEO" },
   { id: "gaps", label: "Content calendar" },
   { id: "mentions", label: "Mentions" },
@@ -807,6 +814,12 @@ function Dashboard({
                   {tab === "allsites" && <AllSitesPanel onOpen={(t) => openTab(t as Tab)} />}
                   {tab === "bing" && <BingPanel />}
                   {tab === "work" && user.role === "owner" && <WorkPanel />}
+                  {tab === "sales" && (
+                    <SalesPanel
+                      onUpgrade={() => openTab("billing")}
+                      onConnect={() => openTab("landing")}
+                    />
+                  )}
                   {tab === "backlinks" && plan.id !== "free" && (
                     <BacklinksPanel onUpgrade={() => openTab("billing")} />
                   )}

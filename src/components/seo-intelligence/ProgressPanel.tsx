@@ -63,6 +63,9 @@ const MEASURE: Record<MeasureKey, { hint: string }> = {
   bing_clicks: {
     hint: "Clicks from Bing in the latest 28 days, against the 28 days before you joined. Kept separate from Google.",
   },
+  search_leads: {
+    hint: "Visits from search with a key event in Google Analytics, in the latest full month against the last full month before you joined.",
+  },
   page1: {
     hint: "Searches where your site ranks in the top 10, in the latest week against the last full week before you joined.",
   },

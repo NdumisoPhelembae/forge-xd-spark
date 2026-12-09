@@ -116,7 +116,11 @@ export function WorkPanel() {
             {p.adValuePerMonth
               ? `, worth about $${fmtNum(p.adValuePerMonth)} a month in Google Ads`
               : ""}
-            .{p.problems.length > 0 && <> The first things to fix: {p.problems.join("; ")}.</>}
+            .
+            {p.searchLeadShare ? (
+              <> Search already brings {Math.round(p.searchLeadShare * 100)}% of your leads.</>
+            ) : null}
+            {p.problems.length > 0 && <> The first things to fix: {p.problems.join("; ")}.</>}
           </Callout>
         )}
       </div>
