@@ -239,7 +239,7 @@ function DigitalBusinessLaunchPackage() {
                 A complete digital foundation for businesses launching online or taking an offline
                 business online, bringing strategy, design, development and launch support together.
               </p>
-              <a href="#packages" className="btn btn-secondary shrink-0">
+              <a href="#packages" className="btn btn-secondary shrink-0 self-start md:self-auto">
                 Explore packages
                 <span className="btn-icon">
                   <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />

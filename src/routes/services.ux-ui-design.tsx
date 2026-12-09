@@ -144,7 +144,7 @@ function UxUiDesign() {
                 We design digital products and interfaces around real users, business goals and the
                 way people actually behave.
               </p>
-              <a href="#approach" className="btn btn-secondary shrink-0">
+              <a href="#approach" className="btn btn-secondary shrink-0 self-start md:self-auto">
                 How we work
                 <span className="btn-icon">
                   <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />

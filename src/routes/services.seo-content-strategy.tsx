@@ -224,7 +224,7 @@ function SeoContentStrategy() {
                 optimisation and ongoing measurement to build sustainable organic growth around the
                 things your customers actually care about.
               </p>
-              <Link to="/contact" className="btn btn-secondary shrink-0">
+              <Link to="/contact" className="btn btn-secondary shrink-0 self-start md:self-auto">
                 Start a project
                 <span className="btn-icon">
                   <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />

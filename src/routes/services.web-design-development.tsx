@@ -158,7 +158,7 @@ function WebDesignDevelopment() {
                 We design and build websites that look considered, work seamlessly and help your
                 business grow, from focused landing pages to ecommerce and custom platforms.
               </p>
-              <a href="#approach" className="btn btn-secondary shrink-0">
+              <a href="#approach" className="btn btn-secondary shrink-0 self-start md:self-auto">
                 How we work
                 <span className="btn-icon">
                   <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
