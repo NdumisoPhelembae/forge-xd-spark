@@ -212,6 +212,10 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
     const cookies = [stateCookie(state)];
     if (mode === "login" && next.startsWith("/mcp/oauth/authorize?") && next.length < 4000)
       cookies.push(nextCookie(next));
+    // A tab someone was sent to before signing in (such as #work), so they land on it after.
+    const tab = url.searchParams.get("tab") ?? "";
+    if (mode === "login" && !next && /^[a-z]{2,20}$/.test(tab))
+      cookies.push(nextCookie(`/app#${tab}`));
     return redirect(target, cookies);
   }
 
@@ -272,7 +276,7 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
       }
       const token = await createSession(userId, request.headers.get("user-agent"));
       const next = readCookie(request.headers.get("cookie"), NEXT_COOKIE);
-      if (next && next.startsWith("/mcp/oauth/authorize?"))
+      if (next && (next.startsWith("/mcp/oauth/authorize?") || /^\/app#[a-z]{2,20}$/.test(next)))
         return redirect(next, [clearStateCookie(), sessionCookie(token), clearNextCookie()]);
       return redirect("/app", [clearStateCookie(), sessionCookie(token)]);
     } catch (error) {

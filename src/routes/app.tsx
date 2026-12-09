@@ -331,6 +331,12 @@ function GoogleMark() {
 }
 
 function SignIn({ unavailable, error }: { unavailable: boolean; error: string | undefined }) {
+  // Keep the tab someone was sent to (such as #work from Apply to work with us) through sign in.
+  const [signInHref, setSignInHref] = useState("/app/auth/google");
+  useEffect(() => {
+    const tab = window.location.hash.slice(1);
+    if (/^[a-z]{2,20}$/.test(tab)) setSignInHref(`/app/auth/google?tab=${tab}`);
+  }, []);
   return (
     <main className="grid min-h-screen bg-background text-foreground lg:grid-cols-2">
       <section className="relative isolate flex flex-col justify-between overflow-hidden bg-brand-ink p-8 text-primary-foreground md:p-12 lg:p-16">
@@ -385,7 +391,7 @@ function SignIn({ unavailable, error }: { unavailable: boolean; error: string | 
                 <ErrorMessage className="mt-6">{ERRORS[error]}</ErrorMessage>
               )}
               <a
-                href="/app/auth/google"
+                href={signInHref}
                 className="mt-8 flex w-full items-center justify-center gap-3 border border-foreground/20 bg-white px-6 py-4 text-base font-semibold text-[#1f1f1f] transition-colors hover:bg-[#f2f2f2]"
               >
                 <GoogleMark />
@@ -636,6 +642,22 @@ function Dashboard({
   const group = GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
   // The tool last open in each section, so going back to a section returns to it.
   const [lastIn, setLastIn] = useState<Record<string, Tab>>({});
+  // Arriving on /app#tool (a link from the website or back from sign in): scroll to that tool,
+  // past the welcome and first steps, so people land where they were sent.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash || hash !== tab || tab === "progress") return;
+    const timer = window.setTimeout(
+      () =>
+        document
+          .getElementById("app-sections")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      300,
+    );
+    return () => window.clearTimeout(timer);
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Links to /app#tool from inside the app change only the hash: follow them too.
   useEffect(() => {
     const onHash = () => {
@@ -755,7 +777,7 @@ function Dashboard({
                     />
                   )}
                   {summary && <SiteSummaryRow summary={summary} onOpen={(t) => openTab(t)} />}
-                  <nav aria-label="Sections" className="mt-10 print:hidden">
+                  <nav id="app-sections" aria-label="Sections" className="mt-10 print:hidden">
                     <div
                       role="tablist"
                       aria-label="Sections"
