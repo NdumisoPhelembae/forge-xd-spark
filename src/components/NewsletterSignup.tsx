@@ -35,7 +35,7 @@ export function NewsletterSignup({
         className="pointer-events-none absolute -right-32 -top-24 w-[520px] rotate-12 opacity-30"
       />
       <div className="relative max-w-xl">
-        <p className="eyebrow mb-4 text-brand-orange">The ForgeXD letter</p>
+        <p className="eyebrow normal-case mb-4 text-brand-orange">The ForgeXD letter</p>
         <h3 className="type-h2-sm">{title}</h3>
         <p className="type-body mt-4 text-primary-foreground/70">{copy}</p>
         {status === "done" ? (

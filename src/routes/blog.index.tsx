@@ -51,10 +51,8 @@ function BlogIndex() {
         <div className="hero-overlay absolute inset-0" aria-hidden="true" />
         <SiteHeader />
         <div className="relative mx-auto max-w-[1400px] px-5 pb-[8svh] pt-[6svh] md:px-10 lg:px-16">
-          <p className="eyebrow mb-4 text-brand-orange">The ForgeXD Journal</p>
-          <h1 className="type-h1 max-w-4xl">
-            Ideas worth <span className="text-brand-orange">forging.</span>
-          </h1>
+          <p className="eyebrow normal-case mb-4 text-brand-orange">The ForgeXD Journal</p>
+          <h1 className="type-h1 max-w-4xl">Ideas worth forging.</h1>
           <p className="type-lead mt-6 max-w-xl text-primary-foreground/70">
             Notes, guides and templates on strategy, design and growth, written for people building
             what's next.

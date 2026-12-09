@@ -628,7 +628,7 @@ function SeoIntelligencePage() {
         <SiteHeader />
         <div className="relative z-10 mx-auto grid max-w-[1400px] items-center gap-12 px-5 pb-16 pt-14 md:px-10 md:pb-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-16">
           <div>
-            <p className="eyebrow mb-4 text-brand-orange">ForgeXD</p>
+            <p className="eyebrow normal-case mb-4 text-brand-orange">ForgeXD</p>
             <h1 className="type-h1">SEO Intelligence</h1>
             <p className="mt-6 text-sm font-bold uppercase text-primary-foreground/70 md:text-base">
               UNDERSTAND. ANALYSE. OPTIMISE.
@@ -858,7 +858,7 @@ function SeoIntelligencePage() {
 
           <div className="mt-6 flex flex-col gap-8 bg-brand-ink p-7 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-10">
             <div className="max-w-3xl">
-              <p className="eyebrow text-brand-orange">Work with ForgeXD</p>
+              <p className="eyebrow normal-case text-brand-orange">Work with ForgeXD</p>
               <h3 className="type-h3 mt-3">Rather have us run it with you?</h3>
               <p className="type-body mt-3 text-primary-foreground/75">
                 Every partnership runs on SEO Intelligence, so you see the same data we work from.

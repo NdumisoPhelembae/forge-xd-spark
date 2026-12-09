@@ -93,7 +93,7 @@ function About() {
 
         <div className="relative z-10 mx-auto flex min-h-[600px] max-w-[1400px] items-end px-5 pb-16 pt-20 md:min-h-[640px] md:px-10 md:pb-20 lg:px-16">
           <div>
-            <p className="eyebrow mb-4 text-brand-orange">About ForgeXD</p>
+            <p className="eyebrow normal-case mb-4 text-brand-orange">About ForgeXD</p>
             <h1 className="type-h1">We forge what&rsquo;s next.</h1>
             <p className="type-lead mt-8 max-w-2xl text-primary-foreground/70">
               ForgeXD is a digital studio helping businesses turn ideas, challenges and
@@ -267,7 +267,7 @@ function About() {
             <div className="absolute bottom-0 left-0 h-2 w-1/3 bg-brand-orange" />
           </div>
           <div>
-            <p className="eyebrow mb-4 text-brand-orange">The ForgeXD philosophy</p>
+            <p className="eyebrow normal-case mb-4 text-brand-orange">The ForgeXD philosophy</p>
             <h2 className="type-h2">But what your business needs next.</h2>
             <div className="type-lead mt-8 space-y-2 text-muted-foreground">
               <p>Not just what exists today.</p>

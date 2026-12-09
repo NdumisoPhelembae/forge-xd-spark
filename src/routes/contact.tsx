@@ -75,7 +75,7 @@ function Contact() {
         <SiteHeader />
 
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-16 pt-14 md:px-10 md:pb-20 lg:px-16">
-          <p className="eyebrow mb-4 text-brand-orange">Contact ForgeXD</p>
+          <p className="eyebrow normal-case mb-4 text-brand-orange">Contact ForgeXD</p>
           <h1 className="type-h1">Let&rsquo;s forge what&rsquo;s next.</h1>
           <p className="type-lead mt-8 max-w-2xl text-primary-foreground/70">
             Have a challenge worth solving? Let&rsquo;s explore what we can build together.
