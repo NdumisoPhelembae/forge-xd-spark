@@ -7,7 +7,7 @@ type Client = {
   logo: string;
   /** Logo height class for each file. */
   logoClass: string;
-  /** GhostTraders and Flour Bloom sit on onyx (#353839); MSN Organics and KGAKGATHU have dark logos, so they sit on white. */
+  /** GhostTraders and Flour Bloom sit on pure black; MSN Organics and KGAKGATHU have dark logos, so they sit on white. */
   lightPanel?: boolean;
   industry: string;
   headline: string;
@@ -88,7 +88,7 @@ export function ClientsSection() {
             <li key={client.name} className="flex flex-col border border-foreground/15 bg-card">
               <div
                 className={`flex h-48 items-center justify-center border-b border-foreground/15 px-8 ${
-                  client.lightPanel ? "bg-white" : "bg-[#353839]"
+                  client.lightPanel ? "bg-white" : "bg-black"
                 }`}
               >
                 <img
