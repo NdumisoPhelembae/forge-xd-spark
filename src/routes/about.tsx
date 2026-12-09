@@ -152,8 +152,8 @@ function About() {
               Founded by Ndumiso Khoza, ForgeXD is shaped by years of experience across web
               development, e commerce, digital education, SEO and digital strategy. Along the way,
               one thing became increasingly clear: building a digital presence is only the
-              beginning. Businesses need connected digital systems that attract the right
-              audiences, create meaningful experiences and turn visibility into sustainable growth.
+              beginning. Businesses need connected digital systems that attract the right audiences,
+              create meaningful experiences and turn visibility into sustainable growth.
             </p>
             <p className="mt-8 max-w-3xl font-display text-2xl leading-relaxed text-foreground md:text-3xl">
               That thinking became the foundation of ForgeXD.
@@ -170,7 +170,7 @@ function About() {
       {/* Point of view */}
       <section className="border-y border-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-14 max-w-3xl">
+          <div className="mb-14">
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our point of view</p>
             <h2 className="max-w-none font-display text-4xl font-medium leading-tight md:text-5xl">
               We don&rsquo;t believe in digital for digital&rsquo;s sake.
@@ -200,7 +200,7 @@ function About() {
       {/* How we work */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-14 max-w-4xl">
+          <div className="mb-14">
             <div>
               <p className="mb-4 text-xs font-bold uppercase text-brand-orange">How we work</p>
               <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
@@ -238,7 +238,7 @@ function About() {
       {/* Who we work with */}
       <section className="bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-14 max-w-4xl">
+          <div className="mb-14">
             <div>
               <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Who we work with</p>
               <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
