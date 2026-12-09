@@ -129,22 +129,22 @@ function About() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">The story</p>
           <h2 className="type-h2">Built from doing.</h2>
-          <div className="mt-10 max-w-5xl">
-            <p className="type-statement max-w-4xl text-foreground">
+          <div className="mt-10">
+            <p className="type-statement text-foreground">
               ForgeXD grew from years of building digital businesses, exploring technology and
               creating digital ecosystems that bring people, products and opportunities together.
             </p>
-            <p className="type-lead mt-8 max-w-4xl border-l-2 border-brand-orange pl-6 text-muted-foreground">
+            <p className="type-lead mt-8 border-l-2 border-brand-orange pl-6 text-muted-foreground">
               Founded by Ndumiso Khoza, ForgeXD is shaped by years of experience across web
               development, e commerce, digital education, SEO and digital strategy. Along the way,
               one thing became increasingly clear: building a digital presence is only the
               beginning. Businesses need connected digital systems that attract the right audiences,
               create meaningful experiences and turn visibility into sustainable growth.
             </p>
-            <p className="type-statement mt-8 max-w-3xl text-foreground">
+            <p className="type-statement mt-8 text-foreground">
               That thinking became the foundation of ForgeXD.
             </p>
-            <p className="type-lead mt-8 max-w-5xl text-muted-foreground">
+            <p className="type-lead mt-8 text-muted-foreground">
               We bring design, technology and strategy together, with search visibility and SEO at
               the heart of our growth philosophy, helping ambitious businesses build stronger
               digital foundations and move forward with purpose.
