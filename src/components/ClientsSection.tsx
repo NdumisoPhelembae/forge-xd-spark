@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import ghostTradersLogo from "../assets/ghosttraders-client-logo.png";
 import flourBloomLogo from "../assets/flour-bloom-client-logo.png";
@@ -14,6 +15,8 @@ type Client = {
   copy: string;
   services: string[];
   link?: { href: string; label: string };
+  /** A ForgeXD case study about this client, on this site. */
+  caseStudy?: "/case-studies/ghosttraders";
 };
 
 const CLIENTS: Client[] = [
@@ -26,6 +29,7 @@ const CLIENTS: Client[] = [
     copy: "Digital strategy, website development, SEO and e-learning experiences designed to support audience growth and education.",
     services: ["Web Design & Development", "SEO", "E-commerce", "Digital Strategy", "E-learning"],
     link: { href: "https://ghosttraders.co", label: "Visit GhostTraders" },
+    caseStudy: "/case-studies/ghosttraders",
   },
   {
     name: "Flour Bloom",
@@ -115,16 +119,29 @@ export function ClientsSection() {
                     </li>
                   ))}
                 </ul>
-                {client.link && (
-                  <a
-                    href={client.link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-auto inline-flex items-center gap-2 self-start pt-8 text-sm font-semibold text-brand-orange hover:underline"
-                  >
-                    {client.link.label}
-                    <ArrowUpRight size={16} aria-hidden />
-                  </a>
+                {(client.caseStudy || client.link) && (
+                  <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 pt-8">
+                    {client.caseStudy && (
+                      <Link
+                        to={client.caseStudy}
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-brand-orange hover:underline"
+                      >
+                        Read the case study
+                        <ArrowUpRight size={16} aria-hidden />
+                      </Link>
+                    )}
+                    {client.link && (
+                      <a
+                        href={client.link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-brand-orange hover:underline"
+                      >
+                        {client.link.label}
+                        <ArrowUpRight size={16} aria-hidden />
+                      </a>
+                    )}
+                  </div>
                 )}
               </div>
             </li>

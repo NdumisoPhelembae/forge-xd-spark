@@ -14,6 +14,7 @@ const FALLBACK = [
   "/",
   "/about",
   "/blog",
+  "/case-studies/ghosttraders",
   "/contact",
   "/privacy-policy",
   "/seo-intelligence",

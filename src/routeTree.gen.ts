@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CaseStudiesGhosttradersRouteImport } from './routes/case-studies.ghosttraders'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -45,6 +46,11 @@ const AdminRoute = AdminRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaseStudiesGhosttradersRoute = CaseStudiesGhosttradersRouteImport.update({
+  id: '/case-studies/ghosttraders',
+  path: '/case-studies/ghosttraders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
+    | '/case-studies/ghosttraders'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
+    | '/case-studies/ghosttraders'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
+    | '/case-studies/ghosttraders'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
+  CaseStudiesGhosttradersRoute: typeof CaseStudiesGhosttradersRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   TermsRoute: typeof TermsRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/case-studies/ghosttraders': {
+      id: '/case-studies/ghosttraders'
+      path: '/case-studies/ghosttraders'
+      fullPath: '/case-studies/ghosttraders'
+      preLoaderRoute: typeof CaseStudiesGhosttradersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -385,6 +405,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AppRoute: AppRoute,
   ContactRoute: ContactRoute,
+  CaseStudiesGhosttradersRoute: CaseStudiesGhosttradersRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   SeoIntelligenceRoute: SeoIntelligenceRoute,
   TermsRoute: TermsRoute,
