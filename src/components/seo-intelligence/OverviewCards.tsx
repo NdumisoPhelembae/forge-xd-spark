@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { getOverviewCards } from "../../lib/insights-api";
 import type { OverviewCard } from "../../lib/server/overview-cards.server";
 import { Sparkline } from "./Sparkline";
+import { tileColumns } from "./Patterns";
 
 export function OverviewCards({ onOpen }: { onOpen: (tab: OverviewCard["tab"]) => void }) {
   const [cards, setCards] = useState<OverviewCard[]>([]);
@@ -23,9 +24,7 @@ export function OverviewCards({ onOpen }: { onOpen: (tab: OverviewCard["tab"]) =
     <section aria-label="Your areas at a glance" className="mt-10">
       <p className="t-label text-muted-foreground">Your areas at a glance</p>
       <div
-        className={`mt-3 grid gap-px border border-foreground/15 bg-foreground/15 sm:grid-cols-2 ${
-          cards.length >= 4 ? "lg:grid-cols-4" : cards.length === 3 ? "lg:grid-cols-3" : ""
-        }`}
+        className={`mt-3 grid gap-px border border-foreground/15 bg-foreground/15 ${tileColumns(cards.length)}`}
       >
         {cards.map((c) => (
           <button

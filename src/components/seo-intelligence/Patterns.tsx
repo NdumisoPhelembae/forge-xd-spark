@@ -135,6 +135,19 @@ export function Steps({ items }: { items: ReactNode[] }) {
 }
 
 /** The key numbers of a tab: label small, number big. */
+/**
+ * Columns for a row of tiles, so no row ends with an empty grey cell: one tile
+ * fills the width, three sit in one row, and an odd last tile on two columns
+ * takes both.
+ */
+export function tileColumns(n: number): string {
+  if (n <= 1) return "grid-cols-1";
+  if (n === 2) return "grid-cols-2";
+  if (n === 3) return "grid-cols-1 sm:grid-cols-3";
+  if (n === 4) return "grid-cols-2 lg:grid-cols-4";
+  return "grid-cols-2 lg:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1";
+}
+
 export function StatTiles({
   items,
   className = "mt-6",
@@ -144,9 +157,7 @@ export function StatTiles({
 }) {
   return (
     <dl
-      className={`grid grid-cols-2 gap-px border border-foreground/15 bg-foreground/15 ${
-        items.length >= 4 ? "lg:grid-cols-4" : items.length === 3 ? "md:grid-cols-3" : ""
-      } ${className}`}
+      className={`grid gap-px border border-foreground/15 bg-foreground/15 ${tileColumns(items.length)} ${className}`}
     >
       {items.map((item) => (
         <div key={item.label} className="bg-card p-4 md:p-5">

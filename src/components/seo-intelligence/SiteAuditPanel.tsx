@@ -863,7 +863,7 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
   );
 }
 
-/** Pages read in this audit by their worst problem: one bar for the state of the whole site. */
+/** Addresses checked in this audit by their worst problem: one bar for the state of the whole site. */
 function PageSplit({ result }: { result: StoredAudit["result"] }) {
   const worst = new Map<string, "Critical" | "High" | "Medium">();
   const rank = { Critical: 3, High: 2, Medium: 1 } as const;
@@ -874,13 +874,17 @@ function PageSplit({ result }: { result: StoredAudit["result"] }) {
     }
   const n = (s: "Critical" | "High" | "Medium") =>
     [...worst.values()].filter((v) => v === s).length;
-  const clean = Math.max(0, result.summary.htmlPages - worst.size);
+  // Problems sit on every address checked (a broken link's target too), so the
+  // whole is the addresses checked, not only the pages read.
+  const clean = Math.max(0, result.summary.pagesCrawled - worst.size);
   return (
     <div className="mt-4">
-      <p className="text-sm font-semibold">Pages by their worst problem</p>
+      <p className="text-sm font-semibold">
+        {result.summary.pagesCrawled.toLocaleString("en-GB")} addresses by their worst problem
+      </p>
       <SplitBar
         className="mt-2"
-        label="Pages by their worst problem"
+        label="Addresses by their worst problem"
         parts={[
           { label: "No problems", value: clean, color: "bg-brand-olive" },
           { label: "Medium", value: n("Medium"), color: "bg-foreground/30" },
