@@ -77,7 +77,7 @@ function Contact() {
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-16 pt-14 md:px-10 md:pb-20 lg:px-16">
           <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">Contact ForgeXD</p>
           <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-            Let&rsquo;s forge what&rsquo;s <span className="text-brand-orange">next.</span>
+            Let&rsquo;s forge what&rsquo;s next.
           </h1>
           <p className="mt-8 max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
             Have a challenge worth solving? Let&rsquo;s explore what we can build together.

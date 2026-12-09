@@ -83,7 +83,7 @@ function About() {
           src={signaturePattern}
           alt=""
           aria-hidden="true"
-          className="absolute -right-28 -top-20 h-80 w-80 rotate-12 object-cover opacity-35 md:h-[30rem] md:w-[30rem]"
+          className="pointer-events-none absolute right-0 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 rotate-12 object-contain opacity-25 md:right-4 md:h-[36rem] md:w-[36rem]"
         />
 
         <header className="relative z-10 mx-auto flex max-w-[1400px] items-center justify-between px-5 py-6 md:px-10 lg:px-16">
@@ -102,7 +102,7 @@ function About() {
           <div className="max-w-4xl">
             <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">About ForgeXD</p>
             <h1 className="font-display text-4xl font-medium leading-[1.08] md:text-6xl lg:text-7xl">
-              We forge what&rsquo;s <span className="text-brand-orange">next.</span>
+              We forge what&rsquo;s next.
             </h1>
             <p className="mt-8 max-w-2xl text-base leading-7 text-primary-foreground/72 md:text-lg">
               ForgeXD is a digital studio helping businesses turn ideas, challenges and
@@ -138,26 +138,30 @@ function About() {
 
       {/* The story */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
-          <div>
-            <p className="mb-4 text-xs font-bold uppercase text-brand-orange">The story</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
-              Built from doing.
-            </h2>
-          </div>
-          <div className="space-y-6 text-base leading-8 text-muted-foreground md:text-lg">
-            <p>
-              ForgeXD grew from years of working across digital businesses, websites, e-commerce,
-              education, SEO and digital strategy.
+        <div className="mx-auto max-w-[1400px]">
+          <p className="mb-4 text-xs font-bold uppercase text-brand-orange">The story</p>
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+            Built from doing.
+          </h2>
+          <div className="mt-10 max-w-5xl">
+            <p className="max-w-4xl text-xl leading-8 text-foreground md:text-2xl md:leading-10">
+              ForgeXD grew from years of building digital businesses, exploring technology and
+              creating digital ecosystems that bring people, products and opportunities together.
             </p>
-            <p>That experience shaped a simple belief:</p>
-            <p className="font-semibold text-foreground">
-              Good digital work should solve a business problem, not just look good.
+            <p className="mt-8 max-w-4xl border-l-2 border-brand-orange pl-6 text-base leading-8 text-muted-foreground md:text-lg">
+              Founded by Ndumiso Khoza, ForgeXD is shaped by years of experience across web
+              development, e commerce, digital education, SEO and digital strategy. Along the way,
+              one thing became increasingly clear: building a digital presence is only the
+              beginning. Businesses need connected digital systems that attract the right
+              audiences, create meaningful experiences and turn visibility into sustainable growth.
             </p>
-            <p>
-              We bring that thinking into every project, whether we are designing an interface,
-              building a website, improving search visibility or helping a business establish its
-              digital foundation.
+            <p className="mt-8 max-w-3xl font-display text-2xl leading-relaxed text-foreground md:text-3xl">
+              That thinking became the foundation of ForgeXD.
+            </p>
+            <p className="mt-8 max-w-5xl text-base leading-8 text-muted-foreground md:text-lg">
+              We bring design, technology and strategy together, with search visibility and SEO at
+              the heart of our growth philosophy, helping ambitious businesses build stronger
+              digital foundations and move forward with purpose.
             </p>
           </div>
         </div>
@@ -168,7 +172,7 @@ function About() {
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-14 max-w-3xl">
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our point of view</p>
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+            <h2 className="max-w-none font-display text-4xl font-medium leading-tight md:text-5xl">
               We don&rsquo;t believe in digital for digital&rsquo;s sake.
             </h2>
           </div>
@@ -196,14 +200,14 @@ function About() {
       {/* How we work */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-14 grid gap-6 md:grid-cols-2 md:items-end">
+          <div className="mb-14 max-w-4xl">
             <div>
               <p className="mb-4 text-xs font-bold uppercase text-brand-orange">How we work</p>
               <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
                 One studio. Connected thinking.
               </h2>
             </div>
-            <p className="max-w-lg text-base leading-7 text-muted-foreground md:justify-self-end">
+            <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground">
               We bring strategy, design, technology and growth together so every part of your
               digital presence supports the next.
             </p>
@@ -234,14 +238,14 @@ function About() {
       {/* Who we work with */}
       <section className="bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
-          <div className="mb-14 grid gap-6 md:grid-cols-2 md:items-end">
+          <div className="mb-14 max-w-4xl">
             <div>
               <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Who we work with</p>
               <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
                 Built for businesses moving forward.
               </h2>
             </div>
-            <p className="max-w-lg text-base leading-7 text-primary-foreground/65 md:justify-self-end">
+            <p className="mt-6 max-w-2xl text-base leading-7 text-primary-foreground/65">
               We work with founders, growing businesses and established companies who want to make
               better use of digital to achieve their goals.
             </p>
@@ -303,7 +307,7 @@ function About() {
           alt=""
           aria-hidden="true"
           loading="lazy"
-          className="absolute -left-24 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 object-cover opacity-40"
+          className="pointer-events-none absolute -right-20 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 object-contain opacity-20 md:right-0 md:h-[36rem] md:w-[36rem]"
         />
         <div className="signature-cta-overlay absolute inset-0" />
         <div className="relative mx-auto max-w-[1400px]">

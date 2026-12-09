@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import signatureBackground from "../assets/forgexd-signature-background.webp";
 
@@ -84,13 +83,6 @@ export function HomeHero({ header }: { header: ReactNode }) {
                 <ArrowUpRight size={18} strokeWidth={2.5} />
               </span>
             </a>
-            <Link
-              to="/contact"
-              className="box-border flex h-[46px] items-center gap-2 border border-[#D9D9D9] p-[10px] text-base font-semibold text-white transition-colors hover:border-brand-orange hover:text-brand-orange md:text-lg"
-            >
-              Start a project
-              <ArrowUpRight size={20} strokeWidth={2.25} />
-            </Link>
           </div>
         </div>
       </div>

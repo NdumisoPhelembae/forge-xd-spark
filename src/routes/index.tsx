@@ -4,6 +4,10 @@ import { FooterLinks } from "../components/FooterLinks";
 import { HomeHero } from "../components/HomeHero";
 import { SiteHeader } from "../components/SiteHeader";
 import { canonicalLink, socialMeta } from "../lib/site";
+import ghostTradersLogo from "../assets/ghosttraders-client-logo.png";
+import msnOrganicsLogo from "../assets/msn-organics-client-logo.webp";
+import kgakgathuLogo from "../assets/kgakgathu-client-logo.webp";
+import flourBloomLogo from "../assets/flour-bloom-client-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -70,6 +74,47 @@ function Index() {
   return (
     <main className="overflow-hidden bg-background text-foreground">
       <HomeHero header={<SiteHeader />} />
+
+      <section
+        aria-label="Businesses we have worked with"
+        className="border-b border-foreground/10 px-5 py-5 md:px-10 lg:px-16"
+      >
+        <h2 className="sr-only">Businesses we have worked with</h2>
+        <ul className="mx-auto grid max-w-[1400px] grid-cols-2 items-center gap-x-8 gap-y-4 md:grid-cols-4">
+          <li className="flex h-24 items-center justify-center">
+            <img
+              src={ghostTradersLogo}
+              alt="Ghost Traders"
+              className="max-h-20 max-w-40 object-contain"
+              loading="lazy"
+            />
+          </li>
+          <li className="flex h-24 items-center justify-center">
+            <img
+              src={msnOrganicsLogo}
+              alt="MSN Organics"
+              className="max-h-20 max-w-40 object-contain"
+              loading="lazy"
+            />
+          </li>
+          <li className="flex h-24 items-center justify-center">
+            <img
+              src={kgakgathuLogo}
+              alt="KGAKGATHU"
+              className="max-h-20 max-w-40 object-contain"
+              loading="lazy"
+            />
+          </li>
+          <li className="flex h-24 items-center justify-center">
+            <img
+              src={flourBloomLogo}
+              alt="Flour Bloom"
+              className="max-h-20 max-w-40 object-contain brightness-75"
+              loading="lazy"
+            />
+          </li>
+        </ul>
+      </section>
 
       <section id="services" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
@@ -178,24 +223,24 @@ function Index() {
           <p className="mb-5 text-xs font-bold uppercase text-brand-orange">
             Start something meaningful
           </p>
-          <Link
-            to="/contact"
-            className="group flex items-end justify-between gap-6 border-b border-primary-foreground/30 pb-8"
-          >
-            <h2 className="font-display text-4xl font-medium leading-tight md:text-7xl">
-              Let’s forge
-              <br />
-              what’s next.
-            </h2>
-            <ArrowUpRight
-              className="mb-2 shrink-0 text-brand-orange transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
-              size={40}
-            />
-          </Link>
-          <p className="mt-8 max-w-2xl text-base leading-7 text-primary-foreground/65">
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
+            Let’s forge what’s next.
+          </h2>
+          <p className="mt-5 max-w-2xl text-base leading-7 text-primary-foreground/65">
             Have a challenge worth solving? Let’s explore what we can build together.
           </p>
-          <footer className="mt-10 flex flex-col gap-4 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-7 border-b border-primary-foreground/30 pb-8">
+            <Link
+              to="/contact"
+              className="box-border inline-flex h-[46px] items-center gap-2 border border-primary-foreground/30 p-[10px] text-base font-semibold text-primary-foreground transition-colors hover:border-brand-orange md:text-lg"
+            >
+              Book a call
+              <span className="flex h-[26px] w-[26px] items-center justify-center bg-brand-orange">
+                <ArrowUpRight size={18} strokeWidth={2.5} />
+              </span>
+            </Link>
+          </div>
+          <footer className="mt-8 flex flex-col gap-4 text-sm text-primary-foreground/55 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 ForgeXD</span>
             <FooterLinks />
           </footer>

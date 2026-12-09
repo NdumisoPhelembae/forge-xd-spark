@@ -12,9 +12,9 @@
 - [x] Send Contact submissions to the Fluent Forms Contact form (ID 4) and newsletter signups to the Subscription form (ID 3).
 - [x] Point every page's canonical URL at forgexd.co.za.
 - [x] Keep the journal card excerpt from cutting a word mid-sentence.
-- [ ] Refine home hero CTA and closing section layout.
+- [ ] Remove the redundant home hero button and refine the closing “Book a call” section.
 - [ ] Add a client-logo showcase to the home page.
 - [ ] Correct About page heading, pattern, and stacked text layouts.
-- [ ] Correct SEO Intelligence section heading and content layouts.
+- [ ] Stack the named SEO Intelligence headings above their copy, including Questions and the closing CTA.
 - [ ] Set the Contact page closing heading to white.
-- [ ] Apply the supplied Blog and article hero imagery (awaiting image files).
+- [ ] Use the supplied team photo on the Blog hero and signature artwork behind single-article heroes.
