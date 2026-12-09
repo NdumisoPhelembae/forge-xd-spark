@@ -486,7 +486,7 @@ function FreeSeoAuditPage() {
               );
             })}
           </div>
-          <div className="mt-14 grid gap-6 border-t border-foreground/20 pt-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+          <div className="mt-14 flex flex-col gap-6 border-t border-foreground/20 pt-10">
             <h3 className="font-display text-2xl md:text-3xl">
               What an <span className="whitespace-nowrap">on-page</span> SEO audit does not cover
             </h3>
@@ -515,7 +515,7 @@ function FreeSeoAuditPage() {
 
       {/* FAQ */}
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Questions</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">

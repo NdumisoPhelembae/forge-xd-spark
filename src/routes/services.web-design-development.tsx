@@ -178,7 +178,7 @@ function WebDesignDevelopment() {
       </section>
 
       <section id="approach" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our approach</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
@@ -275,7 +275,7 @@ function WebDesignDevelopment() {
       </section>
 
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Technology</p>
             <h2 className="font-display text-4xl font-medium md:text-6xl">
@@ -305,7 +305,7 @@ function WebDesignDevelopment() {
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our process</p>
-          <h2 className="max-w-3xl font-display text-4xl font-medium md:text-6xl">
+          <h2 className="font-display text-4xl font-medium md:text-6xl">
             Clear, collaborative and built around momentum.
           </h2>
           <div className="mt-14 grid border-t border-foreground/20 md:grid-cols-4">

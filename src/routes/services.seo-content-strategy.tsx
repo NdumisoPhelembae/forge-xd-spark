@@ -338,7 +338,7 @@ function SeoContentStrategy() {
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our process</p>
-          <h2 className="max-w-4xl font-display text-4xl font-medium md:text-6xl">
+          <h2 className="font-display text-4xl font-medium md:text-6xl">
             A clear and collaborative <span className="text-brand-orange">process.</span>
           </h2>
           <div className="mt-14 grid border-t border-foreground/20 md:grid-cols-5">
@@ -359,7 +359,7 @@ function SeoContentStrategy() {
       </section>
 
       <section className="bg-brand-olive px-5 py-20 text-secondary-foreground md:px-10 md:py-24 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Tools we work with</p>
             <h2 className="font-display text-4xl font-medium md:text-6xl">

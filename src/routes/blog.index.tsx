@@ -6,7 +6,6 @@ import { SiteHeader } from "../components/SiteHeader";
 import { NewsletterSignup } from "../components/NewsletterSignup";
 import { categories, formatDate } from "../lib/blog";
 import { getBlogPosts } from "../lib/wordpress";
-import signaturePattern from "../assets/forgexd-signature-pattern.png";
 import { canonicalLink, socialMeta } from "../lib/site";
 
 export const Route = createFileRoute("/blog/")({
@@ -43,11 +42,13 @@ function BlogIndex() {
     <main className="overflow-hidden bg-background text-foreground">
       <section className="relative overflow-hidden bg-brand-ink text-primary-foreground">
         <img
-          src={signaturePattern}
+          src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/Diverse-Team-Collaboration-in-a-Modern-Office.webp"
           alt=""
           aria-hidden
-          className="pointer-events-none absolute -right-28 -top-20 w-[640px] rotate-12 opacity-30"
+          fetchPriority="high"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
+        <div className="hero-overlay absolute inset-0" aria-hidden="true" />
         <SiteHeader />
         <div className="relative mx-auto max-w-[1400px] px-5 pb-[8svh] pt-[6svh] md:px-10 lg:px-16">
           <p className="mb-5 text-xs font-semibold uppercase text-brand-orange">

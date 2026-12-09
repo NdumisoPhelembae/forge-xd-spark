@@ -85,9 +85,16 @@ function BlogPost() {
 
   return (
     <main className="overflow-hidden bg-background text-foreground">
-      <section className="bg-brand-ink text-primary-foreground">
+      <section className="relative bg-brand-ink text-primary-foreground">
+        <img
+          src="https://cms.forgexd.co.za/wp-content/uploads/2026/12/BACKGROUND-SIGNATURE-RESIZED.webp"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-brand-ink/70" aria-hidden="true" />
         <SiteHeader />
-        <div className="mx-auto max-w-3xl px-5 pb-14 pt-[5svh] md:px-0">
+        <div className="relative mx-auto max-w-3xl px-5 pb-14 pt-[5svh] md:px-0">
           <Link
             to="/blog"
             className="mb-8 inline-flex items-center gap-2 text-sm text-primary-foreground/60 hover:text-brand-orange"
@@ -104,7 +111,7 @@ function BlogPost() {
             {post.author.name} · {formatDate(post.publishedAt)} · {post.readTime}
           </p>
         </div>
-        <div className="mx-auto max-w-5xl px-5 md:px-10">
+        <div className="relative mx-auto max-w-5xl px-5 md:px-10">
           <div className="aspect-[16/9] translate-y-16 overflow-hidden">
             <img
               src={post.coverImage}

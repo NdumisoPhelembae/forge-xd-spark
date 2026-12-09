@@ -232,7 +232,7 @@ function Index() {
           <div className="mt-7 border-b border-primary-foreground/30 pb-8">
             <Link
               to="/contact"
-              className="box-border inline-flex h-[46px] items-center gap-2 border border-primary-foreground/30 p-[10px] text-base font-semibold text-primary-foreground transition-colors hover:border-brand-orange md:text-lg"
+              className="box-border inline-flex h-[46px] items-center gap-2 border border-[#7C845E] p-[10px] text-base font-semibold text-primary-foreground transition-colors hover:border-brand-orange md:text-lg"
             >
               Book a call
               <span className="flex h-[26px] w-[26px] items-center justify-center bg-brand-orange">

@@ -422,10 +422,10 @@ function SeoIntelligencePage() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Why it exists</p>
-          <h2 className="max-w-3xl font-display text-4xl font-medium leading-tight md:text-5xl">
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
             Ranking is not the same as being clicked
           </h2>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
+          <p className="mt-6 max-w-4xl text-lg leading-8 text-muted-foreground">
             Search Console holds the answers, but not in a form that tells you what to do on Monday
             morning. These are the three gaps SEO Intelligence closes.
           </p>
@@ -445,7 +445,7 @@ function SeoIntelligencePage() {
       <section className="bg-muted/40 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">How it works</p>
-          <h2 className="max-w-3xl font-display text-4xl font-medium leading-tight md:text-5xl">
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
             How the Search Console SEO tool turns data into a fix list
           </h2>
           <div className="mt-14 grid gap-px border border-foreground/15 bg-foreground/15 lg:grid-cols-3">
@@ -499,7 +499,7 @@ function SeoIntelligencePage() {
       <section className="bg-muted/40 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Who it is for</p>
-          <h2 className="max-w-3xl font-display text-4xl font-medium leading-tight md:text-5xl">
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
             One SEO tool, from your first site to your clients&apos; sites
           </h2>
           <div className="mt-14 grid gap-6 md:grid-cols-3">
@@ -518,7 +518,7 @@ function SeoIntelligencePage() {
       <section id="plans" className="scroll-mt-8 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Plans</p>
-          <h2 className="max-w-3xl font-display text-4xl font-medium leading-tight md:text-5xl">
+          <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
             Start free. Upgrade when you are ready to fix.
           </h2>
           <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
@@ -607,8 +607,8 @@ function SeoIntelligencePage() {
 
       {/* FAQ */}
       <section className="px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-          <div>
+        <div className="mx-auto max-w-[1400px]">
+          <div className="mb-12">
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Questions</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-5xl">
               Questions about SEO Intelligence
@@ -659,7 +659,7 @@ function SeoIntelligencePage() {
       {/* Closing call to action */}
       <section className="px-5 pb-20 md:px-10 md:pb-28 lg:px-16">
         <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-8 border border-foreground/15 bg-card p-8 md:flex-row md:items-center md:p-12">
-          <div className="max-w-2xl">
+          <div className="max-w-4xl">
             <h2 className="font-display text-3xl font-medium leading-tight md:text-4xl">
               Find the clicks your rankings are missing
             </h2>

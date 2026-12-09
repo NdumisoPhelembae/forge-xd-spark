@@ -173,7 +173,7 @@ function UxUiDesign() {
       </section>
 
       <section id="approach" className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20">
+        <div className="mx-auto flex flex-col max-w-[1400px] gap-6">
           <div>
             <p className="mb-4 text-xs font-bold uppercase text-brand-orange">Our philosophy</p>
             <h2 className="font-display text-4xl font-medium leading-tight md:text-6xl">
