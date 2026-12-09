@@ -1699,3 +1699,7 @@ The partnership model from the "Work with ForgeXD: the partnership model" doc, i
 - **Application, never a checkout:** goal, way of working, budget range and start (`src/lib/partners.ts`), plus what the tool knows about the site. Saved in `partner_applications` (migration 064), one a day per account, and emailed to the ForgeXD inbox (`ALERT_EMAIL`, else hello@forgexd.studio). Reply promised within two working days.
 - **Waiting list:** set `PARTNER_WAITLIST=1` in xCloud Environment when every place is taken; the tab and button switch to "Join the waiting list".
 - **Prompts** (`WorkPrompt.tsx`), only where the owner's own numbers show a loss: Visibility Gap when missed click value is $1,000 a month or more (or 300 missed clicks a month when not priced), Site audit when there are 10 or more Critical and High errors, Progress when clicks or page one searches fell since joining. "Not now" hides each for 90 days in that browser.
+
+## Deploys and missing files (9 December 2026)
+
+xCloud rebuilds the app in place: the build empties `.output` and refills it while the old process still runs, and only then restarts it. A file the old process loads lazily in those seconds is briefly missing (`ERR_MODULE_NOT_FOUND` for a path under `/.output/`). On 9 December a scheduler tick hit this 37 seconds into a deploy and emailed "An unexpected error escaped a handler". `isDeployRace` (`src/lib/deploy-race.ts`) now recognises it and `alert()` logs it instead of emailing; the next tick runs on the new build. Any other missing module still alerts.

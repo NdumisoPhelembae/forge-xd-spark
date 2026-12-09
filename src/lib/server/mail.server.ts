@@ -2,6 +2,7 @@
 // notification emails to users. Sends through any SMTP mailbox set in the
 // environment (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM).
 // Without those settings nothing is sent and nothing fails. Server only.
+import { isDeployRace } from "../deploy-race";
 import { createHmac } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import { exec, first } from "./db.server";
@@ -135,6 +136,11 @@ const ALERT_GAP_HOURS = 6;
  * the next email. Never throws, so a mail problem cannot break a job.
  */
 export async function alert(key: string, subject: string, detail: unknown): Promise<void> {
+  // A file missing for a few seconds while a deploy rebuilds is not a fault.
+  if (isDeployRace(detail)) {
+    console.warn(`Skipped alert "${subject}": an app file was briefly missing during a deploy.`);
+    return;
+  }
   try {
     const message =
       detail instanceof Error ? `${detail.message}\n\n${detail.stack ?? ""}` : String(detail);
