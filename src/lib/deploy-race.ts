@@ -12,6 +12,6 @@ export function isDeployRace(error: unknown): boolean {
   const message = typeof e.message === "string" ? e.message : "";
   return (
     (e.code === "ERR_MODULE_NOT_FOUND" || /Cannot find module/.test(message)) &&
-    /\/\.output\//.test(message)
+    /\/\.output(-live)?\//.test(message)
   );
 }

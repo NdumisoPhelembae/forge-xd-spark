@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 .output
+.output-live
+.output-next
+.output-old
 .vinxi
 .tanstack/**
 .nitro

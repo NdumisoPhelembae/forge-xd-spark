@@ -1704,6 +1704,8 @@ The partnership model from the "Work with ForgeXD: the partnership model" doc, i
 
 xCloud rebuilds the app in place: the build empties `.output` and refills it while the old process still runs, and only then restarts it. A file the old process loads lazily in those seconds is briefly missing (`ERR_MODULE_NOT_FOUND` for a path under `/.output/`). On 9 December a scheduler tick hit this 37 seconds into a deploy and emailed "An unexpected error escaped a handler". `isDeployRace` (`src/lib/deploy-race.ts`) now recognises it and `alert()` logs it instead of emailing; the next tick runs on the new build. Any other missing module still alerts.
 
+Zero downtime releases (9 December 2026): visitors saw "This page didn't load" during every deploy for the same reason. The live server now runs from `.output-live` (`npm run start`), not `.output`. `npm run build` is `vite build && node scripts/release.mjs`: the release step copies the finished build to `.output-next`, carries over hashed server chunks and browser assets from earlier builds up to 7 days old (so the old process and pages already open still find their files until the restart), then swaps it into `.output-live` with two renames. The build can empty `.output` freely; nothing live reads it. Where there is no Node build (Lovable publishing) the step does nothing.
+
 ## Sales by channel (9 December 2026)
 
 Answers "should we invest in SEO or keep paying for ads?" and "which brings sales: AI, search or direct?" in the owner's own numbers. **Sales by channel** tab under Overview, second. Pro, Agency and Enterprise (`salesByChannel`); Free and Starter see the tab with sample numbers, greyed, and a See plans link.

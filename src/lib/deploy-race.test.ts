@@ -10,6 +10,11 @@ test("a build file missing mid deploy is recognised; real missing modules are no
     { code: "ERR_MODULE_NOT_FOUND" },
   );
   assert.equal(isDeployRace(race), true);
+  const live = Object.assign(
+    new Error("Cannot find module '/var/www/forgexd.studio/.output-live/server/_ssr/a-1.mjs'"),
+    { code: "ERR_MODULE_NOT_FOUND" },
+  );
+  assert.equal(isDeployRace(live), true);
   assert.equal(
     isDeployRace(
       Object.assign(new Error("Cannot find module 'nodemailer'"), { code: "ERR_MODULE_NOT_FOUND" }),
