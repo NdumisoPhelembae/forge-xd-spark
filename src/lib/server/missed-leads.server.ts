@@ -42,7 +42,7 @@ export async function leadsFor(
     void trends.refreshTrends(user.id, user.plan, report.site.id).catch(() => undefined);
   const landing = stored?.trends.landing ?? {};
   const analysis = analyse(report.rows, report.settings, report.cpcs);
-  return missedLeads(
+  const result = missedLeads(
     analysis.nonBranded.scored,
     report.settings.months || 1,
     {
@@ -60,6 +60,24 @@ export async function leadsFor(
     },
     landing,
   );
+  if (result.status !== "ok") return result;
+  // Experimental: the range and its value. A failure here never hides the missed leads.
+  try {
+    const { worthRange } = await import("../lead-worth");
+    const { siteLeadValue } = await import("./lead-worth.server");
+    const value = await siteLeadValue(report.site.id, ga4.channels ?? null);
+    return {
+      ...result,
+      worth: worthRange(
+        result.perMonth,
+        { sessions: ga4.organic.sessions, keySessions: ga4.organic.keySessions },
+        value,
+      ),
+    };
+  } catch (error) {
+    console.error("Missed leads worth failed:", error);
+    return result;
+  }
 }
 
 /** Converting rates for the active site, or null when Analytics is not open, not set up, or not usable for leads. */

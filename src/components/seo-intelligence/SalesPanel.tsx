@@ -15,7 +15,16 @@ import {
   type ChannelReport,
 } from "../../lib/channels";
 import { fmtMonth, fmtNum } from "../../lib/format";
-import { Callout, ErrorMessage, InfoHint, MethodNotes, StatTiles, calloutAction } from "./Patterns";
+import {
+  Callout,
+  ErrorMessage,
+  InfoHint,
+  MethodNotes,
+  StatTiles,
+  Steps,
+  calloutAction,
+} from "./Patterns";
+import type { Tracking } from "../../lib/lead-worth";
 import { useIsOwner } from "./plan-context";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
@@ -600,7 +609,15 @@ export function SalesPanel({
           updates on its own within a week.
         </Callout>
       ) : (
-        <Report state={state} report={state.channels} preview={false} onSaved={() => void load()} />
+        <>
+          {state.tracking && <TrackingCheck tracking={state.tracking} />}
+          <Report
+            state={state}
+            report={state.channels}
+            preview={false}
+            onSaved={() => void load()}
+          />
+        </>
       )}
 
       <MethodNotes
@@ -612,5 +629,103 @@ export function SalesPanel({
         ]}
       />
     </section>
+  );
+}
+
+/** Key events as a short readable list. */
+function eventNames(names: string[]): string {
+  const shown = names.slice(0, 4).join(", ");
+  return names.length > 4 ? `${shown} and ${names.length - 4} more` : shown;
+}
+
+const OPEN_EVENTS = [
+  "Open Google Analytics for this site.",
+  <>
+    Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+  </>,
+];
+
+/**
+ * Is Analytics recording leads and sales at all? Without it every lead number
+ * here reads zero and search looks worthless, so a problem shows first, with the fix.
+ */
+function TrackingCheck({ tracking }: { tracking: Tracking }) {
+  if (tracking.status === "ok")
+    return (
+      <p className="mt-6 text-sm leading-6 text-muted-foreground">
+        <strong className="text-foreground">Tracking is set up.</strong> Leads are visits that
+        trigger {tracking.names.length ? eventNames(tracking.names) : "one of your key events"}
+        {tracking.revenue ? ", and purchases record revenue" : ""}.
+      </p>
+    );
+  if (tracking.status === "revenue_only")
+    return (
+      <p className="mt-6 text-sm leading-6 text-muted-foreground">
+        <strong className="text-foreground">Sales are recorded, leads are not.</strong> Revenue
+        shows below. To count enquiries and sign ups as leads too, mark those events as key events
+        in Google Analytics (Admin, then Key events).
+      </p>
+    );
+  if (tracking.status === "no_key_events")
+    return (
+      <Callout
+        kind="fix"
+        className="mt-6"
+        title="Analytics is not recording leads or sales"
+        details={
+          <Steps
+            items={[
+              ...OPEN_EVENTS,
+              "Mark the events that mean a lead or a sale as key events: a form sent, an enquiry, a sign up or a purchase.",
+              <>
+                No event for your contact form yet? Go to <strong>Admin</strong>, then{" "}
+                <strong>Data streams</strong>, choose your site, open{" "}
+                <strong>Enhanced measurement</strong> and switch on{" "}
+                <strong>Form interactions</strong>. Then mark <strong>form_submit</strong> as a key
+                event.
+              </>,
+              "Come back tomorrow and click Update Analytics now. New key events count from the day you mark them.",
+            ]}
+          />
+        }
+      >
+        This property has no key events and no revenue, so every lead figure below reads zero. That
+        does not mean search brings no business; it means Analytics is not counting it yet.
+      </Callout>
+    );
+  if (tracking.status === "suspect")
+    return (
+      <Callout
+        kind="fix"
+        className="mt-6"
+        title="Your key events count ordinary visits as leads"
+        details={
+          <Steps
+            items={[
+              ...OPEN_EVENTS,
+              <>
+                Switch off every key event that is not a lead or a sale.
+                {tracking.names.length > 0 && (
+                  <span className="block text-muted-foreground">
+                    Yours now:{" "}
+                    <strong className="text-foreground">{eventNames(tracking.names)}</strong>
+                  </span>
+                )}
+              </>,
+              "Come back tomorrow and click Update Analytics now.",
+            ]}
+          />
+        }
+      >
+        {Math.round(tracking.rate * 100)}% of visits from search trigger a key event, so at least
+        one fires on ordinary visits (a page view or a scroll). Lead figures below are too high
+        until that is fixed.
+      </Callout>
+    );
+  return (
+    <Callout kind="note" className="mt-6" title="Tracking is set up, with few visits so far">
+      Analytics shows {tracking.sessions} visits from search in the last 28 days. Lead figures below
+      are real, but rates and estimates need more visits to be reliable.
+    </Callout>
   );
 }

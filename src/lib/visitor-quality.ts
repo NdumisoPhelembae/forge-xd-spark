@@ -4,7 +4,13 @@
 // right people, not only more of them. Pure functions, safe on the client
 // and the server.
 
-export type Visits = { sessions: number; engaged: number; keyEvents: number };
+export type Visits = {
+  sessions: number;
+  engaged: number;
+  keyEvents: number;
+  /** Visits with at least one key event (tests read from 9 December 2026). */
+  keySessions?: number;
+};
 
 export type Quality = {
   before: Visits;
@@ -14,6 +20,8 @@ export type Quality = {
   engagementChange: number | null;
   /** Relative change in key events per visit, when there are enough to judge. */
   leadRateChange: number | null;
+  /** Experimental: leads on the page against how the rest of the site moved (9 December 2026). */
+  leads?: import("./lead-worth").LeadChange;
 };
 
 /** Each window needs this many visits from Google search to judge. */

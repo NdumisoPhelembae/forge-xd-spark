@@ -61,6 +61,11 @@ export type MissedLeads =
       mapped: number;
       /** By lower case keyword, for every scored keyword with missed clicks. */
       byKeyword: Record<string, KeywordLeads>;
+      /** Visits from Google search and those with a key event, for the Experimental range. */
+      sessions?: number;
+      keySessions?: number;
+      /** Experimental: missed leads as a low to high range, in money when a lead's value is known. */
+      worth?: import("./lead-worth").Worth | null;
     } & Window);
 
 /** A page address or path as Analytics reports it: path only, no trailing slash. */
@@ -139,6 +144,8 @@ export function missedLeads(
     ...window,
     siteRate,
     perMonth: Math.round(total * 10) / 10,
+    sessions: source.sessions,
+    keySessions: source.keySessions,
     fromPage,
     mapped,
     byKeyword,

@@ -8,6 +8,8 @@ export type CtrState = {
   tests: CtrTest[];
   /** Rewrites drafted by the user's AI assistant, waiting for review. */
   drafts: CtrDraft[];
+  /** What a lead is worth on this site, for the Experimental lead change in money. */
+  leadValue?: import("./lead-worth").LeadValue | null;
 };
 type Fail = { ok: false; error: string };
 
@@ -38,11 +40,16 @@ export const getCtrState = createServerFn({ method: "GET" }).handler(
     const connected = Boolean((await gsc.isConnected(user.id)) && (await gsc.liveSite(user.id)));
     if (!available) return { available, connected, tests: [], drafts: [] };
     const { listTests, listDrafts } = await import("./server/ctr.server");
+    const { activeSiteId } = await import("./server/sites.server");
+    const siteId = await activeSiteId(user.id);
+    const { siteLeadValue } = await import("./server/lead-worth.server");
     return {
       available,
       connected,
       tests: await listTests(user.id),
       drafts: await listDrafts(user.id),
+      // For the Experimental lead change in money; null shows leads only.
+      leadValue: siteId ? await siteLeadValue(siteId).catch(() => null) : null,
     };
   },
 );

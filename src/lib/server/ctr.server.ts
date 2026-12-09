@@ -507,17 +507,42 @@ export async function testQuality(
     return null;
   }
   const startedOn = isoDate(test.started_on);
+  const ranges = [
+    { start: addDays(startedOn, -TEST_DAYS), end: addDays(startedOn, -1) },
+    { start: addDays(startedOn, 1), end: isoDate(test.measure_on) },
+  ];
   const [before, after] = await analytics.pageVisits(
     Number(test.user_id),
     owner.ga4_property,
     path,
-    [
-      { start: addDays(startedOn, -TEST_DAYS), end: addDays(startedOn, -1) },
-      { start: addDays(startedOn, 1), end: isoDate(test.measure_on) },
-    ],
+    ranges,
     f,
   );
-  return judgeQuality(before!, after!);
+  const quality = judgeQuality(before!, after!);
+  // Experimental: leads on the page against how the rest of the site moved.
+  // A failure here keeps the visitor quality.
+  try {
+    const [siteBefore, siteAfter] = await analytics.pageVisits(
+      Number(test.user_id),
+      owner.ga4_property,
+      null,
+      ranges,
+      f,
+    );
+    const { leadChange } = await import("../lead-worth");
+    return {
+      ...quality,
+      leads: leadChange({
+        pageBefore: before!.keySessions ?? 0,
+        pageAfter: after!.keySessions ?? 0,
+        siteBefore: siteBefore!.keySessions ?? 0,
+        siteAfter: siteAfter!.keySessions ?? 0,
+      }),
+    };
+  } catch (error) {
+    console.error("Lead change for a CTR test failed:", error);
+    return quality;
+  }
 }
 
 /** Stores a test's visitor quality; a failed read is tried again a week later. */

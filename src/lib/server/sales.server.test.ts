@@ -72,6 +72,8 @@ describe("sales by channel", { skip: !hasDb }, () => {
     const pro = { id: userId, plan: "pro" as const };
     let state = await sales.salesState(pro);
     assert.equal(state?.analytics, "ready");
+    // The fixture has no key events and no revenue: the tracking check says so first.
+    assert.equal(state?.tracking?.status, "no_key_events");
     assert.equal(state?.money?.searchLeads, 27);
     assert.equal(state?.money?.paidCostPerLead, 100);
     assert.equal(state?.money?.searchCostPerLead, null, "no spend given yet");

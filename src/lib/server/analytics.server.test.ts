@@ -303,12 +303,19 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
       assert.equal(leads.byKeyword["forex course"]?.page, "/course");
       assert.equal(leads.byKeyword["trading tips"]?.leads, 2.1);
       assert.equal(leads.perMonth, 9.1);
+      // Experimental range: brackets 9.1 leads; no lead value or revenue, so no money.
+      assert.ok(leads.worth && leads.worth.leadsLow < 9.1 && leads.worth.leadsHigh > 9.1);
+      assert.equal(leads.worth?.low, null);
 
       const bodies: unknown[] = [];
       const f = (async (_url: string | URL | Request, init?: RequestInit) => {
-        bodies.push(JSON.parse(String(init?.body)));
+        const body = JSON.parse(String(init?.body)) as { dimensionFilter?: { andGroup?: unknown } };
+        bodies.push(body);
+        // The page: 20 leads before, 45 after. The whole site: 220 then 241, so the rest 200 → 196.
         return Response.json({
-          rows: [row(["r0"], [100, 50, 2]), row(["r1"], [150, 90, 6])],
+          rows: body.dimensionFilter?.andGroup
+            ? [row(["r0"], [100, 50, 2, 0.2]), row(["r1"], [150, 90, 6, 0.3])]
+            : [row(["r0"], [2000, 900, 220, 0.11]), row(["r1"], [2000, 950, 241, 0.1205])],
         });
       }) as typeof fetch;
       const { testQuality } = await import("./ctr.server");
@@ -324,6 +331,12 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
       );
       assert.equal(quality?.verdict, "better");
       assert.equal(quality?.after.sessions, 150);
+      // Page leads 20 → 45 while the rest of the site went 200 → 196: a clear rise of about 25.
+      assert.equal(quality?.leads?.verdict, "up");
+      assert.equal(
+        quality?.leads && "expected" in quality.leads ? quality.leads.expected : null,
+        19.6,
+      );
       const sent = bodies[0] as {
         dateRanges: Array<{ startDate: string; endDate: string }>;
         dimensionFilter: {

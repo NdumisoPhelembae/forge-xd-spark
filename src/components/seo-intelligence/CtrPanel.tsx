@@ -2,6 +2,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { fmtDate } from "../../lib/format";
 import {
   AlertTriangle,
+  BadgeDollarSign,
   Check,
   ChevronDown,
   Download,
@@ -12,6 +13,9 @@ import {
   X,
 } from "lucide-react";
 import { qualitySentence } from "../../lib/visitor-quality";
+import { MIN_TEST_LEADS, usd, type LeadChange, type LeadValue } from "../../lib/lead-worth";
+import { formatLeads } from "../../lib/missed-leads";
+import { Experimental } from "./Experimental";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   deleteCtrDraft,
@@ -351,12 +355,54 @@ function Editor({
   );
 }
 
+/** Experimental: whether the test changed the leads its page brings, against the rest of the site. */
+function LeadChangeLine({ change, value }: { change: LeadChange; value: LeadValue | null }) {
+  let text: string;
+  if (change.verdict === "few_leads")
+    text = `Leads from Google search ${change.pageBefore} → ${change.pageAfter}. Too few to judge yet (${MIN_TEST_LEADS} needed across both 28 days).`;
+  else if (change.verdict === "no_clear_change")
+    text = `Leads from Google search ${change.pageBefore} → ${change.pageAfter}, about what the rest of your site suggests (${formatLeads(change.expected)}). No clear change in leads.`;
+  else {
+    const n = Math.abs(change.change);
+    const worth = value ? `, worth about ${usd(n * value.value)}` : "";
+    text = `Leads from Google search ${change.pageBefore} → ${change.pageAfter}. With the rest of your site taken into account, it would have had about ${formatLeads(change.expected)}, so about ${formatLeads(n)} ${change.verdict === "up" ? "more" : "fewer"} lead${n === 1 ? "" : "s"} in 28 days${worth}.`;
+  }
+  return (
+    <p className="mt-2 flex items-start gap-2 text-sm leading-6">
+      <BadgeDollarSign
+        size={16}
+        className={`mt-1 shrink-0 ${
+          change.verdict === "up"
+            ? "text-brand-olive"
+            : change.verdict === "down"
+              ? "text-brand-orange"
+              : "text-muted-foreground"
+        }`}
+      />
+      <span>
+        <span className="font-semibold">Leads: </span>
+        {text}{" "}
+        {value && change.verdict !== "few_leads" && change.verdict !== "no_clear_change" && (
+          <span className="text-muted-foreground">
+            {value.basis === "revenue"
+              ? `At your revenue per lead from search (${usd(value.value)}).`
+              : `At your lead value of ${usd(value.value)}.`}{" "}
+          </span>
+        )}
+        <Experimental />
+      </span>
+    </p>
+  );
+}
+
 function TestCard({
   test,
   onSecond,
+  leadValue,
 }: {
   test: CtrTest;
   onSecond: (keyword: string, page: string) => void;
+  leadValue: LeadValue | null;
 }) {
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -431,6 +477,9 @@ function TestCard({
                 {qualitySentence(test.quality)}
               </span>
             </p>
+          )}
+          {test.status !== "testing" && test.quality?.leads && (
+            <LeadChangeLine change={test.quality.leads} value={leadValue} />
           )}
           {test.status === "visibility_up" && (
             <p className="mt-3 flex items-start gap-2 text-sm leading-6">
@@ -783,6 +832,7 @@ export function CtrPanel({
               <TestCard
                 key={test.id}
                 test={test}
+                leadValue={state.leadValue ?? null}
                 onSecond={(kw, page) => {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                   void load(kw, page);

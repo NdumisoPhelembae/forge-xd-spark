@@ -638,42 +638,57 @@ export type DateRange = { start: string; end: string };
 export async function pageVisits(
   userId: number,
   property: string,
-  path: string,
+  /** A page path, or null for every page (the whole site's visits from search). */
+  path: string | null,
   ranges: DateRange[],
   f: typeof fetch = fetch,
 ): Promise<Visits[]> {
-  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  const variants = trimmed === "/" ? ["/"] : [trimmed, `${trimmed}/`];
+  const organic = {
+    filter: {
+      fieldName: "sessionDefaultChannelGroup",
+      stringFilter: { matchType: "EXACT", value: "Organic Search" },
+    },
+  };
+  let dimensionFilter: unknown = organic;
+  if (path !== null) {
+    const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
+    const variants = trimmed === "/" ? ["/"] : [trimmed, `${trimmed}/`];
+    dimensionFilter = {
+      andGroup: {
+        expressions: [
+          organic,
+          { filter: { fieldName: "landingPage", inListFilter: { values: variants } } },
+        ],
+      },
+    };
+  }
   const report = await call(
     userId,
     `${DATA_API}/${property}:runReport`,
     {
       dateRanges: ranges.map((r, i) => ({ startDate: r.start, endDate: r.end, name: `r${i}` })),
-      metrics: METRICS,
-      dimensionFilter: {
-        andGroup: {
-          expressions: [
-            {
-              filter: {
-                fieldName: "sessionDefaultChannelGroup",
-                stringFilter: { matchType: "EXACT", value: "Organic Search" },
-              },
-            },
-            { filter: { fieldName: "landingPage", inListFilter: { values: variants } } },
-          ],
-        },
-      },
+      // sessionKeyEventRate: visits with a key event, so one lead firing two events counts once.
+      metrics: [...METRICS, { name: "sessionKeyEventRate" }],
+      dimensionFilter,
     },
     f,
   );
-  const out: Visits[] = ranges.map(() => ({ sessions: 0, engaged: 0, keyEvents: 0 }));
+  const out: Visits[] = ranges.map(() => ({
+    sessions: 0,
+    engaged: 0,
+    keyEvents: 0,
+    keySessions: 0,
+  }));
   for (const r of (report["rows"] ?? []) as ReportRow[]) {
     // With several date ranges and no dimensions, the range name is the only dimension.
     const name = r.dimensionValues?.[r.dimensionValues.length - 1]?.value ?? "r0";
     const v = out[Number(name.slice(1))] ?? out[0]!;
-    v.sessions += num(r.metricValues?.[0]?.value);
+    const sessions = num(r.metricValues?.[0]?.value);
+    v.sessions += sessions;
     v.engaged += num(r.metricValues?.[1]?.value);
     v.keyEvents += num(r.metricValues?.[2]?.value);
+    v.keySessions =
+      (v.keySessions ?? 0) + Math.round(sessions * Math.min(1, num(r.metricValues?.[3]?.value)));
   }
   return out;
 }

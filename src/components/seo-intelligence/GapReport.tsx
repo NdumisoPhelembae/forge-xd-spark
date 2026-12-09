@@ -39,6 +39,8 @@ import {
   type ScoredRow,
 } from "../../lib/visibility-gap";
 import { PERIODS, usd } from "../../lib/gap-format";
+import { usd as moneyUsd, type Worth } from "../../lib/lead-worth";
+import { Experimental } from "./Experimental";
 import {
   formatLeads,
   formatRate,
@@ -460,6 +462,31 @@ function LeadsCallout({ leads }: { leads: MissedLeads }) {
       </Callout>
     );
   return null;
+}
+
+/** Experimental: missed leads as a careful range, in money when a lead's value is known. */
+function MissedWorth({ worth }: { worth: Worth }) {
+  const leads = `${formatLeads(worth.leadsLow)} to ${formatLeads(worth.leadsHigh)} leads a month`;
+  return (
+    <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-6 text-muted-foreground">
+      <span>
+        Fixing these keywords could be worth{" "}
+        <strong className="text-foreground">
+          {worth.low !== null && worth.high !== null
+            ? `${moneyUsd(worth.low)} to ${moneyUsd(worth.high)} a month`
+            : leads}
+        </strong>
+        {worth.low !== null ? ` (${leads})` : ""}.{" "}
+        {worth.basis === "revenue"
+          ? `Priced at your revenue per lead from search, ${moneyUsd(worth.valuePerLead ?? 0)}.`
+          : worth.basis === "entered"
+            ? `Priced at your lead value of ${moneyUsd(worth.valuePerLead ?? 0)}.`
+            : ""}{" "}
+        The range allows for how much your conversion rate could vary.
+      </span>
+      <Experimental />
+    </p>
+  );
 }
 
 /** How missed leads are worked out, for the closed method section. */
@@ -894,6 +921,9 @@ function GapReportBody({
       )}
 
       <StatTiles items={stats} />
+      {report.leads?.status === "ok" && report.leads.worth && (
+        <MissedWorth worth={report.leads.worth} />
+      )}
       {!isPast &&
         (analysis.hasCpc
           ? analysis.adValuePerMonth >= 1000

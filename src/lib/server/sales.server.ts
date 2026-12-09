@@ -23,6 +23,8 @@ export type SalesState = {
   /** Search clicks a month and how many of them carry a real Google Ads price. */
   adBasis: { clicks: number; priced: number; estimatedCpc: number | null } | null;
   brand: { months: string[]; clicks: number[] } | null;
+  /** Whether Analytics records leads and sales at all, from the latest report. */
+  tracking: import("../lead-worth").Tracking | null;
 };
 
 const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
@@ -143,15 +145,19 @@ export async function salesState(user: User): Promise<SalesState | null> {
     values,
     adBasis: null,
     brand: null,
+    tracking: null,
   };
   if (!base.available || !site.ga4_property) return base;
   const { latestReportFor } = await import("./analytics.server");
   const report = await latestReportFor(siteId).catch(() => null);
-  if (!report?.channels) return base;
+  const { trackingCheck } = await import("../lead-worth");
+  const tracking = report ? trackingCheck(report) : null;
+  if (!report?.channels) return { ...base, tracking };
   const ad = await adEquivalent(siteId).catch(() => null);
   return {
     ...base,
     analytics: "ready",
+    tracking,
     channels: report.channels,
     money: money(report.channels, { ...values, adEquivalent: ad?.value ?? null }),
     adBasis: ad ? { clicks: ad.clicks, priced: ad.priced, estimatedCpc: ad.estimatedCpc } : null,
