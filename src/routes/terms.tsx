@@ -5,7 +5,7 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/terms";
 const TITLE = "Terms of Service | ForgeXD";
 const DESCRIPTION =
-  "The terms for using forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
+  "The terms for using forgexd.studio, the free on page SEO audit tool and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -37,7 +37,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          These terms apply when you use forgexd.studio, the free on-page SEO audit tool, its
+          These terms apply when you use forgexd.studio, the free on page SEO audit tool, its
           embeddable widget and ForgeXD SEO Intelligence (together, the &ldquo;services&rdquo;).
           ForgeXD (&ldquo;we&rdquo;, &ldquo;us&rdquo;) provides the services from South Africa.
         </p>
@@ -200,7 +200,7 @@ const SECTIONS: LegalSection[] = [
     title: "The embeddable widget",
     body: (
       <p>
-        You may add the free on-page SEO audit widget to your own website at no cost, as long as you
+        You may add the free on page SEO audit widget to your own website at no cost, as long as you
         keep the &ldquo;Powered by ForgeXD&rdquo; link from the embed code visible and followed. If
         that link is removed, hidden or changed, the widget stops working on that page.
       </p>
@@ -358,7 +358,7 @@ function Terms() {
       title="The terms for using ForgeXD"
       intro={
         <p>
-          These terms cover forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO
+          These terms cover forgexd.studio, the free on page SEO audit tool and ForgeXD SEO
           Intelligence: what you can expect from us, what we expect from you, and how plans and
           billing work.
         </p>

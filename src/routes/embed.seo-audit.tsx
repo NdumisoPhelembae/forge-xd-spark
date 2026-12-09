@@ -22,7 +22,7 @@ export const Route = createFileRoute("/embed/seo-audit")({
   head: () => ({
     links: [canonicalLink(TOOL_PATH)],
     meta: [
-      { title: "Free On-Page SEO Audit Tool by ForgeXD" },
+      { title: "Free On Page SEO Audit Tool by ForgeXD" },
       { name: "robots", content: "noindex, follow" },
     ],
   }),
@@ -84,7 +84,7 @@ function CreditRequired({
       </h1>
       <p className="mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">
         {reason === "missing-credit"
-          ? "The free on-page SEO audit tool stays free on other websites while the page keeps its \u201cPowered by ForgeXD\u201d link. The link was removed or changed here, so the tool has stopped. Site owners can copy the full code again to switch it back on."
+          ? "The free on page SEO audit tool stays free on other websites while the page keeps its \u201cPowered by ForgeXD\u201d link. The link was removed or changed here, so the tool has stopped. Site owners can copy the full code again to switch it back on."
           : "Add the tool with the full embed code, including its \u201cPowered by ForgeXD\u201d link, and it will load here."}
       </p>
       <a

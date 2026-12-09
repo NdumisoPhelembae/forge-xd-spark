@@ -931,7 +931,7 @@ function PageChecks() {
                 </a>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Checked for &ldquo;{c.keyphrase}&rdquo; on {fmtDate(c.checkedAt)}
-                  {c.source === "free_audit" ? " with the free on-page audit" : ""}
+                  {c.source === "free_audit" ? " with the free on page audit" : ""}
                 </p>
               </div>
               <div className="text-right">

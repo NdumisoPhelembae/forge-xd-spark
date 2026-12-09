@@ -5,7 +5,7 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/privacy-policy";
 const TITLE = "Privacy Policy | ForgeXD";
 const DESCRIPTION =
-  "How ForgeXD collects, uses and protects personal information across forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO Intelligence.";
+  "How ForgeXD collects, uses and protects personal information across forgexd.studio, the free on page SEO audit tool and ForgeXD SEO Intelligence.";
 
 export const Route = createFileRoute("/privacy-policy")({
   head: () => ({
@@ -47,7 +47,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           ForgeXD is a digital strategy, design, development and growth studio based in Mpumalanga,
-          South Africa. We run forgexd.studio, the free on-page SEO audit tool and ForgeXD SEO
+          South Africa. We run forgexd.studio, the free on page SEO audit tool and ForgeXD SEO
           Intelligence, our SEO analysis product. In this policy, &ldquo;ForgeXD&rdquo;,
           &ldquo;we&rdquo;, &ldquo;us&rdquo; and &ldquo;our&rdquo; mean ForgeXD.
         </p>
@@ -72,7 +72,7 @@ const SECTIONS: LegalSection[] = [
             email address, company and the message you send us.
           </li>
           <li>
-            <strong className="text-foreground">Free on-page SEO audit tool:</strong> nothing that
+            <strong className="text-foreground">Free on page SEO audit tool:</strong> nothing that
             identifies you. Pasted or uploaded content is analysed in your browser and never stored.
             When you audit a URL, our server fetches that public page once to read it and does not
             keep a copy.
@@ -446,7 +446,7 @@ function PrivacyPolicy() {
       intro={
         <p>
           This policy explains what personal information ForgeXD collects across forgexd.studio, the
-          free on-page SEO audit tool and ForgeXD SEO Intelligence, why we collect it, and the
+          free on page SEO audit tool and ForgeXD SEO Intelligence, why we collect it, and the
           choices you have.
         </p>
       }

@@ -25,9 +25,9 @@ import {
 const PATH = "/tools/free-on-page-seo-audit-tool";
 const HERO_IMAGE =
   "https://cms.forgexd.co.za/wp-content/uploads/2026/12/Creative-Team-Collaboration-with-Mandala-Graphics.webp";
-const TITLE = "Free On-Page SEO Audit Tool - No Sign Up | ForgeXD";
+const TITLE = "Free On Page SEO Audit Tool, No Sign Up | ForgeXD";
 const DESCRIPTION =
-  "Use our free on-page SEO audit tool to check any page in seconds. Paste content, upload a file or enter a URL and get a scored audit with clear fixes.";
+  "Use our free on page SEO audit tool to check any page in seconds. Paste content, upload a file or enter a URL and get a scored audit with clear fixes.";
 
 export const Route = createFileRoute("/tools/free-on-page-seo-audit-tool")({
   head: () => ({
@@ -69,12 +69,12 @@ export const Route = createFileRoute("/tools/free-on-page-seo-audit-tool")({
 
 const FAQS = [
   {
-    q: "What is an on-page SEO audit?",
-    a: "An on-page SEO audit checks the parts of a page you control directly: the title, meta description, headings, keyphrase placement, readability, links and images. Backlinks and technical factors such as site speed need different tools, because they sit outside the page itself.",
+    q: "What is an on page SEO audit?",
+    a: "An on page SEO audit checks the parts of a page you control directly: the title, meta description, headings, keyphrase placement, readability, links and images. Backlinks and technical factors such as site speed need different tools, because they sit outside the page itself.",
   },
   {
     q: "Is the audit really free?",
-    a: "Yes. The free on-page SEO audit tool needs no sign up, no payment and has no limit on single page audits. Running a page by URL is limited to 20 audits every 10 minutes so the service stays fast for everyone.",
+    a: "Yes. The free on page SEO audit tool needs no sign up, no payment and has no limit on single page audits. Running a page by URL is limited to 20 audits every 10 minutes so the service stays fast for everyone.",
   },
   {
     q: "Can I audit a page that is already live?",
@@ -226,7 +226,7 @@ const USES = [
   },
   {
     title: "A page stuck just off page one",
-    copy: "On-page gaps are usually the quickest thing to fix when a page ranks close to the first page but not on it.",
+    copy: "On page gaps are usually the quickest thing to fix when a page ranks close to the first page but not on it.",
   },
   {
     title: "Studying a competitor",
@@ -250,9 +250,9 @@ function FreeSeoAuditPage() {
         <SiteHeader />
         <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-16 pt-14 md:px-10 md:pb-20 lg:px-16">
           <p className="eyebrow mb-4 text-brand-orange">Free SEO audit tool</p>
-          <h1 className="type-h1 max-w-5xl">Free On-Page SEO Audit Tool - No Sign Up</h1>
+          <h1 className="type-h1 max-w-5xl">Free On Page SEO Audit Tool, No Sign Up</h1>
           <p className="type-lead mt-8 max-w-2xl text-primary-foreground/70">
-            This free on-page SEO audit tool checks any page before it goes live. Paste your
+            This free on page SEO audit tool checks any page before it goes live. Paste your
             content, upload a file or enter a URL, and you get a scored audit with clear, specific
             fixes in seconds.
           </p>
@@ -281,7 +281,7 @@ function FreeSeoAuditPage() {
             <p className="eyebrow mb-4 text-brand-orange">What we check</p>
             <h2 className="type-h2">Five areas, one clear score.</h2>
             <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
-              Our free on-page SEO audit tool groups around 30 checks into five areas. Because each
+              Our free on page SEO audit tool groups around 30 checks into five areas. Because each
               check is weighted by how much it matters for ranking and for readers, the score shows
               you where to focus first.
             </p>
@@ -304,7 +304,7 @@ function FreeSeoAuditPage() {
           <div>
             <p className="eyebrow mb-4 text-brand-orange">How it works</p>
             <h2 className="type-h2">
-              How the free <span className="whitespace-nowrap">on-page</span> SEO audit tool works
+              How the free <span className="whitespace-nowrap">on page</span> SEO audit tool works
             </h2>
             <p className="type-lead mt-6 max-w-2xl text-muted-foreground">
               Every audit follows the same four steps, whether you paste a rough draft or check a
@@ -329,7 +329,7 @@ function FreeSeoAuditPage() {
             <figure>
               <img
                 src={formShot}
-                alt="Free on-page SEO audit tool form with pasted content, focus keyphrase and SEO title"
+                alt="Free on page SEO audit tool form with pasted content, focus keyphrase and SEO title"
                 width={1312}
                 height={797}
                 loading="lazy"
@@ -365,7 +365,7 @@ function FreeSeoAuditPage() {
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Scoring</p>
             <h2 className="type-h2">
-              How the <span className="whitespace-nowrap">on-page</span> SEO audit score is
+              How the <span className="whitespace-nowrap">on page</span> SEO audit score is
               calculated
             </h2>
             <div className="type-lead mt-6 space-y-4 text-muted-foreground">
@@ -379,7 +379,7 @@ function FreeSeoAuditPage() {
               </p>
               <p>
                 Fields you leave blank show up as notes and never lower your score. As a result, you
-                can run the free on-page SEO audit tool on a first draft before you have even
+                can run the free on page SEO audit tool on a first draft before you have even
                 written the meta description.
               </p>
             </div>
@@ -405,12 +405,12 @@ function FreeSeoAuditPage() {
           <div className="mb-12">
             <p className="eyebrow mb-4 text-brand-orange">The standards</p>
             <h2 className="type-h2">
-              The standards behind every <span className="whitespace-nowrap">on-page</span> SEO
+              The standards behind every <span className="whitespace-nowrap">on page</span> SEO
               audit check
             </h2>
             <p className="type-lead mt-6 max-w-2xl text-primary-foreground/70">
               These targets come from how Google displays search results and from the readability
-              standards the leading SEO plugins use. In other words, the free on-page SEO audit tool
+              standards the leading SEO plugins use. In other words, the free on page SEO audit tool
               holds your page to the same bar your SEO plugin does, then explains why each target
               matters.
             </p>
@@ -465,7 +465,7 @@ function FreeSeoAuditPage() {
           <div className="mb-12">
             <p className="eyebrow mb-4 text-brand-orange">When to use it</p>
             <h2 className="type-h2">
-              When to run an <span className="whitespace-nowrap">on-page</span> SEO audit
+              When to run an <span className="whitespace-nowrap">on page</span> SEO audit
             </h2>
           </div>
           <div className="grid border-l border-t border-foreground/20 sm:grid-cols-2 lg:grid-cols-4">
@@ -482,13 +482,13 @@ function FreeSeoAuditPage() {
           </div>
           <div className="mt-14 flex flex-col gap-6 border-t border-foreground/20 pt-10">
             <h3 className="type-h3">
-              What an <span className="whitespace-nowrap">on-page</span> SEO audit does not cover
+              What an <span className="whitespace-nowrap">on page</span> SEO audit does not cover
             </h3>
             <div className="type-lead space-y-4 text-muted-foreground">
               <p>
-                On-page checks are only one part of search performance. Backlinks, site speed, crawl
+                On page checks are only one part of search performance. Backlinks, site speed, crawl
                 errors and how Google indexes your site all sit outside the page itself, so this
-                free on-page SEO audit tool does not score them.
+                free on page SEO audit tool does not score them.
               </p>
               <p>
                 That is why a page can pass every check here and still struggle to rank. If that
@@ -513,7 +513,7 @@ function FreeSeoAuditPage() {
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Questions</p>
             <h2 className="type-h2">
-              Questions about the <span className="whitespace-nowrap">on-page</span> SEO audit
+              Questions about the <span className="whitespace-nowrap">on page</span> SEO audit
             </h2>
           </div>
           <div className="border-t border-foreground/20">
