@@ -223,7 +223,7 @@ function GhostTradersCaseStudy() {
           <h1 className="type-h1">
             How ForgeXD Grew an E-Learning Platform to 13,000+ Monthly Clicks Through Organic SEO
           </h1>
-          <p className="type-lead mt-6 max-w-3xl text-primary-foreground/70">
+          <p className="type-lead mt-6 text-primary-foreground/70">
             GhostTraders started from zero: no organic traffic, no rankings and no ads. ForgeXD grew
             it to 13,000+ monthly clicks through organic search alone. This is where the ForgeXD SEO
             method comes from.
