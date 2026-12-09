@@ -5,8 +5,10 @@ import flourBloomLogo from "../assets/flour-bloom-client-logo.png";
 type Client = {
   name: string;
   logo: string;
-  /** Logo height class for each file. Every logo sits on an onyx panel (#353839). */
+  /** Logo height class for each file. */
   logoClass: string;
+  /** GhostTraders and Flour Bloom sit on onyx (#353839); MSN Organics and KGAKGATHU have dark logos, so they sit on white. */
+  lightPanel?: boolean;
   industry: string;
   headline: string;
   copy: string;
@@ -44,6 +46,7 @@ const CLIENTS: Client[] = [
   {
     name: "MSN Organics",
     logo: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/MSN-Logo-Transparent.webp",
+    lightPanel: true,
     logoClass: "h-28",
     industry: "Natural Wellness",
     headline: "Building a natural product identity.",
@@ -53,6 +56,7 @@ const CLIENTS: Client[] = [
   {
     name: "KGAKGATHU",
     logo: "https://cms.forgexd.co.za/wp-content/uploads/2026/12/KGAKGATHU-LOGO-TRANSPARENT.webp",
+    lightPanel: true,
     logoClass: "h-20",
     industry: "Natural Health & Wellness",
     headline: "Creating a distinctive product presence.",
@@ -87,7 +91,11 @@ export function ClientsSection() {
         <ul className="grid gap-6 md:grid-cols-2">
           {CLIENTS.map((client) => (
             <li key={client.name} className="flex flex-col border border-foreground/15 bg-card">
-              <div className="flex h-48 items-center justify-center border-b border-foreground/15 bg-[#353839] px-8">
+              <div
+                className={`flex h-48 items-center justify-center border-b border-foreground/15 px-8 ${
+                  client.lightPanel ? "bg-white" : "bg-[#353839]"
+                }`}
+              >
                 <img
                   src={client.logo}
                   alt={`${client.name} logo`}
