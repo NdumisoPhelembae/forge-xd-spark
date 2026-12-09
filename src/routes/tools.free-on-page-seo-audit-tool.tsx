@@ -361,7 +361,7 @@ function FreeSeoAuditPage() {
 
       {/* Scoring */}
       <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
-        <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
+        <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Scoring</p>
             <h2 className="type-h2">
@@ -391,7 +391,7 @@ function FreeSeoAuditPage() {
                 className="flex items-center gap-5 border-b border-foreground/20 py-5"
               >
                 <span className={`h-10 w-2 shrink-0 ${band.tone}`} />
-                <span className="type-h3 w-28 shrink-0">{band.range}</span>
+                <span className="type-h3 w-32 shrink-0 whitespace-nowrap">{band.range}</span>
                 <span className="text-lg text-muted-foreground">{band.label}</span>
               </div>
             ))}
