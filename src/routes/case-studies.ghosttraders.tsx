@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, Check } from "lucide-react";
 import { FooterLinks } from "../components/FooterLinks";
+import { ZoomableImage } from "../components/ZoomableImage";
 import { SiteHeader } from "../components/SiteHeader";
 import signatureBackground from "../assets/forgexd-signature-background.webp";
 import gscEarly from "../assets/ghosttraders-gsc-achievements-3k-6k.webp";
@@ -298,16 +299,15 @@ function GhostTradersCaseStudy() {
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             {SCREENSHOTS.map((shot) => (
               <figure key={shot.src} className="border border-foreground/15 bg-card p-4">
-                <img
+                <ZoomableImage
                   src={shot.src}
                   alt={shot.alt}
-                  loading="lazy"
                   width={shot.width}
                   height={shot.height}
                   className="h-auto w-full"
                 />
                 <figcaption className="type-small mt-4 text-muted-foreground">
-                  {shot.caption}
+                  {shot.caption} Click to zoom.
                 </figcaption>
               </figure>
             ))}
