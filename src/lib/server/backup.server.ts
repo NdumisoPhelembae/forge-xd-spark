@@ -1,7 +1,8 @@
 // Nightly database backups. The app dumps every table to a gzipped SQL file,
-// keeps the last 14 on the server, and uploads an encrypted copy to S3
+// keeps the last 7 on the server, and uploads an encrypted copy to S3
 // compatible storage (Cloudflare R2, Backblaze B2, Wasabi and the like) when
-// the BACKUP_S3_* settings are present. Encryption uses APP_ENCRYPTION_KEY, so
+// the BACKUP_S3_* settings are present, keeping the last 5 there (Ndumiso,
+// 10 December 2026: the storage has a 10 GB limit). Encryption uses APP_ENCRYPTION_KEY, so
 // keep that key somewhere safe outside the server too. Server only.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -14,7 +15,9 @@ import mysql from "mysql2";
 import { db, exec, first } from "./db.server";
 import { encryptionKey } from "./crypto.server";
 
-export const KEEP_LOCAL = 14;
+export const KEEP_LOCAL = 7;
+/** Backups kept in off site storage; older ones are deleted after each upload. */
+export const KEEP_OFFSITE = 5;
 /** Most text in one INSERT of a backup, so a restore never exceeds max_allowed_packet. */
 const BATCH_BYTES = 1_000_000;
 const MAGIC = Buffer.from("FXDB1");
@@ -142,23 +145,39 @@ const hash = (data: Buffer | string) => createHash("sha256").update(data).digest
 const hmac = (key: Buffer | string, data: string) =>
   createHmac("sha256", key).update(data).digest();
 
-/** Uploads one object with an AWS Signature Version 4 PUT (path style). */
-export async function putObject(
-  s3: S3,
-  key: string,
-  body: Buffer,
-  f: typeof fetch = fetch,
-  now = new Date(),
-): Promise<void> {
-  const url = new URL(
-    `${s3.endpoint}/${s3.bucket}/${key.split("/").map(encodeURIComponent).join("/")}`,
+/** RFC 3986 encoding, as Signature Version 4 wants for query values. */
+const enc = (v: string) =>
+  encodeURIComponent(v).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
+
+/**
+ * One request to S3 compatible storage, signed with AWS Signature Version 4
+ * (path style). `key` is the object, or "" for the bucket itself (listing).
+ */
+async function signedRequest(
+  s3: S3,
+  method: "PUT" | "GET" | "DELETE",
+  key: string,
+  query: Record<string, string>,
+  body: Buffer | null,
+  f: typeof fetch,
+  now = new Date(),
+): Promise<Response> {
+  const path = `/${s3.bucket}${key ? `/${key.split("/").map(enc).join("/")}` : ""}`;
+  const queryString = Object.keys(query)
+    .sort()
+    .map((k) => `${enc(k)}=${enc(query[k]!)}`)
+    .join("&");
+  const url = new URL(`${s3.endpoint}${path}${queryString ? `?${queryString}` : ""}`);
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
   const day = amzDate.slice(0, 8);
-  const payload = hash(body);
+  const payload = hash(body ?? "");
   const headers: Record<string, string> = {
-    "content-length": String(body.length),
-    "content-type": "application/octet-stream",
+    ...(body
+      ? { "content-length": String(body.length), "content-type": "application/octet-stream" }
+      : {}),
     host: url.host,
     "x-amz-content-sha256": payload,
     "x-amz-date": amzDate,
@@ -166,9 +185,9 @@ export async function putObject(
   const signed = Object.keys(headers).sort();
   // Canonical request: each header line ends with a newline, so a blank line follows them.
   const request = [
-    "PUT",
-    url.pathname,
-    "",
+    method,
+    path,
+    queryString,
     signed.map((h) => `${h}:${headers[h]}`).join("\n") + "\n",
     signed.join(";"),
     payload,
@@ -180,18 +199,55 @@ export async function putObject(
     "aws4_request",
   );
   const signature = createHmac("sha256", signingKey).update(toSign).digest("hex");
-  const res = await f(url.href, {
-    method: "PUT",
+  return f(url.href, {
+    method,
     headers: {
-      "content-type": headers["content-type"]!,
+      ...(body ? { "content-type": headers["content-type"]! } : {}),
       "x-amz-content-sha256": payload,
       "x-amz-date": amzDate,
       authorization: `AWS4-HMAC-SHA256 Credential=${s3.keyId}/${scope}, SignedHeaders=${signed.join(";")}, Signature=${signature}`,
     },
-    body: new Uint8Array(body),
+    ...(body ? { body: new Uint8Array(body) } : {}),
   });
+}
+
+/** Uploads one object. */
+export async function putObject(
+  s3: S3,
+  key: string,
+  body: Buffer,
+  f: typeof fetch = fetch,
+  now = new Date(),
+): Promise<void> {
+  const res = await signedRequest(s3, "PUT", key, {}, body, f, now);
   if (!res.ok)
     throw new Error(`Off site upload failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+}
+
+/** The backup files in off site storage, oldest first (names start with the date and time). */
+export async function listOffsite(s3: S3, f: typeof fetch = fetch): Promise<string[]> {
+  const res = await signedRequest(s3, "GET", "", { "list-type": "2", prefix: "db/" }, null, f);
+  if (!res.ok)
+    throw new Error(
+      `Listing off site backups failed (${res.status}): ${(await res.text()).slice(0, 200)}`,
+    );
+  const xml = await res.text();
+  return [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)]
+    .map((m) => m[1]!)
+    .filter((k) => /^db\/forgexd-.*\.sql\.gz\.enc$/.test(k))
+    .sort();
+}
+
+/** Deletes off site backups beyond the newest KEEP_OFFSITE. Returns how many were deleted. */
+export async function pruneOffsite(s3: S3, f: typeof fetch = fetch): Promise<number> {
+  const keys = await listOffsite(s3, f);
+  const old = keys.slice(0, Math.max(0, keys.length - KEEP_OFFSITE));
+  for (const key of old) {
+    const res = await signedRequest(s3, "DELETE", key, {}, null, f);
+    if (!res.ok && res.status !== 404)
+      throw new Error(`Deleting an old off site backup failed (${res.status})`);
+  }
+  return old.length;
 }
 
 /** Keeps the newest KEEP_LOCAL backups on the server. */
@@ -229,6 +285,15 @@ export async function runBackup(f: typeof fetch = fetch): Promise<BackupResult> 
       await putObject(s3, `db/${name}.enc`, await readFile(sealed), f);
       await rm(sealed, { force: true });
       offsite = true;
+      // Keep the storage within its limit. The new copy is safe, so a failure here
+      // is reported but does not count against the backup.
+      await pruneOffsite(s3, f).catch(async (error) =>
+        (await import("./mail.server")).alert(
+          "backup_prune",
+          "Old off site backups could not be removed",
+          error,
+        ),
+      );
     }
     await prune(dir);
     await exec(
@@ -261,6 +326,12 @@ export async function nightlyBackup(now = new Date()): Promise<BackupResult | nu
     "SELECT started_at FROM db_backups ORDER BY id DESC LIMIT 1",
   );
   const since = last ? now.getTime() - new Date(last.started_at).getTime() : Infinity;
+  // Off site storage just set up and never used: back up within the hour to prove it
+  // works, rather than wait for the night (tried again hourly while it fails).
+  if (s3Settings() && since > 3_600_000) {
+    const good = await lastBackup();
+    if (!good || !good.offsite) return runBackup();
+  }
   // Due after 00:00 UTC once a day; a missed night is caught up at the next hourly run.
   if (since < 20 * 3_600_000) return null;
   if (now.getUTCHours() > 6 && since < 30 * 3_600_000) return null;

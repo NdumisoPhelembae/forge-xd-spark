@@ -44,7 +44,30 @@ describe("operations", { skip: !hasDb }, () => {
       BACKUP_S3_SECRET_ACCESS_KEY: "secret",
     });
     const uploads: Array<{ url: string; body: Buffer; auth: string }> = [];
+    const deleted: string[] = [];
+    // Seven earlier backups already in storage: only the newest five may stay.
+    const stored = Array.from(
+      { length: 7 },
+      (_, i) => `db/forgexd-2026-12-0${i + 1}T00-00-00-000Z.sql.gz.enc`,
+    );
     const fake = (async (url: string, init: RequestInit) => {
+      if (init.method === "GET") {
+        assert.match(url, /\/forgexd-backups\?list-type=2&prefix=db%2F$/);
+        const keys = [
+          ...stored,
+          ...uploads.map((u) =>
+            decodeURIComponent(new URL(u.url).pathname.split("/forgexd-backups/")[1]!),
+          ),
+        ];
+        return new Response(
+          `<ListBucketResult>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`,
+          { status: 200 },
+        );
+      }
+      if (init.method === "DELETE") {
+        deleted.push(decodeURIComponent(new URL(url).pathname.split("/forgexd-backups/")[1]!));
+        return new Response(null, { status: 204 });
+      }
       uploads.push({
         url,
         body: Buffer.from(init.body as Uint8Array),
@@ -74,6 +97,8 @@ describe("operations", { skip: !hasDb }, () => {
     assert.match(uploads[0]!.auth, /^AWS4-HMAC-SHA256 Credential=id\//);
     assert.ok(!uploads[0]!.body.includes(Buffer.from("CREATE TABLE")));
     assert.deepEqual(backup.decryptBackup(uploads[0]!.body), local);
+    // Eight in storage after the upload: the three oldest go, the new one stays.
+    assert.deepEqual(deleted, stored.slice(0, 3));
 
     const last = await backup.lastBackup();
     assert.equal(last?.offsite, true);
