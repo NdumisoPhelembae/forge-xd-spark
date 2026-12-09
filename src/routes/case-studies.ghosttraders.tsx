@@ -8,9 +8,10 @@ import gscLate from "../assets/ghosttraders-gsc-achievements-7k-13k.webp";
 import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 
 const PATH = "/case-studies/ghosttraders";
-const TITLE = "GhostTraders SEO Case Study: 3,000 to 13,000 Monthly Clicks | ForgeXD";
+const TITLE =
+  "How ForgeXD Grew an E-Learning Platform to 13,000+ Monthly Clicks Through Organic SEO";
 const DESCRIPTION =
-  "How the founder of ForgeXD grew GhostTraders, a forex education platform, from 3,000 to 13,000 monthly Google clicks with organic search alone, after paid ads were closed to the niche.";
+  "How ForgeXD grew GhostTraders, a forex education platform, from zero to 13,000+ monthly Google clicks with organic search alone, after paid ads were closed to the niche.";
 
 export const Route = createFileRoute("/case-studies/ghosttraders")({
   head: () => ({
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/case-studies/ghosttraders")({
       },
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: "GhostTraders: 3,000 to 13,000 monthly clicks, no ads" },
+      { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -219,10 +220,13 @@ function GhostTradersCaseStudy() {
         <SiteHeader />
         <div className="relative mx-auto max-w-[1400px] px-5 pb-[8svh] pt-[6svh] md:px-10 lg:px-16">
           <p className="eyebrow mb-4 text-brand-orange">Case study</p>
-          <h1 className="type-h1">GhostTraders: 3,000 to 13,000 monthly clicks, without ads</h1>
+          <h1 className="type-h1">
+            How ForgeXD Grew an E-Learning Platform to 13,000+ Monthly Clicks Through Organic SEO
+          </h1>
           <p className="type-lead mt-6 max-w-3xl text-primary-foreground/70">
-            How ForgeXD&rsquo;s founder grew a forex education platform through organic search after
-            paid ads were closed to the niche. This is where the ForgeXD SEO method comes from.
+            GhostTraders started from zero: no organic traffic, no rankings and no ads. ForgeXD grew
+            it to 13,000+ monthly clicks through organic search alone. This is where the ForgeXD SEO
+            method comes from.
           </p>
           <dl className="mt-14 grid gap-px border border-primary-foreground/15 bg-primary-foreground/15 sm:grid-cols-2 lg:grid-cols-4">
             {STATS.map((stat) => (
@@ -239,7 +243,7 @@ function GhostTradersCaseStudy() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">The challenge</p>
           <h2 className="type-h2">No authority, no ads, one of the hardest niches online.</h2>
-          <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
+          <p className="type-lead mt-6 text-muted-foreground">
             GhostTraders started with no domain authority, no search presence and no brand
             recognition, in financial education. Google Ads and Facebook Ads don&rsquo;t accept
             forex education, so paid traffic was never an option. Every visitor and every course
@@ -253,7 +257,7 @@ function GhostTradersCaseStudy() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">The approach</p>
           <h2 className="type-h2">Three parts, worked on together.</h2>
-          <p className="type-lead mt-6 max-w-3xl text-primary-foreground/70">
+          <p className="type-lead mt-6 text-primary-foreground/70">
             Rankings came from fixing the site, writing for real searches and keeping a complex
             WordPress platform clean at the same time, not from any single trick.
           </p>
@@ -283,9 +287,10 @@ function GhostTradersCaseStudy() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">The results</p>
           <h2 className="type-h2">Verified in Google Search Console.</h2>
-          <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
-            Clicks from Google grew from 3,000 a month in August 2022 to 13,000 a month by April
-            2024. The fastest stretch came between January and May 2023, from 3,500 to 10,000.
+          <p className="type-lead mt-6 text-muted-foreground">
+            GhostTraders went from zero organic clicks to 13,000 a month. Search Console records its
+            first milestone, 3,000 clicks a month, in August 2022, and 13,000 by April 2024. The
+            fastest stretch came between January and May 2023, from 3,500 to 10,000.
           </p>
           <div className="mt-14 border border-foreground/15 bg-card p-6 md:p-10">
             <ClicksChart />
@@ -307,7 +312,7 @@ function GhostTradersCaseStudy() {
               </figure>
             ))}
           </div>
-          <p className="type-body mt-10 max-w-3xl border-l-2 border-brand-orange pl-6 text-muted-foreground">
+          <p className="type-body mt-10 border-l-2 border-brand-orange pl-6 text-muted-foreground">
             These numbers come from the original domain, ghosttraders.co.za. After GhostTraders
             moved to ghosttraders.co, traffic kept growing and passed 20,000 visitors a month.
           </p>
@@ -318,7 +323,7 @@ function GhostTradersCaseStudy() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">What it means for you</p>
           <h2 className="type-h2">The same method, now for your business.</h2>
-          <p className="type-lead mt-6 max-w-3xl text-primary-foreground/70">
+          <p className="type-lead mt-6 text-primary-foreground/70">
             Everything learned growing GhostTraders is built into how ForgeXD works, from our SEO
             and content strategy service to SEO Intelligence, the tool that finds the clicks your
             rankings are missing.
