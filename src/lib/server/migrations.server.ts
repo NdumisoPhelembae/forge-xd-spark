@@ -1390,6 +1390,12 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE sites ADD COLUMN seo_spend_usd DECIMAL(10,2) NULL, ADD COLUMN lead_value_usd DECIMAL(10,2) NULL",
     ],
   },
+  {
+    // Site Health trend lines (9 December 2026): each finished audit's score,
+    // worked out once and kept, so the trend never re-reads whole audit results.
+    id: "066_crawl_health_score",
+    statements: ["ALTER TABLE site_crawls ADD COLUMN health_score DECIMAL(5,1) NULL"],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -2,7 +2,7 @@
 // Site Health, Visibility, Search Console clicks and keywords, and AI
 // assistant visits, each with its change, plus the Search Console trends
 // lists. Built only from data the tool already stores. Server only.
-import { first } from "./db.server";
+import { exec, first, rows } from "./db.server";
 import { activeSiteId } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
 import { matrixVisibility, siteHealth, visibilityPct, type Trends } from "../seo-insights";
@@ -11,7 +11,13 @@ import type { OpportunitiesState } from "../insights-api";
 
 type User = { id: number; email: string; plan: PlanId; role: string; personId?: number };
 
-export type Metric = { value: number; before: number | null; unit: "%" | "" } | null;
+export type Metric = {
+  value: number;
+  before: number | null;
+  unit: "%" | "";
+  /** Oldest first, for the small trend line under the number (only where history is real). */
+  trend?: number[];
+} | null;
 
 export type SiteSummary = {
   siteUrl: string | null;
@@ -127,6 +133,37 @@ async function checklistFor(user: User, siteId: number | null): Promise<Checklis
   return steps;
 }
 
+/**
+ * Site Health of the last eight finished audits, oldest first. Each score is
+ * worked out once from its audit and kept on the crawl row.
+ */
+export async function healthTrend(siteId: number): Promise<number[]> {
+  const list = await rows<{ id: number; health_score: number | string | null }>(
+    `SELECT id, health_score FROM site_crawls
+      WHERE site_id = ? AND status = 'done' AND result IS NOT NULL ORDER BY id DESC LIMIT 8`,
+    [siteId],
+  );
+  const out: number[] = [];
+  for (const r of list) {
+    if (r.health_score !== null && r.health_score !== undefined) {
+      out.push(Number(r.health_score));
+      continue;
+    }
+    const row = await first<{ result: string | null }>(
+      "SELECT result FROM site_crawls WHERE id = ?",
+      [r.id],
+    );
+    try {
+      const score = siteHealth(JSON.parse(row?.result ?? "null") as AuditResult).score;
+      await exec("UPDATE site_crawls SET health_score = ? WHERE id = ?", [score, r.id]);
+      out.push(score);
+    } catch {
+      // An unreadable old result is left out of the line.
+    }
+  }
+  return out.reverse();
+}
+
 export async function healthFor(siteId: number): Promise<SiteSummary["health"]> {
   const list = await first<{
     latest: string | null;
@@ -184,7 +221,13 @@ export async function siteSummary(user: User): Promise<SiteSummary> {
     checklist: await checklistFor(user, siteId).catch(() => []),
   };
   if (!siteId) return out;
-  if (available.audit || limits.crawlsPerMonth > 0) out.health = await healthFor(siteId);
+  if (available.audit || limits.crawlsPerMonth > 0) {
+    out.health = await healthFor(siteId);
+    if (out.health) {
+      const trend = await healthTrend(siteId).catch(() => []);
+      if (trend.length >= 3) out.health.trend = trend;
+    }
+  }
   if (available.matrix) {
     const state = await matrixState(user).catch(() => null);
     const vis = state ? matrixVisibility(state.rows, state.settings?.competitors ?? []) : null;
@@ -199,7 +242,14 @@ export async function siteSummary(user: User): Promise<SiteSummary> {
   }
   const trends: Trends | null = (await latestTrends(siteId))?.trends ?? null;
   if (trends) {
-    out.clicks = { value: trends.now.clicks, before: trends.before.clicks, unit: "" };
+    // Whole weeks of clicks from Search Console: the last 12, for the trend line.
+    const weeks = (trends.weekly ?? []).slice(-12).map((w) => w.clicks);
+    out.clicks = {
+      value: trends.now.clicks,
+      before: trends.before.clicks,
+      unit: "",
+      ...(weeks.length >= 4 ? { trend: weeks } : {}),
+    };
     out.keywords = { value: trends.now.keywords, before: trends.before.keywords, unit: "" };
   }
   if (available.analytics) {

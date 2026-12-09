@@ -22,7 +22,7 @@ import type { AuditState, CrawlSummary, StoredAudit } from "../../lib/server/sit
 import { downloadCsv, fileSafe } from "../../lib/csv";
 import { siteHealth } from "../../lib/seo-insights";
 import { PrintFooter, PrintHeader } from "./ReportBrand";
-import { Callout, calloutAction, ErrorMessage, InfoHint, MethodNotes } from "./Patterns";
+import { Callout, calloutAction, ErrorMessage, InfoHint, MethodNotes, SplitBar } from "./Patterns";
 
 const PRIMARY =
   "inline-flex items-center gap-2 bg-brand-orange px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-ember disabled:opacity-60";
@@ -330,6 +330,8 @@ function Memo({
           </div>
         ))}
       </div>
+
+      <PageSplit result={r} />
 
       {health.costs.length > 0 && (
         <div className="mt-4">
@@ -858,5 +860,34 @@ export function SiteAuditPanel({ state, onUpgrade }: { state: AuditState; onUpgr
       {state.indexing && <Indexing data={state.indexing} />}
       <BingCrawlCard />
     </section>
+  );
+}
+
+/** Pages read in this audit by their worst problem: one bar for the state of the whole site. */
+function PageSplit({ result }: { result: StoredAudit["result"] }) {
+  const worst = new Map<string, "Critical" | "High" | "Medium">();
+  const rank = { Critical: 3, High: 2, Medium: 1 } as const;
+  for (const g of result.groups)
+    for (const i of g.issues) {
+      const seen = worst.get(i.url);
+      if (!seen || rank[i.severity] > rank[seen]) worst.set(i.url, i.severity);
+    }
+  const n = (s: "Critical" | "High" | "Medium") =>
+    [...worst.values()].filter((v) => v === s).length;
+  const clean = Math.max(0, result.summary.htmlPages - worst.size);
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-semibold">Pages by their worst problem</p>
+      <SplitBar
+        className="mt-2"
+        label="Pages by their worst problem"
+        parts={[
+          { label: "No problems", value: clean, color: "bg-brand-olive" },
+          { label: "Medium", value: n("Medium"), color: "bg-foreground/30" },
+          { label: "High", value: n("High"), color: "bg-brand-orange/45" },
+          { label: "Critical", value: n("Critical"), color: "bg-brand-orange" },
+        ]}
+      />
+    </div>
   );
 }

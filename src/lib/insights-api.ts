@@ -65,3 +65,15 @@ export const refreshOpportunities = createServerFn({ method: "POST" }).handler(
     }
   },
 );
+
+export const getOverviewCards = createServerFn({ method: "GET" }).handler(
+  async (): Promise<import("./server/overview-cards.server").OverviewCard[]> => {
+    const user = await signedInUser();
+    if (!user) return [];
+    const { overviewCards } = await import("./server/overview-cards.server");
+    return overviewCards(user).catch((error) => {
+      console.error("Overview cards failed:", error);
+      return [];
+    });
+  },
+);

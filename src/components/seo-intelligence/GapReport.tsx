@@ -41,6 +41,7 @@ import {
 import { PERIODS, usd } from "../../lib/gap-format";
 import { usd as moneyUsd, type Worth } from "../../lib/lead-worth";
 import { Experimental } from "./Experimental";
+import { UpdateKey, UpdateMarks, useUpdateDates } from "./UpdateMarks";
 import {
   formatLeads,
   formatRate,
@@ -1143,6 +1144,7 @@ function BrandTable({ rows, months }: { rows: ScoredRow[]; months: number }) {
 }
 
 function TrendChart({ points }: { points: HistoryPoint[] }) {
+  const updates = useUpdateDates();
   // Oldest on the left.
   const data = [...points].reverse();
   const width = 1200;
@@ -1159,7 +1161,9 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
   return (
     <div className="mt-8 border border-foreground/15 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="t-label text-muted-foreground">How your missed clicks changed</p>
+        <p className="t-label flex flex-wrap items-center gap-3 text-muted-foreground">
+          How your missed clicks changed
+        </p>
         <p className="text-sm">
           {change === 0
             ? "No change since the first report"
@@ -1179,7 +1183,21 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
           y2={height - pad}
           className="stroke-foreground/15"
         />
-        <path d={line} fill="none" strokeWidth={2.5} className="stroke-brand-orange" />
+        {/* Reports are evenly spaced; updates sit between the two reports either side of them. */}
+        <UpdateMarks
+          updates={updates}
+          xFor={(d) => {
+            const t = Date.parse(d);
+            const i = data.findIndex((p) => Date.parse(p.createdAt) >= t);
+            if (i <= 0) return null;
+            const a = Date.parse(data[i - 1]!.createdAt);
+            const b = Date.parse(data[i]!.createdAt);
+            return x(i - 1) + ((t - a) / Math.max(1, b - a)) * (x(i) - x(i - 1));
+          }}
+          top={pad / 2}
+          bottom={height - pad}
+        />
+        <path d={line} fill="none" strokeWidth={2.5} className="stroke-foreground" />
         {data.map((p, i) => (
           <circle
             key={p.id}
@@ -1203,6 +1221,11 @@ function TrendChart({ points }: { points: HistoryPoint[] }) {
           {short(last.createdAt)}
         </text>
       </svg>
+      {updates.length > 0 && (
+        <p className="mt-2">
+          <UpdateKey />
+        </p>
+      )}
     </div>
   );
 }

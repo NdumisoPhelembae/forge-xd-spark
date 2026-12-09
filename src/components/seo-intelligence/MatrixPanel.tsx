@@ -780,6 +780,15 @@ export function MatrixPanel({
                     </li>
                   ))}
                 </ul>
+                {vis.competitors.length > 0 && (
+                  <HeadToHead
+                    rows={state.rows}
+                    competitors={comps}
+                    you={vis.you}
+                    theirs={vis.competitors.map((c) => c.pct)}
+                    siteUrl={state.siteUrl}
+                  />
+                )}
               </div>
             );
           })()}
@@ -1039,5 +1048,108 @@ export function MatrixPanel({
         </>
       )}
     </>,
+  );
+}
+
+/**
+ * You against one competitor, measure by measure (9 December 2026): each bar
+ * splits the total between the two sites, so the gap is felt before it is read.
+ * Starts on the competitor with the highest visibility.
+ */
+function HeadToHead({
+  rows,
+  competitors,
+  you,
+  theirs,
+  siteUrl,
+}: {
+  rows: Array<{ you: number | null; competitors: Array<number | null>; checkedOn: string | null }>;
+  competitors: string[];
+  you: number | null;
+  theirs: Array<number | null>;
+  siteUrl: string | null;
+}) {
+  const leader = theirs.reduce<number>(
+    (best, pct, i) => ((pct ?? -1) > (theirs[best] ?? -1) ? i : best),
+    0,
+  );
+  const [pick, setPick] = useState(leader);
+  const i = Math.min(pick, competitors.length - 1);
+  const checked = rows.filter((r) => r.checkedOn);
+  const count = (get: (r: (typeof checked)[number]) => number | null, max: number) =>
+    checked.filter((r) => {
+      const p = get(r);
+      return p !== null && p > 0 && p <= max;
+    }).length;
+  const mine = (r: (typeof checked)[number]) => r.you;
+  const them = (r: (typeof checked)[number]) => r.competitors[i] ?? null;
+  const measures = [
+    { label: "Visibility", a: you ?? 0, b: theirs[i] ?? 0, fmt: (n: number) => `${n}%` },
+    { label: "Keywords in the top 3", a: count(mine, 3), b: count(them, 3), fmt: String },
+    { label: "Keywords on page one", a: count(mine, 10), b: count(them, 10), fmt: String },
+    // Checks cover the top 20 results, so nothing beyond that is counted.
+    { label: "Keywords in the top 20", a: count(mine, 20), b: count(them, 20), fmt: String },
+  ];
+  const name = (url: string | null) =>
+    (url ?? "You").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return (
+    <div className="mt-6 border-t border-foreground/10 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="t-sub">You against one competitor</p>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Compare with</span>
+          <select
+            value={i}
+            onChange={(e) => setPick(Number(e.target.value))}
+            className="border border-foreground/20 bg-background px-2 py-1.5"
+          >
+            {competitors.map((c, k) => (
+              <option key={c} value={k}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="mt-2 flex flex-wrap gap-4 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 bg-brand-orange" aria-hidden /> {name(siteUrl)} (you)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 bg-foreground/40" aria-hidden /> {competitors[i]}
+        </span>
+      </p>
+      <dl className="mt-4 space-y-4">
+        {measures.map((m) => {
+          const total = m.a + m.b;
+          const share = total > 0 ? (m.a / total) * 100 : 50;
+          return (
+            <div key={m.label}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <dt className="font-semibold">{m.label}</dt>
+                <dd className="tabular-nums">
+                  <span className="font-semibold">{m.fmt(m.a)}</span>
+                  <span className="text-muted-foreground"> against {m.fmt(m.b)}</span>
+                </dd>
+              </div>
+              <div
+                className="mt-1.5 flex h-2.5 gap-0.5"
+                role="img"
+                aria-label={`${m.label}: you ${m.fmt(m.a)}, ${competitors[i]} ${m.fmt(m.b)}`}
+              >
+                {total > 0 ? (
+                  <>
+                    <span className="bg-brand-orange" style={{ width: `${share}%` }} />
+                    <span className="flex-1 bg-foreground/40" />
+                  </>
+                ) : (
+                  <span className="flex-1 bg-foreground/10" />
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
   );
 }

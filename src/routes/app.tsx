@@ -6,6 +6,7 @@ import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
 import { SalesPanel } from "../components/seo-intelligence/SalesPanel";
+import { OverviewCards } from "../components/seo-intelligence/OverviewCards";
 import { WorkPanel } from "../components/seo-intelligence/WorkPanel";
 import { BingPanel } from "../components/seo-intelligence/BingPanel";
 import { AllSitesPanel } from "../components/seo-intelligence/AllSitesPanel";
@@ -878,6 +879,7 @@ function Dashboard({
                       onConnect={() => openTab("gap")}
                     />
                   )}
+                  {tab === "progress" && <OverviewCards onOpen={(t) => openTab(t)} />}
                   {tab === "progress" && thisWeek && (
                     <ThisWeek
                       state={thisWeek}

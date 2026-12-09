@@ -22,6 +22,16 @@ export const getUpdatesTab = createServerFn({ method: "GET" }).handler(
   },
 );
 
+/** Google ranking update start dates (16 months), for the markers on clicks charts. */
+export const getUpdateDates = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Array<{ title: string; begin: string }>> => {
+    const user = await signedInUser();
+    if (!user) return [];
+    const { recentUpdates } = await import("./server/google-updates.server");
+    return (await recentUpdates().catch(() => [])).map((u) => ({ title: u.title, begin: u.begin }));
+  },
+);
+
 async function run(task: () => Promise<void>): Promise<UpdatesResult> {
   const { UpdatesTabError } = await import("./server/updates-tab.server");
   try {

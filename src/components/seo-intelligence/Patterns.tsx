@@ -226,3 +226,47 @@ export function ErrorMessage({
     </p>
   );
 }
+
+/**
+ * A mix shown as one thin bar (9 December 2026): each part's share of the whole
+ * at a glance, with a key that gives the counts. Parts with nothing are left out.
+ */
+export function SplitBar({
+  parts,
+  label,
+  className = "mt-4",
+}: {
+  parts: Array<{ label: string; value: number; color: string }>;
+  /** What the bar shows, for screen readers. */
+  label: string;
+  className?: string;
+}) {
+  const shown = parts.filter((p) => p.value > 0);
+  const total = shown.reduce((n, p) => n + p.value, 0);
+  if (!total) return null;
+  return (
+    <div className={className}>
+      <div
+        className="flex h-3 gap-0.5"
+        role="img"
+        aria-label={`${label}: ${shown.map((p) => `${p.label} ${p.value}`).join(", ")}`}
+      >
+        {shown.map((p) => (
+          <span
+            key={p.label}
+            className={p.color}
+            style={{ width: `${(p.value / total) * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        {shown.map((p) => (
+          <li key={p.label} className="inline-flex items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 ${p.color}`} aria-hidden />
+            {p.label} <span className="font-semibold tabular-nums">{p.value}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

@@ -4,6 +4,7 @@
 import { fmtNum } from "../../lib/format";
 import type { ReactNode } from "react";
 import { useIsFree } from "./plan-context";
+import { Sparkline } from "./Sparkline";
 import type { Metric, SiteSummary } from "../../lib/server/site-summary.server";
 
 type Target = "audit" | "matrix" | "opportunities" | "aivisits";
@@ -38,6 +39,8 @@ function Card({
   empty,
   onOpen,
   hint,
+  source,
+  trendLabel,
 }: {
   label: string;
   metric: Metric;
@@ -45,6 +48,10 @@ function Card({
   onOpen: (() => void) | null;
   /** Shown under the number when there is no earlier figure to compare with. */
   hint?: string;
+  /** Where the number comes from: the site's own data, never an estimate. */
+  source: string;
+  /** What the trend line shows, when there is one. */
+  trendLabel?: string;
 }) {
   const change = metric ? Change({ metric }) : null;
   const body = (
@@ -59,6 +66,10 @@ function Card({
           <p className="mt-1 text-sm">
             {change ?? <span className="text-muted-foreground">{hint ?? ""}</span>}
           </p>
+          {metric.trend && trendLabel && (
+            <Sparkline values={metric.trend} label={trendLabel} className="mt-3" />
+          )}
+          <p className="mt-2 text-sm text-muted-foreground">{source}</p>
         </>
       ) : (
         <p className="t-body mt-2 text-muted-foreground">{empty}</p>
@@ -96,12 +107,15 @@ export function SiteSummaryRow({
       <Card
         label="Site Health"
         metric={summary.health}
+        source="From your site audits"
+        trendLabel="Site Health, recent audits"
         empty={a.audit ? "Run a site audit to get a score." : "Site audit is not on your plan."}
         onOpen={a.audit ? () => onOpen("audit") : null}
       />
       <Card
         label="Visibility"
         metric={summary.visibility}
+        source="From your tracked keywords"
         hint="Your share of clicks on the keywords you track against competitors"
         empty={
           a.matrix
@@ -113,6 +127,8 @@ export function SiteSummaryRow({
       <Card
         label="Organic clicks, 28 days"
         metric={summary.clicks}
+        source="From your Search Console"
+        trendLabel="Clicks a week, last 12 weeks"
         empty={
           a.trends ? "Connect Search Console to see it." : "Weekly clicks are on Starter and above."
         }
@@ -121,6 +137,7 @@ export function SiteSummaryRow({
       <Card
         label="Searches you appear for"
         metric={summary.keywords}
+        source="From your Search Console"
         empty={
           a.trends
             ? "Connect Search Console to see it."
@@ -133,6 +150,7 @@ export function SiteSummaryRow({
         <Card
           label="AI assistant visits, 28 days"
           metric={summary.aiVisits}
+          source="From your Google Analytics"
           empty={a.analytics ? "Connect Google Analytics to see it." : "Coming soon."}
           onOpen={a.analytics ? () => onOpen("aivisits") : null}
         />

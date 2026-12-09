@@ -1,6 +1,7 @@
 // The page profile: a side panel with everything the tool knows about one
 // page. PageProfileProvider wraps the dashboard; PageLink opens it from any
 // tool. Data: src/lib/server/page-profile.server.ts.
+import { UpdateKey, UpdateMarks, timeAxis, useUpdateDates } from "./UpdateMarks";
 import { ExternalLink, Loader2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getPageProfile } from "../../lib/page-profile-api";
@@ -75,6 +76,7 @@ const FIELD: Record<string, string> = {
 };
 
 function Spark({ weekly }: { weekly: PageProfile["weekly"] }) {
+  const updates = useUpdateDates();
   const data = weekly.slice(-26);
   if (data.length < 2) return null;
   const W = 520;
@@ -90,6 +92,12 @@ function Spark({ weekly }: { weekly: PageProfile["weekly"] }) {
         role="img"
         aria-label="Weekly clicks for 6 months"
       >
+        <UpdateMarks
+          updates={updates}
+          xFor={timeAxis(data[0]!.week, data[data.length - 1]!.week, 0, W)}
+          top={0}
+          bottom={H}
+        />
         <path
           d={data.map((w, i) => `${i ? "L" : "M"}${x(i)},${y(w.clicks)}`).join(" ")}
           fill="none"
@@ -99,7 +107,10 @@ function Spark({ weekly }: { weekly: PageProfile["weekly"] }) {
       </svg>
       <figcaption className="mt-1 flex justify-between text-sm text-muted-foreground">
         <span>{fmtMonth(data[0]!.week)}</span>
-        <span>Clicks a week, last {data.length} weeks</span>
+        <span className="flex flex-wrap items-center gap-3">
+          Clicks a week, last {data.length} weeks
+          {updates.length > 0 && <UpdateKey />}
+        </span>
         <span>{fmtMonth(data[data.length - 1]!.week)}</span>
       </figcaption>
     </figure>
