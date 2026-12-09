@@ -480,8 +480,10 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   {
     id: "overview",
     label: "Overview",
-    tabs: ["progress", "sales", "report", "allsites", "work"],
+    tabs: ["progress", "report", "allsites", "work"],
   },
+  // Its own tab (9 December 2026): where leads and sales come from is the question owners ask first.
+  { id: "sales", label: "Sales by channel", tabs: ["sales"] },
   {
     id: "rankings",
     label: "Rankings",

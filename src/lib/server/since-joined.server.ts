@@ -70,6 +70,9 @@ async function searchLeads(siteId: number, joinedOn: string): Promise<Measure | 
   const ga = await latestReportFor(siteId);
   const ch = ga?.channels;
   if (!ch) return null;
+  // Leads only count when tracking records real leads (not page views or scrolls).
+  const { trackingCheck } = await import("../lead-worth");
+  if (!["ok", "few_visits"].includes(trackingCheck(ga).status)) return null;
   const { SEARCH_KEYS } = await import("../channels");
   const joinMonth = joinedOn.slice(0, 7);
   const before = ch.months

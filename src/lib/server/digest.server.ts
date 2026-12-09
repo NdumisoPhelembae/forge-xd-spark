@@ -67,7 +67,12 @@ export async function buildDigest(
         )
           .latestReportFor(Number(site.id))
           .catch(() => null);
-        const line = ga?.channels ? (await import("../channels")).lastMonthLine(ga.channels) : null;
+        // Only when tracking records real leads, so the email never repeats inflated numbers.
+        const tracked =
+          ga &&
+          ["ok", "few_visits"].includes((await import("../lead-worth")).trackingCheck(ga).status);
+        const line =
+          tracked && ga?.channels ? (await import("../channels")).lastMonthLine(ga.channels) : null;
         if (line) lines.push(line);
       }
     }

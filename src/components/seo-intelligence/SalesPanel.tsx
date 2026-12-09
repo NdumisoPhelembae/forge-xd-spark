@@ -25,6 +25,7 @@ import {
   calloutAction,
 } from "./Patterns";
 import type { Tracking } from "../../lib/lead-worth";
+import { Experimental } from "./Experimental";
 import { useIsOwner } from "./plan-context";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-10";
@@ -302,6 +303,13 @@ function Report({
 }) {
   const owner = useIsOwner();
   const hasRevenue = report.byChannel.some((c) => c.total.revenue > 0);
+  // Search revenue over the last 3 months: the same window the money tiles use.
+  const searchRevenue = report.byChannel
+    .filter((c) => (SEARCH_KEYS as string[]).includes(c.key))
+    .reduce((n, c) => n + c.months.slice(-3).reduce((t, x) => t + x.revenue, 0), 0);
+  // Lead figures are only shown in money when tracking records real leads.
+  const leadsTrusted =
+    !state.tracking || state.tracking.status === "ok" || state.tracking.status === "few_visits";
   const [by, setBy] = useState<"leads" | "revenue">(hasRevenue ? "revenue" : "leads");
   const list = shares(report, by);
   const total = list.reduce((n, s) => n + s.value, 0);
@@ -413,7 +421,14 @@ function Report({
 
       {m && !preview && (
         <>
-          <h3 className="mt-10 font-display text-2xl font-medium">Search against ads, in money</h3>
+          <h3 className="mt-10 flex flex-wrap items-center gap-3 font-display text-2xl font-medium">
+            Search against ads, in money <Experimental />
+          </h3>
+          {!leadsTrusted && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Lead figures wait until tracking is fixed, so they cannot overstate what search earns.
+            </p>
+          )}
           <StatTiles
             className="mt-4"
             items={[
@@ -428,13 +443,18 @@ function Report({
               },
               {
                 label: "Leads a month, last 3 months",
-                value: `${fmtNum(Math.round(m.searchLeads))} from search`,
-                sub: `${fmtNum(Math.round(m.paidLeads))} from paid ads`,
+                value: leadsTrusted
+                  ? `${fmtNum(Math.round(m.searchLeads))} from search`
+                  : "Fix tracking first",
+                sub: leadsTrusted
+                  ? `${fmtNum(Math.round(m.paidLeads))} from paid ads`
+                  : "See the fix at the top",
               },
               {
                 label: "Cost of one lead",
-                value:
-                  m.searchCostPerLead !== null
+                value: !leadsTrusted
+                  ? "Fix tracking first"
+                  : m.searchCostPerLead !== null
                     ? `${usd(m.searchCostPerLead)} from search`
                     : "Add your SEO spend",
                 sub:
@@ -445,10 +465,17 @@ function Report({
               {
                 label: "Search leads are worth",
                 value:
-                  m.searchValue !== null ? `${usd(m.searchValue)} a month` : "Add a lead value",
-                sub: hasRevenue
-                  ? "From revenue in Google Analytics"
-                  : "Leads times your lead value",
+                  searchRevenue > 0
+                    ? `${usd(m.searchValue ?? 0)} a month`
+                    : !leadsTrusted
+                      ? "Fix tracking first"
+                      : m.searchValue !== null
+                        ? `${usd(m.searchValue)} a month`
+                        : "Add a lead value",
+                sub:
+                  searchRevenue > 0
+                    ? "From revenue in Google Analytics, last 3 months"
+                    : "Leads times your lead value",
               },
             ]}
           />
