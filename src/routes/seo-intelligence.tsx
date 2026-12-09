@@ -212,6 +212,218 @@ const PLANS: Plan[] = [
   },
 ];
 
+/** What each plan card shows: who it is for and up to four things it adds. The full list is in COMPARE. */
+const CARD: Record<
+  "Free" | "Starter" | "Pro" | "Agency",
+  { who: string; plus?: string; highlights: string[] }
+> = {
+  Free: {
+    who: "For checking where your site loses clicks.",
+    highlights: [
+      "1 site, with your Search Console connected",
+      "Visibility Gap every month",
+      "Every Google update measured against your clicks",
+      "Site audit of up to 100 pages",
+    ],
+  },
+  Starter: {
+    who: "For owners fixing one site every week.",
+    plus: "Everything in Free, plus",
+    highlights: [
+      "Weekly Search Console refresh",
+      "Cannibalisation finder",
+      "AI answers and backlinks",
+      "150 AI credits a month",
+    ],
+  },
+  Pro: {
+    who: "For growing brands and freelancers.",
+    plus: "Everything in Starter, plus",
+    highlights: [
+      "Up to 3 sites",
+      "Client reports",
+      "Social listening and reviews",
+      "Competitor Keyword Matrix",
+    ],
+  },
+  Agency: {
+    who: "For agencies running client sites.",
+    plus: "Everything in Pro, plus",
+    highlights: ["10 sites", "White label PDF reports", "500 competitor keywords", "3 team seats"],
+  },
+};
+
+/** Every feature by plan: Free, Starter, Pro, Agency, Enterprise. true = included, false = not included. */
+type Cell = string | boolean;
+const COMPARE: {
+  group: string;
+  rows: { feature: string; plans: [Cell, Cell, Cell, Cell, Cell] }[];
+}[] = [
+  {
+    group: "Sites and data",
+    rows: [
+      { feature: "Sites", plans: ["1", "1", "Up to 3", "10, add 3 for $49 a month", "Custom"] },
+      {
+        feature: "Search Console refresh",
+        plans: ["Monthly", "Weekly", "Weekly", "Weekly", "Weekly"],
+      },
+      {
+        feature: "Report history",
+        plans: ["Latest", "12 months", "12 months", "16 months", "Custom"],
+      },
+      {
+        feature: "Google Analytics",
+        plans: [
+          "Landing pages and leads",
+          "Landing pages, leads and AI assistant visits",
+          "Landing pages, leads and AI assistant visits",
+          "Landing pages, leads and AI assistant visits",
+          "Landing pages, leads and AI assistant visits",
+        ],
+      },
+      {
+        feature: "Sales by channel: leads and revenue from search, AI and ads",
+        plans: [false, false, true, true, true],
+      },
+    ],
+  },
+  {
+    group: "Search Console insights",
+    rows: [
+      { feature: "Visibility Gap", plans: ["Monthly", "Weekly", "Weekly", "Weekly", "Weekly"] },
+      {
+        feature: "Quick wins, pages losing clicks and rising searches",
+        plans: ["Monthly", true, true, true, true],
+      },
+      {
+        feature: "Every Google update measured against your clicks",
+        plans: [true, true, true, true, true],
+      },
+      {
+        feature: "Google Ads cost per click on your top 10 keywords to fix",
+        plans: [false, true, true, true, true],
+      },
+      {
+        feature: "Cannibalisation finder that reads search intent",
+        plans: [false, true, true, true, true],
+      },
+      {
+        feature: "CTR Optimization rewrites, measured after 28 days",
+        plans: [
+          "2 a month",
+          "No monthly cap",
+          "No monthly cap",
+          "No monthly cap",
+          "No monthly cap",
+        ],
+      },
+      {
+        feature: "Change tracking",
+        plans: [
+          false,
+          "Top 10 pages",
+          "Top 25 pages per site",
+          "Top 25 pages per site",
+          "Top 50 pages per site",
+        ],
+      },
+    ],
+  },
+  {
+    group: "AI search",
+    rows: [
+      {
+        feature: "GEO page checks",
+        plans: ["5 a month", "20 a month", "Unlimited", "Unlimited", "Unlimited"],
+      },
+      { feature: "Cluster audit", plans: [false, false, true, true, true] },
+      {
+        feature: "AI answers tracked weekly",
+        plans: [
+          false,
+          "10 questions on ChatGPT and Gemini",
+          "25 questions on ChatGPT, Gemini and Google AI Mode",
+          "30 questions per site",
+          "Custom",
+        ],
+      },
+      {
+        feature: "What AI knows about you: monthly check on ChatGPT, Claude and Gemini",
+        plans: [false, false, true, true, true],
+      },
+      {
+        feature: "AI on every tab: what the data means and what to do first",
+        plans: [false, true, true, true, true],
+      },
+      {
+        feature: "AI credits a month, with top-ups",
+        plans: [false, "150", "400", "1,500 shared across your sites", "Custom"],
+      },
+    ],
+  },
+  {
+    group: "Content and competitors",
+    rows: [
+      { feature: "Content briefs a month", plans: [false, "10", "30", "100", "Custom"] },
+      {
+        feature: "Backlinks: sites linking, new and lost, and broken pages other sites link to",
+        plans: [false, true, true, true, true],
+      },
+      {
+        feature: "Competitor link gap and your most linked pages",
+        plans: [false, false, true, true, true],
+      },
+      {
+        feature: "Competitor Keyword Matrix",
+        plans: [
+          false,
+          false,
+          "50 keywords, up to 3 countries",
+          "500 keywords, 3 competitors per site, up to 5 countries",
+          "Custom",
+        ],
+      },
+      { feature: "Competitor history", plans: [false, false, "12 months", "36 months", "Custom"] },
+      {
+        feature: "Social listening: brand, competitor and forum questions, weekly",
+        plans: [false, false, "1 site", "5 sites", "Custom"],
+      },
+      {
+        feature: "Reviews from Google, Trustpilot, Tripadvisor, the App Store and Google Play",
+        plans: [false, false, true, true, true],
+      },
+      {
+        feature: "Listening Log, gap shortlist and content calendar",
+        plans: [false, false, true, true, true],
+      },
+    ],
+  },
+  {
+    group: "Site audit",
+    rows: [
+      { feature: "Pages per crawl", plans: ["100", "500", "2,000", "5,000", "10,000"] },
+      { feature: "Crawls a month", plans: ["1", "2", "4", "4 per site", "Custom"] },
+    ],
+  },
+  {
+    group: "Reports and team",
+    rows: [
+      {
+        feature: "Progress, This week and a monthly PDF report",
+        plans: [true, true, true, true, true],
+      },
+      { feature: "PDF and CSV export", plans: [false, true, true, true, true] },
+      {
+        feature: "Client reports for 1, 3, 6 or 12 months",
+        plans: [false, false, true, true, true],
+      },
+      { feature: "White label PDF reports", plans: [false, false, false, true, true] },
+      { feature: "Team seats", plans: ["1", "1", "1", "3", "Custom"] },
+      { feature: "Direct support from ForgeXD", plans: [false, false, false, false, true] },
+    ],
+  },
+];
+
 const FAQS = [
   {
     q: "What is a Search Console SEO tool?",
@@ -547,43 +759,134 @@ function SeoIntelligencePage() {
               ))}
             </div>
           </div>
-          <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-5">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`flex flex-col border p-7 ${
-                  plan.featured ? "border-brand-orange bg-card" : "border-foreground/15 bg-card"
-                }`}
-              >
-                <p className="eyebrow text-brand-orange">{plan.job}</p>
-                <h3 className="type-h3 mt-3">{plan.name}</h3>
-                <PlanPrice plan={plan} period={period} />
-                <ul className="mt-6 flex-1 space-y-3">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="type-body flex items-start gap-3">
-                      <Check size={18} className="mt-0.5 shrink-0 text-brand-orange" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                {plan.monthly === null ? (
-                  <Link to="/contact" className="btn btn-secondary mt-8 self-start">
-                    Talk to us
-                    <span className="btn-icon">
-                      <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
-                    </span>
-                  </Link>
-                ) : (
+          <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            {PLANS.filter((plan) => plan.monthly !== null).map((plan) => {
+              const card = CARD[plan.name as keyof typeof CARD];
+              return (
+                <div
+                  key={plan.name}
+                  className={`flex flex-col border bg-card p-7 ${
+                    plan.featured ? "border-brand-orange" : "border-foreground/15"
+                  }`}
+                >
+                  <p className="eyebrow text-brand-orange">{plan.job}</p>
+                  <h3 className="type-h3 mt-3">{plan.name}</h3>
+                  <PlanPrice plan={plan} period={period} />
+                  <p className="type-body mt-4 text-muted-foreground xl:min-h-[3.3em]">
+                    {card.who}
+                  </p>
+                  <div className="mt-6 flex-1 border-t border-foreground/15 pt-6">
+                    {card.plus && <p className="type-small mb-3 font-semibold">{card.plus}</p>}
+                    <ul className="space-y-3">
+                      {card.highlights.map((item) => (
+                        <li key={item} className="type-body flex items-start gap-3">
+                          <Check
+                            size={18}
+                            className="mt-1 shrink-0 text-brand-orange"
+                            aria-hidden
+                          />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <a href="/app" className="btn btn-secondary mt-8 self-start">
                     {plan.monthly === 0 ? "Start free" : `Start with ${plan.name}`}
                     <span className="btn-icon">
                       <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
                     </span>
                   </a>
-                )}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
+
+          <div className="mt-6 flex flex-col gap-6 border border-foreground/15 bg-card p-7 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="eyebrow text-brand-orange">Custom</p>
+              <h3 className="type-h3 mt-3">Enterprise</h3>
+              <p className="type-body mt-2 text-muted-foreground">
+                More sites, keywords and seats than Agency, limits and terms set for your
+                organisation, and direct support from ForgeXD.
+              </p>
+            </div>
+            <Link to="/contact" className="btn btn-secondary shrink-0 self-start md:self-auto">
+              Talk to us
+              <span className="btn-icon">
+                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+              </span>
+            </Link>
+          </div>
+
+          <details className="group mt-10 border-y border-foreground/20">
+            <summary className="type-title flex cursor-pointer list-none items-center justify-between gap-6 py-6">
+              Compare every feature
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-foreground/25 text-brand-orange transition-transform group-open:rotate-45">
+                +
+              </span>
+            </summary>
+            <div className="overflow-x-auto pb-8">
+              <table className="w-full min-w-[960px] table-fixed border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-foreground/20">
+                    <th scope="col" className="type-small w-[30%] py-4 pr-6 font-semibold">
+                      Feature
+                    </th>
+                    {PLANS.map((plan) => (
+                      <th
+                        key={plan.name}
+                        scope="col"
+                        className={`type-small px-4 py-4 font-semibold ${
+                          plan.featured ? "text-brand-orange" : ""
+                        }`}
+                      >
+                        {plan.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                {COMPARE.map(({ group, rows }) => (
+                  <tbody key={group}>
+                    <tr>
+                      <th
+                        scope="colgroup"
+                        colSpan={6}
+                        className="eyebrow pb-3 pt-8 text-brand-orange"
+                      >
+                        {group}
+                      </th>
+                    </tr>
+                    {rows.map((row) => (
+                      <tr key={row.feature} className="border-b border-foreground/10 align-top">
+                        <th scope="row" className="type-small py-4 pr-6 font-normal">
+                          {row.feature}
+                        </th>
+                        {row.plans.map((cell, i) => (
+                          <td key={i} className="type-small px-4 py-4">
+                            {cell === true ? (
+                              <>
+                                <Check size={18} className="text-brand-orange" aria-hidden />
+                                <span className="sr-only">Included</span>
+                              </>
+                            ) : cell === false ? (
+                              <>
+                                <span className="text-muted-foreground" aria-hidden>
+                                  –
+                                </span>
+                                <span className="sr-only">Not included</span>
+                              </>
+                            ) : (
+                              cell
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          </details>
         </div>
       </section>
 
