@@ -444,7 +444,10 @@ export function AnalyticsPanel({
                       items={[
                         "Open Google Analytics for this site.",
                         <>
-                          Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+                          Go to <strong>Admin</strong>, then <strong>Data display</strong>, then{" "}
+                          <strong>Events</strong>, and open the <strong>Key events</strong> tab. A
+                          filled star means it counts as a lead; click the star to switch it off or
+                          on.
                         </>,
                         "Keep only sign ups, enquiries and purchases; switch the rest off.",
                       ]}

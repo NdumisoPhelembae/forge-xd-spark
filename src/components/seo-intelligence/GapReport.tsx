@@ -397,7 +397,9 @@ function LeadsCallout({ leads }: { leads: MissedLeads }) {
   const analyticsSteps = [
     "Open Google Analytics for this site.",
     <>
-      Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+      Go to <strong>Admin</strong>, then <strong>Data display</strong>, then <strong>Events</strong>
+      , and open the <strong>Key events</strong> tab. A filled star means it counts as a lead; click
+      the star to switch it off or on.
     </>,
   ];
   if (leads.status === "no_key_events")

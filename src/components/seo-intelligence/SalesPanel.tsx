@@ -668,7 +668,9 @@ function eventNames(names: string[]): string {
 const OPEN_EVENTS = [
   "Open Google Analytics for this site.",
   <>
-    Go to <strong>Admin</strong>, then <strong>Key events</strong>.
+    Go to <strong>Admin</strong>, then <strong>Data display</strong>, then <strong>Events</strong>,
+    and open the <strong>Key events</strong> tab. A filled star means it counts as a lead; click the
+    star to switch it off or on.
   </>,
 ];
 
@@ -690,7 +692,7 @@ function TrackingCheck({ tracking }: { tracking: Tracking }) {
       <p className="mt-6 text-sm leading-6 text-muted-foreground">
         <strong className="text-foreground">Sales are recorded, leads are not.</strong> Revenue
         shows below. To count enquiries and sign ups as leads too, mark those events as key events
-        in Google Analytics (Admin, then Key events).
+        in Google Analytics (Admin, then Data display, then Events: click the star next to each).
       </p>
     );
   if (tracking.status === "no_key_events")
@@ -706,6 +708,7 @@ function TrackingCheck({ tracking }: { tracking: Tracking }) {
               "Mark the events that mean a lead or a sale as key events: a form sent, an enquiry, a sign up or a purchase.",
               <>
                 No event for your contact form yet? Go to <strong>Admin</strong>, then{" "}
+                <strong>Data collection and modification</strong>, then{" "}
                 <strong>Data streams</strong>, choose your site, open{" "}
                 <strong>Enhanced measurement</strong> and switch on{" "}
                 <strong>Form interactions</strong>. Then mark <strong>form_submit</strong> as a key
