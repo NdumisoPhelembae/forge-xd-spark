@@ -1,8 +1,9 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
+  Check,
   CircleAlert,
   CircleCheck,
   CircleX,
@@ -12,9 +13,11 @@ import {
   ImageIcon,
   Info,
   Layers,
+  ClipboardCopy,
   ListChecks,
   Loader2,
   PenLine,
+  Printer,
   RotateCcw,
   ScanSearch,
   Share2,
@@ -22,9 +25,12 @@ import {
 } from "lucide-react";
 import { fetchPageForAudit } from "../../lib/page-fetch";
 import {
+  MIN_SCORABLE_WORDS,
   TITLE_MAX_PX,
   TITLE_MIN_PX,
+  TOO_SHORT_SCORE_CAP,
   analyzeContent,
+  articleHtml,
   prioritisedFixes,
   titlePixelWidth,
   type AuditCategory,
@@ -37,13 +43,30 @@ import {
   type SocialPreview,
 } from "../../lib/seo-audit";
 import { PENDING_KEY, type PendingFreeAudit } from "../../lib/page-checks";
+import {
+  SAVED_AUDIT_EMBED_KEY,
+  SAVED_AUDIT_KEY,
+  fixListText,
+  readSavedAudit,
+  serialiseAudit,
+  type AuditSource,
+} from "../../lib/seo-audit-report";
 import { CATEGORIES } from "./categories";
 import { EmbedSnippet } from "./EmbedSnippet";
 
 // The free on-page SEO audit: input form, settings and results. Used on the
 // tool page and inside the embeddable widget (embedded = true).
 
-type Source = "paste" | "file" | "url";
+type Source = AuditSource;
+
+/** The hero's "Audit a URL" button jumps here and opens the URL tab. */
+export const AUDIT_URL_ANCHOR = "audit-a-url";
+const AUDIT_URL_EVENT = "forgexd:audit-url";
+
+/** Opens the URL tab, also when the address already ends in #audit-a-url. */
+export function openAuditUrlTab() {
+  window.dispatchEvent(new Event(AUDIT_URL_EVENT));
+}
 
 const STATUS: Record<
   AuditStatus,
@@ -87,6 +110,36 @@ function extractMetadata(html: string) {
   };
 }
 
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers and some embeds block the clipboard API.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  }
+}
+
 async function readUploadedFile(file: File): Promise<string> {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   if (extension === "txt" || extension === "md" || extension === "html" || extension === "htm") {
@@ -118,7 +171,11 @@ async function readUploadedFile(file: File): Promise<string> {
 export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
   const fetchPage = useServerFn(fetchPageForAudit);
   const fileInput = useRef<HTMLInputElement>(null);
+  const urlInput = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  /** Source of the last fetched page. Kept out of the Paste box and out of storage. */
+  const fetchedHtml = useRef("");
+  const storageKey = embedded ? SAVED_AUDIT_EMBED_KEY : SAVED_AUDIT_KEY;
 
   const [source, setSource] = useState<Source>("paste");
   const [content, setContent] = useState("");
@@ -135,6 +192,112 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
   const [auditedUrl, setAuditedUrl] = useState("");
   const [busy, setBusy] = useState<"" | "file" | "url">("");
   const [error, setError] = useState("");
+  /** When the shown result was produced. */
+  const [checkedAt, setCheckedAt] = useState("");
+  /** Set when the result on screen came back from this browser's storage. */
+  const [restored, setRestored] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [canEditFetched, setCanEditFetched] = useState(false);
+
+  // Bring back the last audit after a reload. Runs after the first render so
+  // the server and browser render the same empty form.
+  useEffect(() => {
+    let saved = null;
+    try {
+      saved = readSavedAudit(localStorage.getItem(storageKey));
+    } catch {
+      saved = null;
+    }
+    if (saved) {
+      setSource(saved.source);
+      setContent(saved.content);
+      setKeyphrase(saved.keyphrase);
+      setContentType(saved.contentType);
+      setSeoTitle(saved.seoTitle);
+      setMetaDescription(saved.metaDescription);
+      setSlug(saved.slug);
+      setUrl(saved.url);
+      setFileName(saved.fileName);
+      setAuditedUrl(saved.auditedUrl);
+      setRedirectNote(saved.redirectNote);
+      if (saved.result) {
+        setResult(saved.result);
+        setCheckedAt(saved.savedAt);
+        setRestored(true);
+      }
+    }
+    setLoaded(true);
+  }, [storageKey]);
+
+  // Keep the draft, settings and last result in this browser as they change.
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = window.setTimeout(() => {
+      try {
+        if (!content.trim() && !keyphrase.trim() && !url.trim() && !result) {
+          localStorage.removeItem(storageKey);
+          return;
+        }
+        localStorage.setItem(
+          storageKey,
+          serialiseAudit({
+            source,
+            content,
+            keyphrase,
+            contentType,
+            seoTitle,
+            metaDescription,
+            slug,
+            url,
+            fileName,
+            auditedUrl,
+            redirectNote,
+            result,
+            savedAt: checkedAt,
+          }),
+        );
+      } catch {
+        // Private browsing or a full storage: the audit simply is not kept.
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    loaded,
+    storageKey,
+    source,
+    content,
+    keyphrase,
+    contentType,
+    seoTitle,
+    metaDescription,
+    slug,
+    url,
+    fileName,
+    auditedUrl,
+    redirectNote,
+    result,
+    checkedAt,
+  ]);
+
+  // The hero's "Audit a URL" button: open the URL tab and put the cursor in it.
+  const openUrlTab = useCallback(() => {
+    setSource("url");
+    setError("");
+    window.setTimeout(() => urlInput.current?.focus({ preventScroll: true }), 50);
+  }, []);
+  useEffect(() => {
+    if (embedded) return;
+    const fromHash = () => {
+      if (window.location.hash === `#${AUDIT_URL_ANCHOR}`) openUrlTab();
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    window.addEventListener(AUDIT_URL_EVENT, openUrlTab);
+    return () => {
+      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener(AUDIT_URL_EVENT, openUrlTab);
+    };
+  }, [embedded, openUrlTab]);
 
   const isHtml = useMemo(() => hasHtmlMarkup(content), [content]);
   const titlePx = titlePixelWidth(seoTitle.trim());
@@ -144,6 +307,8 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
 
   function showResult(next: AuditResult) {
     setResult(next);
+    setCheckedAt(new Date().toISOString());
+    setRestored(false);
     // Inside the widget, scrolling would move the host page, so skip it there.
     if (embedded) return;
     requestAnimationFrame(() =>
@@ -219,6 +384,8 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
     setBusy("url");
     setResult(null);
     setAuditedUrl("");
+    fetchedHtml.current = "";
+    setCanEditFetched(false);
     try {
       const response = await fetchPage({ data: { url: url.trim() } });
       if (!response.ok) {
@@ -237,7 +404,10 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
       setSeoTitle(title);
       setMetaDescription(description);
       setSlug(path);
-      setContent(response.html);
+      // The page source stays out of the Paste box; "Edit the fetched content"
+      // loads just the article from it.
+      fetchedHtml.current = response.html;
+      setCanEditFetched(true);
       if (response.redirects.length) {
         setRedirectNote(
           `${url.trim()} redirected ${response.redirects.length} ${
@@ -260,7 +430,27 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
+  function editFetched() {
+    if (!fetchedHtml.current) return;
+    try {
+      setContent(articleHtml(fetchedHtml.current));
+      setFileName("");
+    } catch {
+      setError("The fetched page could not be loaded for editing. Paste your content instead.");
+    }
+  }
+
   function reset() {
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // Nothing was kept.
+    }
+    fetchedHtml.current = "";
+    setCanEditFetched(false);
+    setCheckedAt("");
+    setRestored(false);
+    setAuditedUrl("");
     setContent("");
     setKeyphrase("");
     setSeoTitle("");
@@ -276,7 +466,10 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <>
-      <div className="mx-auto grid max-w-[1400px] gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14">
+      <div
+        id={embedded ? undefined : AUDIT_URL_ANCHOR}
+        className={`mx-auto grid max-w-[1400px] scroll-mt-6 gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-14 ${result ? "print:hidden" : ""}`}
+      >
         {/* Content input */}
         <div className="border border-foreground/15 bg-card p-6 md:p-9">
           <div className="flex items-center justify-between gap-4">
@@ -325,6 +518,22 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
           </div>
 
           <div className="mt-6">
+            {source === "paste" && canEditFetched && !content.trim() && (
+              <div className="mb-4 flex flex-col items-start gap-2 border border-foreground/15 bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-xs leading-5 text-muted-foreground">
+                  The box is empty for your next draft. To work on the page you just audited, load
+                  its article without menus, scripts or footers.
+                </span>
+                <button
+                  type="button"
+                  onClick={editFetched}
+                  className="inline-flex shrink-0 items-center gap-2 border border-foreground/25 px-4 py-2 text-xs font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange"
+                >
+                  <PenLine size={14} /> Edit the fetched content
+                </button>
+              </div>
+            )}
+
             {source === "paste" && (
               <label className="block">
                 <span className={labelClass}>Paste text or HTML</span>
@@ -374,6 +583,7 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
               <label className="block">
                 <span className={labelClass}>Page URL</span>
                 <input
+                  ref={urlInput}
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   onKeyDown={(event) => event.key === "Enter" && handleRun()}
@@ -517,14 +727,23 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
 
       {/* Embed */}
       {!embedded && (
-        <div className="mx-auto mt-6 max-w-[1400px]">
+        <div className={`mx-auto mt-6 max-w-[1400px] ${result ? "print:hidden" : ""}`}>
           <EmbedSnippet />
         </div>
       )}
 
       {/* Results */}
       <div ref={resultsRef} className="mx-auto max-w-[1400px] scroll-mt-8">
-        {result && <Results result={result} redirectNote={redirectNote} />}
+        {result && (
+          <Results
+            result={result}
+            redirectNote={redirectNote}
+            keyphrase={keyphrase}
+            page={auditedUrl || (source === "file" ? fileName : "")}
+            checkedAt={checkedAt}
+            restored={restored}
+          />
+        )}
         {result && !embedded && <NextStep result={result} url={auditedUrl} keyphrase={keyphrase} />}
       </div>
     </>
@@ -572,7 +791,7 @@ function NextStep({
     }
   }, [result, url, keyphrase]);
   return (
-    <div className="mt-6 grid gap-6 border border-foreground/15 bg-brand-ink p-6 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:p-9">
+    <div className="mt-6 grid gap-6 border border-foreground/15 bg-brand-ink p-6 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:p-9 print:hidden">
       <div>
         <p className="eyebrow text-brand-orange">SEO Intelligence</p>
         <h3 className="type-h3 mt-3">
@@ -624,17 +843,64 @@ function Meter({
   );
 }
 
-function Results({ result, redirectNote }: { result: AuditResult; redirectNote: string }) {
+function Results({
+  result,
+  redirectNote,
+  keyphrase,
+  page,
+  checkedAt,
+  restored,
+}: {
+  result: AuditResult;
+  redirectNote: string;
+  keyphrase: string;
+  page: string;
+  checkedAt: string;
+  restored: boolean;
+}) {
   const fixes = prioritisedFixes(result.checks);
-  const tone =
-    result.score >= 85
+  const [copied, setCopied] = useState<"" | "done" | "failed">("");
+  const reportRef = useRef<HTMLDivElement>(null);
+  const tone = result.tooShort
+    ? "text-muted-foreground"
+    : result.score >= 85
       ? "text-brand-olive"
       : result.score >= 65
         ? "text-brand-orange"
         : "text-brand-ember";
+  const when = checkedAt ? formatWhen(checkedAt) : "";
+
+  async function copyFixList() {
+    const ok = await copyText(
+      fixListText(result, {
+        keyphrase,
+        url: page.startsWith("http") ? page : "",
+        fileName: page.startsWith("http") ? "" : page,
+        checkedAt: checkedAt ? new Date(checkedAt) : new Date(),
+      }),
+    );
+    setCopied(ok ? "done" : "failed");
+    window.setTimeout(() => setCopied(""), 2500);
+  }
+
+  function printReport() {
+    // Closed sections would print empty, so open every one for the printout.
+    const sections = Array.from(reportRef.current?.querySelectorAll("details") ?? []);
+    const wasOpen = sections.map((section) => section.open);
+    sections.forEach((section) => (section.open = true));
+    const restore = () => {
+      sections.forEach((section, index) => (section.open = wasOpen[index] ?? false));
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
+    window.print();
+  }
+
+  const actionClass =
+    "inline-flex items-center gap-2 border border-foreground/25 bg-background px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange";
 
   return (
-    <div className="mt-12 border border-foreground/15 bg-card">
+    <div ref={reportRef} className="mt-12 border border-foreground/15 bg-card print:mt-0">
       {/* Score */}
       <div className="grid gap-8 border-b border-foreground/15 p-6 md:grid-cols-[auto_1fr] md:items-center md:p-9">
         <ScoreDial score={result.score} tone={tone} />
@@ -643,6 +909,23 @@ function Results({ result, redirectNote }: { result: AuditResult; redirectNote: 
           <h2 className={`mt-2 font-display text-3xl font-medium md:text-4xl ${tone}`}>
             {result.band}
           </h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            For <strong className="text-foreground">“{keyphrase.trim()}”</strong>
+            {page ? (
+              <>
+                {" "}
+                on <span className="break-all text-foreground">{page}</span>
+              </>
+            ) : null}
+            {when ? `, checked ${when}` : ""}
+          </p>
+          {result.tooShort && (
+            <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-brand-ember">
+              <CircleAlert size={16} className="mt-1 shrink-0" />
+              Under {MIN_SCORABLE_WORDS} words the score is capped at {TOO_SHORT_SCORE_CAP} and
+              keyphrase density is not judged. Add more content, then run the audit again.
+            </p>
+          )}
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             {(["pass", "warning", "fail", "info"] as const).map((status) => (
               <span key={status} className="flex items-center gap-2 text-muted-foreground">
@@ -669,6 +952,24 @@ function Results({ result, redirectNote }: { result: AuditResult; redirectNote: 
               {redirectNote}
             </p>
           )}
+          {restored && (
+            <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground print:hidden">
+              <RotateCcw size={14} className="mt-0.5 shrink-0 text-brand-olive" />
+              Your last audit, kept in this browser. Start over to clear it.
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
+            <button type="button" onClick={copyFixList} className={actionClass}>
+              {copied === "done" ? <Check size={16} /> : <ClipboardCopy size={16} />}
+              {copied === "done" ? "Copied" : "Copy fix list"}
+            </button>
+            <button type="button" onClick={printReport} className={actionClass}>
+              <Printer size={16} /> Print or save as PDF
+            </button>
+            <span role="status" className="text-xs text-muted-foreground">
+              {copied === "failed" ? "Your browser blocked copying. Use Print or save as PDF instead." : ""}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -726,6 +1027,7 @@ function Results({ result, redirectNote }: { result: AuditResult; redirectNote: 
                   <span>
                     <strong className="block font-semibold">{item.title}</strong>
                     <span className="text-muted-foreground">{item.message}</span>
+                    <Matched check={item} />
                   </span>
                 </li>
               ))}
@@ -841,8 +1143,24 @@ function CheckRow({ check }: { check: AuditCheck }): ReactNode {
           {status.label}
         </span>
         <span className="block text-muted-foreground">{check.message}</span>
+        <Matched check={check} />
       </span>
     </li>
+  );
+}
+
+/** What the keyphrase matcher counted, so the score can be trusted. */
+function Matched({ check }: { check: AuditCheck }) {
+  if (!check.matched?.length) return null;
+  return (
+    <span className="mt-1 block text-sm leading-6 text-muted-foreground">
+      <span className="font-semibold text-foreground">Matched: </span>
+      {check.matched.map((text, index) => (
+        <span key={text}>
+          {index > 0 ? ", " : ""}“{text}”
+        </span>
+      ))}
+    </span>
   );
 }
 

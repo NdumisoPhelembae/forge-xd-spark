@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import {
+  ArrowDown,
   ArrowUpRight,
   Check,
   PenLine,
@@ -13,7 +14,11 @@ import resultsShot from "../assets/seo-audit-tool-results.webp";
 import { FooterLinks } from "../components/FooterLinks";
 import { SiteHeader } from "../components/SiteHeader";
 import { CATEGORIES } from "../components/seo-audit/categories";
-import { SeoAuditTool } from "../components/seo-audit/SeoAuditTool";
+import {
+  AUDIT_URL_ANCHOR,
+  SeoAuditTool,
+  openAuditUrlTab,
+} from "../components/seo-audit/SeoAuditTool";
 import {
   absoluteUrl,
   breadcrumbSchema,
@@ -86,7 +91,11 @@ const FAQS = [
   },
   {
     q: "Do you store my content?",
-    a: "No. Pasted and uploaded content is analysed in your browser and never leaves it. When you enter a URL, our server fetches that one page for you and does not keep a copy.",
+    a: "No. Pasted and uploaded content is analysed in your browser and never leaves it. When you enter a URL, our server fetches that one page for you and does not keep a copy. Your last audit is kept in this browser only, so a reload does not lose it, and Start over clears it.",
+  },
+  {
+    q: "How does the tool match my keyphrase?",
+    a: "It looks for the main words of your keyphrase close together in one sentence, in any order, singular or plural, and ignores small words such as in, for and the. So “plumber Durban” matches “plumber in Durban” and “Durban plumbers”. Every keyphrase check uses this same rule, and the report shows the wording it matched.",
   },
   {
     q: "Why is my title measured in pixels?",
@@ -238,7 +247,7 @@ function FreeSeoAuditPage() {
   return (
     <main className="overflow-hidden bg-background text-foreground">
       {/* Hero */}
-      <section className="relative overflow-hidden bg-brand-ink text-primary-foreground">
+      <section className="relative overflow-hidden bg-brand-ink text-primary-foreground print:hidden">
         <img
           src={HERO_IMAGE}
           alt="A creative team collaborating on a project surrounded by mandala graphics"
@@ -256,6 +265,14 @@ function FreeSeoAuditPage() {
             content, upload a file or enter a URL, and you get a scored audit with clear, specific
             fixes in seconds.
           </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <a href={`#${AUDIT_URL_ANCHOR}`} onClick={openAuditUrlTab} className="btn btn-primary">
+              Audit a URL <ArrowDown size={20} aria-hidden />
+            </a>
+            <span className="text-sm text-primary-foreground/70">
+              or paste a draft in the tool below
+            </span>
+          </div>
           <div className="mt-10 grid max-w-3xl gap-3 border-t border-primary-foreground/20 pt-6 text-xs font-semibold sm:grid-cols-3">
             {["No sign up, no payment", "Around 30 checks", "Content stays in your browser"].map(
               (item) => (
@@ -270,12 +287,12 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* Tool */}
-      <section className="px-5 py-16 md:px-10 md:py-24 lg:px-16">
+      <section className="px-5 py-16 md:px-10 md:py-24 lg:px-16 print:p-0">
         <SeoAuditTool />
       </section>
 
       {/* What we check */}
-      <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
+      <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-12">
             <p className="eyebrow mb-4 text-brand-orange">What we check</p>
@@ -299,7 +316,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* How it works */}
-      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
+      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto max-w-[1400px]">
           <div>
             <p className="eyebrow mb-4 text-brand-orange">How it works</p>
@@ -360,7 +377,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* Scoring */}
-      <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16">
+      <section className="border-t border-foreground/15 px-5 py-20 md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Scoring</p>
@@ -382,6 +399,12 @@ function FreeSeoAuditPage() {
                 can run the free on page SEO audit tool on a first draft before you have even
                 written the meta description.
               </p>
+              <p>
+                Very short drafts are the exception. Under 150 words, a single mention of your
+                keyphrase already looks like keyword stuffing, so the score is capped at 39 and
+                marked as too short to score reliably, and content length goes to the top of your
+                fix list.
+              </p>
             </div>
           </div>
           <div className="self-center border-t border-foreground/20">
@@ -400,7 +423,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* Standards */}
-      <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
+      <section className="border-y border-primary-foreground/15 bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-12">
             <p className="eyebrow mb-4 text-brand-orange">The standards</p>
@@ -460,7 +483,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* When to use it */}
-      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
+      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto max-w-[1400px]">
           <div className="mb-12">
             <p className="eyebrow mb-4 text-brand-orange">When to use it</p>
@@ -508,7 +531,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* FAQ */}
-      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
+      <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="mx-auto flex flex-col max-w-[1400px] gap-12">
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Questions</p>
@@ -533,7 +556,7 @@ function FreeSeoAuditPage() {
       </section>
 
       {/* CTA */}
-      <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16">
+      <section className="relative overflow-hidden bg-brand-ink px-5 py-20 text-primary-foreground md:px-10 md:py-28 lg:px-16 print:hidden">
         <div className="relative mx-auto max-w-[1400px]">
           <div>
             <p className="eyebrow mb-4 text-brand-orange">Need more than one page?</p>

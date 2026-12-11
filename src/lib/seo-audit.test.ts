@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  MIN_SCORABLE_WORDS,
+  TOO_SHORT_BAND,
+  TOO_SHORT_SCORE_CAP,
   analyzeContent,
+  articleHtml,
   bandFor,
   contentMinimums,
   contentTargets,
+  findKeyphrase,
   prioritisedFixes,
   scoreChecks,
   titlePixelWidth,
@@ -387,5 +392,148 @@ describe("Social sharing, outline and anchors", { skip: !hasDom }, () => {
         [4, true],
       ],
     );
+  });
+});
+
+// Reddit feedback, 11 December 2026: a local keyphrase (service plus city) was
+// "in the opening and a subheading" yet "appeared 0 times", and a 16 word
+// snippet scored 65 with a keyword stuffing fix at the top.
+const filler = (n: number) =>
+  Array.from({ length: n }, (_, i) => `word${i}`)
+    .join(" ")
+    .concat(".");
+
+describe("One keyphrase matcher", () => {
+  it("finds a service plus city keyphrase in close wording, plural and possessive", () => {
+    const text =
+      "Need a plumber in Durban? Durban plumbers are busy. Ask Durban's plumber. A plumber who travels all over Durban.";
+    assert.deepEqual(
+      findKeyphrase(text, "plumber Durban").map((match) => match.text),
+      ["plumber in Durban", "Durban plumbers", "Durban's plumber"],
+    );
+  });
+
+  it("does not match words that are far apart or in different sentences", () => {
+    assert.equal(findKeyphrase("Our plumber is great. Durban is sunny.", "plumber Durban").length, 0);
+    assert.equal(
+      findKeyphrase("The plumber we hired drove right across town to Durban", "plumber Durban").length,
+      0,
+    );
+  });
+
+  it("always matches the exact keyphrase, small words included", () => {
+    const text = "How to start a business in South Africa, step by step.";
+    assert.equal(findKeyphrase(text, "how to start a business in South Africa").length, 1);
+    assert.equal(findKeyphrase("forex trading for beginners", "forex trading for beginners").length, 1);
+  });
+
+  it("counts every match once, never overlapping", () => {
+    assert.equal(findKeyphrase("SEO audit, SEO audit and seo audits.", "SEO audit").length, 3);
+  });
+
+  it("never reports the keyphrase in the opening while counting it 0 times", () => {
+    const result = analyzeContent({
+      ...baseInput,
+      keyphrase: "plumber Durban",
+      seoTitle: "",
+      metaDescription: "",
+      slug: "",
+      content: `Looking for a plumber in Durban who arrives on time? ${filler(200)}`,
+    });
+    assert.equal(check(result, "keyphrase-first")?.status, "pass");
+    assert.match(check(result, "keyphrase-density")?.message ?? "", /appears 1 time/);
+    assert.deepEqual(check(result, "keyphrase-first")?.matched, ["plumber in Durban"]);
+    assert.deepEqual(check(result, "keyphrase-density")?.matched, ["plumber in Durban"]);
+  });
+
+  it("uses the same matcher for the title, meta description and slug", () => {
+    const result = analyzeContent({
+      ...baseInput,
+      keyphrase: "plumber Durban",
+      content: `Durban plumbers you can trust. ${filler(200)}`,
+      seoTitle: "Durban Plumbers Who Answer the Phone | Acme Plumbing",
+      metaDescription: "Need a plumber in Durban today? Our team fixes leaks, geysers and blocked drains fast.",
+      slug: "https://acme.co.za/plumber-durban/",
+    });
+    assert.equal(check(result, "seo-title-phrase")?.status, "pass");
+    assert.deepEqual(check(result, "seo-title-phrase")?.matched, ["Durban Plumbers"]);
+    assert.equal(check(result, "meta-phrase")?.status, "pass");
+    assert.equal(check(result, "slug-phrase")?.status, "pass");
+  });
+});
+
+describe("Content too short to score", () => {
+  const snippet = {
+    ...baseInput,
+    keyphrase: "plumber Durban",
+    seoTitle: "",
+    metaDescription: "",
+    slug: "",
+    content: "Looking for a plumber in Durban today? We fix leaks and geysers fast across the city.",
+  };
+
+  it("caps the score and labels it, however many checks pass", () => {
+    const result = analyzeContent(snippet);
+    assert.equal(result.wordCount, 16);
+    assert.equal(result.tooShort, true);
+    assert.ok(result.score <= TOO_SHORT_SCORE_CAP, String(result.score));
+    assert.equal(result.band, TOO_SHORT_BAND);
+  });
+
+  it("does not judge density, so one mention is never called stuffing", () => {
+    const density = check(analyzeContent(snippet), "keyphrase-density");
+    assert.equal(density?.status, "info");
+    assert.doesNotMatch(density?.message ?? "", /Reduce repeated uses/);
+  });
+
+  it("puts content length first in the fix list", () => {
+    const fixes = prioritisedFixes(analyzeContent(snippet).checks);
+    assert.equal(fixes[0]?.id, "word-count");
+    assert.match(fixes[0]?.message ?? "", /too short to score reliably/);
+  });
+
+  it("scores normally from the minimum length up", () => {
+    const at = analyzeContent({ ...snippet, content: filler(MIN_SCORABLE_WORDS) });
+    const under = analyzeContent({ ...snippet, content: filler(MIN_SCORABLE_WORDS - 1) });
+    assert.equal(at.tooShort, undefined);
+    assert.notEqual(at.band, TOO_SHORT_BAND);
+    assert.equal(under.tooShort, true);
+  });
+});
+
+describe("Matcher in headings, alt text and fetched pages", { skip: !hasDom }, () => {
+  const draft = `<h1>Plumber in Durban</h1>
+    <p>Looking for a plumber in Durban who arrives on time? ${filler(200)}</p>
+    <h2>Why Durban plumbers get booked out</h2><p>${filler(40)}</p>
+    <h2>Prices</h2><p>${filler(40)}</p>
+    <img src="/van.jpg" alt="Our Durban plumbing van, plumber at work">`;
+  const result = analyzeContent({
+    ...baseInput,
+    keyphrase: "plumber Durban",
+    content: draft,
+    html: true,
+  });
+
+  it("counts a subheading only when the shared matcher finds the keyphrase", () => {
+    assert.match(check(result, "keyphrase-headings")?.message ?? "", /^1 of 2 subheadings/);
+    assert.deepEqual(check(result, "keyphrase-headings")?.matched, ["Durban plumbers"]);
+  });
+
+  it("counts every heading match in the page total", () => {
+    // The H1, the opening and one subheading.
+    assert.match(check(result, "keyphrase-density")?.message ?? "", /appears 3 times/);
+  });
+
+  it("loads only the article from a fetched page, without scripts or menus", () => {
+    const page = `<!doctype html><html><head><title>T</title><script>var x = 1;</script></head><body>
+      <nav><a href="/">Home</a></nav><main><article class="post"><div class="entry-content">
+      <h2 class="wp-block-heading" style="color:red">Plumber in Durban</h2>
+      <p data-x="1">${filler(90)}</p><script>track()</script>
+      <div class="wp-block-group"><p>Call <a href="/contact" class="btn">our team</a>.</p></div>
+      </div></article></main><footer>Footer text</footer></body></html>`;
+    const clean = articleHtml(page);
+    assert.match(clean, /^<h2>Plumber in Durban<\/h2>/);
+    assert.match(clean, /<p>Call <a href="\/contact">our team<\/a>\.<\/p>/);
+    assert.doesNotMatch(clean, /script|track\(|Home|Footer text|class=|style=|data-x|<div/);
   });
 });
