@@ -13,9 +13,7 @@ export async function runJobs(): Promise<void> {
   running = true;
   try {
     // Bing Webmaster Tools data, once a day per connected site.
-    await (
-      await import("./bing.server")
-    )
+    await (await import("./bing.server"))
       .syncDue(10)
       .catch((error) => console.error("Bing sync failed:", error));
     const gsc = await import("./search-console.server");
@@ -71,6 +69,10 @@ export async function runJobs(): Promise<void> {
     await gsc.pruneHistory();
     const { deleteOldFingerprints } = await import("./usage.server");
     await deleteOldFingerprints();
+    // Saved free audit reports: hashes cleared after 30 days, reports after 12 months.
+    await (await import("./free-audit-report.server"))
+      .pruneFreeReports()
+      .catch((error) => console.error("Free audit report clean up failed:", error));
     const { pruneQuotaDays } = await import("./api-quota.server");
     await pruneQuotaDays();
     // Weekly page change checks, and clicks before and after earlier changes.
@@ -94,17 +96,13 @@ export async function runJobs(): Promise<void> {
         ),
       );
     // Weekly Search Console trends (quick wins, pages losing clicks, rising searches).
-    await (
-      await import("./gsc-trends.server")
-    )
+    await (await import("./gsc-trends.server"))
       .refreshDueTrends()
       .catch(async (error) =>
         (await import("./mail.server")).alert("gsc_trends", "Search Console trends failed", error),
       );
     // Keep our own copy of Search Console data (Google keeps only 16 months).
-    await (
-      await import("./gsc-archive.server")
-    )
+    await (await import("./gsc-archive.server"))
       .archiveDue()
       .catch(async (error) =>
         (await import("./mail.server")).alert(
@@ -114,9 +112,7 @@ export async function runJobs(): Promise<void> {
         ),
       );
     // Google's ranking update list, and each site's before and after (a few an hour).
-    await (
-      await import("./google-updates.server")
-    )
+    await (await import("./google-updates.server"))
       .refreshDueUpdates()
       .catch(async (error) =>
         (await import("./mail.server")).alert(
@@ -126,9 +122,7 @@ export async function runJobs(): Promise<void> {
         ),
       );
     // Done actions from This week whose 28 days are over.
-    await (
-      await import("./actions.server")
-    )
+    await (await import("./actions.server"))
       .checkDueActions()
       .catch(async (error) =>
         (await import("./mail.server")).alert(
@@ -138,9 +132,7 @@ export async function runJobs(): Promise<void> {
         ),
       );
     // Stored Google data deleted 30 days after access ends (privacy policy).
-    await (
-      await import("./google-data-purge.server")
-    )
+    await (await import("./google-data-purge.server"))
       .purgeDisconnected()
       .catch(async (error) =>
         (await import("./mail.server")).alert(
@@ -159,18 +151,14 @@ export async function runJobs(): Promise<void> {
         (await import("./mail.server")).alert("ai_answers", "AI answer tracking failed", error),
       );
     // Backlinks: due parts for sites that opened the tab (Live calls, approved for backlinks only).
-    await (
-      await import("./backlinks.server")
-    )
+    await (await import("./backlinks.server"))
       .refreshAllDue()
       .catch(async (error) =>
         (await import("./mail.server")).alert("backlinks", "Backlink refresh failed", error),
       );
     // Social listening: collect reviews, then each set-up site's weekly mentions and
     // questions and monthly tone and reviews.
-    await (
-      await import("./listening.server")
-    )
+    await (await import("./listening.server"))
       .runAllDue()
       .catch(async (error) =>
         (await import("./mail.server")).alert("listening", "Social listening failed", error),
@@ -178,9 +166,7 @@ export async function runJobs(): Promise<void> {
     // Content briefs whose search check has arrived.
     await (await import("./brief.server")).finishWaiting().catch(() => undefined);
     // Weekly indexing check (Search Console URL Inspection), a few sites an hour.
-    await (
-      await import("./url-inspection.server")
-    )
+    await (await import("./url-inspection.server"))
       .inspectDue()
       .catch(async (error) =>
         (await import("./mail.server")).alert("url_inspection", "Indexing check failed", error),

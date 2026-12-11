@@ -162,6 +162,7 @@ export function robotsTxt(): string {
     "Disallow: /app",
     "Disallow: /admin",
     "Disallow: /r/",
+    "Disallow: /audit/",
     "Disallow: /api/",
     "Disallow: /mcp",
     "Disallow: /embed/",
