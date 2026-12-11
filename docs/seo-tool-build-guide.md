@@ -1374,6 +1374,27 @@ Ndumiso asked for clear information architecture instead of text that reads like
 - Text uses the full width of its section; no fixed reading width inside the tool.
 - The Visibility Gap report was the first tab moved over. The rest follow in this order: Site audit, CTR tests, Social listening, Google updates, AI search, Analytics, Billing, Keyword Matrix, Monthly report, then the others.
 
+### Free on-page audit: feedback fixes (11 December 2026)
+
+From a Reddit user's feedback on the free tool, which Ndumiso passed on.
+
+- One keyphrase matcher (`findKeyphrase` in `src/lib/seo-audit.ts`) for every keyphrase check:
+  opening, SEO title, meta description, slug, use across the page, spread, subheadings, image alt
+  text and outbound anchors. A match is the keyphrase's main words (small words such as in, for and
+  the ignored) inside one sentence, in any order, singular or plural, with at most two extra words
+  in between. So the opening and a subheading can no longer pass while the page count says 0. Each
+  check shows the wording it matched. Subheadings and alt text now need every main word; the old
+  "half the words" rule was what let the counts disagree. The slug keeps its partial credit warning.
+- Under 150 words (`MIN_SCORABLE_WORDS`) the score is capped at 39, the band reads "Too short to
+  score reliably", density is a note instead of a fix, and content length is pinned to the top of
+  the fix list.
+- The last audit (draft, settings and result) is kept in the browser
+  (`src/lib/seo-audit-report.ts`, key `forgexd.freeAudit.last`, a separate key in the widget) and
+  Start over clears it. Results have Copy fix list (plain text) and Print or save as PDF.
+- A URL audit no longer puts the page source in the Paste box. "Edit the fetched content" loads just
+  the article as clean HTML (`articleHtml`).
+- The tool page hero has an Audit a URL button that jumps to the tool and opens the URL tab.
+
 ## 4. Method to feature map
 
 | Method | Feature | Data | Running cost |

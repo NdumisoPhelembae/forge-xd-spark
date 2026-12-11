@@ -14,6 +14,11 @@ export type AuditCheck = {
   priority: number;
   // How much the check matters to the score, 1 (minor) to 9 (critical).
   weight: number;
+  // The wordings the keyphrase matcher found for this check, as written, so the
+  // user can see what counted.
+  matched?: string[];
+  // Shown at the top of the fix list whatever its weight (content too short).
+  first?: boolean;
 };
 
 export type AuditInput = {
@@ -52,12 +57,20 @@ export type SocialPreview = {
 export type AuditResult = {
   score: number;
   band: string;
+  // Under MIN_SCORABLE_WORDS the score is capped and labelled as unreliable.
+  tooShort?: boolean;
   summary: { pass: number; warning: number; fail: number; info: number };
   checks: AuditCheck[];
   wordCount: number;
   outline: HeadingOutlineItem[];
   social: SocialPreview | null;
 };
+
+// Below this many words a score means little: one keyphrase mention in 16 words
+// reads as 6% density. The score is capped and content length comes first.
+export const MIN_SCORABLE_WORDS = 150;
+export const TOO_SHORT_SCORE_CAP = 39;
+export const TOO_SHORT_BAND = "Too short to score reliably";
 
 const MIN_WORDS: Record<ContentType, number> = {
   standard: 500,
@@ -294,19 +307,6 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function countPhrase(text: string, phrase: string) {
-  if (!phrase.trim()) return 0;
-  const matches = text.match(new RegExp(`\\b${escapeRegExp(phrase.trim())}\\b`, "gi"));
-  return matches?.length ?? 0;
-}
-
-function normalizedPhrase(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
 // Small words that do not carry the topic. Matching ignores them, as Yoast does,
 // so "SEO audit for small business" matches "small business SEO audit".
 const FUNCTION_WORDS = new Set([
@@ -340,18 +340,125 @@ const FUNCTION_WORDS = new Set([
   "does",
 ]);
 
-function contentWords(value: string) {
-  return normalizedPhrase(value)
-    .split(" ")
-    .filter((word) => word && !FUNCTION_WORDS.has(word));
+// ---------- the keyphrase matcher ----------
+//
+// One matcher for every keyphrase check (opening, title, meta description, slug,
+// use across the page, spread, subheadings, image alt text and link anchors), so
+// a report can never say the keyphrase is in the opening but appears 0 times.
+//
+// A match is a run of words, inside one sentence, that holds every main word of
+// the keyphrase in any order, singular or plural, with at most two extra words
+// in between. "plumber Durban" matches "plumber in Durban", "Durban plumbers"
+// and "Durban's plumber", but not "a plumber who travels all over Durban".
+
+export type KeyphraseMatch = { text: string; start: number; end: number };
+
+const WORD_OR_BREAK = /([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)|([.!?;:](?=\s|$)|\n)/gu;
+
+// Folds plurals and possessives so "plumbers" and "plumber's" match "plumber".
+export function wordKey(word: string) {
+  const w = word
+    .toLowerCase()
+    .replace(/['’]s$/, "")
+    .replace(/['’]/g, "");
+  if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith("s") && !/(?:ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
 }
 
-// Share of the keyphrase's content words that appear in the text, 0 to 1.
+type Token = { key: string; start: number; end: number; isBreak: boolean };
+
+function tokenize(text: string): Token[] {
+  const tokens: Token[] = [];
+  for (const match of text.matchAll(WORD_OR_BREAK)) {
+    const start = match.index ?? 0;
+    tokens.push({
+      key: match[1] ? wordKey(match[1]) : "",
+      start,
+      end: start + match[0].length,
+      isBreak: !match[1],
+    });
+  }
+  return tokens;
+}
+
+function phraseWords(phrase: string) {
+  return tokenize(phrase).filter((token) => !token.isBreak);
+}
+
+// The keyphrase's main words, as matching keys. A keyphrase made only of small
+// words ("how to") keeps all of them.
+function mainKeys(phrase: string) {
+  const all = phraseWords(phrase);
+  const main = all.filter(
+    (token) => !FUNCTION_WORDS.has(phrase.slice(token.start, token.end).toLowerCase()),
+  );
+  return (main.length ? main : all).map((token) => token.key);
+}
+
+/** Every place the keyphrase appears in the text, in order, never overlapping. */
+export function findKeyphrase(text: string, phrase: string): KeyphraseMatch[] {
+  const keys = mainKeys(phrase);
+  if (!keys.length || !text) return [];
+  const needed = new Map<string, number>();
+  for (const key of keys) needed.set(key, (needed.get(key) ?? 0) + 1);
+  const maxSpan = Math.max(phraseWords(phrase).length, keys.length) + 2;
+  const tokens = tokenize(text);
+  const matches: KeyphraseMatch[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const first = tokens[i]!;
+    if (first.isBreak || !needed.has(first.key)) continue;
+    const remaining = new Map(needed);
+    let left = keys.length;
+    for (let j = i; j < tokens.length && j - i < maxSpan; j += 1) {
+      const token = tokens[j]!;
+      if (token.isBreak) break;
+      const want = remaining.get(token.key) ?? 0;
+      if (want > 0) {
+        remaining.set(token.key, want - 1);
+        left -= 1;
+      }
+      if (left === 0) {
+        matches.push({
+          text: text.slice(first.start, token.end),
+          start: first.start,
+          end: token.end,
+        });
+        i = j;
+        break;
+      }
+    }
+  }
+  return matches;
+}
+
+/** The different wordings the matcher found, as written, most used first. */
+export function matchedWordings(matches: KeyphraseMatch[], limit = 5) {
+  const counts = new Map<string, { text: string; count: number }>();
+  for (const match of matches) {
+    const text = match.text.replace(/\s+/g, " ").trim();
+    const key = text.toLowerCase();
+    const entry = counts.get(key);
+    if (entry) entry.count += 1;
+    else counts.set(key, { text, count: 1 });
+  }
+  return Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
+
+// Share of the keyphrase's main words that appear anywhere in the text, 0 to 1.
+// Only used to give partial credit on a URL slug; it never counts as a match.
 function keyphraseCoverage(text: string, phrase: string) {
-  const words = contentWords(phrase);
-  if (!words.length) return 0;
-  const present = new Set(normalizedPhrase(text).split(" "));
-  return words.filter((word) => present.has(word)).length / words.length;
+  const keys = mainKeys(phrase);
+  if (!keys.length) return 0;
+  const present = new Set(
+    tokenize(text)
+      .filter((token) => !token.isBreak)
+      .map((token) => token.key),
+  );
+  return keys.filter((key) => present.has(key)).length / keys.length;
 }
 
 function splitSentences(text: string) {
@@ -549,6 +656,51 @@ function safeText(html: string) {
   return { document: parsed, root, featured, fullPage, text };
 }
 
+// Attributes kept when fetched content is loaded into the Paste box.
+const KEPT_ATTRIBUTES = new Set(["href", "src", "alt", "rel", "title"]);
+const KEPT_TAGS =
+  "h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, pre, table, thead, tbody, tr, th, td, a, img, strong, em, b, i, code, figure, figcaption, br";
+
+/**
+ * The article from a fetched page as short, clean HTML: headings, paragraphs,
+ * lists, links and images, without scripts, menus, footers or styling. Used for
+ * "Edit the fetched content", so the Paste box never fills with page source.
+ */
+export function articleHtml(pageHtml: string): string {
+  const { root, featured } = safeText(pageHtml);
+  const container = root.ownerDocument.createElement("div");
+  for (const img of featured) container.append(img.cloneNode(true));
+  container.append(...Array.from(root.childNodes).map((node) => node.cloneNode(true)));
+  // Unwrap every element that is not part of the writing (div, span, section).
+  for (const element of Array.from(container.querySelectorAll("*")).reverse()) {
+    if (!element.matches(KEPT_TAGS)) {
+      element.replaceWith(...Array.from(element.childNodes));
+      continue;
+    }
+    for (const attribute of Array.from(element.attributes)) {
+      if (!KEPT_ATTRIBUTES.has(attribute.name)) element.removeAttribute(attribute.name);
+    }
+  }
+  container.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6").forEach((element) => {
+    if (!element.textContent?.trim() && !element.querySelector("img")) element.remove();
+  });
+  const lines: string[] = [];
+  for (const node of Array.from(container.childNodes)) {
+    if (node.nodeType === 1) {
+      const element = node as Element;
+      lines.push(element.outerHTML.replace(/\s+/g, " ").trim());
+    } else {
+      const text = node.textContent?.replace(/\s+/g, " ").trim();
+      if (text) lines.push(`<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`);
+    }
+  }
+  return lines
+    .filter(Boolean)
+    .join("\n\n")
+    .replace(/<\/(li|tr)>\s*/g, (match) => `${match.trim()}\n`)
+    .trim();
+}
+
 // Splits content into runs of text between headings, in document order, at any
 // nesting depth (page builders wrap everything in divs).
 const SECTION_BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, blockquote, pre, dd, dt, td, th";
@@ -581,9 +733,15 @@ function addCheck(
   status: AuditStatus,
   message: string,
   priority: number,
+  extra: Pick<AuditCheck, "matched" | "first"> = {},
 ) {
-  checks.push({ id, category, title, status, message, priority, weight: WEIGHTS[id] ?? 3 });
+  const check: AuditCheck = { id, category, title, status, message, priority, weight: WEIGHTS[id] ?? 3 };
+  if (extra.matched?.length) check.matched = extra.matched;
+  if (extra.first) check.first = true;
+  checks.push(check);
 }
+
+const wordings = (matches: KeyphraseMatch[]) => matchedWordings(matches).map((item) => item.text);
 
 function statusForRange(value: number, min: number, max: number, wiggle: number) {
   if (value >= min && value <= max) return "pass" as const;
@@ -632,12 +790,14 @@ export function analyzeContent(input: AuditInput): AuditResult {
       ? [pageH1, ...contentHeadings]
       : contentHeadings
     : [];
-  const occurrences = countPhrase(text, phrase);
+  const tooShort = words < MIN_SCORABLE_WORDS;
+  const pageMatches = findKeyphrase(text, phrase);
+  const occurrences = pageMatches.length;
   // Yoast's formula: keyphrase matches per 100 words.
   const density = words ? (occurrences * 100) / words : 0;
-  const phraseRE = new RegExp(escapeRegExp(normalizedPhrase(phrase)).replace(/\s+/g, "\\s+"), "i");
 
-  const firstStatus = keyphraseCoverage(firstParagraph, phrase) === 1 ? "pass" : "fail";
+  const openingMatches = findKeyphrase(firstParagraph, phrase);
+  const firstStatus = openingMatches.length ? "pass" : "fail";
   addCheck(
     checks,
     "keyphrase-first",
@@ -648,11 +808,13 @@ export function analyzeContent(input: AuditInput): AuditResult {
       ? `“${phrase}” appears in the opening paragraph.`
       : `Add “${phrase}” to the opening paragraph so readers and search engines see the topic immediately.`,
     1,
+    { matched: wordings(openingMatches) },
   );
 
   if (input.seoTitle.trim()) {
     const title = input.seoTitle.trim();
-    const titleIndex = normalizedPhrase(title).indexOf(normalizedPhrase(phrase));
+    const titleMatches = findKeyphrase(title, phrase);
+    const titleIndex = titleMatches[0]?.start ?? -1;
     const nearStart = titleIndex >= 0 && titleIndex <= Math.max(12, Math.floor(title.length * 0.3));
     addCheck(
       checks,
@@ -666,6 +828,7 @@ export function analyzeContent(input: AuditInput): AuditResult {
           ? `The keyphrase appears near the beginning of your ${title.length}-character title.`
           : `Move “${phrase}” closer to the beginning of your title.`,
       2,
+      { matched: wordings(titleMatches) },
     );
     const px = titlePixelWidth(title);
     const widthStatus = px > TITLE_MAX_PX ? "fail" : px < TITLE_MIN_PX ? "warning" : "pass";
@@ -705,7 +868,8 @@ export function analyzeContent(input: AuditInput): AuditResult {
 
   if (input.metaDescription.trim()) {
     const description = input.metaDescription.trim();
-    const hasPhrase = keyphraseCoverage(description, phrase) === 1;
+    const metaMatches = findKeyphrase(description, phrase);
+    const hasPhrase = metaMatches.length > 0;
     addCheck(
       checks,
       "meta-phrase",
@@ -716,6 +880,7 @@ export function analyzeContent(input: AuditInput): AuditResult {
         ? "Your meta description includes the keyphrase."
         : `Include “${phrase}” in your meta description.`,
       4,
+      { matched: wordings(metaMatches) },
     );
     const lengthStatus = statusForRange(description.length, 120, 156, 10);
     addCheck(
@@ -768,22 +933,24 @@ export function analyzeContent(input: AuditInput): AuditResult {
   }
 
   if (input.slug.trim()) {
-    const slug = normalizedPhrase(
-      input.slug.replace(/^https?:\/\/[^/]+\//, "").split("?")[0] ?? input.slug,
-    );
-    const slugCoverage = keyphraseCoverage(slug, phrase);
+    const slug = (input.slug.replace(/^https?:\/\/[^/]+\//, "").split("?")[0] ?? input.slug)
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    const slugMatches = findKeyphrase(slug, phrase);
+    const slugCoverage = slugMatches.length ? 1 : keyphraseCoverage(slug, phrase);
     addCheck(
       checks,
       "slug-phrase",
       "Keyphrase",
       "Keyphrase in URL slug",
-      slugCoverage === 1 ? "pass" : slugCoverage >= 0.5 ? "warning" : "fail",
-      slugCoverage === 1
+      slugMatches.length ? "pass" : slugCoverage >= 0.5 ? "warning" : "fail",
+      slugMatches.length
         ? `The slug contains “${phrase}”.`
         : slugCoverage >= 0.5
           ? `The slug contains some of “${phrase}”. A slug with every main word of the keyphrase is stronger.`
           : `Add a short, hyphenated version of “${phrase}” to the URL slug.`,
       6,
+      { matched: wordings(slugMatches) },
     );
   } else {
     addCheck(
@@ -797,24 +964,37 @@ export function analyzeContent(input: AuditInput): AuditResult {
     );
   }
 
-  const densityStatus = statusForRange(density, 0.5, 3, 0.1);
-  const lowerOccurrences = Math.ceil(words * 0.005);
-  addCheck(
-    checks,
-    "keyphrase-density",
-    "Keyphrase",
-    "Keyphrase use across the page",
-    densityStatus,
-    `“${phrase}” appears ${occurrences} ${occurrences === 1 ? "time" : "times"} in ${words.toLocaleString()} words (${density.toFixed(2)}% density). Aim for 0.5% to 3%.${density < 0.5 ? ` Add it naturally at least ${Math.max(1, lowerOccurrences - occurrences)} more ${lowerOccurrences - occurrences === 1 ? "time" : "times"}, including later sections.` : density > 3 ? " Reduce repeated uses to avoid keyword stuffing." : ""}`,
-    7,
-  );
+  if (tooShort) {
+    addCheck(
+      checks,
+      "keyphrase-density",
+      "Keyphrase",
+      "Keyphrase use across the page",
+      "info",
+      `“${phrase}” appears ${occurrences} ${occurrences === 1 ? "time" : "times"} in ${words.toLocaleString()} words. Density is not judged under ${MIN_SCORABLE_WORDS} words, because a single mention would look like keyword stuffing. Write more first.`,
+      7,
+      { matched: wordings(pageMatches) },
+    );
+  } else {
+    const densityStatus = statusForRange(density, 0.5, 3, 0.1);
+    const lowerOccurrences = Math.ceil(words * 0.005);
+    addCheck(
+      checks,
+      "keyphrase-density",
+      "Keyphrase",
+      "Keyphrase use across the page",
+      densityStatus,
+      `“${phrase}” appears ${occurrences} ${occurrences === 1 ? "time" : "times"} in ${words.toLocaleString()} words (${density.toFixed(2)}% density). Aim for 0.5% to 3%.${density < 0.5 ? ` Add it naturally at least ${Math.max(1, lowerOccurrences - occurrences)} more ${lowerOccurrences - occurrences === 1 ? "time" : "times"}, including later sections.` : density > 3 ? " Reduce repeated uses to avoid keyword stuffing." : ""}`,
+      7,
+      { matched: wordings(pageMatches) },
+    );
+  }
 
   if (paragraphs.length >= 3) {
-    const positions = paragraphs
-      .map((paragraph, index) =>
-        phraseRE.test(normalizedPhrase(paragraph))
-          ? index / Math.max(1, paragraphs.length - 1)
-          : null,
+    const paragraphMatches = paragraphs.map((paragraph) => findKeyphrase(paragraph, phrase));
+    const positions = paragraphMatches
+      .map((found, index) =>
+        found.length ? index / Math.max(1, paragraphs.length - 1) : null,
       )
       .filter((position): position is number => position !== null);
     const spread = positions.length > 1 && Math.max(...positions) - Math.min(...positions) >= 0.55;
@@ -823,11 +1003,12 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "keyphrase-spread",
       "Keyphrase",
       "Keyphrase spread",
-      spread ? "pass" : occurrences > 0 ? "warning" : "fail",
+      spread ? "pass" : positions.length > 0 ? "warning" : "fail",
       spread
         ? `The keyphrase appears across ${positions.length} paragraphs from beginning to end.`
         : `The keyphrase is concentrated in ${positions.length} ${positions.length === 1 ? "paragraph" : "paragraphs"}. Spread it through the middle and conclusion.`,
       8,
+      { matched: wordings(paragraphMatches.flat()) },
     );
   } else {
     addCheck(
@@ -842,10 +1023,9 @@ export function analyzeContent(input: AuditInput): AuditResult {
   }
 
   if (headings.length) {
-    // A subheading counts when it holds at least half of the keyphrase's main words.
-    const headingMatches = headings.filter(
-      (heading) => keyphraseCoverage(heading, phrase) >= 0.5,
-    ).length;
+    // A subheading counts when the same matcher finds the keyphrase in it.
+    const headingFinds = headings.map((heading) => findKeyphrase(heading, phrase));
+    const headingMatches = headingFinds.filter((found) => found.length).length;
     const headingRate = (headingMatches / headings.length) * 100;
     const headingStatus = statusForRange(headingRate, 30, 75, 10);
     addCheck(
@@ -854,8 +1034,9 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "Keyphrase",
       "Keyphrase in subheadings",
       headingStatus,
-      `${headingMatches} of ${headings.length} subheadings (${headingRate.toFixed(0)}%) contain the keyphrase or close wording. Aim for 30% to 75%.`,
+      `${headingMatches} of ${headings.length} subheadings (${headingRate.toFixed(0)}%) contain the keyphrase. Aim for 30% to 75%.`,
       9,
+      { matched: wordings(headingFinds.flat()) },
     );
   } else {
     addCheck(
@@ -865,7 +1046,7 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "Keyphrase in subheadings",
       html ? "warning" : "info",
       html
-        ? "Add subheadings that use the keyphrase or close wording."
+        ? "Add subheadings that use the keyphrase."
         : "Paste HTML or enter a URL to check your subheadings.",
       9,
     );
@@ -1005,12 +1186,15 @@ export function analyzeContent(input: AuditInput): AuditResult {
     "Structure",
     "Content length",
     wordStatus,
-    words < minimum
+    tooShort
+      ? `${words.toLocaleString()} words is too short to score reliably, so the score is capped at ${TOO_SHORT_SCORE_CAP}. ${typeLabel} minimum: ${minimum.toLocaleString()} words; add at least ${(minimum - words).toLocaleString()} more, then run the audit again.`
+      : words < minimum
       ? `${words.toLocaleString()} words. ${typeLabel} minimum: ${minimum.toLocaleString()} words; add at least ${(minimum - words).toLocaleString()} more.`
       : words < target
         ? `${words.toLocaleString()} words. That meets the ${minimum.toLocaleString()} word minimum for ${typeLabel.toLowerCase()}; the best length is ${target.toLocaleString()} words, so add about ${(target - words).toLocaleString()} more.`
         : `${words.toLocaleString()} words. ${typeLabel} target: ${target.toLocaleString()} words.`,
     17,
+    { first: tooShort },
   );
 
   if (html) {
@@ -1176,8 +1360,8 @@ export function analyzeContent(input: AuditInput): AuditResult {
         : "No outbound links found. That is fine if you prefer to keep all link value on your own site.",
       23,
     );
-    const keyphraseAnchor = outboundLinks.find((link) =>
-      phraseRE.test(normalizedPhrase(link.textContent ?? "")),
+    const keyphraseAnchor = outboundLinks.find(
+      (link) => findKeyphrase(link.textContent ?? "", phrase).length > 0,
     );
     addCheck(
       checks,
@@ -1263,9 +1447,10 @@ export function analyzeContent(input: AuditInput): AuditResult {
         : `All ${images.length} images have alt text.`,
       26,
     );
-    const phraseAlt = images.some(
-      (image) => keyphraseCoverage(image.getAttribute("alt") ?? "", phrase) >= 0.5,
+    const altMatches = images.flatMap((image) =>
+      findKeyphrase(image.getAttribute("alt") ?? "", phrase),
     );
+    const phraseAlt = altMatches.length > 0;
     addCheck(
       checks,
       "image-keyphrase-alt",
@@ -1273,9 +1458,10 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "Keyphrase in image alt text",
       phraseAlt ? "pass" : "warning",
       phraseAlt
-        ? "At least one image alt attribute includes the keyphrase or close wording."
+        ? "At least one image alt attribute includes the keyphrase."
         : `Add “${phrase}” naturally to the alt text of one relevant image.`,
       27,
+      { matched: wordings(altMatches) },
     );
     const vague = images.filter((image) =>
       /^(image|photo|picture|graphic|img|banner|visual)\s*\d*$/i.test(
@@ -1420,9 +1606,13 @@ export function analyzeContent(input: AuditInput): AuditResult {
     fail: count("fail"),
     info: count("info"),
   };
-  const score = scoreChecks(checks);
-  const band = bandFor(score);
-  return { score, band, summary, checks, wordCount: words, outline, social };
+  const rawScore = scoreChecks(checks);
+  // A short snippet can pass most checks by accident, so its score is capped.
+  const score = tooShort ? Math.min(rawScore, TOO_SHORT_SCORE_CAP) : rawScore;
+  const band = tooShort ? TOO_SHORT_BAND : bandFor(score);
+  const result: AuditResult = { score, band, summary, checks, wordCount: words, outline, social };
+  if (tooShort) result.tooShort = true;
+  return result;
 }
 
 export const contentMinimums = MIN_WORDS;
@@ -1451,12 +1641,17 @@ export function bandFor(score: number) {
   return "Great, ready to publish";
 }
 
-// Fix list order: fails before warnings, heavier checks first.
+// Fix list order: a pinned check first (content too short), then fails before
+// warnings, heavier checks first.
 export function prioritisedFixes(checks: AuditCheck[]) {
   const rank = { fail: 0, warning: 1, pass: 2, info: 3 } as const;
   return checks
     .filter((check) => check.status === "fail" || check.status === "warning")
     .sort(
-      (a, b) => rank[a.status] - rank[b.status] || b.weight - a.weight || a.priority - b.priority,
+      (a, b) =>
+        Number(!!b.first) - Number(!!a.first) ||
+        rank[a.status] - rank[b.status] ||
+        b.weight - a.weight ||
+        a.priority - b.priority,
     );
 }
