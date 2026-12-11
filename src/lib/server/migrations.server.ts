@@ -1416,6 +1416,29 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       )`,
     ],
   },
+  {
+    // Email me this report (11 December 2026): a saved free on-page audit behind
+    // a private link that was emailed to the visitor. Only the link's hash is
+    // kept, and the email and network address only as salted hashes, cleared
+    // after 30 days. Reports are deleted after 12 months.
+    id: "068_free_audit_reports",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS free_audit_reports (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        token_hash CHAR(64) NOT NULL,
+        email_hash CHAR(64) NULL,
+        ip_hash CHAR(64) NULL,
+        data MEDIUMTEXT NOT NULL,
+        views INT UNSIGNED NOT NULL DEFAULT 0,
+        last_viewed_at DATETIME NULL,
+        created_at DATETIME NOT NULL,
+        UNIQUE KEY free_audit_reports_token (token_hash),
+        KEY free_audit_reports_created (created_at),
+        KEY free_audit_reports_email (email_hash, created_at),
+        KEY free_audit_reports_ip (ip_hash, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

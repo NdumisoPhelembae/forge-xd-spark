@@ -16,6 +16,7 @@ import {
   ClipboardCopy,
   ListChecks,
   Loader2,
+  Mail,
   PenLine,
   Printer,
   RotateCcw,
@@ -29,7 +30,6 @@ import {
   TITLE_MAX_PX,
   TITLE_MIN_PX,
   TOO_SHORT_SCORE_CAP,
-  analyzeContent,
   articleHtml,
   prioritisedFixes,
   titlePixelWidth,
@@ -39,7 +39,6 @@ import {
   type AuditStatus,
   type ContentType,
   type HeadingOutlineItem,
-  type OgImageCheck,
   type SocialPreview,
 } from "../../lib/seo-audit";
 import { PENDING_KEY, type PendingFreeAudit } from "../../lib/page-checks";
@@ -52,6 +51,9 @@ import {
   type AuditSource,
 } from "../../lib/seo-audit-report";
 import { CATEGORIES } from "./categories";
+import { auditContent, auditFetchedPage, hasHtmlMarkup } from "./run-audit";
+import { EmailReport } from "./EmailReport";
+import type { SharedAudit } from "../../lib/free-audit-share";
 import { EmbedSnippet } from "./EmbedSnippet";
 
 // The free on-page SEO audit: input form, settings and results. Used on the
@@ -94,21 +96,6 @@ const fieldClass =
 const labelClass = "text-xs font-bold uppercase text-foreground";
 
 // ---------- helpers ----------
-
-function hasHtmlMarkup(value: string) {
-  return /<(?:!doctype|html|body|article|main|section|div|p|h[1-6]|a|img|ul|ol|li|table)\b/i.test(
-    value,
-  );
-}
-
-function extractMetadata(html: string) {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  return {
-    title: doc.querySelector("title")?.textContent?.trim() ?? "",
-    description:
-      doc.querySelector('meta[name="description"]')?.getAttribute("content")?.trim() ?? "",
-  };
-}
 
 function formatWhen(iso: string) {
   const date = new Date(iso);
@@ -316,31 +303,6 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
     );
   }
 
-  function audit(
-    html: string,
-    extra: {
-      title?: string;
-      description?: string;
-      slug?: string;
-      pageUrl?: string;
-      ogImageCheck?: OgImageCheck | undefined;
-    } = {},
-  ) {
-    showResult(
-      analyzeContent({
-        content: html,
-        keyphrase,
-        contentType,
-        seoTitle: extra.title ?? seoTitle,
-        metaDescription: extra.description ?? metaDescription,
-        slug: extra.slug ?? slug,
-        html: hasHtmlMarkup(html),
-        pageUrl: extra.pageUrl,
-        ogImageCheck: extra.ogImageCheck,
-      }),
-    );
-  }
-
   async function handleUpload(file?: File) {
     if (!file) return;
     setError("");
@@ -378,7 +340,9 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
     setRedirectNote("");
     if (source !== "url") {
       setAuditedUrl("");
-      audit(content);
+      showResult(
+        auditContent(content, { keyphrase, contentType, seoTitle, metaDescription, slug }),
+      );
       return;
     }
     setBusy("url");
@@ -392,37 +356,23 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
         setError(response.error);
         return;
       }
-      const meta = extractMetadata(response.html);
-      const title = seoTitle.trim() || meta.title;
-      const description = metaDescription.trim() || meta.description;
-      let path = "";
-      try {
-        path = new URL(response.url).pathname.replace(/^\/+|\/+$/g, "");
-      } catch {
-        path = "";
-      }
-      setSeoTitle(title);
-      setMetaDescription(description);
-      setSlug(path);
+      const fetched = auditFetchedPage(response, {
+        requestedUrl: url.trim(),
+        keyphrase,
+        contentType,
+        seoTitle,
+        metaDescription,
+      });
+      setSeoTitle(fetched.title);
+      setMetaDescription(fetched.description);
+      setSlug(fetched.path);
       // The page source stays out of the Paste box; "Edit the fetched content"
       // loads just the article from it.
       fetchedHtml.current = response.html;
       setCanEditFetched(true);
-      if (response.redirects.length) {
-        setRedirectNote(
-          `${url.trim()} redirected ${response.redirects.length} ${
-            response.redirects.length === 1 ? "time" : "times"
-          } before landing on ${response.url}. We audited the final page.`,
-        );
-      }
-      setAuditedUrl(response.url);
-      audit(response.html, {
-        title,
-        description,
-        slug: path ? `${new URL(response.url).origin}/${path}` : response.url,
-        pageUrl: response.url,
-        ogImageCheck: response.ogImage,
-      });
+      setRedirectNote(fetched.redirectNote);
+      setAuditedUrl(fetched.auditedUrl);
+      showResult(fetched.result);
     } catch {
       setError("The page could not be fetched right now. Please try again in a moment.");
     } finally {
@@ -742,6 +692,24 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
             page={auditedUrl || (source === "file" ? fileName : "")}
             checkedAt={checkedAt}
             restored={restored}
+            share={
+              embedded
+                ? undefined
+                : {
+                    source,
+                    keyphrase,
+                    contentType,
+                    seoTitle,
+                    metaDescription,
+                    slug,
+                    url,
+                    fileName,
+                    auditedUrl,
+                    redirectNote,
+                    result,
+                    savedAt: checkedAt,
+                  }
+            }
           />
         )}
         {result && !embedded && <NextStep result={result} url={auditedUrl} keyphrase={keyphrase} />}
@@ -843,13 +811,15 @@ function Meter({
   );
 }
 
-function Results({
+export function Results({
   result,
   redirectNote,
   keyphrase,
   page,
   checkedAt,
   restored,
+  share,
+  className = "mt-12",
 }: {
   result: AuditResult;
   redirectNote: string;
@@ -857,9 +827,13 @@ function Results({
   page: string;
   checkedAt: string;
   restored: boolean;
+  /** When set, offers "Email me this report" with this audit (not in the widget). */
+  share?: SharedAudit | undefined;
+  className?: string;
 }) {
   const fixes = prioritisedFixes(result.checks);
   const [copied, setCopied] = useState<"" | "done" | "failed">("");
+  const [emailOpen, setEmailOpen] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
   const tone = result.tooShort
     ? "text-muted-foreground"
@@ -900,7 +874,7 @@ function Results({
     "inline-flex items-center gap-2 border border-foreground/25 bg-background px-4 py-2.5 text-sm font-semibold transition-colors hover:border-brand-orange hover:text-brand-orange";
 
   return (
-    <div ref={reportRef} className="mt-12 border border-foreground/15 bg-card print:mt-0">
+    <div ref={reportRef} className={`${className} border border-foreground/15 bg-card print:mt-0`}>
       {/* Score */}
       <div className="grid gap-8 border-b border-foreground/15 p-6 md:grid-cols-[auto_1fr] md:items-center md:p-9">
         <ScoreDial score={result.score} tone={tone} />
@@ -966,10 +940,27 @@ function Results({
             <button type="button" onClick={printReport} className={actionClass}>
               <Printer size={16} /> Print or save as PDF
             </button>
+            {share && (
+              <button
+                type="button"
+                onClick={() => setEmailOpen((open) => !open)}
+                aria-expanded={emailOpen}
+                className={actionClass}
+              >
+                <Mail size={16} /> Email me this report
+              </button>
+            )}
             <span role="status" className="text-xs text-muted-foreground">
-              {copied === "failed" ? "Your browser blocked copying. Use Print or save as PDF instead." : ""}
+              {copied === "failed"
+                ? "Your browser blocked copying. Use Print or save as PDF instead."
+                : ""}
             </span>
           </div>
+          {share && emailOpen && (
+            <div className="mt-4 max-w-2xl print:hidden">
+              <EmailReport key={checkedAt} audit={share} />
+            </div>
+          )}
         </div>
       </div>
 

@@ -21,6 +21,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as EmbedSeoAuditRouteImport } from './routes/embed.seo-audit'
+import { Route as AuditTokenRouteImport } from './routes/audit.$token'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as ServicesDigitalBusinessLaunchPackageRouteImport } from './routes/services.digital-business-launch-package'
 import { Route as ServicesSeoContentStrategyRouteImport } from './routes/services.seo-content-strategy'
@@ -88,6 +89,11 @@ const EmbedSeoAuditRoute = EmbedSeoAuditRouteImport.update({
   path: '/embed/seo-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuditTokenRoute = AuditTokenRouteImport.update({
+  id: '/audit/$token',
+  path: '/audit/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RTokenRoute = RTokenRouteImport.update({
   id: '/r/$token',
   path: '/r/$token',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/embed/seo-audit': typeof EmbedSeoAuditRoute
+  '/audit/$token': typeof AuditTokenRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/embed/seo-audit': typeof EmbedSeoAuditRoute
+  '/audit/$token': typeof AuditTokenRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/embed/seo-audit': typeof EmbedSeoAuditRoute
+  '/audit/$token': typeof AuditTokenRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/embed/seo-audit'
+    | '/audit/$token'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/embed/seo-audit'
+    | '/audit/$token'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/blog/$slug'
     | '/embed/seo-audit'
+    | '/audit/$token'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   BlogSlugRoute: typeof BlogSlugRoute
   EmbedSeoAuditRoute: typeof EmbedSeoAuditRoute
+  AuditTokenRoute: typeof AuditTokenRoute
   RTokenRoute: typeof RTokenRoute
   ServicesDigitalBusinessLaunchPackageRoute: typeof ServicesDigitalBusinessLaunchPackageRoute
   ServicesSeoContentStrategyRoute: typeof ServicesSeoContentStrategyRoute
@@ -354,6 +367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedSeoAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/audit/$token': {
+      id: '/audit/$token'
+      path: '/audit/$token'
+      fullPath: '/audit/$token'
+      preLoaderRoute: typeof AuditTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$token': {
       id: '/r/$token'
       path: '/r/$token'
@@ -411,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   BlogSlugRoute: BlogSlugRoute,
   EmbedSeoAuditRoute: EmbedSeoAuditRoute,
+  AuditTokenRoute: AuditTokenRoute,
   RTokenRoute: RTokenRoute,
   ServicesDigitalBusinessLaunchPackageRoute:
     ServicesDigitalBusinessLaunchPackageRoute,

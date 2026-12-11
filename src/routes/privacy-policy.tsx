@@ -78,6 +78,15 @@ const SECTIONS: LegalSection[] = [
             keep a copy.
           </li>
           <li>
+            <strong className="text-foreground">Emailed audit reports:</strong> only if you ask us
+            to email you a report from the free audit tool. We save the report (the score, the
+            checks, your settings and the page address, which can include short quotes from your
+            content such as headings) behind a private link and email you that link. We do not save
+            your pasted or uploaded content itself. We use your email address only to send that one
+            email and never for marketing. We do not keep the address as you typed it, only a
+            scrambled form of it and of your IP address, to stop the feature being misused.
+          </li>
+          <li>
             <strong className="text-foreground">ForgeXD SEO Intelligence accounts:</strong> your
             name, email address, password (stored only as a secure hash), the websites you add, your
             plan and your settings.
@@ -141,6 +150,9 @@ const SECTIONS: LegalSection[] = [
           <li>Process payments and manage subscriptions.</li>
           <li>Enforce fair usage limits on each plan and prevent abuse.</li>
           <li>Reply to your enquiries.</li>
+          <li>
+            Email you a saved audit report from the free audit tool, only when you ask for one.
+          </li>
           <li>Send our newsletter, only if you subscribed. Every email has an unsubscribe link.</li>
           <li>Understand how the website is used so we can improve it.</li>
           <li>Meet our legal, tax and accounting obligations.</li>
@@ -317,6 +329,11 @@ const SECTIONS: LegalSection[] = [
           plan&rsquo;s history limit if shorter.
         </li>
         <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
+        <li>
+          Emailed free audit reports: 12 months, then deleted. The scrambled email and IP address
+          kept with them are cleared after 30 days. To delete a report sooner, contact us with its
+          link.
+        </li>
         <li>Billing records: as long as tax law requires, usually five years.</li>
         <li>
           Contact form messages: up to two years, unless they become part of a client project.
@@ -450,7 +467,7 @@ function PrivacyPolicy() {
           choices you have.
         </p>
       }
-      updated="8 December 2026"
+      updated="11 December 2026"
       sections={SECTIONS}
     />
   );

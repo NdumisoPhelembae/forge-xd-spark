@@ -209,7 +209,11 @@ export function unsubscribeUrl(userId: number): string {
 }
 
 export type UserEmailKind =
-  "welcome" | "ctr_result" | "crawl_done" | "weekly_digest" | "google_update";
+  | "welcome"
+  | "ctr_result"
+  | "crawl_done"
+  | "weekly_digest"
+  | "google_update";
 
 /**
  * User emails a day, to stay inside the mailbox's sending limit (250 a day on
@@ -244,8 +248,10 @@ export async function emailUser(
     );
     if (!user?.email) return false;
     if (kind !== "welcome" && !Number(user.email_notifications)) return false;
+    // Free audit report emails (Email me this report) share the same mailbox.
     const today = await first<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM email_log WHERE sent_at >= UTC_DATE() AND kind <> 'digest_skip'",
+      `SELECT (SELECT COUNT(*) FROM email_log WHERE sent_at >= UTC_DATE() AND kind <> 'digest_skip')
+            + (SELECT COUNT(*) FROM free_audit_reports WHERE created_at >= UTC_DATE()) AS n`,
     );
     if (Number(today?.n ?? 0) >= dailyEmailLimit(kind)) return false;
     const claimed = await exec(
