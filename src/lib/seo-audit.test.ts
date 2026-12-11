@@ -446,6 +446,16 @@ describe("One keyphrase matcher", () => {
     assert.deepEqual(check(result, "keyphrase-density")?.matched, ["plumber in Durban"]);
   });
 
+  it("never matches across a comma, so a list is not the keyphrase", () => {
+    const list = "We combine technical SEO, search strategy, content optimisation and reporting.";
+    assert.deepEqual(findKeyphrase(list, "SEO content strategy"), []);
+    assert.deepEqual(findKeyphrase("Plumber, Durban and nearby towns.", "plumber Durban"), []);
+    assert.equal(findKeyphrase("Our SEO content strategy service.", "SEO content strategy").length, 1);
+    assert.equal(findKeyphrase("SEO & Content Strategy", "SEO content strategy").length, 1);
+    // A comma inside a number is not a break.
+    assert.equal(findKeyphrase("Over 1,000 plumbers in Durban.", "plumber Durban").length, 1);
+  });
+
   it("uses the same matcher for the title, meta description and slug", () => {
     const result = analyzeContent({
       ...baseInput,
@@ -492,6 +502,21 @@ describe("Content too short to score", () => {
     assert.match(fixes[0]?.message ?? "", /too short to score reliably/);
   });
 
+  it("shows sentence based readability checks as notes, not fixes", () => {
+    const result = analyzeContent(snippet);
+    for (const id of ["long-sentences", "passive-voice", "transitions"]) {
+      assert.equal(check(result, id)?.status, "info", id);
+      assert.match(check(result, id)?.message ?? "", /Not judged under 150 words/, id);
+    }
+    const fixes = prioritisedFixes(result.checks).map((item) => item.id);
+    assert.ok(!fixes.includes("transitions"), fixes.join(", "));
+  });
+
+  it("judges sentence based readability checks from the minimum length up", () => {
+    const result = analyzeContent({ ...snippet, content: filler(MIN_SCORABLE_WORDS) });
+    assert.notEqual(check(result, "transitions")?.status, "info");
+  });
+
   it("scores normally from the minimum length up", () => {
     const at = analyzeContent({ ...snippet, content: filler(MIN_SCORABLE_WORDS) });
     const under = analyzeContent({ ...snippet, content: filler(MIN_SCORABLE_WORDS - 1) });
@@ -535,5 +560,23 @@ describe("Matcher in headings, alt text and fetched pages", { skip: !hasDom }, (
     assert.match(clean, /^<h2>Plumber in Durban<\/h2>/);
     assert.match(clean, /<p>Call <a href="\/contact">our team<\/a>\.<\/p>/);
     assert.doesNotMatch(clean, /script|track\(|Home|Footer text|class=|style=|data-x|<div/);
+  });
+});
+
+describe("Pages with no images", { skip: !hasDom }, () => {
+  const result = analyzeContent({
+    ...baseInput,
+    keyphrase: "plumber Durban",
+    content: `<h1>Plumber in Durban</h1><p>${filler(200)}</p>`,
+    html: true,
+  });
+
+  it("asks for images but does not pass or fail the alt text checks", () => {
+    assert.equal(check(result, "image-count")?.status, "fail");
+    for (const id of ["image-alt", "image-keyphrase-alt", "image-vague-alt"]) {
+      assert.equal(check(result, id)?.status, "info", id);
+      assert.match(check(result, id)?.message ?? "", /No images to check yet/, id);
+    }
+    assert.doesNotMatch(check(result, "image-alt")?.message ?? "", /All 0 images/);
   });
 });

@@ -348,12 +348,15 @@ const FUNCTION_WORDS = new Set([
 //
 // A match is a run of words, inside one sentence, that holds every main word of
 // the keyphrase in any order, singular or plural, with at most two extra words
-// in between. "plumber Durban" matches "plumber in Durban", "Durban plumbers"
-// and "Durban's plumber", but not "a plumber who travels all over Durban".
+// in between, and never across a comma. "plumber Durban" matches "plumber in
+// Durban", "Durban plumbers" and "Durban's plumber", but not "a plumber who
+// travels all over Durban" or "plumber, Durban".
 
 export type KeyphraseMatch = { text: string; start: number; end: number };
 
-const WORD_OR_BREAK = /([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)|([.!?;:](?=\s|$)|\n)/gu;
+// A comma, like the end of a sentence, ends a match, so a list such as
+// "technical SEO, search strategy, content" never counts as "SEO content strategy".
+const WORD_OR_BREAK = /([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)|([.!?;:,](?=\s|$)|\n)/gu;
 
 // Folds plurals and possessives so "plumbers" and "plumber's" match "plumber".
 export function wordKey(word: string) {
@@ -1055,14 +1058,23 @@ export function analyzeContent(input: AuditInput): AuditResult {
   const sentences = splitSentences(text);
   const longSentences = sentences.filter((sentence) => wordCount(sentence) > 20).length;
   const longRate = sentences.length ? (longSentences / sentences.length) * 100 : 0;
-  const longStatus = longRate <= 25 ? "pass" : longRate <= 30 ? "warning" : "fail";
+  const longStatus = tooShort
+    ? "info"
+    : longRate <= 25
+      ? "pass"
+      : longRate <= 30
+        ? "warning"
+        : "fail";
+  // Under the scoring minimum a single sentence swings these rates, so they are
+  // shown as notes instead of fixes.
+  const shortNote = tooShort ? ` Not judged under ${MIN_SCORABLE_WORDS} words.` : "";
   addCheck(
     checks,
     "long-sentences",
     "Readability",
     "Long sentences",
     longStatus,
-    `${longSentences} of ${sentences.length} sentences (${longRate.toFixed(0)}%) exceed 20 words. Keep this below 25%.`,
+    `${longSentences} of ${sentences.length} sentences (${longRate.toFixed(0)}%) exceed 20 words. Keep this below 25%.${shortNote}`,
     10,
   );
 
@@ -1070,14 +1082,20 @@ export function analyzeContent(input: AuditInput): AuditResult {
     /\b(?:am|is|are|was|were|be|been|being|get|got)\s+(?:\w+ed|written|given|known|made|taken|seen|shown|built|done|found|left|sent|sold|told|bought|brought|kept|held|paid|read|run|set|spent|thought|won)\b/i;
   const passiveSentences = sentences.filter((sentence) => passivePattern.test(sentence)).length;
   const passiveRate = sentences.length ? (passiveSentences / sentences.length) * 100 : 0;
-  const passiveStatus = passiveRate <= 10 ? (passiveRate > 8 ? "warning" : "pass") : "fail";
+  const passiveStatus = tooShort
+    ? "info"
+    : passiveRate <= 10
+      ? passiveRate > 8
+        ? "warning"
+        : "pass"
+      : "fail";
   addCheck(
     checks,
     "passive-voice",
     "Readability",
     "Passive voice",
     passiveStatus,
-    `${passiveSentences} of ${sentences.length} sentences (${passiveRate.toFixed(0)}%) may use passive voice. Keep it at or below 10%.`,
+    `${passiveSentences} of ${sentences.length} sentences (${passiveRate.toFixed(0)}%) may use passive voice. Keep it at or below 10%.${shortNote}`,
     11,
   );
 
@@ -1124,8 +1142,14 @@ export function analyzeContent(input: AuditInput): AuditResult {
     "transitions",
     "Readability",
     "Transition words",
-    transitionRate >= 30 ? "pass" : transitionRate >= 20 ? "warning" : "fail",
-    `${transitionCount} of ${sentences.length} sentences (${transitionRate.toFixed(0)}%) use a transition word. Aim for at least 30%.`,
+    tooShort
+      ? "info"
+      : transitionRate >= 30
+        ? "pass"
+        : transitionRate >= 20
+          ? "warning"
+          : "fail",
+    `${transitionCount} of ${sentences.length} sentences (${transitionRate.toFixed(0)}%) use a transition word. Aim for at least 30%.${shortNote}`,
     14,
   );
 
@@ -1441,10 +1465,14 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "image-alt",
       "Images",
       "Alt text on every image",
-      missingAlt.length ? "fail" : "pass",
-      missingAlt.length
-        ? `${missingAlt.length} of ${images.length} images have missing or empty alt text. Describe each image briefly.`
-        : `All ${images.length} images have alt text.`,
+      !images.length ? "info" : missingAlt.length ? "fail" : "pass",
+      !images.length
+        ? "No images to check yet. Give each image you add a short description in its alt text."
+        : missingAlt.length
+          ? `${missingAlt.length} of ${images.length} ${images.length === 1 ? "image has" : "images have"} missing or empty alt text. Describe each image briefly.`
+          : images.length === 1
+            ? "The image has alt text."
+            : `All ${images.length} images have alt text.`,
       26,
     );
     const altMatches = images.flatMap((image) =>
@@ -1456,10 +1484,12 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "image-keyphrase-alt",
       "Images",
       "Keyphrase in image alt text",
-      phraseAlt ? "pass" : "warning",
-      phraseAlt
-        ? "At least one image alt attribute includes the keyphrase."
-        : `Add “${phrase}” naturally to the alt text of one relevant image.`,
+      !images.length ? "info" : phraseAlt ? "pass" : "warning",
+      !images.length
+        ? `No images to check yet. Once you add one, use “${phrase}” naturally in the alt text of a relevant image.`
+        : phraseAlt
+          ? "At least one image alt attribute includes the keyphrase."
+          : `Add “${phrase}” naturally to the alt text of one relevant image.`,
       27,
       { matched: wordings(altMatches) },
     );
@@ -1473,10 +1503,12 @@ export function analyzeContent(input: AuditInput): AuditResult {
       "image-vague-alt",
       "Images",
       "Specific image descriptions",
-      vague.length ? "fail" : "pass",
-      vague.length
-        ? `${vague.length} image${vague.length === 1 ? " uses" : "s use"} vague alt text such as “image” or “photo”. Describe what each shows.`
-        : "No vague or generic image alt text was found.",
+      !images.length ? "info" : vague.length ? "fail" : "pass",
+      !images.length
+        ? "No images to check yet."
+        : vague.length
+          ? `${vague.length} image${vague.length === 1 ? " uses" : "s use"} vague alt text such as “image” or “photo”. Describe what each shows.`
+          : "No vague or generic image alt text was found.",
       28,
     );
   }
