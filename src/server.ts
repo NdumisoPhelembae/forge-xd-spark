@@ -112,6 +112,19 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
         }
       }
     }
+    // "Email me this report" for the ForgeXD SEO Audit phone app.
+    if (pathname === "/api/free-audit-report") {
+      try {
+        const { handleFreeReportApi } = await import("./lib/server/free-audit-report-route.server");
+        return await handleFreeReportApi(request);
+      } catch (error) {
+        console.error("Free audit report route failed:", error);
+        return new Response(JSON.stringify({ ok: false, error: "server_error" }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
+        });
+      }
+    }
     if (
       pathname.startsWith("/app/auth/") ||
       pathname.startsWith("/app/billing/") ||
