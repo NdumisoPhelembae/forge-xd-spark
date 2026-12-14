@@ -1439,6 +1439,38 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Usage counts from the SEO Audit phone app (14 December 2026). Anonymous:
+    // a random install id and session id made by the app, no IP address.
+    // `day` and `hour` are South African time, for the admin's charts.
+    id: "069_app_events",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS app_events (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        created_at DATETIME NOT NULL,
+        day DATE NOT NULL,
+        hour TINYINT UNSIGNED NOT NULL,
+        install_id CHAR(32) NOT NULL,
+        session_id CHAR(32) NOT NULL,
+        name VARCHAR(32) NOT NULL,
+        source VARCHAR(16) NULL,
+        content_type VARCHAR(16) NULL,
+        band VARCHAR(16) NULL,
+        score TINYINT UNSIGNED NULL,
+        file_type VARCHAR(12) NULL,
+        page VARCHAR(120) NULL,
+        origin VARCHAR(24) NULL,
+        platform VARCHAR(12) NOT NULL,
+        os_version VARCHAR(16) NULL,
+        app_version VARCHAR(16) NULL,
+        tz VARCHAR(64) NULL,
+        lang VARCHAR(16) NULL,
+        KEY app_events_created (created_at),
+        KEY app_events_day_name (day, name),
+        KEY app_events_install (install_id, day)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
