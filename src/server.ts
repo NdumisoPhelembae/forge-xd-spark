@@ -125,6 +125,16 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
         });
       }
     }
+    // Anonymous usage counts from the ForgeXD SEO Audit phone app.
+    if (pathname === "/api/app-events") {
+      try {
+        const { handleAppEventsApi } = await import("./lib/server/app-events-route.server");
+        return await handleAppEventsApi(request);
+      } catch (error) {
+        console.error("App events route failed:", error);
+        return new Response(null, { status: 204 });
+      }
+    }
     if (
       pathname.startsWith("/app/auth/") ||
       pathname.startsWith("/app/billing/") ||

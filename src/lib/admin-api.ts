@@ -7,6 +7,7 @@ import type {
   AdminUserDetail,
   AdminUserRow,
 } from "./server/admin.server";
+import type { AppAnalytics } from "./server/app-analytics.server";
 
 async function admin() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
@@ -72,3 +73,14 @@ export const removeAdminUser = createServerFn({ method: "POST" })
 export const getAdminAccess = createServerFn({ method: "GET" }).handler(
   async (): Promise<boolean> => Boolean(await admin()),
 );
+
+/** Usage counts from the SEO Audit phone app, for the admin's app tab. */
+export const getAdminAppAnalytics = createServerFn({ method: "POST" })
+  .inputValidator((d: { days?: number }) => ({
+    days: ([7, 30, 90, 365] as const).find((p) => p === Number(d?.days)) ?? 30,
+  }))
+  .handler(async ({ data }): Promise<AppAnalytics | null> => {
+    if (!(await admin())) return null;
+    const { appAnalytics } = await import("./server/app-analytics.server");
+    return appAnalytics(data.days);
+  });

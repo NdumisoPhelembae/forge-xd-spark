@@ -10,6 +10,7 @@ import type {
   AdminUserRow,
 } from "../lib/server/admin.server";
 import { SpendCard } from "../components/seo-intelligence/SpendCard";
+import { AppAnalyticsTab } from "../components/admin/AppAnalyticsTab";
 import { fmtDate } from "../lib/format";
 
 // The owner's admin (Ndumiso, 7 December 2026): how many people use the
@@ -67,9 +68,53 @@ function AdminPage() {
         </div>
       </header>
       <main className="mx-auto max-w-[1400px] px-5 py-10 md:px-10">
-        {overview ? <Admin overview={overview} /> : <NotAllowed />}
+        {overview ? <AdminTabs overview={overview} /> : <NotAllowed />}
       </main>
     </div>
+  );
+}
+
+const TABS = [
+  { id: "accounts", name: "Accounts" },
+  { id: "app", name: "SEO Audit app" },
+] as const;
+
+// Accounts is the SEO Intelligence platform; SEO Audit app is the phone app's
+// usage (14 December 2026). A link to /admin#app opens the app tab.
+function AdminTabs({ overview }: { overview: AdminOverview }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("accounts");
+  useEffect(() => {
+    if (window.location.hash === "#app") setTab("app");
+  }, []);
+  return (
+    <>
+      <div
+        role="tablist"
+        aria-label="Admin sections"
+        className="mb-8 flex gap-2 border-b border-foreground/15"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => {
+              setTab(t.id);
+              history.replaceState(null, "", t.id === "app" ? "#app" : window.location.pathname);
+            }}
+            className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold ${
+              tab === t.id
+                ? "border-brand-orange text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+      {tab === "app" ? <AppAnalyticsTab /> : <Admin overview={overview} />}
+    </>
   );
 }
 
