@@ -46,6 +46,8 @@ export async function emailFreeReport(input: {
   email: string;
   audit: StoredFreeAudit;
   ip: string;
+  /** Where the visitor asked: the website (default) or the ForgeXD SEO Audit app. */
+  from?: "web" | "app";
 }): Promise<void> {
   const emailHash = scramble("email", input.email);
   const ipHash = scramble("ip", input.ip);
@@ -113,7 +115,9 @@ export async function emailFreeReport(input: {
         ],
         button: { label: "Open your report", url },
         footer:
-          "You asked for this email on forgexd.studio. We do not send any more emails about it.",
+          input.from === "app"
+            ? "You asked for this email in the ForgeXD SEO Audit app. We do not send any more emails about it."
+            : "You asked for this email on forgexd.studio. We do not send any more emails about it.",
       }),
     );
   } catch (error) {
