@@ -75,12 +75,13 @@ function AdminPage() {
 }
 
 const TABS = [
-  { id: "accounts", name: "Accounts" },
+  { id: "accounts", name: "SEO Intelligence" },
   { id: "app", name: "SEO Audit app" },
 ] as const;
 
-// Accounts is the SEO Intelligence platform; SEO Audit app is the phone app's
-// usage (14 December 2026). A link to /admin#app opens the app tab.
+// SEO Intelligence is the platform's accounts (tab renamed from Accounts on
+// 14 December 2026); SEO Audit app is the phone app's usage. A link to
+// /admin#app opens the app tab.
 function AdminTabs({ overview }: { overview: AdminOverview }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("accounts");
   useEffect(() => {
