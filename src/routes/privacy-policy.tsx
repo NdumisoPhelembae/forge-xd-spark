@@ -5,7 +5,10 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/privacy-policy";
 const TITLE = "Privacy Policy | ForgeXD";
 const DESCRIPTION =
-  "How ForgeXD collects, uses and protects personal information across forgexd.studio, the free on page SEO audit tool and ForgeXD SEO Intelligence.";
+  "How ForgeXD collects, uses and protects personal information across forgexd.studio, the free on page SEO audit tool, the ForgeXD SEO Audit app and ForgeXD SEO Intelligence.";
+
+/** Who Google Play lists as the developer of the ForgeXD SEO Audit app. */
+const APP_PUBLISHER = "GhostTraders (Pty) Ltd";
 
 export const Route = createFileRoute("/privacy-policy")({
   head: () => ({
@@ -47,9 +50,11 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           ForgeXD is a digital strategy, design, development and growth studio based in Mpumalanga,
-          South Africa. We run forgexd.studio, the free on page SEO audit tool and ForgeXD SEO
-          Intelligence, our SEO analysis product. In this policy, &ldquo;ForgeXD&rdquo;,
-          &ldquo;we&rdquo;, &ldquo;us&rdquo; and &ldquo;our&rdquo; mean ForgeXD.
+          South Africa. We run forgexd.studio, the free on page SEO audit tool, the ForgeXD SEO
+          Audit app for Android and ForgeXD SEO Intelligence, our SEO analysis product. The app is
+          published on Google Play by {APP_PUBLISHER} for ForgeXD, and for the app &ldquo;we&rdquo;
+          includes {APP_PUBLISHER}. In this policy, &ldquo;ForgeXD&rdquo;, &ldquo;we&rdquo;,
+          &ldquo;us&rdquo; and &ldquo;our&rdquo; mean ForgeXD.
         </p>
         <p>
           We are the responsible party for the personal information described here under South
@@ -87,21 +92,25 @@ const SECTIONS: LegalSection[] = [
             scrambled form of it and of your IP address, to stop the feature being misused.
           </li>
           <li>
+            <strong className="text-foreground">ForgeXD SEO Audit app:</strong> no account and
+            nothing that identifies you. Section 4 explains exactly what the app sends us.
+          </li>
+          <li>
             <strong className="text-foreground">ForgeXD SEO Intelligence accounts:</strong> your
             name, email address, password (stored only as a secure hash), the websites you add, your
             plan and your settings.
           </li>
           <li>
             <strong className="text-foreground">Google Search Console data</strong> for the websites
-            you choose to connect. Section 4 explains exactly how we handle it.
+            you choose to connect. Section 5 explains exactly how we handle it.
           </li>
           <li>
             <strong className="text-foreground">Google Analytics data</strong> for the Analytics
-            property you choose to connect, if you connect one. Section 4 covers this too.
+            property you choose to connect, if you connect one. Section 5 covers this too.
           </li>
           <li>
             <strong className="text-foreground">Bing Webmaster Tools data</strong> for your sites,
-            if you connect Bing. Section 5 covers this.
+            if you connect Bing. Section 6 covers this.
           </li>
           <li>
             <strong className="text-foreground">Social listening results:</strong> publicly
@@ -161,6 +170,54 @@ const SECTIONS: LegalSection[] = [
           We process information because it is needed to provide a service you asked for, because
           you consented, because the law requires it, or because we have a legitimate interest in
           running a secure and reliable service that does not override your rights.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "seo-audit-app",
+    title: "The ForgeXD SEO Audit app",
+    body: (
+      <>
+        <p>
+          The ForgeXD SEO Audit app for Android runs the free on page SEO audit on your phone. You
+          do not need an account, and it has no ads or payments. {APP_PUBLISHER} publishes it on
+          Google Play for ForgeXD.
+        </p>
+        <p>
+          <strong className="text-foreground">Pages you audit:</strong> when you enter a web
+          address, your phone fetches that public page directly and scores it on the phone. The page
+          does not pass through ForgeXD and we do not receive the address, your focus keyphrase or
+          the results. Your recent audits are saved only on your phone, and removing the app deletes
+          them.
+        </p>
+        <p>
+          <strong className="text-foreground">Anonymous usage counts:</strong> to see which parts of
+          the app are used, the app sends forgexd.studio short records of what happens in it: the
+          app opening, an audit being run or failing, a fix list shared, a PDF saved, a report
+          emailed, the SEO Intelligence screen viewed and a forgexd.studio page opened. An audit
+          record holds its content type, score and score band, never the page address or keyphrase.
+          Each record also carries a random app ID made on your phone when you first open the app, a
+          random ID for that visit, the app version, Android version, time zone and language
+          setting. We do not collect your name, email address, location, contacts, advertising ID or
+          any hardware ID, and we do not store your IP address with these records. You can turn the
+          counts off at any time on the app&rsquo;s About screen, which also deletes any not sent
+          yet. Removing the app deletes its random app ID.
+        </p>
+        <p>
+          <strong className="text-foreground">Emailed reports:</strong> only if you tap Email me
+          this report and enter your email address. The app then sends us the report&rsquo;s
+          results, your settings and the page address, and we handle it exactly like an emailed
+          report from the website tool, as section 2 describes.
+        </p>
+        <p>
+          <strong className="text-foreground">Links:</strong> links to forgexd.studio open in your
+          browser with tags that tell our website analytics the visit came from the app. The
+          website&rsquo;s own cookies and analytics then apply.
+        </p>
+        <p>
+          The app does not ask for access to your location, camera, microphone, contacts, photos or
+          files, and we do not sell or share app data with anyone for advertising.
         </p>
       </>
     ),
@@ -330,6 +387,10 @@ const SECTIONS: LegalSection[] = [
         </li>
         <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
         <li>
+          ForgeXD SEO Audit app usage counts: 13 months, then deleted. Because they are tied only to
+          a random app ID, we cannot link them to you or find yours on request.
+        </li>
+        <li>
           Emailed free audit reports: 12 months, then deleted. The scrambled email and IP address
           kept with them are cleared after 30 days. To delete a report sooner, contact us with its
           link.
@@ -463,11 +524,11 @@ function PrivacyPolicy() {
       intro={
         <p>
           This policy explains what personal information ForgeXD collects across forgexd.studio, the
-          free on page SEO audit tool and ForgeXD SEO Intelligence, why we collect it, and the
-          choices you have.
+          free on page SEO audit tool, the ForgeXD SEO Audit app and ForgeXD SEO Intelligence, why
+          we collect it, and the choices you have.
         </p>
       }
-      updated="11 December 2026"
+      updated="15 December 2026"
       sections={SECTIONS}
     />
   );
