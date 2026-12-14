@@ -4,6 +4,7 @@
 // Pure, safe on the client and the server.
 
 import { absoluteUrl } from "./site-url";
+import { DRAFT_NOTHING_TO_FIX, LIVE_NOTHING_TO_FIX, shownBand } from "./live-bands";
 import {
   prioritisedFixes,
   type AuditCheck,
@@ -83,7 +84,9 @@ export function readSavedAudit(raw: string | null): SavedAudit | null {
   if (!parsed || typeof parsed !== "object") return null;
   const r = parsed as Record<string, unknown>;
   if (r["version"] !== 1) return null;
-  const source = SOURCES.includes(r["source"] as AuditSource) ? (r["source"] as AuditSource) : "paste";
+  const source = SOURCES.includes(r["source"] as AuditSource)
+    ? (r["source"] as AuditSource)
+    : "paste";
   const contentType = TYPES.includes(r["contentType"] as ContentType)
     ? (r["contentType"] as ContentType)
     : "standard";
@@ -143,13 +146,13 @@ export function fixListText(
     "On page SEO audit by ForgeXD",
     `Page: ${page}`,
     `Focus keyphrase: ${details.keyphrase.trim()}`,
-    `Score: ${result.score} out of 100 (${result.band})`,
+    `Score: ${result.score} out of 100 (${shownBand(result.band, !!details.url)})`,
     `Words: ${result.wordCount.toLocaleString("en-US")}`,
     `Checked: ${date}`,
     "",
   ];
   if (!fixes.length) {
-    lines.push("Nothing to fix. This page is ready to publish.");
+    lines.push(details.url ? LIVE_NOTHING_TO_FIX : DRAFT_NOTHING_TO_FIX);
   } else {
     lines.push(`Fix these first (${fixes.length})`);
     fixes.forEach((check, index) => {

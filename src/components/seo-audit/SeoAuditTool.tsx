@@ -50,6 +50,7 @@ import {
   serialiseAudit,
   type AuditSource,
 } from "../../lib/seo-audit-report";
+import { DRAFT_NOTHING_TO_FIX, LIVE_NOTHING_TO_FIX, shownBand } from "../../lib/live-bands";
 import { CATEGORIES } from "./categories";
 import { auditContent, auditFetchedPage, hasHtmlMarkup } from "./run-audit";
 import { EmailReport } from "./EmailReport";
@@ -832,6 +833,8 @@ export function Results({
   className?: string;
 }) {
   const fixes = prioritisedFixes(result.checks);
+  // A URL audit checks a page that is already live (see lib/live-bands.ts).
+  const live = page.startsWith("http");
   const [copied, setCopied] = useState<"" | "done" | "failed">("");
   const [emailOpen, setEmailOpen] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -881,7 +884,7 @@ export function Results({
         <div>
           <p className="text-xs font-bold uppercase text-brand-orange">Your audit score</p>
           <h2 className={`mt-2 font-display text-3xl font-medium md:text-4xl ${tone}`}>
-            {result.band}
+            {shownBand(result.band, live)}
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             For <strong className="text-foreground">“{keyphrase.trim()}”</strong>
@@ -1025,7 +1028,7 @@ export function Results({
             </ol>
           ) : (
             <p className="mt-5 text-lg leading-8 text-muted-foreground">
-              Nothing to fix. This page is ready to publish.
+              {live ? LIVE_NOTHING_TO_FIX : DRAFT_NOTHING_TO_FIX}
             </p>
           )}
         </div>
