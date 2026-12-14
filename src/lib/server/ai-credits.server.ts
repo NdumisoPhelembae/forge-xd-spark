@@ -90,14 +90,47 @@ export async function balanceFor(user: User): Promise<Balance> {
   };
 }
 
-/** Throws when the account cannot afford the most a use of this feature can cost. */
+// Credits held for uses that passed the check but are not charged yet, per
+// account. Without this, parallel requests all see the same balance and each
+// runs a paid AI call. A hold is released when the use is charged, or after
+// HOLD_MS if the call failed and was never charged.
+const HOLD_MS = 3 * 60 * 1000;
+const holds = new Map<number, Array<{ feature: AiFeature; credits: number; until: number }>>();
+
+function heldFor(userId: number, now = Date.now()) {
+  const live = (holds.get(userId) ?? []).filter((h) => h.until > now);
+  if (live.length) holds.set(userId, live);
+  else holds.delete(userId);
+  return live;
+}
+
+function release(userId: number, feature: AiFeature) {
+  const live = heldFor(userId);
+  const i = live.findIndex((h) => h.feature === feature);
+  if (i >= 0) live.splice(i, 1);
+  if (!live.length) holds.delete(userId);
+}
+
+/**
+ * Throws when the account cannot afford the most a use of this feature can
+ * cost, counting uses still in progress. On success the ceiling is held until
+ * charge() runs for this feature.
+ */
 export async function assertCredits(user: User, feature: AiFeature): Promise<void> {
   const b = await balanceFor(user);
   if (!b.available) throw new CreditError("AI features are on paid plans.");
-  if (b.total < FEATURE_CEILING[feature])
+  // No await between this check and the hold, so parallel requests cannot both pass.
+  const held = heldFor(user.id).reduce((sum, h) => sum + h.credits, 0);
+  const left = Math.max(0, b.total - held);
+  if (left < FEATURE_CEILING[feature])
     throw new CreditError(
-      `This needs up to ${FEATURE_CEILING[feature]} credits and you have ${b.total} left. Top up in Plan and billing, or wait for your monthly credits on ${b.resetsOn}.`,
+      held > 0
+        ? `Another AI request is still running. Please wait for it to finish, then try again.`
+        : `This needs up to ${FEATURE_CEILING[feature]} credits and you have ${b.total} left. Top up in Plan and billing, or wait for your monthly credits on ${b.resetsOn}.`,
     );
+  const list = holds.get(user.id) ?? [];
+  list.push({ feature, credits: FEATURE_CEILING[feature], until: Date.now() + HOLD_MS });
+  holds.set(user.id, list);
 }
 
 /**
@@ -121,6 +154,7 @@ export async function charge(
       WHERE user_id = ?`,
     [credits, monthly, credits, monthly, user.id],
   );
+  release(user.id, feature);
   await exec(
     `INSERT INTO ai_credit_ledger (user_id, site_id, kind, feature, credits, cost_usd, tokens_in, tokens_out, created_at)
       VALUES (?, ?, 'use', ?, ?, ?, ?, ?, UTC_TIMESTAMP())`,

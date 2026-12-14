@@ -282,6 +282,28 @@ describe("AI credits", { skip: !hasDb }, () => {
     delete process.env["STRIPE_SECRET_KEY"];
   });
 
+  it("holds the ceiling so parallel uses cannot spend more than the balance", async () => {
+    const sub = `cp${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });
+    const user = { id: userId, plan: "starter" as const };
+    await credits.balanceFor(user);
+    // Exactly one "ask" ceiling (15) left.
+    await database.exec("UPDATE ai_credit_state SET allowance_used = 135 WHERE user_id = ?", [
+      userId,
+    ]);
+    const results = await Promise.allSettled(
+      Array.from({ length: 10 }, () => credits.assertCredits(user, "ask")),
+    );
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    await assert.rejects(credits.assertCredits(user, "ask"), /still running/);
+    // Charging the use releases its hold, so the next use is judged on the real balance.
+    await credits.charge(user, "ask", 0.001);
+    await assert.rejects(
+      credits.assertCredits(user, "ask"),
+      /up to 15 credits and you have 1[0-4] left/,
+    );
+  });
+
   it("has no credits on Free", async () => {
     const sub = `cf${unique()}`;
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "F" });

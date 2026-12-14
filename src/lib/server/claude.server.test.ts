@@ -62,4 +62,33 @@ describe("Claude call", { skip: !hasDb }, () => {
       /rephrase/,
     );
   });
+
+  it("counts calls still in flight against the daily cap, so a burst cannot overshoot it", async () => {
+    const row = await database.first<{ cost: string | number }>(
+      "SELECT cost FROM claude_spend WHERE day = UTC_DATE()",
+    );
+    const spent = Number(row?.cost ?? 0);
+    // Room for one call of the estimate below, not two.
+    process.env["CLAUDE_DAILY_LIMIT_USD"] = String(spent + 0.15);
+    let calls = 0;
+    const slow = (async () => {
+      calls += 1;
+      await new Promise((r) => setTimeout(r, 200));
+      return reply("ok", "end_turn");
+    }) as unknown as typeof fetch;
+    try {
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () =>
+          claude.callClaude(
+            { model: claude.HAIKU, task: "t", prompt: "p", maxTokens: 100, estimateUsd: 0.1 },
+            slow,
+          ),
+        ),
+      );
+      assert.equal(calls, 1, "only one call reached the provider");
+      assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    } finally {
+      delete process.env["CLAUDE_DAILY_LIMIT_USD"];
+    }
+  });
 });

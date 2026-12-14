@@ -84,13 +84,19 @@ export async function callClaude(
   return result;
 }
 
+/** Estimated cost of calls sent to the provider but not yet recorded. */
+let inFlightUsd = 0;
+
 async function callOnce(
   req: ClaudeRequest,
   f: typeof fetch,
 ): Promise<{ result: ClaudeResult; stopReason: string | null }> {
   const key = process.env["ANTHROPIC_API_KEY"]?.trim();
   if (!key) throw new ClaudeError("AI is not set up yet.");
-  if ((await spentToday()) + (req.estimateUsd ?? 0.05) > dailyLimit()) {
+  const estimate = req.estimateUsd ?? 0.05;
+  // Calls still waiting on the provider count too, so a burst of parallel
+  // requests cannot all pass the cap before any of them is recorded.
+  if ((await spentToday()) + inFlightUsd + estimate > dailyLimit()) {
     const { alert } = await import("./mail.server");
     await alert(
       "claude_daily_cap",
@@ -99,62 +105,67 @@ async function callOnce(
     );
     throw new ClaudeError("AI has reached today's limit. It continues tomorrow.");
   }
-  const response = await f("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: req.model,
-      max_tokens: req.maxTokens,
-      thinking: thinkingFor(req.model),
-      system: [
-        { type: "text", text: RULEBOOK, cache_control: { type: "ephemeral" } },
-        { type: "text", text: req.task, cache_control: { type: "ephemeral" } },
-      ],
-      messages: [...(req.history ?? []), { role: "user", content: req.prompt }],
-    }),
-  });
-  const body = (await response.json().catch(() => ({}))) as {
-    content?: Array<{ type: string; text?: string }>;
-    stop_reason?: string | null;
-    usage?: {
-      input_tokens?: number;
-      output_tokens?: number;
-      cache_creation_input_tokens?: number;
-      cache_read_input_tokens?: number;
+  inFlightUsd += estimate;
+  try {
+    const response = await f("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: req.model,
+        max_tokens: req.maxTokens,
+        thinking: thinkingFor(req.model),
+        system: [
+          { type: "text", text: RULEBOOK, cache_control: { type: "ephemeral" } },
+          { type: "text", text: req.task, cache_control: { type: "ephemeral" } },
+        ],
+        messages: [...(req.history ?? []), { role: "user", content: req.prompt }],
+      }),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      content?: Array<{ type: string; text?: string }>;
+      stop_reason?: string | null;
+      usage?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        cache_creation_input_tokens?: number;
+        cache_read_input_tokens?: number;
+      };
+      error?: { message?: string };
     };
-    error?: { message?: string };
-  };
-  if (!response.ok) {
-    console.warn("Claude API error:", response.status, body.error?.message);
-    throw new ClaudeError(
-      response.status === 429 || response.status === 529
-        ? "AI is busy right now. Please try again in a minute."
-        : "AI could not answer just now. Please try again.",
-    );
+    if (!response.ok) {
+      console.warn("Claude API error:", response.status, body.error?.message);
+      throw new ClaudeError(
+        response.status === 429 || response.status === 529
+          ? "AI is busy right now. Please try again in a minute."
+          : "AI could not answer just now. Please try again.",
+      );
+    }
+    const usage: Usage = {
+      input: body.usage?.input_tokens ?? 0,
+      output: body.usage?.output_tokens ?? 0,
+      cacheWrite: body.usage?.cache_creation_input_tokens ?? 0,
+      cacheRead: body.usage?.cache_read_input_tokens ?? 0,
+    };
+    const costUsd = costOf(req.model, usage);
+    await recordSpend(costUsd);
+    if (body.stop_reason === "refusal")
+      throw new ClaudeError("AI could not answer that one. Please rephrase and try again.");
+    const text = (body.content ?? [])
+      .filter((c) => c.type === "text")
+      .map((c) => c.text ?? "")
+      .join("")
+      .trim();
+    return {
+      result: { text, usage, costUsd, model: req.model },
+      stopReason: body.stop_reason ?? null,
+    };
+  } finally {
+    inFlightUsd -= estimate;
   }
-  const usage: Usage = {
-    input: body.usage?.input_tokens ?? 0,
-    output: body.usage?.output_tokens ?? 0,
-    cacheWrite: body.usage?.cache_creation_input_tokens ?? 0,
-    cacheRead: body.usage?.cache_read_input_tokens ?? 0,
-  };
-  const costUsd = costOf(req.model, usage);
-  await recordSpend(costUsd);
-  if (body.stop_reason === "refusal")
-    throw new ClaudeError("AI could not answer that one. Please rephrase and try again.");
-  const text = (body.content ?? [])
-    .filter((c) => c.type === "text")
-    .map((c) => c.text ?? "")
-    .join("")
-    .trim();
-  return {
-    result: { text, usage, costUsd, model: req.model },
-    stopReason: body.stop_reason ?? null,
-  };
 }
 
 /** Pulls the first JSON object or array out of a reply (answers are asked for as JSON). */
