@@ -21,6 +21,37 @@ describe("Google data deletion", { skip: !hasDb }, () => {
     await database.closeDatabase();
   });
 
+  it("also deletes shared report snapshots and AI write-ups built from Search Console", async () => {
+    const sub = `gc${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
+    const siteId = await sites.addSite(userId, "pro", `https://gc${unique()}.example.com`);
+    const token = `share${unique()}`.slice(0, 32);
+    await database.exec(
+      "INSERT INTO report_shares (token, user_id, site_id, span, month, data) VALUES (?, ?, ?, 1, '2026-11', '{}')",
+      [token, userId, siteId],
+    );
+    await database.exec(
+      "INSERT INTO ai_insights (site_id, tab, data_hash, text, written_at) VALUES (?, 'gaps', ?, 'x', UTC_TIMESTAMP())",
+      [siteId, "a".repeat(64)],
+    );
+    await database.exec(
+      "INSERT INTO ai_reads (site_id, kind, subject, data_hash, text, written_at) VALUES (?, 'summary', 'm', ?, 'x', UTC_TIMESTAMP())",
+      [siteId, "b".repeat(64)],
+    );
+    await purge.markDisconnected(userId, "gsc");
+    await database.exec(
+      "UPDATE users SET gsc_disconnected_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE id = ?",
+      [userId],
+    );
+    await purge.purgeDisconnected();
+    for (const table of ["report_shares", "ai_insights", "ai_reads"])
+      assert.equal(
+        await count(`SELECT COUNT(*) AS n FROM ${table} WHERE site_id = ?`, [siteId]),
+        0,
+        `${table} deleted after 30 days`,
+      );
+  });
+
   it("deletes Search Console data 30 days after disconnecting, and not before", async () => {
     const sub = `gp${unique()}`;
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });
