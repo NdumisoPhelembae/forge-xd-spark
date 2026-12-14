@@ -257,11 +257,14 @@ export async function latestTrends(siteId: number): Promise<StoredTrends | null>
 
 /** Weekly refresh for connected sites (monthly on Free), oldest first. */
 export async function refreshDueTrends(batch = 20, fetcher: typeof fetch = fetch): Promise<void> {
+  const { backOff, clearBackOff, notBackedOff } = await import("./job-backoff.server");
+  const skip = notBackedOff("trends", "s.id");
   const due = await rows<{ id: number; user_id: number; plan: string }>(
     `SELECT s.id, s.user_id, u.plan FROM sites s
        JOIN users u ON u.id = s.user_id
        LEFT JOIN gsc_trends t ON t.site_id = s.id
-      WHERE s.gsc_property IS NOT NULL
+       ${skip.join}
+      WHERE s.gsc_property IS NOT NULL AND ${skip.where}
         AND (t.fetched_at IS NULL OR t.fetched_at < UTC_TIMESTAMP() - INTERVAL
              (CASE WHEN u.plan = 'free' THEN ? ELSE ? END) DAY)
       ORDER BY t.fetched_at IS NOT NULL, t.fetched_at
@@ -270,9 +273,19 @@ export async function refreshDueTrends(batch = 20, fetcher: typeof fetch = fetch
   );
   for (const d of due) {
     const plan = planFor(d.plan).id;
-    if (!trendsAvailable(plan)) continue;
-    await refreshTrends(Number(d.user_id), plan, Number(d.id), fetcher).catch((error) => {
-      if (!(error instanceof GscError)) console.error("Search Console trends failed:", error);
-    });
+    if (!trendsAvailable(plan)) {
+      await backOff("trends", Number(d.id), 7 * 24);
+      continue;
+    }
+    const ok = await refreshTrends(Number(d.user_id), plan, Number(d.id), fetcher).then(
+      () => true,
+      (error) => {
+        if (!(error instanceof GscError)) console.error("Search Console trends failed:", error);
+        return false;
+      },
+    );
+    // A site that keeps failing waits, so it cannot take every slot each hour.
+    if (ok) await clearBackOff("trends", Number(d.id));
+    else await backOff("trends", Number(d.id));
   }
 }

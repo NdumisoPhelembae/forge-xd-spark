@@ -6,7 +6,7 @@
 // pagesToInspect). Starter and above with Search Console. Server only.
 import { createHash } from "node:crypto";
 import { exec, first, rows } from "./db.server";
-import { planFor } from "../plans";
+import { PLANS } from "../plans";
 import { indexIssue, type Inspection } from "../seo-insights";
 import { accessTokenFor, GscError } from "./search-console.server";
 import { latestTrends, trendsAvailable } from "./gsc-trends.server";
@@ -124,23 +124,33 @@ export async function inspectSite(
 
 /** Weekly, a few sites an hour, for sites whose trends have a page list. */
 export async function inspectDue(batch = 3, fetcher: typeof fetch = fetch): Promise<void> {
+  const { backOff, clearBackOff, notBackedOff } = await import("./job-backoff.server");
+  const skip = notBackedOff("inspect", "s.id");
+  // The indexing check stays on paid plans: other plans are left out here, so
+  // they never take a slot.
+  const plans = Object.values(PLANS)
+    .filter((p) => p.limits.cannibalisation)
+    .map((p) => p.id);
   const due = await rows<{ id: number; user_id: number; plan: string }>(
     `SELECT s.id, s.user_id, u.plan FROM sites s
        JOIN users u ON u.id = s.user_id
        JOIN gsc_trends t ON t.site_id = s.id
        LEFT JOIN inspection_runs r ON r.site_id = s.id
-      WHERE s.gsc_property IS NOT NULL
+       ${skip.join}
+      WHERE s.gsc_property IS NOT NULL AND u.plan IN (?) AND ${skip.where}
         AND (r.finished_at IS NULL OR r.finished_at < UTC_TIMESTAMP() - INTERVAL ? DAY)
       ORDER BY r.finished_at IS NOT NULL, r.finished_at
       LIMIT ?`,
-    [INSPECT_DAYS, batch],
+    [plans, INSPECT_DAYS, batch],
   );
   for (const d of due) {
-    // The indexing check stays on paid plans.
-    if (!planFor(d.plan).limits.cannibalisation) continue;
-    await inspectSite(Number(d.user_id), Number(d.id), fetcher).catch((error) => {
+    const done = await inspectSite(Number(d.user_id), Number(d.id), fetcher).catch((error) => {
       if (!(error instanceof GscError)) console.error("URL inspection failed:", error);
+      return 0;
     });
+    // Nothing inspected (lost access, the daily limit, no pages): try this site later.
+    if (done > 0) await clearBackOff("inspect", Number(d.id));
+    else await backOff("inspect", Number(d.id));
   }
 }
 

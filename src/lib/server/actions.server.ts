@@ -371,6 +371,14 @@ export async function undoDone(user: { id: number }, id: number): Promise<void> 
 }
 
 /** Hourly: check done actions whose 28 days are over and whose 4 weeks after are saved. */
+/**
+ * A done action whose result cannot be judged yet is looked at again in a week,
+ * so rows that keep waiting never take every slot from other accounts.
+ */
+async function later(id: number) {
+  await exec("UPDATE actions_done SET check_on = UTC_DATE() + INTERVAL 7 DAY WHERE id = ?", [id]);
+}
+
 export async function checkDueActions(limit = 30): Promise<number> {
   const due = await rows<{
     id: number;
@@ -401,7 +409,10 @@ export async function checkDueActions(limit = 30): Promise<number> {
         "SELECT not_indexed, finished_at FROM inspection_runs WHERE site_id = ?",
         [siteId],
       );
-      if (!run || iso(run.finished_at) <= doneOn) continue; // wait for a check after it
+      if (!run || iso(run.finished_at) <= doneOn) {
+        await later(d.id); // wait for a check after it
+        continue;
+      }
       const was = before.notIndexed ?? 0;
       const now = Number(run.not_indexed);
       check =
@@ -415,13 +426,17 @@ export async function checkDueActions(limit = 30): Promise<number> {
         "SELECT result, finished_at FROM site_crawls WHERE site_id = ? AND status = 'done' AND result IS NOT NULL ORDER BY id DESC LIMIT 1",
         [siteId],
       );
-      if (!crawl || iso(crawl.finished_at) <= doneOn) continue; // wait for a crawl after it
+      if (!crawl || iso(crawl.finished_at) <= doneOn) {
+        await later(d.id); // wait for a crawl after it
+        continue;
+      }
       const type = d.action_key.replace(/^audit:/, "");
       let now = 0;
       try {
         const r = JSON.parse(crawl.result) as import("../site-audit").AuditResult;
         now = r.groups.find((g) => g.type === type)?.issues.length ?? 0;
       } catch {
+        await later(d.id);
         continue;
       }
       const was = before.issues ?? 0;
@@ -443,7 +458,10 @@ export async function checkDueActions(limit = 30): Promise<number> {
           [siteId, doneOn],
         )
       ).map((r) => iso(r.week));
-      if (after.length < 4) continue;
+      if (after.length < 4) {
+        await later(d.id);
+        continue;
+      }
       const now = await windowFor(siteId, d.page, d.keyword, after);
       check = judgeDone(before.window ?? null, now, true);
     }

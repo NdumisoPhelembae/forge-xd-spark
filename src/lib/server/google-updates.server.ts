@@ -464,15 +464,22 @@ export async function fillSite(
 /** Hourly: the feed, then a few sites with updates to measure. Starter and above. */
 export async function refreshDueUpdates(batch = 5, f: typeof fetch = fetch): Promise<void> {
   await refreshFeed(f).catch((error) => console.error("Google update feed failed:", error));
+  const { backOff, notBackedOff } = await import("./job-backoff.server");
+  const skip = notBackedOff("updates", "s.id");
   const sites = await rows<{ id: number; plan: string }>(
     `SELECT s.id, u.plan FROM sites s JOIN users u ON u.id = s.user_id
       JOIN google_connections g ON g.user_id = s.user_id
-      WHERE s.gsc_property IS NOT NULL ORDER BY s.id`,
+      ${skip.join}
+      WHERE s.gsc_property IS NOT NULL AND ${skip.where} ORDER BY s.id`,
   );
   let budget = batch;
   for (const s of sites) {
     if (budget <= 0) break;
-    budget -= await fillSite(Number(s.id), 2, f, s.plan === "free").catch(() => 1);
+    budget -= await fillSite(Number(s.id), 2, f, s.plan === "free").catch(async () => {
+      // A site that keeps failing waits, so later sites get their turn.
+      await backOff("updates", Number(s.id));
+      return 1;
+    });
   }
   await sendUpdateEmails().catch((error) => console.error("Google update emails failed:", error));
 }

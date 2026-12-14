@@ -254,21 +254,31 @@ export async function archiveSite(siteId: number, f: typeof fetch = fetch): Prom
 
 /** Hourly: sites whose daily top up is due or whose weeks are incomplete, oldest first. */
 export async function archiveDue(batch = 10, f: typeof fetch = fetch): Promise<void> {
+  const { backOff, clearBackOff, notBackedOff } = await import("./job-backoff.server");
+  const skip = notBackedOff("archive", "s.id");
   const due = await rows<{ id: number }>(
     `SELECT s.id FROM sites s
        JOIN google_connections g ON g.user_id = s.user_id
        LEFT JOIN gsc_archive_state a ON a.site_id = s.id
-      WHERE s.gsc_property IS NOT NULL
+       ${skip.join}
+      WHERE s.gsc_property IS NOT NULL AND ${skip.where}
       ORDER BY a.daily_at IS NOT NULL, a.daily_at LIMIT ?`,
     [batch],
   );
   for (const s of due) {
-    await archiveSite(Number(s.id), f).catch((error) => {
-      const name = error instanceof Error ? error.constructor.name : "";
-      // Lost access is the user's to fix in the app; anything else is logged.
-      if (name !== "GscError")
-        console.error(`Search Console archive for site ${s.id} failed:`, error);
-    });
+    const ok = await archiveSite(Number(s.id), f).then(
+      () => true,
+      (error) => {
+        const name = error instanceof Error ? error.constructor.name : "";
+        // Lost access is the user's to fix in the app; anything else is logged.
+        if (name !== "GscError")
+          console.error(`Search Console archive for site ${s.id} failed:`, error);
+        return false;
+      },
+    );
+    // A site that keeps failing waits, so it cannot take every slot each hour.
+    if (ok) await clearBackOff("archive", Number(s.id));
+    else await backOff("archive", Number(s.id));
   }
 }
 

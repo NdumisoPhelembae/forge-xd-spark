@@ -685,9 +685,13 @@ export async function measureTest(test: TestRow, fetcher: typeof fetch = fetch):
 
 /** Tests whose 28 days are over and whose data has settled. */
 async function dueTests(userId: number | null, limit: number): Promise<TestRow[]> {
+  const { notBackedOff } = await import("./job-backoff.server");
+  const skip = notBackedOff("ctr", "t.id");
   return rows<TestRow>(
     `SELECT t.* FROM ctr_tests t JOIN google_connections g ON g.user_id = t.user_id
-      WHERE t.status = 'testing' AND t.measure_on <= ? ${userId ? "AND t.user_id = ?" : ""}
+      ${skip.join}
+      WHERE t.status = 'testing' AND t.measure_on <= ? AND ${skip.where}
+        ${userId ? "AND t.user_id = ?" : ""}
       ORDER BY t.measure_on LIMIT ?`,
     userId ? [day(LAG_DAYS), userId, limit] : [day(LAG_DAYS), limit],
   );
@@ -704,8 +708,13 @@ export async function measureDue(
       await measureTest(test, fetcher);
       measured += 1;
     } catch (error) {
-      const { alert } = await import("./mail.server");
-      await alert("ctr_measure", "Measuring a 28 day CTR result failed", error);
+      // A test that keeps failing waits a day, so it never holds the batch for other accounts.
+      const { backOff } = await import("./job-backoff.server");
+      await backOff("ctr", Number(test.id), 24);
+      if (!(error instanceof GscError && error.code === "no_property")) {
+        const { alert } = await import("./mail.server");
+        await alert("ctr_measure", "Measuring a 28 day CTR result failed", error);
+      }
     }
   }
   await fillQuality(userId, 5, fetcher).catch(() => undefined);

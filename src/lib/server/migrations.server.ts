@@ -1471,6 +1471,19 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Hourly jobs set aside sites or rows that keep failing, so they cannot take
+    // every slot from other accounts (see job-backoff.server.ts).
+    id: "070_job_backoff",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS job_backoff (
+        job VARCHAR(20) NOT NULL,
+        item_id BIGINT UNSIGNED NOT NULL,
+        until DATETIME NOT NULL,
+        PRIMARY KEY (job, item_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
