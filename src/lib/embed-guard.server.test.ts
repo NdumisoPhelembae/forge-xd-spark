@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { embedAccess, inspectHostHtml, resetEmbedGuard } from "./embed-guard.server";
+import {
+  embedAccess,
+  inspectHostHtml,
+  resetEmbedGuard,
+  seedEmbedEntryForTests,
+} from "./embed-guard.server";
 
 const TOOL = "https://forgexd.co.za/tools/free-on-page-seo-audit-tool";
 const page = (credit: string, head = "") =>
@@ -88,6 +93,19 @@ describe("embedAccess", () => {
       undefined,
     );
     assert.equal(result.allowed, false);
+  });
+
+  it("never judges one site by pages recorded under another site's address", async () => {
+    // Pages on attacker.example whose paths contain //victim.example/ must not count
+    // as victim.example pages.
+    for (let i = 0; i < 25; i += 1)
+      seedEmbedEntryForTests(`https://attacker.example/p${i}//victim.example/x`, "missing");
+    // The victim has enough checked pages to be judged as a whole, all with the credit.
+    for (let i = 0; i < 20; i += 1) seedEmbedEntryForTests(`https://victim.example/p${i}`, "ok");
+    assert.deepEqual(
+      await embedAccess("https://victim.example/", "https://victim.example/brand-new-page"),
+      { allowed: true },
+    );
   });
 
   it("allows forgexd.co.za itself", async () => {

@@ -59,6 +59,14 @@ function save() {
 
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
+function hostOfKey(key: string) {
+  try {
+    return bareHost(new URL(key).hostname);
+  } catch {
+    return "";
+  }
+}
+
 function pageKey(url: URL) {
   return `${url.protocol}//${bareHost(url.hostname)}${url.pathname.replace(/\/+$/, "") || "/"}`;
 }
@@ -178,7 +186,9 @@ export async function embedAccess(
   const entry = entries.get(key);
 
   if (!entry) {
-    const domainKeys = [...entries.keys()].filter((k) => k.includes(`//${domain}/`));
+    // Compare hosts exactly: the path is chosen by whoever asks, so a substring
+    // test let pages on one site count as pages of another.
+    const domainKeys = [...entries.keys()].filter((k) => hostOfKey(k) === domain);
     if (domainKeys.length >= MAX_PAGES_PER_DOMAIN) {
       // Too many pages on one site to track: judge it by its other pages.
       const blocked = domainKeys.some((k) => entries.get(k)?.status === "missing");
@@ -208,6 +218,11 @@ export async function embedAccess(
   return entry.status === "missing"
     ? { allowed: false, reason: "missing-credit" }
     : { allowed: true };
+}
+
+/** For tests: record a page as already checked. */
+export function seedEmbedEntryForTests(page: string, status: CreditStatus) {
+  entries.set(pageKey(new URL(page)), { status, checkedAt: Date.now() });
 }
 
 /** For tests. */

@@ -2,6 +2,7 @@
 import type { CpcState } from "./gap-cpc.server";
 import type { CpcMap } from "../visibility-gap";
 import { exec, first, rows } from "./db.server";
+import { memberActor } from "./request-context.server";
 import { activeSiteId, setActiveSite } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
 import {
@@ -244,13 +245,16 @@ export async function gapReportBefore(
   return row ? toReport(row) : null;
 }
 
-/** One past report, only if it belongs to the user. */
+/** One past report, only if it belongs to the user and, for a client, to a site shared with them. */
 export async function gapReportById(userId: number, id: number): Promise<StoredGapReport | null> {
   const row = await first<ReportRow>(
     `SELECT ${REPORT_COLUMNS} WHERE r.user_id = ? AND r.kind = ? AND r.id = ?`,
     [userId, GAP_KIND, id],
   );
-  return row ? toReport(row) : null;
+  if (!row) return null;
+  const allowed = memberActor(userId)?.allowedSites;
+  if (allowed && !allowed.includes(Number(row.site_id))) return null;
+  return toReport(row);
 }
 
 export type HistoryPoint = {

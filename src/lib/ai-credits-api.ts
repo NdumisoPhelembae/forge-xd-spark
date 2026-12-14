@@ -43,6 +43,8 @@ export const buyCredits = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ ok: true; added: number } | { ok: false; error: string }> => {
     const user = await signedInUser();
     if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    // Top-ups charge the owner's card, so only the owner can buy them.
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
     const credits = await import("./server/ai-credits.server");
     const billing = await import("./server/billing.server");
     if (!billing.canPurchase(user.email)) return { ok: false, error: "Top-ups open soon." };

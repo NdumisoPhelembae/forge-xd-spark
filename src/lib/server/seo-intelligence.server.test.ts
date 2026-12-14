@@ -968,6 +968,22 @@ describe("report history", { skip: !hasDb }, () => {
     assert.equal(history[0]!.missedClicksPerMonth, 70);
     assert.equal((await reportsModule.gapReportById(userId, first))?.id, first);
     assert.equal(await reportsModule.gapReportById(other, first), null);
+    // A client of this account only sees reports for the sites shared with them.
+    const siteOfReport = (await reportsModule.gapReportById(userId, first))!.site.id;
+    const context = await import("./request-context.server");
+    const asClient = (allowedSites: number[]) =>
+      context.runWithRequest(new Request("https://forgexd.studio/", { method: "POST" }), () => {
+        context.requestContext()!.actor = {
+          ownerId: userId,
+          personId: other,
+          role: "client",
+          memberId: 1,
+          allowedSites,
+        };
+        return reportsModule.gapReportById(userId, first);
+      });
+    assert.equal(await asClient([siteOfReport + 100000]), null);
+    assert.equal((await asClient([siteOfReport]))?.id, first);
   });
 });
 
