@@ -3,7 +3,7 @@ import type { CpcState } from "./gap-cpc.server";
 import type { CpcMap } from "../visibility-gap";
 import { exec, first, rows } from "./db.server";
 import { memberActor } from "./request-context.server";
-import { activeSiteId, setActiveSite } from "./sites.server";
+import { activeSiteId, keptWithinLimit, setActiveSite } from "./sites.server";
 import { planFor, type PlanId } from "../plans";
 import {
   analyse,
@@ -99,6 +99,8 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
       // Google update results and the rest cascade), so nothing from it shows on the new one.
       await exec("DELETE FROM sites WHERE id = ? AND user_id = ?", [owned[0].id, userId]);
       const created = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
+      if (!(await keptWithinLimit(userId, Number(created.insertId), limit)))
+        throw new ReportError(`Your plan includes 1 site. Please try again.`);
       await exec("UPDATE users SET active_site_id = ? WHERE id = ?", [created.insertId, userId]);
       return { id: Number(created.insertId), url, brandTerms: "" };
     }
@@ -107,6 +109,10 @@ export async function siteForUpload(userId: number, plan: PlanId, url: string): 
     );
   }
   const result = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
+  if (!(await keptWithinLimit(userId, Number(result.insertId), limit)))
+    throw new ReportError(
+      `Your plan includes ${limit} sites. Remove one or upgrade to add ${url}.`,
+    );
   return { id: Number(result.insertId), url, brandTerms: "" };
 }
 

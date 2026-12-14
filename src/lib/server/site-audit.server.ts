@@ -75,12 +75,18 @@ async function siteFor(user: User): Promise<{ id: number; url: string }> {
   return { id: Number(site.id), url: site.url };
 }
 
-/** Crawls started this calendar month (UTC) for a site; failed ones do not count. */
-export async function crawlsThisMonth(siteId: number): Promise<number> {
+/**
+ * Crawls started this calendar month (UTC) for a site address in an account;
+ * failed ones do not count. Counted from crawl_usage, which outlives the site,
+ * so deleting and adding the site again does not reset the allowance.
+ */
+export async function crawlsThisMonth(userId: number, siteUrl: string): Promise<number> {
   const row = await first<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM site_crawls WHERE site_id = ? AND status <> 'failed'
-       AND created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')`,
-    [siteId],
+    `SELECT COUNT(*) AS n FROM crawl_usage u
+       LEFT JOIN site_crawls c ON c.id = u.crawl_id
+      WHERE u.user_id = ? AND u.url = ? AND (c.id IS NULL OR c.status <> 'failed')
+        AND u.created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')`,
+    [userId, siteUrl.slice(0, 255)],
   );
   return Number(row?.n ?? 0);
 }
@@ -93,7 +99,7 @@ export async function startCrawl(user: User, deps: Deps = defaultDeps): Promise<
     [site.id],
   );
   if (busy) throw new AuditError("A crawl of this site is already running.");
-  if ((await crawlsThisMonth(site.id)) >= limits.crawlsPerMonth) {
+  if ((await crawlsThisMonth(user.id, site.url)) >= limits.crawlsPerMonth) {
     throw new AuditError(
       `You have used all ${limits.crawlsPerMonth} crawls for this site this month. They reset on the 1st.`,
     );
@@ -102,6 +108,11 @@ export async function startCrawl(user: User, deps: Deps = defaultDeps): Promise<
     "INSERT INTO site_crawls (user_id, site_id, page_limit) VALUES (?, ?, ?)",
     [user.id, site.id, limits.crawlPagesPerCrawl],
   );
+  await exec("INSERT INTO crawl_usage (crawl_id, user_id, url) VALUES (?, ?, ?)", [
+    result.insertId,
+    user.id,
+    site.url.slice(0, 255),
+  ]);
   void runQueue(deps);
   return Number(result.insertId);
 }
@@ -885,7 +896,7 @@ export async function auditState(user: User): Promise<AuditState> {
     earnings,
     siteUrl: site.url,
     indexing: await indexingFor(Number(site.id)).catch(() => null),
-    used: await crawlsThisMonth(Number(site.id)),
+    used: await crawlsThisMonth(user.id, site.url),
     current: current ? summary(current) : null,
     latest,
     history: history.map((h) => {

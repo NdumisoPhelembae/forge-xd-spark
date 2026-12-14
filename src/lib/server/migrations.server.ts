@@ -1484,6 +1484,27 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Crawls used per account and site address this month. Unlike site_crawls it
+    // is not deleted with the site, so removing and adding a site again does not
+    // give a new month of crawls.
+    id: "071_crawl_usage",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS crawl_usage (
+        crawl_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        url VARCHAR(255) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY crawl_usage_user_url (user_id, url, created_at),
+        CONSTRAINT crawl_usage_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      // This month's crawls so far, so the change does not hand out a fresh allowance.
+      `INSERT IGNORE INTO crawl_usage (crawl_id, user_id, url, created_at)
+       SELECT c.id, c.user_id, LEFT(s.url, 255), c.created_at FROM site_crawls c
+         JOIN sites s ON s.id = c.site_id
+        WHERE c.created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

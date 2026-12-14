@@ -1322,6 +1322,13 @@ describe("site audit", { skip: !hasDb }, () => {
         [userId],
       );
     }
+    // Crawls are counted from the usage record, which outlives a deleted site.
+    await database.exec(
+      `INSERT IGNORE INTO crawl_usage (crawl_id, user_id, url)
+       SELECT c.id, c.user_id, s.url FROM site_crawls c JOIN sites s ON s.id = c.site_id
+        WHERE c.user_id = ?`,
+      [userId],
+    );
     await assert.rejects(audit.startCrawl(pro, deps), /all 4 crawls/);
   });
 });

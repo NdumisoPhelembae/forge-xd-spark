@@ -5,6 +5,7 @@ import {
   inspectHostHtml,
   resetEmbedGuard,
   seedEmbedEntryForTests,
+  useHourlyChecksForTests,
 } from "./embed-guard.server";
 
 const TOOL = "https://forgexd.co.za/tools/free-on-page-seo-audit-tool";
@@ -104,6 +105,20 @@ describe("embedAccess", () => {
     for (let i = 0; i < 20; i += 1) seedEmbedEntryForTests(`https://victim.example/p${i}`, "ok");
     assert.deepEqual(
       await embedAccess("https://victim.example/", "https://victim.example/brand-new-page"),
+      { allowed: true },
+    );
+  });
+
+  it("rechecks a blocked page even when new page checks have used the hourly budget", async () => {
+    // The page is blocked, then its owner restores the credit link. Someone else
+    // floods the widget with new page addresses to use up the shared budget.
+    seedEmbedEntryForTests("https://restored.invalid/page", "missing");
+    const later = Date.now() + 25 * 60 * 60 * 1000;
+    useHourlyChecksForTests(later);
+    // The recheck still runs. The page cannot be read here, so it is let through
+    // rather than left blocked on the old result.
+    assert.deepEqual(
+      await embedAccess("https://restored.invalid/", "https://restored.invalid/page", later),
       { allowed: true },
     );
   });

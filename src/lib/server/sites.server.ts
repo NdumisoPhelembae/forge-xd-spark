@@ -117,8 +117,31 @@ export async function addSite(userId: number, plan: PlanId, rawUrl: string): Pro
   }
   const result = await exec("INSERT INTO sites (user_id, url) VALUES (?, ?)", [userId, url]);
   const id = Number(result.insertId);
+  if (!(await keptWithinLimit(userId, id, limit)))
+    throw new SiteError(
+      `Your plan includes ${limit} site${limit === 1 ? "" : "s"}. Remove one, upgrade, or add a pack of 5 sites under Plan and billing.`,
+    );
   await setActiveSite(userId, id);
   return id;
+}
+
+/**
+ * Checks a site just added against the plan's limit, counting only sites added
+ * before it. Requests that add sites at the same moment all pass the count
+ * before any of them inserts; this keeps the earliest and removes the rest.
+ */
+export async function keptWithinLimit(
+  userId: number,
+  siteId: number,
+  limit: number,
+): Promise<boolean> {
+  const row = await first<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM sites WHERE user_id = ? AND id <= ?",
+    [userId, siteId],
+  );
+  if (Number(row?.n ?? 0) <= limit) return true;
+  await exec("DELETE FROM sites WHERE id = ? AND user_id = ?", [siteId, userId]);
+  return false;
 }
 
 /** Deletes a site with its reports, tests and results. Cannot be undone. */

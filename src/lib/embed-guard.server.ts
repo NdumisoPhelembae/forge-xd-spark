@@ -132,6 +132,22 @@ async function runCheck(key: string, url: string): Promise<Entry> {
   return job;
 }
 
+// Rechecks of a blocked page have their own small budget per site, so a flood of
+// new page checks from someone else can never keep a restored link blocked.
+const MAX_RECHECKS_PER_DOMAIN_HOUR = 12;
+const recheckTimes = new Map<string, number[]>();
+
+function underRecheckCap(domain: string, now: number) {
+  const times = (recheckTimes.get(domain) ?? []).filter((t) => now - t < 60 * 60 * 1000);
+  if (times.length >= MAX_RECHECKS_PER_DOMAIN_HOUR) {
+    recheckTimes.set(domain, times);
+    return false;
+  }
+  times.push(now);
+  recheckTimes.set(domain, times);
+  return true;
+}
+
 function underHourlyCap(now: number) {
   checkTimes = checkTimes.filter((time) => now - time < 60 * 60 * 1000);
   return checkTimes.length < MAX_CHECKS_PER_HOUR;
@@ -205,16 +221,15 @@ export async function embedAccess(
       : { allowed: true };
   }
 
-  if (isStale(entry, now) && underHourlyCap(now)) {
-    if (entry.status === "missing") {
-      // Blocked already, so waiting costs nothing: recheck before answering.
-      const fresh = await runCheck(key, pageUrl.href);
-      return fresh.status === "missing"
-        ? { allowed: false, reason: "missing-credit" }
-        : { allowed: true };
-    }
-    void runCheck(key, pageUrl.href);
+  if (isStale(entry, now) && entry.status === "missing" && underRecheckCap(domain, now)) {
+    // Blocked already, so waiting costs nothing: recheck before answering.
+    const fresh = await runCheck(key, pageUrl.href);
+    return fresh.status === "missing"
+      ? { allowed: false, reason: "missing-credit" }
+      : { allowed: true };
   }
+  if (isStale(entry, now) && entry.status !== "missing" && underHourlyCap(now))
+    void runCheck(key, pageUrl.href);
   return entry.status === "missing"
     ? { allowed: false, reason: "missing-credit" }
     : { allowed: true };
@@ -225,10 +240,16 @@ export function seedEmbedEntryForTests(page: string, status: CreditStatus) {
   entries.set(pageKey(new URL(page)), { status, checkedAt: Date.now() });
 }
 
+/** For tests: use up the hourly budget for new page checks. */
+export function useHourlyChecksForTests(now: number) {
+  checkTimes = Array.from({ length: MAX_CHECKS_PER_HOUR }, () => now);
+}
+
 /** For tests. */
 export function resetEmbedGuard() {
   entries.clear();
   inFlight.clear();
   checkTimes = [];
+  recheckTimes.clear();
   loaded = true;
 }
