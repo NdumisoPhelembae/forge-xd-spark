@@ -6,7 +6,7 @@
 //   connection time, so a DNS answer that changes mid request (DNS rebinding)
 //   cannot reach a private or internal address
 // - redirects are followed by hand, up to 5, and every hop is checked again
-// - HTML only, capped at 2 MB, 15 second timeout per request
+// - HTML only, capped at 2 MB, 15 seconds of silence or 30 seconds in total per request
 // - per IP rate limit so the tool cannot be used as an open proxy
 import dns from "node:dns";
 import http from "node:http";
@@ -17,6 +17,14 @@ import type { OgImageCheck } from "./seo-audit";
 const MAX_BYTES = 2_000_000;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 15_000;
+// Whole request limit. TIMEOUT_MS only fires when the socket goes quiet, so a
+// server that sends one byte every few seconds would otherwise never time out.
+let TOTAL_MS = 30_000;
+
+/** Tests only: shorten the whole request limit. */
+export function setTotalTimeoutForTests(ms: number) {
+  TOTAL_MS = ms;
+}
 const USER_AGENT =
   "ForgeXD-SEO-Audit/1.0 (+https://forgexd.studio/tools/free-on-page-seo-audit-tool)";
 
@@ -226,6 +234,12 @@ function requestOnce(url: URL, headersOnly = false, userAgent = USER_AGENT): Pro
         res.on("error", reject);
       },
     );
+    const total = setTimeout(
+      () => req.destroy(new FetchError("The page took too long to respond.")),
+      TOTAL_MS,
+    );
+    total.unref?.();
+    req.on("close", () => clearTimeout(total));
     req.on("timeout", () => req.destroy(new FetchError("The page took too long to respond.")));
     req.on("error", reject);
     req.end();

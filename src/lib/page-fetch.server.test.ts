@@ -96,3 +96,39 @@ describe("checkRateLimit", () => {
     assert.equal(checkRateLimit("203.0.113.9", now + 10 * 60 * 1000 + 30), true);
   });
 });
+
+describe("total request deadline", () => {
+  it("ends a request whose server sends one byte at a time", async () => {
+    const { createServer } = await import("node:http");
+    const http = (await import("node:http")).default;
+    const { mock } = await import("node:test");
+    const { fetchOnce, setTotalTimeoutForTests } = await import("./page-fetch.server");
+    const timers: NodeJS.Timeout[] = [];
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      const drip = setInterval(() => res.write("a"), 100);
+      timers.push(drip);
+      res.on("close", () => clearInterval(drip));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const port = (server.address() as { port: number }).port;
+    const original = http.request;
+    // Send the request to the local dripping server instead of resolving the host.
+    const spy = mock.method(http, "request", (_url: URL, options: object, callback: never) =>
+      original(new URL(`http://127.0.0.1:${port}/`), { ...options, lookup: undefined }, callback),
+    );
+    setTotalTimeoutForTests(500);
+    const startedAt = Date.now();
+    try {
+      const result = await fetchOnce("http://drip.example/");
+      assert.deepEqual(result, { ok: false, error: "The page took too long to respond." });
+      assert.ok(Date.now() - startedAt < 5_000, "the request ends near the total limit");
+    } finally {
+      setTotalTimeoutForTests(30_000);
+      spy.mock.restore();
+      timers.forEach(clearInterval);
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});

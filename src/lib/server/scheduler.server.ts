@@ -7,10 +7,25 @@ import { isDatabaseConfigured } from "./db.server";
 const HOUR = 60 * 60 * 1000;
 let started = false;
 let running = false;
+let runningSince = 0;
+// A run that has gone this long is treated as stuck, so one hung step can never
+// stop every later hourly run (backups, data purge, digests) until a restart.
+const STUCK_MS = 50 * 60 * 1000;
 
 export async function runJobs(): Promise<void> {
-  if (running || !isDatabaseConfigured()) return;
+  if (!isDatabaseConfigured()) return;
+  if (running) {
+    if (Date.now() - runningSince < STUCK_MS) return;
+    const { alert } = await import("./mail.server");
+    await alert(
+      "scheduler_stuck",
+      "The previous hourly run is still going after 50 minutes",
+      new Error("Starting a new run anyway."),
+    );
+  }
   running = true;
+  const runStart = Date.now();
+  runningSince = runStart;
   try {
     // Bing Webmaster Tools data, once a day per connected site.
     await (await import("./bing.server"))
@@ -193,7 +208,9 @@ export async function runJobs(): Promise<void> {
     const { alert } = await import("./mail.server");
     await alert("scheduler", "Scheduled jobs failed", error);
   } finally {
-    running = false;
+    // Only the newest run clears the flag, so a stuck run that ends late cannot
+    // mark a newer run as finished.
+    if (runningSince === runStart) running = false;
   }
 }
 
