@@ -5,7 +5,10 @@ import { breadcrumbSchema, canonicalLink, socialMeta } from "../lib/site";
 const PATH = "/terms";
 const TITLE = "Terms of Service | ForgeXD";
 const DESCRIPTION =
-  "The terms for using forgexd.studio, the free on page SEO audit tool and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
+  "The terms for using forgexd.studio, the free on page SEO audit tool, the ForgeXD SEO Audit app and ForgeXD SEO Intelligence, including plans, billing, fair use and cancellation.";
+
+/** Who Google Play lists as the developer of the ForgeXD SEO Audit app. */
+const APP_PUBLISHER = "GhostTraders (Pty) Ltd";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -38,8 +41,9 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           These terms apply when you use forgexd.studio, the free on page SEO audit tool, its
-          embeddable widget and ForgeXD SEO Intelligence (together, the &ldquo;services&rdquo;).
-          ForgeXD (&ldquo;we&rdquo;, &ldquo;us&rdquo;) provides the services from South Africa.
+          embeddable widget, the ForgeXD SEO Audit app and ForgeXD SEO Intelligence (together, the
+          &ldquo;services&rdquo;). ForgeXD (&ldquo;we&rdquo;, &ldquo;us&rdquo;) provides the
+          services from South Africa.
         </p>
         <p>
           By using the services or creating an account, you agree to these terms and to our{" "}
@@ -207,6 +211,35 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "seo-audit-app",
+    title: "The ForgeXD SEO Audit app",
+    body: (
+      <>
+        <p>
+          The ForgeXD SEO Audit app for Android is free, needs no account and has no ads or in app
+          purchases. {APP_PUBLISHER} publishes it on Google Play for ForgeXD, and for the app
+          &ldquo;we&rdquo; includes {APP_PUBLISHER}. Google Play&rsquo;s own terms also apply to how
+          you download and update it.
+        </p>
+        <p>
+          Only audit pages that are publicly available and that you are allowed to check. Do not use
+          the app to send large numbers of requests to a website, to get around a site&rsquo;s
+          limits, or to read pages you have no right to access. The app fetches pages from your own
+          phone and internet connection, so any data costs are yours.
+        </p>
+        <p>
+          The app gives you a score and a fix list for one page and one focus keyphrase, using the
+          same checks as the website tool. It does not check backlinks, page speed, crawl errors or
+          indexing. Section 13 applies: a high score is not a promise of rankings or traffic.
+        </p>
+        <p>
+          We may update the app, change its features or stop offering it. You may stop using it at
+          any time by removing it from your phone.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "your-data",
     title: "Your data",
     body: (
@@ -358,12 +391,12 @@ function Terms() {
       title="The terms for using ForgeXD"
       intro={
         <p>
-          These terms cover forgexd.studio, the free on page SEO audit tool and ForgeXD SEO
-          Intelligence: what you can expect from us, what we expect from you, and how plans and
-          billing work.
+          These terms cover forgexd.studio, the free on page SEO audit tool, the ForgeXD SEO Audit
+          app and ForgeXD SEO Intelligence: what you can expect from us, what we expect from you,
+          and how plans and billing work.
         </p>
       }
-      updated="8 December 2026"
+      updated="15 December 2026"
       sections={SECTIONS}
     />
   );
