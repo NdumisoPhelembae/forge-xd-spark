@@ -1505,6 +1505,18 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         WHERE c.created_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')`,
     ],
   },
+  {
+    // Disconnecting is not deleting: shared links pause instead, and a reminder
+    // goes out before a lapsed connection's history is deleted. Clocks started by
+    // a Disconnect click before this change cannot be told apart from lapses, so
+    // they are stopped: nothing is deleted without the new warning emails.
+    id: "072_disconnect_not_delete",
+    statements: [
+      "ALTER TABLE report_shares ADD COLUMN paused_at DATETIME NULL",
+      "ALTER TABLE users ADD COLUMN gsc_reminded_at DATETIME NULL",
+      "UPDATE users SET gsc_disconnected_at = NULL WHERE gsc_disconnected_at IS NOT NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

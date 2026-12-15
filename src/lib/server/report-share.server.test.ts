@@ -41,7 +41,9 @@ describe("shared reports", { skip: !hasDb }, () => {
     const token = s.url.split("/r/")[1]!;
     assert.ok(token.length >= 20);
 
-    assert.equal((await share.viewShare(token, userId))?.report.now?.clicks, 100, "owner sees it");
+    const seen = await share.viewShare(token, userId);
+    assert.ok(seen && "report" in seen);
+    assert.equal(seen.report.now?.clicks, 100, "owner sees it");
     await share.viewShare(token, null, true);
     await share.viewShare(token, null);
     await share.viewShare(token, null);

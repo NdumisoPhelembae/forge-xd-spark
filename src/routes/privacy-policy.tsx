@@ -275,8 +275,13 @@ const SECTIONS: LegalSection[] = [
         <p>
           <strong className="text-foreground">How to remove access:</strong> disconnect Search
           Console or Google Analytics in the app, or remove ForgeXD SEO Intelligence from your{" "}
-          {ext("https://myaccount.google.com/permissions", "Google account permissions")}. When you
-          disconnect or delete your account, we delete the stored Google data within 30 days.
+          {ext("https://myaccount.google.com/permissions", "Google account permissions")}.
+          Disconnecting in the app stops new data being collected and keeps what is already saved,
+          so your history carries on if you reconnect; you can delete the saved data in the app at
+          any time. If Google stops giving us access without you disconnecting in the app, for
+          example because you removed it in your Google account, we email you and delete the saved
+          Search Console data 30 days later unless you reconnect. When your account is closed, its
+          stored Google data is deleted with it.
         </p>
         <p>
           ForgeXD SEO Intelligence&rsquo;s use and transfer to any other app of information received
@@ -382,8 +387,11 @@ const SECTIONS: LegalSection[] = [
           it.
         </li>
         <li>
-          Reports, Search Console data and Google Analytics data: up to 16 months, or your
-          plan&rsquo;s history limit if shorter.
+          Search Console data and the reports built from it: up to 36 months. After you disconnect,
+          it stays until you delete it in the app or close your account, or for 30 days if Google
+          stopped giving us access without you disconnecting. Google Analytics data: the latest
+          report only, deleted when you disconnect Analytics or 30 days after Google stops giving us
+          access.
         </li>
         <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
         <li>
@@ -528,7 +536,7 @@ function PrivacyPolicy() {
           we collect it, and the choices you have.
         </p>
       }
-      updated="15 December 2026"
+      updated="16 December 2026"
       sections={SECTIONS}
     />
   );

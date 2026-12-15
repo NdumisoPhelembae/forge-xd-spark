@@ -1126,6 +1126,14 @@ Ndumiso: "now audit for accuracy and consistent of both text, claim and capabili
   that account's Search Console tables (archive, trends, update results, indexing checks and
   reports from the live connection) or its Analytics reports after 30 days. Connecting again clears
   the stamp. Uploaded exports stay. The saved history is kept up to 36 months.
+- **Disconnecting is not deleting (16 December 2026, replaces the 30 day rule above).** Ndumiso:
+  "disconnecting and delecting are two different thing". Clicking Disconnect keeps everything and
+  starts no clock; shared report links pause (`report_shares.paused_at`) until reconnecting or
+  "Turn links back on now". When Google stops accepting our access on its own (revoked or lapsed),
+  `markDisconnected` starts the 30 day clock, emails the owner at once and again on day 25
+  (`users.gsc_reminded_at`), then deletes the saved history and live reports. AI reads and shared
+  links are never removed by the clock. "Delete my Search Console data" on the disconnected screen
+  deletes everything (only while disconnected). Migration 072 stopped clocks started before this.
 - **One site plans switching site** now delete the old site row (every site table cascades) and
   start a new one, so no saved history from the old site shows on the new one.
 - **Plan lists** (`PLAN_FEATURES`, one source for the pricing page and Plan and billing) now list

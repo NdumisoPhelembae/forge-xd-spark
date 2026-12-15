@@ -121,13 +121,20 @@ export async function viewShare(
   token: string,
   viewerId: number | null,
   bot = false,
-): Promise<SharedReport | null> {
+): Promise<SharedReport | { paused: true } | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
-  const row = await first<{ id: number; user_id: number; data: string }>(
-    "SELECT id, user_id, data FROM report_shares WHERE token = ? AND revoked_at IS NULL",
+  const row = await first<{
+    id: number;
+    user_id: number;
+    data: string;
+    paused_at: Date | string | null;
+  }>(
+    "SELECT id, user_id, data, paused_at FROM report_shares WHERE token = ? AND revoked_at IS NULL",
     [token],
   );
   if (!row) return null;
+  // Search Console was disconnected: the link opens again when the owner says so.
+  if (row.paused_at) return { paused: true };
   if (!bot && viewerId !== Number(row.user_id))
     await exec(
       "UPDATE report_shares SET views = views + 1, last_viewed_at = UTC_TIMESTAMP() WHERE id = ?",
@@ -183,7 +190,7 @@ export async function emailShare(
 ): Promise<number> {
   const to = cleanRecipients(rawTo);
   const share = await first<{ token: string; span: number; month: string; data: string }>(
-    "SELECT token, span, month, data FROM report_shares WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+    "SELECT token, span, month, data FROM report_shares WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND paused_at IS NULL",
     [id, user.id],
   );
   if (!share) throw new ShareError("That report link was stopped. Share it again first.");

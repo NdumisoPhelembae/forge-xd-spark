@@ -477,7 +477,7 @@ const FAQS = [
   },
   {
     q: "Is my Search Console data safe?",
-    a: "Access is read only, stored securely and used only to produce your reports. We never sell it, use it for advertising or use it to train AI models. You can disconnect at any time, and the stored data is deleted within 30 days. Our privacy policy has the full details.",
+    a: "Access is read only, stored securely and used only to produce your reports. We never sell it, use it for advertising or use it to train AI models. You can disconnect at any time, and delete the stored data whenever you choose. Our privacy policy has the full details.",
   },
   {
     q: "How is this different from the free on page SEO audit tool?",

@@ -52,6 +52,89 @@ describe("Google data deletion", { skip: !hasDb }, () => {
       );
   });
 
+  it("keeps everything on a Disconnect click, pauses links and lets the owner delete", async () => {
+    const mail = await import("./mail.server");
+    const sent: string[] = [];
+    mail.setSendHook(async (m) => {
+      if (/Search Console/.test(m.subject)) sent.push(m.subject);
+    });
+    const sub = `gk${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "K" });
+    const siteId = await sites.addSite(userId, "pro", `https://gk${unique()}.example.com`);
+    await database.exec(
+      "INSERT INTO gsc_daily (site_id, day, clicks, impressions, ctr, position) VALUES (?, UTC_DATE() - INTERVAL 3 DAY, 5, 50, 0.1, 4)",
+      [siteId],
+    );
+    const token = `share${unique()}`.slice(0, 32);
+    await database.exec(
+      "INSERT INTO report_shares (token, user_id, site_id, span, month, data) VALUES (?, ?, ?, 1, '2026-11', '{}')",
+      [token, userId, siteId],
+    );
+    const gsc = await import("./search-console.server");
+    await gsc.disconnect(userId);
+    const share = await import("./report-share.server");
+    assert.deepEqual(await share.viewShare(token, null), { paused: true }, "link paused");
+    let stored = await purge.storedData(userId);
+    assert.equal(stored.deletesOn, null, "a click starts no deletion clock");
+    assert.equal(stored.pausedLinks, 1);
+    assert.ok(stored.hasData);
+    assert.equal(sent.length, 0, "no deletion email for a click");
+
+    assert.equal(await purge.resumeShares(userId), 1);
+    assert.notDeepEqual(await share.viewShare(token, null), { paused: true }, "link back on");
+
+    await purge.deleteSearchConsoleData(userId);
+    stored = await purge.storedData(userId);
+    assert.equal(stored.hasData, false, "everything deleted by the owner");
+    assert.equal(await share.viewShare(token, null), null);
+    mail.setSendHook(null);
+  });
+
+  it("a lapse starts the clock with an email, a reminder, then deletes the history only", async () => {
+    const mail = await import("./mail.server");
+    const sent: string[] = [];
+    mail.setSendHook(async (m) => {
+      if (/Search Console/.test(m.subject)) sent.push(m.subject);
+    });
+    const sub = `gl${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "L" });
+    const siteId = await sites.addSite(userId, "pro", `https://gl${unique()}.example.com`);
+    await database.exec(
+      "INSERT INTO gsc_daily (site_id, day, clicks, impressions, ctr, position) VALUES (?, UTC_DATE() - INTERVAL 3 DAY, 5, 50, 0.1, 4)",
+      [siteId],
+    );
+    await database.exec(
+      "INSERT INTO ai_insights (site_id, tab, data_hash, text, written_at) VALUES (?, 'gaps', ?, 'x', UTC_TIMESTAMP())",
+      [siteId, "c".repeat(64)],
+    );
+    await purge.markDisconnected(userId, "gsc");
+    await purge.markDisconnected(userId, "gsc");
+    assert.equal(sent.length, 1, "one email when the clock starts");
+    assert.ok((await purge.storedData(userId)).deletesOn);
+
+    await database.exec(
+      "UPDATE users SET gsc_disconnected_at = UTC_TIMESTAMP() - INTERVAL 26 DAY WHERE id = ?",
+      [userId],
+    );
+    await purge.purgeDisconnected();
+    await purge.purgeDisconnected();
+    assert.equal(sent.length, 2, "one reminder before day 30");
+    assert.match(sent[1]!, /deleted on/);
+
+    await database.exec(
+      "UPDATE users SET gsc_disconnected_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE id = ?",
+      [userId],
+    );
+    await purge.purgeDisconnected();
+    assert.equal(await count("SELECT COUNT(*) AS n FROM gsc_daily WHERE site_id = ?", [siteId]), 0);
+    assert.equal(
+      await count("SELECT COUNT(*) AS n FROM ai_insights WHERE site_id = ?", [siteId]),
+      1,
+      "AI reads stay for the owner to decide",
+    );
+    mail.setSendHook(null);
+  });
+
   it("deletes Search Console data 30 days after disconnecting, and not before", async () => {
     const sub = `gp${unique()}`;
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });

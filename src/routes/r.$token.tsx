@@ -24,6 +24,18 @@ export const Route = createFileRoute("/r/$token")({
 
 function SharedReportPage() {
   const shared = Route.useLoaderData();
+  if (shared && "paused" in shared) {
+    return (
+      <main className="mx-auto max-w-2xl px-6 py-24">
+        <p className="t-label text-brand-orange">Shared report</p>
+        <h1 className="t-page mt-3">This report is paused</h1>
+        <p className="mt-4 text-lg leading-8 text-muted-foreground">
+          The person who shared this report has paused it for now. The link opens again when they
+          turn it back on, so there is no need for a new one.
+        </p>
+      </main>
+    );
+  }
   if (!shared) {
     return (
       <main className="mx-auto max-w-2xl px-6 py-24">

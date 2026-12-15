@@ -348,8 +348,10 @@ export async function disconnect(userId: number): Promise<void> {
     const { disconnectAnalytics } = await import("./analytics.server");
     await disconnectAnalytics(userId, { revoke: false });
   }
-  const { markDisconnected } = await import("./google-data-purge.server");
-  await markDisconnected(userId, "gsc");
+  // Disconnecting is not deleting: everything is kept, with no deletion clock.
+  // Shared report links pause until the owner reconnects or turns them back on.
+  const { pauseShares } = await import("./google-data-purge.server");
+  await pauseShares(userId);
 }
 
 export async function lastLiveRefresh(

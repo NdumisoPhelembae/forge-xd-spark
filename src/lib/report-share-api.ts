@@ -79,7 +79,7 @@ export const emailReportShare = createServerFn({ method: "POST" })
 /** Public: the shared report behind a link. Views by its owner are not counted. */
 export const getSharedReport = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => ({ token: String(obj(d)["token"] ?? "").slice(0, 64) }))
-  .handler(async ({ data }): Promise<SharedReport | null> => {
+  .handler(async ({ data }): Promise<SharedReport | { paused: true } | null> => {
     const viewer = await signedInUser().catch(() => null);
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     // Link previews (WhatsApp, Slack, email scanners) fetch the page too: those are not views.

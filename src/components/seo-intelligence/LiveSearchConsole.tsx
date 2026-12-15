@@ -4,13 +4,15 @@ import { CheckCircle2, Loader2, RefreshCw, Upload } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import {
   chooseGscProperty,
+  deleteGscData,
   disconnectGsc,
   listGscProperties,
   refreshGscNow,
+  resumeGscLinks,
   type GscState,
 } from "../../lib/gsc";
 import type { Property } from "../../lib/server/search-console.server";
-import { ErrorMessage } from "./Patterns";
+import { Callout, ErrorMessage } from "./Patterns";
 
 const date = (iso: string) => fmtDate(iso);
 
@@ -147,7 +149,7 @@ export function LiveSearchConsole({
     if (
       !(await confirm({
         title: "Disconnect Search Console?",
-        body: "Weekly updates stop and ForgeXD's access is removed from your Google account. Your reports are kept.",
+        body: "Weekly updates stop and ForgeXD's access is removed from your Google account. Your saved history, reports and AI reads are kept, and links you shared pause until you reconnect. You can delete the saved data afterwards.",
         confirm: "Disconnect",
       }))
     ) {
@@ -177,6 +179,16 @@ export function LiveSearchConsole({
 
       {!state.connected || reconnect ? (
         <>
+          {state.stored?.deletesOn && (
+            <Callout
+              kind="fix"
+              className="mt-4"
+              title={`Your saved Search Console history will be deleted on ${date(state.stored.deletesOn)}`}
+            >
+              Google stopped accepting ForgeXD&apos;s access, so Search Console stopped updating.
+              Reconnect before then and nothing is deleted.
+            </Callout>
+          )}
           <h2 className="t-page mt-4">
             {reconnect ? "Reconnect Search Console" : "Connect Search Console"}
           </h2>
@@ -196,6 +208,7 @@ export function LiveSearchConsole({
             signed in with. On Google&apos;s screen, tick the box that allows viewing Search Console
             data.
           </p>
+          {state.stored?.hasData && <SavedData stored={state.stored} />}
         </>
       ) : !state.property || changing ? (
         <>
@@ -277,5 +290,75 @@ export function LiveSearchConsole({
 
       {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </>
+  );
+}
+
+/** What stays saved while Search Console is disconnected, with the owner's choices. */
+function SavedData({ stored }: { stored: NonNullable<GscState["stored"]> }) {
+  const [busy, setBusy] = useState<"resume" | "delete" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+
+  async function resume() {
+    setBusy("resume");
+    setError(null);
+    const result = await resumeGscLinks().catch(() => ({ ok: false as const, error: "" }));
+    if (result.ok) return reloadTo();
+    setBusy(null);
+    setError(result.error || "The links could not be turned back on. Please try again.");
+  }
+
+  async function remove() {
+    if (
+      !(await confirm({
+        title: "Delete your Search Console data?",
+        body: "This deletes your saved Search Console history, the reports built from it, the links you shared and your AI reads. Uploaded exports stay. This cannot be undone.",
+        confirm: "Delete",
+      }))
+    )
+      return;
+    setBusy("delete");
+    setError(null);
+    const result = await deleteGscData().catch(() => ({ ok: false as const, error: "" }));
+    if (result.ok) return reloadTo();
+    setBusy(null);
+    setError(result.error || "The data could not be deleted. Please try again.");
+  }
+
+  return (
+    <section className="mt-10 border-t border-foreground/10 pt-8">
+      {confirmDialog}
+      <h3 className="text-lg font-semibold">Your saved Search Console data</h3>
+      <p className="mt-2 text-base leading-7 text-muted-foreground">
+        {stored.deletesOn
+          ? "Your saved history, reports and AI reads are still here until the date above."
+          : "Your saved history, reports and AI reads are kept while Search Console is disconnected. Reconnect and your history carries on where it stopped."}
+      </p>
+      {stored.pausedLinks > 0 && (
+        <p className="mt-3 text-base leading-7 text-muted-foreground">
+          {stored.pausedLinks === 1
+            ? "1 link you shared to a report is paused. People who open it see that it is paused."
+            : `${stored.pausedLinks} links you shared to reports are paused. People who open them see that they are paused.`}{" "}
+          They turn back on when you reconnect.
+        </p>
+      )}
+      <div className="mt-6 flex flex-wrap items-center gap-6">
+        {stored.pausedLinks > 0 && (
+          <button type="button" onClick={resume} disabled={busy !== null} className={secondary}>
+            {busy === "resume" && <Loader2 size={16} className="animate-spin" />}
+            {busy === "resume" ? "Turning links on" : "Turn links back on now"}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={remove}
+          disabled={busy !== null}
+          className="text-sm font-semibold text-destructive hover:underline disabled:opacity-50"
+        >
+          {busy === "delete" ? "Deleting" : "Delete my Search Console data"}
+        </button>
+      </div>
+      {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 // Server functions for the live Search Console connection in /app.
 import { createServerFn } from "@tanstack/react-start";
 import type { Property } from "./server/search-console.server";
+import type { StoredData } from "./server/google-data-purge.server";
 
 export type GscState = {
   available: boolean;
@@ -15,6 +16,8 @@ export type GscState = {
   googleEmail?: string | null;
   /** The first day of Search Console data saved for this site. */
   historyFrom?: string | null;
+  /** While not connected: what is still saved, paused links and any deletion date. */
+  stored?: StoredData | null;
 };
 
 export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
@@ -75,6 +78,14 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
           : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
       googleEmail: emails?.searchConsole ?? null,
+      stored:
+        !connected && user.role === "owner"
+          ? await (
+              await import("./server/google-data-purge.server")
+            )
+              .storedData(user.id)
+              .catch(() => null)
+          : null,
       historyFrom: site
         ? await (
             await import("./server/gsc-archive.server")
@@ -143,6 +154,37 @@ export const refreshGscNow = createServerFn({ method: "POST" }).handler(
         throw error;
       }
     });
+  },
+);
+
+/** The owner's delete button for saved Search Console data (only while disconnected). */
+export const deleteGscData = createServerFn({ method: "POST" }).handler(
+  async (): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
+    const purge = await import("./server/google-data-purge.server");
+    try {
+      await purge.deleteSearchConsoleData(user.id);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Disconnect"))
+        return { ok: false, error: error.message };
+      console.error("Deleting Search Console data failed:", error);
+      return { ok: false, error: "The data could not be deleted. Please try again." };
+    }
+  },
+);
+
+/** Turns shared report links back on after Search Console was disconnected. */
+export const resumeGscLinks = createServerFn({ method: "POST" }).handler(
+  async (): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
+    const purge = await import("./server/google-data-purge.server");
+    await purge.resumeShares(user.id);
+    return { ok: true };
   },
 );
 
