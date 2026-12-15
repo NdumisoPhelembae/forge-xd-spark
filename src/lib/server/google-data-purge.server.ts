@@ -17,11 +17,6 @@ const GSC_TABLES = [
   "update_impacts",
   "url_inspections",
   "inspection_runs",
-  // Copies built from that data: shared report snapshots (still readable by
-  // anyone holding the link) and AI write-ups of the tabs and reports.
-  "report_shares",
-  "ai_insights",
-  "ai_reads",
 ];
 /** Google Analytics data, per site. */
 const GA_TABLES = ["ga4_reports"];

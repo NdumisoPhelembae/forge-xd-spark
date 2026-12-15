@@ -21,7 +21,7 @@ describe("Google data deletion", { skip: !hasDb }, () => {
     await database.closeDatabase();
   });
 
-  it("also deletes shared report snapshots and AI write-ups built from Search Console", async () => {
+  it("leaves shared report links and AI write-ups for the owner to decide on", async () => {
     const sub = `gc${unique()}`;
     const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "C" });
     const siteId = await sites.addSite(userId, "pro", `https://gc${unique()}.example.com`);
@@ -47,8 +47,8 @@ describe("Google data deletion", { skip: !hasDb }, () => {
     for (const table of ["report_shares", "ai_insights", "ai_reads"])
       assert.equal(
         await count(`SELECT COUNT(*) AS n FROM ${table} WHERE site_id = ?`, [siteId]),
-        0,
-        `${table} deleted after 30 days`,
+        1,
+        `${table} kept: disconnecting is not deleting`,
       );
   });
 
