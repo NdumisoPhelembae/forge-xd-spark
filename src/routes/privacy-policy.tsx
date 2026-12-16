@@ -102,15 +102,15 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong className="text-foreground">Google Search Console data</strong> for the websites
-            you choose to connect. Section 5 explains exactly how we handle it.
+            you choose to connect. Section 6 explains exactly how we handle it.
           </li>
           <li>
             <strong className="text-foreground">Google Analytics data</strong> for the Analytics
-            property you choose to connect, if you connect one. Section 5 covers this too.
+            property you choose to connect, if you connect one. Section 6 covers this too.
           </li>
           <li>
             <strong className="text-foreground">Bing Webmaster Tools data</strong> for your sites,
-            if you connect Bing. Section 6 covers this.
+            if you connect Bing. Section 7 covers this.
           </li>
           <li>
             <strong className="text-foreground">Social listening results:</strong> publicly
@@ -219,6 +219,64 @@ const SECTIONS: LegalSection[] = [
           The app does not ask for access to your location, camera, microphone, contacts, photos or
           files, and we do not sell or share app data with anyone for advertising.
         </p>
+      </>
+    ),
+  },
+  {
+    id: "delete-app-data",
+    title: "Delete your app data",
+    body: (
+      <>
+        <p>
+          This section is for the ForgeXD SEO Audit app, listed on Google Play as SEO Checker: On
+          Page Audit by {APP_PUBLISHER}. The app has no accounts, so most of its data never leaves
+          your phone.
+        </p>
+        <p>
+          <strong className="text-foreground">How to delete your data:</strong>
+        </p>
+        <ol className="list-decimal space-y-2 pl-6">
+          <li>
+            To delete an emailed report, email{" "}
+            <a
+              href="mailto:hello@forgexd.studio"
+              className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+            >
+              hello@forgexd.studio
+            </a>{" "}
+            or use our{" "}
+            <Link
+              to="/contact"
+              className="text-foreground underline underline-offset-4 hover:text-brand-orange"
+            >
+              contact page
+            </Link>
+            . Say it is about the ForgeXD SEO Audit app and include the report&rsquo;s link. We
+            delete it and reply within 30 days.
+          </li>
+          <li>
+            To delete everything the app keeps on your phone, remove the app. This deletes your
+            recent audits and the random app ID.
+          </li>
+          <li>
+            To stop the anonymous usage counts, turn them off on the app&rsquo;s About screen. This
+            also deletes any counts not sent yet.
+          </li>
+        </ol>
+        <p>
+          <strong className="text-foreground">What is deleted and what is kept:</strong>
+        </p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>Recent audits: kept only on your phone and deleted when you remove the app.</li>
+          <li>
+            Emailed reports: deleted when you ask. Otherwise kept for 12 months, then deleted. The
+            scrambled email and IP address kept with them are cleared after 30 days.
+          </li>
+          <li>
+            Usage counts already sent: tied only to a random app ID, so we cannot find yours on
+            request. They are kept for 13 months, then deleted.
+          </li>
+        </ul>
       </>
     ),
   },
