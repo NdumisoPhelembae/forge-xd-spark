@@ -56,6 +56,9 @@ async function defaultDeps(): Promise<AppEventsDeps> {
         r.fileType,
         r.page,
         r.origin,
+        r.fetchMs,
+        r.auditMs,
+        r.reason,
         r.platform,
         r.osVersion,
         r.appVersion,
@@ -64,8 +67,8 @@ async function defaultDeps(): Promise<AppEventsDeps> {
       ]);
       await exec(
         `INSERT INTO app_events (created_at, day, hour, install_id, session_id, name, source,
-          content_type, band, score, file_type, page, origin, platform, os_version, app_version,
-          tz, lang) VALUES ?`,
+          content_type, band, score, file_type, page, origin, fetch_ms, audit_ms, reason, platform,
+          os_version, app_version, tz, lang) VALUES ?`,
         [values],
       );
     },

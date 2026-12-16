@@ -44,6 +44,9 @@ function base(): Omit<AppAnalytics, "insights"> {
     weekdays: [],
     hours: [],
     loyalty: [],
+    speed: { audits: 60, avgFetchMs: 1800, avgAuditMs: 300, slow: 4 },
+    failReasons: [{ key: "timeout", value: 12 }],
+    crashes: { crashes: 0, errors: 0, people: 0, groups: [] },
   };
 }
 
@@ -54,6 +57,14 @@ describe("appInsights", () => {
     assert.ok(lines.some((l) => l.includes("25% of URL checks failed")));
     assert.ok(lines.some((l) => l.includes("30% of audits were too short")));
     assert.ok(lines.some((l) => l.includes("/services/seo-content-strategy")));
+    assert.ok(lines.length <= 5);
+  });
+
+  it("puts crashes first when the app closed unexpectedly", () => {
+    const a = base();
+    a.crashes.crashes = 3;
+    const lines = appInsights(a);
+    assert.match(lines[0] ?? "", /closed unexpectedly 3 times/);
     assert.ok(lines.length <= 5);
   });
 

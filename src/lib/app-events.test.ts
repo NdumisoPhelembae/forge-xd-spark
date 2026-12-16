@@ -105,6 +105,27 @@ describe("cleanAppBatch", () => {
   });
 });
 
+describe("cleanAppBatch timings", () => {
+  it("keeps load and check times and a known failure reason", () => {
+    const rows = cleanAppBatch(
+      batch([
+        { name: "audit_run", props: { source: "url", fetch_ms: 1234.4, audit_ms: 210 } },
+        { name: "audit_failed", props: { source: "url", reason: "timeout", fetch_ms: 15002 } },
+        { name: "audit_failed", props: { source: "url", reason: "hacked", fetch_ms: -5 } },
+        { name: "app_opened", props: { fetch_ms: 100 } },
+      ]),
+      now,
+    )!;
+    assert.equal(rows[0]!.fetchMs, 1234);
+    assert.equal(rows[0]!.auditMs, 210);
+    assert.equal(rows[1]!.reason, "timeout");
+    assert.equal(rows[1]!.fetchMs, 15002);
+    assert.equal(rows[2]!.reason, null);
+    assert.equal(rows[2]!.fetchMs, null);
+    assert.equal(rows[3]!.fetchMs, null);
+  });
+});
+
 describe("reportDayHour", () => {
   it("counts days and hours in South African time", () => {
     assert.deepEqual(reportDayHour(new Date("2026-12-14T21:30:00Z")), {

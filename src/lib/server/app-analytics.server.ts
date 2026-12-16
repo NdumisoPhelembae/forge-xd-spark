@@ -1,6 +1,8 @@
 // The admin's "SEO Audit app" tab (14 December 2026): what people do in the
 // ForgeXD SEO Audit phone app, from the anonymous counts in app_events. Laid
-// out like the GhostTraders tools analytics tab. Server only.
+// out like the GhostTraders tools analytics tab. Since 16 December 2026 it also
+// shows how fast pages load and check, why audits fail, and crash and error
+// reports from app_crashes. Server only.
 import { reportDayHour } from "../app-events";
 import { placeForZone } from "../zone-country";
 
@@ -8,6 +10,20 @@ export const APP_PERIODS = [7, 30, 90, 365] as const;
 export type AppPeriod = (typeof APP_PERIODS)[number];
 
 type Count = { key: string; value: number };
+
+/** One kind of crash or error, grouped across phones. */
+export type CrashGroup = {
+  fingerprint: string;
+  kind: string;
+  name: string;
+  message: string;
+  screen: string | null;
+  stack: string;
+  count: number;
+  people: number;
+  lastSeen: string;
+  versions: string[];
+};
 
 export type AppAnalytics = {
   days: AppPeriod;
@@ -50,6 +66,10 @@ export type AppAnalytics = {
   hours: number[];
   /** People by how many days they used the app in the period. */
   loyalty: Count[];
+  /** How long pages took to load and to check, for URL audits. */
+  speed: { audits: number; avgFetchMs: number | null; avgAuditMs: number | null; slow: number };
+  failReasons: Count[];
+  crashes: { crashes: number; errors: number; people: number; groups: CrashGroup[] };
   insights: string[];
 };
 
@@ -110,6 +130,10 @@ export function appInsights(a: Omit<AppAnalytics, "insights">): string[] {
     out.push(
       `${pct(t.emailed + t.shared + t.pdfs, t.audits)}% of audits ended with the report emailed, shared or saved as a PDF.`,
     );
+  if (a.crashes.crashes)
+    out.unshift(
+      `The app closed unexpectedly ${a.crashes.crashes} time${a.crashes.crashes === 1 ? "" : "s"}. See Crashes and errors below.`,
+    );
   return out.slice(0, 5);
 }
 
@@ -165,6 +189,12 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     languages,
     when,
     loyalty,
+    speed,
+    failReasons,
+    crashKinds,
+    crashPeople,
+    crashGroups,
+    crashSamples,
   ] = await Promise.all([
     byName(from, to),
     byName(prevFrom, prevTo),
@@ -217,6 +247,40 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
        FROM (SELECT install_id, COUNT(DISTINCT day) AS d FROM app_events
              WHERE day BETWEEN ? AND ? GROUP BY install_id) t
        GROUP BY k`,
+      range,
+    ),
+    first<{ a: unknown; f: unknown; c: unknown; slow: unknown }>(
+      `SELECT COUNT(*) AS a, AVG(fetch_ms) AS f, AVG(audit_ms) AS c, SUM(fetch_ms > 5000) AS slow
+       FROM app_events WHERE day BETWEEN ? AND ? AND name = 'audit_run' AND fetch_ms IS NOT NULL`,
+      range,
+    ),
+    group("reason", "audit_failed"),
+    rows<{ kind: string; c: unknown }>(
+      `SELECT kind, COUNT(*) AS c FROM app_crashes WHERE day BETWEEN ? AND ? GROUP BY kind`,
+      range,
+    ),
+    first<{ p: unknown }>(
+      `SELECT COUNT(DISTINCT install_id) AS p FROM app_crashes WHERE day BETWEEN ? AND ?`,
+      range,
+    ),
+    rows<{ fingerprint: string; c: unknown; p: unknown; last: string; v: string | null }>(
+      `SELECT fingerprint, COUNT(*) AS c, COUNT(DISTINCT install_id) AS p,
+         DATE_FORMAT(MAX(created_at), '%Y-%m-%d %H:%i') AS last,
+         GROUP_CONCAT(DISTINCT app_version ORDER BY app_version SEPARATOR ',') AS v
+       FROM app_crashes WHERE day BETWEEN ? AND ?
+       GROUP BY fingerprint ORDER BY c DESC LIMIT 10`,
+      range,
+    ),
+    rows<{
+      fingerprint: string;
+      kind: string;
+      screen: string | null;
+      error_name: string;
+      message: string;
+      stack: string;
+    }>(
+      `SELECT fingerprint, kind, screen, error_name, message, stack FROM app_crashes
+       WHERE id IN (SELECT MAX(id) FROM app_crashes WHERE day BETWEEN ? AND ? GROUP BY fingerprint)`,
       range,
     ),
   ]);
@@ -294,6 +358,33 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     weekdays,
     hours,
     loyalty: LOYALTY.map((key) => ({ key, value: n(loyalty.find((l) => l.k === key)?.v) })),
+    speed: {
+      audits: n(speed?.a),
+      avgFetchMs: n(speed?.a) ? Math.round(n(speed?.f)) : null,
+      avgAuditMs: n(speed?.a) ? Math.round(n(speed?.c)) : null,
+      slow: n(speed?.slow),
+    },
+    failReasons: counts(failReasons),
+    crashes: {
+      crashes: n(crashKinds.find((k) => k.kind === "crash")?.c),
+      errors: n(crashKinds.find((k) => k.kind === "error")?.c),
+      people: n(crashPeople?.p),
+      groups: crashGroups.map((g) => {
+        const sample = crashSamples.find((x) => x.fingerprint === g.fingerprint);
+        return {
+          fingerprint: g.fingerprint,
+          kind: sample?.kind ?? "error",
+          name: sample?.error_name ?? "Error",
+          message: sample?.message ?? "",
+          screen: sample?.screen ?? null,
+          stack: sample?.stack ?? "",
+          count: n(g.c),
+          people: n(g.p),
+          lastSeen: String(g.last ?? ""),
+          versions: (g.v ?? "").split(",").filter(Boolean),
+        };
+      }),
+    },
   };
   return { ...result, insights: appInsights(result) };
 }
