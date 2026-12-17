@@ -1,12 +1,21 @@
 // The admin's "SEO Audit app" tab (14 December 2026): what people do in the
 // ForgeXD SEO Audit phone app. Laid out like the GhostTraders tools analytics
 // tab: period, findings worth a look, people per day, what they audit, where
-// they go on the website, devices, countries and when they come.
+// they go on the website, devices, countries and when they come. Since
+// 16 December 2026 also how fast pages load, why audits fail, and crash and
+// error reports.
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAdminAppAnalytics } from "../../lib/admin-api";
-import { BAND_NAME, CONTENT_TYPE_NAME, ORIGIN_NAME, SOURCE_NAME } from "../../lib/app-events";
-import type { AppAnalytics, AppPeriod } from "../../lib/server/app-analytics.server";
+import { CRASH_KIND_NAME, SCREEN_NAME } from "../../lib/app-crashes";
+import {
+  BAND_NAME,
+  CONTENT_TYPE_NAME,
+  ORIGIN_NAME,
+  REASON_NAME,
+  SOURCE_NAME,
+} from "../../lib/app-events";
+import type { AppAnalytics, AppPeriod, CrashGroup } from "../../lib/server/app-analytics.server";
 import { fmtDate } from "../../lib/format";
 
 const card = "border border-foreground/15 bg-card p-6 md:p-8";
@@ -47,8 +56,8 @@ export function AppAnalyticsTab() {
           <p className={label}>SEO Audit app</p>
           <h1 className="t-page mt-2">How people use the app</h1>
           <p className="mt-3 max-w-2xl text-lg leading-8 text-muted-foreground">
-            Anonymous counts from the Android app: no sign in, no names, no IP addresses and nothing
-            people type. Days and hours are South African time.
+            Anonymous counts and crash reports from the Android app: no sign in, no names, no IP
+            addresses and nothing people type. Days and hours are South African time.
           </p>
         </div>
         <label className="flex items-center gap-3 text-sm font-semibold">
@@ -153,6 +162,52 @@ function Report({ a }: { a: AppAnalytics }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className={card}>
+          <p className={label}>Speed</p>
+          {a.speed.audits === 0 ? (
+            <p className="t-body mt-4 text-muted-foreground">
+              None in this period. Speed shows from the app version that sends it.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-2 text-base">
+              <Fact name="Average page load" value={a.speed.avgFetchMs ?? 0} unit="ms" />
+              <Fact name="Average check on the phone" value={a.speed.avgAuditMs ?? 0} unit="ms" />
+              <Fact name="Pages slower than 5 seconds" value={a.speed.slow} />
+              <Fact name="Audits timed" value={a.speed.audits} />
+            </ul>
+          )}
+        </section>
+        <Breakdown
+          title="Why URL audits failed"
+          rows={a.failReasons}
+          names={REASON_NAME}
+          note="From the app version that sends reasons."
+        />
+        <section className={card}>
+          <p className={label}>Crashes and errors</p>
+          <ul className="mt-4 space-y-2 text-base">
+            <Fact name="App closed unexpectedly" value={a.crashes.crashes} />
+            <Fact name="Caught, error screen shown" value={a.crashes.errors} />
+            <Fact name="People affected" value={a.crashes.people} />
+          </ul>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Reports are kept 90 days. Crashes in Android itself show in Play Console instead.
+          </p>
+        </section>
+      </div>
+
+      {a.crashes.groups.length > 0 && (
+        <section className={`mt-6 ${card}`}>
+          <p className={label}>Most common crashes and errors</p>
+          <ul className="mt-4 divide-y divide-foreground/10">
+            {a.crashes.groups.map((g) => (
+              <CrashRow key={g.fingerprint} g={g} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <section className={card}>
           <p className={label}>After a result</p>
           <ul className="mt-4 space-y-2 text-base">
             <Fact name="Reports emailed" value={t.emailed} />
@@ -221,11 +276,47 @@ function Stat({ name, value, before }: { name: string; value: number; before: nu
   );
 }
 
-function Fact({ name, value }: { name: string; value: number }) {
+function Fact({ name, value, unit }: { name: string; value: number; unit?: string }) {
   return (
     <li className="flex items-center justify-between gap-4">
       <span>{name}</span>
-      <span className="font-semibold tabular-nums">{value.toLocaleString("en-US")}</span>
+      <span className="font-semibold tabular-nums">
+        {value.toLocaleString("en-US")}
+        {unit ? (
+          <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+function CrashRow({ g }: { g: CrashGroup }) {
+  return (
+    <li className="py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="min-w-0 font-semibold">
+          {g.name}
+          {g.message ? <span className="font-normal">: {g.message}</span> : null}
+        </p>
+        <p className="text-sm tabular-nums text-muted-foreground">
+          {g.count.toLocaleString("en-US")} times, {g.people.toLocaleString("en-US")}{" "}
+          {g.people === 1 ? "person" : "people"}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {CRASH_KIND_NAME[g.kind] ?? g.kind}
+        {g.screen ? `, on ${SCREEN_NAME[g.screen] ?? g.screen}` : ""}
+        {g.versions.length ? `, app ${g.versions.join(", ")}` : ""}
+        {g.lastSeen ? `, last ${g.lastSeen} UTC` : ""}
+      </p>
+      {g.stack ? (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-sm font-semibold">Where in the code</summary>
+          <pre className="mt-2 overflow-x-auto whitespace-pre bg-foreground/5 p-3 text-xs leading-5">
+            {g.stack}
+          </pre>
+        </details>
+      ) : null}
     </li>
   );
 }

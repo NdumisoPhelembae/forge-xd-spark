@@ -1517,6 +1517,36 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "UPDATE users SET gsc_disconnected_at = NULL WHERE gsc_disconnected_at IS NOT NULL",
     ],
   },
+  {
+    // ForgeXD SEO Audit app diagnostics (16 December 2026): how long a page took
+    // to load and to check, why an audit failed, and crash and error reports
+    // (app-crashes.ts), kept 90 days. No IP address or page address is stored.
+    id: "073_app_diagnostics",
+    statements: [
+      `ALTER TABLE app_events ADD COLUMN fetch_ms INT UNSIGNED NULL,
+        ADD COLUMN audit_ms INT UNSIGNED NULL, ADD COLUMN reason VARCHAR(16) NULL`,
+      `CREATE TABLE IF NOT EXISTS app_crashes (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        report_id CHAR(32) NOT NULL,
+        created_at DATETIME NOT NULL,
+        day DATE NOT NULL,
+        install_id CHAR(32) NOT NULL,
+        session_id CHAR(32) NOT NULL,
+        kind VARCHAR(8) NOT NULL,
+        screen VARCHAR(32) NULL,
+        error_name VARCHAR(64) NOT NULL,
+        message VARCHAR(300) NOT NULL,
+        stack TEXT NOT NULL,
+        fingerprint CHAR(16) NOT NULL,
+        platform VARCHAR(12) NOT NULL,
+        os_version VARCHAR(16) NULL,
+        app_version VARCHAR(16) NULL,
+        UNIQUE KEY app_crashes_report (report_id),
+        KEY app_crashes_created (created_at),
+        KEY app_crashes_day_fingerprint (day, fingerprint)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

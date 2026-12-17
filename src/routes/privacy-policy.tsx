@@ -196,13 +196,25 @@ const SECTIONS: LegalSection[] = [
           the app are used, the app sends forgexd.studio short records of what happens in it: the
           app opening, an audit being run or failing, a fix list shared, a PDF saved, a report
           emailed, the SEO Intelligence screen viewed and a forgexd.studio page opened. An audit
-          record holds its content type, score and score band, never the page address or keyphrase.
-          Each record also carries a random app ID made on your phone when you first open the app, a
-          random ID for that visit, the app version, Android version, time zone and language
-          setting. We do not collect your name, email address, location, contacts, advertising ID or
-          any hardware ID, and we do not store your IP address with these records. You can turn the
-          counts off at any time on the app&rsquo;s About screen, which also deletes any not sent
-          yet. Removing the app deletes its random app ID.
+          record holds its content type, score and score band, how long the page took to load and to
+          check, and why it failed if it did (for example, the page took too long), never the page
+          address or keyphrase. Each record also carries a random app ID made on your phone when you
+          first open the app, a random ID for that visit, the app version, Android version, time
+          zone and language setting. We do not collect your name, email address, location, contacts,
+          advertising ID or any hardware ID, and we do not store your IP address with these records.
+          You can turn the counts off at any time on the app&rsquo;s About screen, which also
+          deletes any not sent yet. Removing the app deletes its random app ID.
+        </p>
+        <p>
+          <strong className="text-foreground">Crash reports:</strong> if the app hits an error or
+          closes unexpectedly, it sends forgexd.studio a short report so we can fix it: the type of
+          error, its message, where in the app&rsquo;s own code it happened, the screen that was
+          open, the time, and the same random app ID, visit ID, app version and Android version as
+          the usage counts. The app takes any web address, email address or long number out of the
+          report before sending it, so it never holds the page you audited or anything you typed. We
+          do not use a third party crash service. The same switch on the About screen turns crash
+          reports off. Google Play may also give us its own crash and performance reports for the
+          app, under Google&rsquo;s privacy policy.
         </p>
         <p>
           <strong className="text-foreground">Emailed reports:</strong> only if you tap Email me
@@ -259,8 +271,8 @@ const SECTIONS: LegalSection[] = [
             recent audits and the random app ID.
           </li>
           <li>
-            To stop the anonymous usage counts, turn them off on the app&rsquo;s About screen. This
-            also deletes any counts not sent yet.
+            To stop the anonymous usage counts and crash reports, turn them off on the app&rsquo;s
+            About screen. This also deletes any not sent yet.
           </li>
         </ol>
         <p>
@@ -275,6 +287,10 @@ const SECTIONS: LegalSection[] = [
           <li>
             Usage counts already sent: tied only to a random app ID, so we cannot find yours on
             request. They are kept for 13 months, then deleted.
+          </li>
+          <li>
+            Crash reports already sent: also tied only to a random app ID. They are kept for 90
+            days, then deleted.
           </li>
         </ul>
       </>
@@ -456,6 +472,7 @@ const SECTIONS: LegalSection[] = [
           ForgeXD SEO Audit app usage counts: 13 months, then deleted. Because they are tied only to
           a random app ID, we cannot link them to you or find yours on request.
         </li>
+        <li>ForgeXD SEO Audit app crash reports: 90 days, then deleted.</li>
         <li>
           Emailed free audit reports: 12 months, then deleted. The scrambled email and IP address
           kept with them are cleared after 30 days. To delete a report sooner, contact us with its
@@ -594,7 +611,7 @@ function PrivacyPolicy() {
           we collect it, and the choices you have.
         </p>
       }
-      updated="16 December 2026"
+      updated="17 December 2026"
       sections={SECTIONS}
     />
   );

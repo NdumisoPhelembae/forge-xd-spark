@@ -135,6 +135,16 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
         return new Response(null, { status: 204 });
       }
     }
+    // Crash and error reports from the ForgeXD SEO Audit phone app.
+    if (pathname === "/api/app-crashes") {
+      try {
+        const { handleAppCrashesApi } = await import("./lib/server/app-crashes-route.server");
+        return await handleAppCrashesApi(request);
+      } catch (error) {
+        console.error("App crash reports route failed:", error);
+        return new Response(null, { status: 204 });
+      }
+    }
     if (
       pathname.startsWith("/app/auth/") ||
       pathname.startsWith("/app/billing/") ||
