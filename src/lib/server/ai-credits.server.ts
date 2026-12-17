@@ -168,6 +168,7 @@ export async function charge(
       meta.tokensOut ?? 0,
     ],
   );
+  await (await import("./activity.server")).logAction(user.id, "ai_used", feature);
   return credits;
 }
 

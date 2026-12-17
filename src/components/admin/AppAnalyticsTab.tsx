@@ -261,7 +261,7 @@ function Report({ a }: { a: AppAnalytics }) {
   );
 }
 
-function Stat({ name, value, before }: { name: string; value: number; before: number }) {
+export function Stat({ name, value, before }: { name: string; value: number; before: number }) {
   const diff = before > 0 ? Math.round(((value - before) / before) * 100) : null;
   return (
     <div className="border-foreground/15 p-5 odd:border-r md:border-r md:last:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0">
@@ -321,7 +321,7 @@ function CrashRow({ g }: { g: CrashGroup }) {
   );
 }
 
-function Breakdown({
+export function Breakdown({
   title,
   rows,
   names,
@@ -406,7 +406,7 @@ function Daily({ days }: { days: AppAnalytics["daily"] }) {
   );
 }
 
-function Columns({ values, labels }: { values: number[]; labels: string[] }) {
+export function Columns({ values, labels }: { values: number[]; labels: string[] }) {
   const max = Math.max(1, ...values);
   return (
     <div className="mt-5">

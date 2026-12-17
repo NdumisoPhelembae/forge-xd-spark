@@ -113,6 +113,7 @@ export async function startCrawl(user: User, deps: Deps = defaultDeps): Promise<
     user.id,
     site.url.slice(0, 255),
   ]);
+  await (await import("./activity.server")).logAction(user.id, "crawl_started");
   void runQueue(deps);
   return Number(result.insertId);
 }

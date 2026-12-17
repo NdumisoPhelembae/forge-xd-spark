@@ -224,6 +224,8 @@ export async function archiveSite(siteId: number, f: typeof fetch = fetch): Prom
       "UPDATE gsc_archive_state SET backfilled_at = UTC_TIMESTAMP(), daily_at = UTC_TIMESTAMP() WHERE site_id = ?",
       [siteId],
     );
+    if (!state)
+      await (await import("./activity.server")).logAction(Number(site.user_id), "first_sync");
   } else if (!state.daily_at || Date.now() - new Date(state.daily_at).getTime() >= 20 * 3_600_000) {
     // The saved history starts well after Google's 16 months: ask for it all again once a day.
     // Search Console may not have had it the first time (it can lag, or a fill can be cut short);

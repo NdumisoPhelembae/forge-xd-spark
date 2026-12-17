@@ -1547,6 +1547,33 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // How each account uses SEO Intelligence, for the owner's admin (17 December
+    // 2026). user_id is the person signed in, account_id the account they worked
+    // in. Kept 13 months. No IP address, no full browser string.
+    id: "074_user_activity",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS user_activity (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        account_id BIGINT UNSIGNED NOT NULL,
+        at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        kind VARCHAR(10) NOT NULL,
+        name VARCHAR(40) NOT NULL,
+        detail VARCHAR(120) NULL,
+        device VARCHAR(10) NULL,
+        browser VARCHAR(40) NULL,
+        os VARCHAR(20) NULL,
+        tz VARCHAR(50) NULL,
+        lang VARCHAR(3) NULL,
+        KEY user_activity_user (user_id, at),
+        KEY user_activity_account (account_id, at),
+        KEY user_activity_at (at, kind),
+        CONSTRAINT user_activity_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT user_activity_account_fk FOREIGN KEY (account_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

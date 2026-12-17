@@ -816,10 +816,13 @@ export async function applySubscription(sub: StripeObject): Promise<void> {
   );
   // Top-up credits are paid for on their own and never expire: they stay
   // when a subscription ends, ready if the customer comes back.
-  await exec("UPDATE users SET plan = ? WHERE id = ?", [
-    ACTIVE.has(status) ? plan : "free",
-    userId,
-  ]);
+  const before = await first<{ plan: string }>("SELECT plan FROM users WHERE id = ?", [userId]);
+  const after = ACTIVE.has(status) ? plan : "free";
+  await exec("UPDATE users SET plan = ? WHERE id = ?", [after, userId]);
+  if (before && before.plan !== after)
+    await (
+      await import("./activity.server")
+    ).logAction(userId, "plan_changed", `${before.plan} to ${after}`);
 }
 
 // ---------------------------------------------------------------------------

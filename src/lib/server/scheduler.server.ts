@@ -146,6 +146,8 @@ export async function runJobs(): Promise<void> {
           error,
         ),
       );
+    // Account usage records kept 13 months (privacy policy).
+    await (await import("./activity.server")).purgeOldActivity().catch(() => undefined);
     // Stored Google data deleted 30 days after access ends (privacy policy).
     await (await import("./google-data-purge.server"))
       .purgeDisconnected()

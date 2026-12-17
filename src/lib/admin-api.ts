@@ -8,6 +8,7 @@ import type {
   AdminUserRow,
 } from "./server/admin.server";
 import type { AppAnalytics } from "./server/app-analytics.server";
+import type { PlatformUsage } from "./server/platform-usage.server";
 
 async function admin() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
@@ -26,12 +27,15 @@ export const getAdminOverview = createServerFn({ method: "GET" }).handler(
 );
 
 export const getAdminUsers = createServerFn({ method: "POST" })
-  .inputValidator((d: { search?: string; plan?: string; sort?: AdminSort; page?: number }) => ({
-    search: String(d?.search ?? "").slice(0, 200),
-    plan: String(d?.plan ?? "").slice(0, 20),
-    sort: (["newest", "active", "cost"] as const).find((s) => s === d?.sort) ?? "newest",
-    page: Math.max(0, Math.min(10_000, Number(d?.page) || 0)),
-  }))
+  .inputValidator(
+    (d: { search?: string; plan?: string; sort?: AdminSort; page?: number; gsc?: string }) => ({
+      gsc: (["yes", "no"] as const).find((g) => g === d?.gsc) ?? ("" as const),
+      search: String(d?.search ?? "").slice(0, 200),
+      plan: String(d?.plan ?? "").slice(0, 20),
+      sort: (["newest", "active", "cost"] as const).find((s) => s === d?.sort) ?? "newest",
+      page: Math.max(0, Math.min(10_000, Number(d?.page) || 0)),
+    }),
+  )
   .handler(
     async ({
       data,
@@ -83,4 +87,15 @@ export const getAdminAppAnalytics = createServerFn({ method: "POST" })
     if (!(await admin())) return null;
     const { appAnalytics } = await import("./server/app-analytics.server");
     return appAnalytics(data.days);
+  });
+
+/** How accounts use SEO Intelligence, for the admin's Usage view. */
+export const getAdminUsage = createServerFn({ method: "POST" })
+  .inputValidator((d: { days?: number }) => ({
+    days: ([7, 30, 90, 365] as const).find((p) => p === Number(d?.days)) ?? 30,
+  }))
+  .handler(async ({ data }): Promise<PlatformUsage | null> => {
+    if (!(await admin())) return null;
+    const { platformUsage } = await import("./server/platform-usage.server");
+    return platformUsage(data.days);
   });

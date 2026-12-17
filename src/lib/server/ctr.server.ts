@@ -274,6 +274,7 @@ export async function saveDraft(
       source,
     ],
   );
+  await (await import("./activity.server")).logAction(userId, "ctr_draft");
   const draft = (await listDrafts(userId)).find(
     (d) => d.keyword === start.keyword && d.pageUrl === start.pageUrl,
   );
@@ -397,6 +398,7 @@ export async function startTest(
       "DELETE FROM ctr_drafts WHERE user_id = ? AND site_id = ? AND keyword = ? AND page_hash = ?",
       [userId, siteId, fields.keyword, createHash("sha256").update(fields.pageUrl).digest("hex")],
     );
+    await (await import("./activity.server")).logAction(userId, "ctr_test");
     const result = await exec(
       `INSERT INTO ctr_tests (user_id, site_id, keyword, page_url, old_title, old_meta, new_title, new_meta,
        attempt, started_on, measure_on, baseline_clicks, baseline_impressions, baseline_ctr, baseline_position)

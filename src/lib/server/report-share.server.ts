@@ -66,6 +66,7 @@ export async function createShare(user: User, month: string | null, span: Span):
     `INSERT INTO report_shares (token, user_id, site_id, span, month, data) VALUES (?, ?, ?, ?, ?, ?)`,
     [token, user.id, Number(site.id), span, report.month, JSON.stringify(data)],
   );
+  await (await import("./activity.server")).logAction(user.id, "report_shared");
   const { appUrl } = await import("./mail.server");
   return {
     id: Number(r.insertId),

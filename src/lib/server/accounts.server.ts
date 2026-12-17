@@ -112,6 +112,7 @@ export async function createSession(userId: number, userAgent?: string | null): 
      VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL ? DAY, ?)`,
     [sha256(token), userId, SESSION_DAYS, userAgent?.slice(0, 255) ?? null],
   );
+  await (await import("./activity.server")).logAction(userId, "signed_in");
   return token;
 }
 
@@ -267,6 +268,9 @@ export async function saveGoogleConnection(
       tokens.email ?? null,
     ],
   );
+  await (
+    await import("./activity.server")
+  ).logAction(userId, purpose === "analytics" ? "ga_connected" : "gsc_connected");
   // Connected again: stored Google data is no longer due for deletion.
   const { markConnected } = await import("./google-data-purge.server");
   await markConnected(userId, purpose === "analytics" ? "ga" : "gsc");

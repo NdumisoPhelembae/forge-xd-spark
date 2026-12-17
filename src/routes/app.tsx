@@ -2,6 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Check, ChevronLeft, DollarSign, Globe, ListChecks, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
+import { trackActivity } from "../lib/activity-api";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
@@ -707,6 +708,18 @@ function Dashboard({
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [analytics?.open, connector, user.plan]);
+  // How the account uses the app, for the owner's admin: the device on each
+  // visit and the tabs opened. Never blocks or breaks the app.
+  useEffect(() => {
+    trackActivity({
+      data: {
+        tab,
+        w: window.innerWidth,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        lang: navigator.language,
+      },
+    }).catch(() => undefined);
+  }, [tab]);
   const [geoPage, setGeoPage] = useState<string | null>(null);
   function openTab(next: Tab) {
     setTab(next);

@@ -11,6 +11,8 @@ import type {
 } from "../lib/server/admin.server";
 import { SpendCard } from "../components/seo-intelligence/SpendCard";
 import { AppAnalyticsTab } from "../components/admin/AppAnalyticsTab";
+import { UsageTab } from "../components/admin/UsageTab";
+import { ACTION_NAME, DEVICE_NAME, TAB_NAME } from "../lib/activity";
 import { fmtDate } from "../lib/format";
 
 // The owner's admin (Ndumiso, 7 December 2026): how many people use the
@@ -81,11 +83,21 @@ const TABS = [
 
 // SEO Intelligence is the platform's accounts (tab renamed from Accounts on
 // 14 December 2026); SEO Audit app is the phone app's usage. A link to
-// /admin#app opens the app tab.
+// /admin#app opens the app tab. Since 17 December 2026 SEO Intelligence has two
+// views, Accounts and Usage (/admin#usage), so the platform's usage never mixes
+// with the app's.
+const VIEWS = [
+  { id: "accounts", name: "Accounts" },
+  { id: "usage", name: "Usage" },
+] as const;
+
 function AdminTabs({ overview }: { overview: AdminOverview }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("accounts");
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("accounts");
+  const [openUser, setOpenUser] = useState<number | null>(null);
   useEffect(() => {
     if (window.location.hash === "#app") setTab("app");
+    if (window.location.hash === "#usage") setView("usage");
   }, []);
   return (
     <>
@@ -114,7 +126,45 @@ function AdminTabs({ overview }: { overview: AdminOverview }) {
           </button>
         ))}
       </div>
-      {tab === "app" ? <AppAnalyticsTab /> : <Admin overview={overview} />}
+      {tab === "app" ? (
+        <AppAnalyticsTab />
+      ) : (
+        <>
+          <div role="tablist" aria-label="SEO Intelligence views" className="mb-8 flex gap-2">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={view === v.id}
+                onClick={() => {
+                  setView(v.id);
+                  history.replaceState(
+                    null,
+                    "",
+                    v.id === "usage" ? "#usage" : window.location.pathname,
+                  );
+                }}
+                className={`min-h-11 border px-4 text-sm font-semibold ${
+                  view === v.id
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-foreground/20 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {v.name}
+              </button>
+            ))}
+          </div>
+          {view === "usage" ? <UsageTab onOpenUser={setOpenUser} /> : <Admin overview={overview} />}
+        </>
+      )}
+      {openUser !== null && (
+        <UserDetail
+          id={openUser}
+          onClose={() => setOpenUser(null)}
+          onRemoved={() => setOpenUser(null)}
+        />
+      )}
     </>
   );
 }
@@ -284,6 +334,7 @@ function Users() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [plan, setPlan] = useState("");
+  const [gsc, setGsc] = useState<"" | "yes" | "no">("");
   const [sort, setSort] = useState<AdminSort>("newest");
   const [page, setPage] = useState(0);
   const [data, setData] = useState<{
@@ -296,13 +347,13 @@ function Users() {
 
   useEffect(() => {
     let live = true;
-    getAdminUsers({ data: { search: query, plan, sort, page } })
+    getAdminUsers({ data: { search: query, plan, sort, page, gsc } })
       .then((r) => live && setData(r))
       .catch(() => live && setData(null));
     return () => {
       live = false;
     };
-  }, [query, plan, sort, page, version]);
+  }, [query, plan, sort, page, gsc, version]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
@@ -344,6 +395,19 @@ function Users() {
               {name}
             </option>
           ))}
+        </select>
+        <select
+          aria-label="Search Console"
+          value={gsc}
+          onChange={(e) => {
+            setPage(0);
+            setGsc(e.target.value as "" | "yes" | "no");
+          }}
+          className="min-h-11 border border-foreground/20 bg-background px-3 text-base"
+        >
+          <option value="">Any Search Console</option>
+          <option value="yes">Search Console connected</option>
+          <option value="no">Not connected</option>
         </select>
         <select
           aria-label="Sort"
@@ -537,9 +601,19 @@ function UserDetail({
               <Fact name="Top-up credits left" value={d.topupCredits.toLocaleString("en-US")} />
             </dl>
 
+            <h3 className="mt-8 text-sm font-semibold">Google</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {d.google.searchConsoleSince
+                ? `Search Console connected since ${fmtDate(d.google.searchConsoleSince)}.`
+                : "Search Console not connected."}{" "}
+              {d.google.analyticsSince
+                ? `Google Analytics connected ${fmtDate(d.google.analyticsSince)}.`
+                : ""}
+            </p>
+
             <h3 className="mt-8 text-sm font-semibold">Sites</h3>
             {d.sites.length ? (
-              <ul className="mt-2 space-y-2 text-sm">
+              <ul className="mt-2 space-y-3 text-sm">
                 {d.sites.map((s) => (
                   <li key={s.url} className="border-l-2 border-foreground/15 pl-3">
                     <span className="block break-all font-semibold">{s.url}</span>
@@ -547,11 +621,89 @@ function UserDetail({
                       {s.property ? `Search Console: ${s.property}` : "No Search Console property"}{" "}
                       · added {fmtDate(s.createdAt)}
                     </span>
+                    {s.property && (
+                      <span
+                        className={`block ${s.empty || !s.firstSyncAt ? "text-destructive" : "text-muted-foreground"}`}
+                      >
+                        {s.empty
+                          ? "Search Console has no data for this property yet."
+                          : s.firstSyncAt
+                            ? `${s.historyDays.toLocaleString("en-US")} days of history saved · data since ${fmtDate(s.firstSyncAt)} · last update ${ago(s.lastSyncAt)}`
+                            : "Waiting for the first data."}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="mt-2 text-sm text-muted-foreground">No sites yet.</p>
+            )}
+
+            <h3 className="mt-8 text-sm font-semibold">Usage</h3>
+            <dl className="mt-2 grid grid-cols-2 gap-4 text-sm">
+              <Fact name="Visits, last 30 days" value={String(d.usage.visits30)} />
+              <Fact name="Visits in total" value={String(d.usage.visitsAll)} />
+              <Fact name="Last active" value={ago(d.usage.lastActiveAt)} />
+              <Fact name="Where" value={d.usage.places.join(", ") || "Not known yet"} />
+            </dl>
+            {d.usage.devices.length > 0 && (
+              <ul className="mt-4 space-y-1 text-sm">
+                {d.usage.devices.map((v, i) => (
+                  <li key={i} className="flex justify-between gap-4">
+                    <span>
+                      {DEVICE_NAME[v.device] ?? v.device}
+                      {v.browser || v.os
+                        ? `, ${[v.browser, v.os].filter(Boolean).join(" on ")}`
+                        : ""}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {v.visits} visit{v.visits === 1 ? "" : "s"}, last {ago(v.lastAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {d.usage.tabs.length > 0 && (
+              <>
+                <h4 className="mt-6 text-sm font-semibold">Tools opened, last 90 days</h4>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {d.usage.tabs.map((t) => `${TAB_NAME[t.key] ?? t.key} (${t.value})`).join(", ")}
+                </p>
+              </>
+            )}
+            <h4 className="mt-6 text-sm font-semibold">Recent activity</h4>
+            {d.usage.timeline.length ? (
+              <ol className="mt-2 space-y-1 text-sm">
+                {d.usage.timeline.map((t, i) => (
+                  <li
+                    key={i}
+                    className="flex justify-between gap-4 border-t border-foreground/10 pt-1"
+                  >
+                    <span>
+                      {t.kind === "visit"
+                        ? `Visit on a ${(DEVICE_NAME[t.device ?? ""] ?? "device").toLowerCase()}`
+                        : t.kind === "tab"
+                          ? `Opened ${TAB_NAME[t.name] ?? t.name}`
+                          : (ACTION_NAME[t.name as keyof typeof ACTION_NAME] ?? t.name)}
+                      {t.detail && t.kind === "action" && (
+                        <span className="text-muted-foreground"> · {t.detail}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {new Date(t.at).toLocaleString("en-ZA", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Nothing recorded yet. Recording started on 17 December 2026.
+              </p>
             )}
 
             <h3 className="mt-8 text-sm font-semibold">This month&apos;s consumption</h3>

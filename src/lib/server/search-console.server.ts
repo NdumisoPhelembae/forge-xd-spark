@@ -352,6 +352,7 @@ export async function disconnect(userId: number): Promise<void> {
   // Shared report links pause until the owner reconnects or turns them back on.
   const { pauseShares } = await import("./google-data-purge.server");
   await pauseShares(userId);
+  await (await import("./activity.server")).logAction(userId, "gsc_disconnected");
 }
 
 export async function lastLiveRefresh(

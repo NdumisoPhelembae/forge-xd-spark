@@ -136,6 +136,15 @@ const SECTIONS: LegalSection[] = [
             type, device information and pages visited, used for security, usage limits and
             analytics.
           </li>
+          <li>
+            <strong className="text-foreground">How you use SEO Intelligence:</strong> when you
+            visit, which tools you open and what you do (such as adding a site, connecting Search
+            Console, starting a site audit or sharing a report), linked to your account. With each
+            visit we keep the device type, browser and operating system family, your time zone and
+            your language. We do not keep your IP address or the full browser string with these
+            records, and they never include your Search Console figures. We use them to see which
+            features help people, where people get stuck, and to support you.
+          </li>
         </ul>
       </>
     ),
@@ -163,7 +172,7 @@ const SECTIONS: LegalSection[] = [
             Email you a saved audit report from the free audit tool, only when you ask for one.
           </li>
           <li>Send our newsletter, only if you subscribed. Every email has an unsubscribe link.</li>
-          <li>Understand how the website is used so we can improve it.</li>
+          <li>Understand how the website and SEO Intelligence are used so we can improve them.</li>
           <li>Meet our legal, tax and accounting obligations.</li>
         </ul>
         <p>
@@ -468,6 +477,10 @@ const SECTIONS: LegalSection[] = [
           access.
         </li>
         <li>Usage limit records (such as a scrambled form of your IP address): 30 days.</li>
+        <li>
+          SEO Intelligence usage records (visits, tools opened and actions): 13 months, then
+          deleted, or with your account when it is closed.
+        </li>
         <li>
           ForgeXD SEO Audit app usage counts: 13 months, then deleted. Because they are tied only to
           a random app ID, we cannot link them to you or find yours on request.

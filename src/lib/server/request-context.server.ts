@@ -54,7 +54,7 @@ export class ReadOnlyError extends Error {
 // Tables a view only client may still write to during a change request
 // (signing out, choosing which site to view, refreshed Google tokens).
 const CLIENT_WRITABLE =
-  /^\s*(insert\s+(ignore\s+)?into|update|delete\s+from)\s+`?(sessions|workspace_members|google_connections)\b/i;
+  /^\s*(insert\s+(ignore\s+)?into|update|delete\s+from)\s+`?(sessions|workspace_members|google_connections|user_activity)\b/i;
 
 /**
  * Clients have view only access: on a change request (POST and the like) any

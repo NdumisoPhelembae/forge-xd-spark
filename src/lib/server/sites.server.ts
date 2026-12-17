@@ -121,6 +121,7 @@ export async function addSite(userId: number, plan: PlanId, rawUrl: string): Pro
     throw new SiteError(
       `Your plan includes ${limit} site${limit === 1 ? "" : "s"}. Remove one, upgrade, or add a pack of 5 sites under Plan and billing.`,
     );
+  await (await import("./activity.server")).logAction(userId, "site_added", url);
   await setActiveSite(userId, id);
   return id;
 }

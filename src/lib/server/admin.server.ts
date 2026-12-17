@@ -164,6 +164,8 @@ export async function adminUsers(opts: {
   plan?: string;
   sort?: AdminSort;
   page?: number;
+  /** Only accounts with ("yes") or without ("no") Search Console connected. */
+  gsc?: "" | "yes" | "no";
 }): Promise<{ users: AdminUserRow[]; total: number; pageSize: number }> {
   const pageSize = 50;
   const where: string[] = [];
@@ -179,6 +181,10 @@ export async function adminUsers(opts: {
     where.push("u.plan = ?");
     params.push(opts.plan.trim());
   }
+  if (opts.gsc === "yes" || opts.gsc === "no")
+    where.push(
+      `${opts.gsc === "no" ? "NOT " : ""}EXISTS (SELECT 1 FROM google_connections g2 WHERE g2.user_id = u.id AND g2.scope LIKE '%webmasters.readonly%')`,
+    );
   const filter = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const total = await first<{ n: number }>(`SELECT COUNT(*) AS n FROM users u ${filter}`, params);
   const page = Math.max(0, Math.floor(opts.page ?? 0));
@@ -231,7 +237,42 @@ export async function adminUsers(opts: {
 
 export type AdminUserDetail = {
   user: AdminUserRow & { googleSub: string };
-  sites: Array<{ url: string; property: string | null; createdAt: string }>;
+  sites: Array<{
+    url: string;
+    property: string | null;
+    createdAt: string;
+    /** When the first Search Console data arrived, and the last daily update. */
+    firstSyncAt: string | null;
+    lastSyncAt: string | null;
+    /** Days of Search Console history saved (a count of days, no traffic figures). */
+    historyDays: number;
+    /** Search Console had no data for the property at the last check. */
+    empty: boolean;
+  }>;
+  /** Google connections: when they were made. No Google data. */
+  google: { searchConsoleSince: string | null; analyticsSince: string | null };
+  /** Usage from user_activity: devices, visits, tools and a timeline. */
+  usage: {
+    visits30: number;
+    visitsAll: number;
+    lastActiveAt: string | null;
+    devices: Array<{
+      device: string;
+      browser: string | null;
+      os: string | null;
+      visits: number;
+      lastAt: string;
+    }>;
+    places: string[];
+    tabs: Array<{ key: string; value: number }>;
+    timeline: Array<{
+      at: string;
+      kind: string;
+      name: string;
+      detail: string | null;
+      device: string | null;
+    }>;
+  };
   subscription: {
     plan: string;
     interval: string;
@@ -253,10 +294,69 @@ export async function adminUser(id: number): Promise<AdminUserDetail | null> {
   if (!base) return null;
   const row = (await adminUsers({ search: base.email })).users.find((u) => u.id === id);
   if (!row) return null;
-  const sites = await rows<{ url: string; gsc_property: string | null; created_at: Date | string }>(
-    "SELECT url, gsc_property, created_at FROM sites WHERE user_id = ? ORDER BY id",
+  const sites = await rows<{
+    url: string;
+    gsc_property: string | null;
+    created_at: Date | string;
+    backfilled_at: Date | string | null;
+    daily_at: Date | string | null;
+    gsc_empty_at: Date | string | null;
+    history: number;
+  }>(
+    `SELECT s.url, s.gsc_property, s.created_at, st.backfilled_at, st.daily_at, s.gsc_empty_at,
+        (SELECT COUNT(DISTINCT d.day) FROM gsc_daily d WHERE d.site_id = s.id) AS history
+       FROM sites s LEFT JOIN gsc_archive_state st ON st.site_id = s.id
+      WHERE s.user_id = ? ORDER BY s.id`,
     [id],
   );
+  const iso = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString() : null);
+  const google = await first<{ gsc: Date | string | null; ga: Date | string | null }>(
+    `SELECT
+       (SELECT connected_at FROM google_connections WHERE user_id = ? AND scope LIKE '%webmasters.readonly%') AS gsc,
+       (SELECT MIN(at) FROM user_activity WHERE account_id = ? AND name = 'ga_connected') AS ga`,
+    [id, id],
+  );
+  const visits = await first<{ all_v: number; v30: number; last_at: Date | string | null }>(
+    `SELECT SUM(kind = 'visit') AS all_v,
+        SUM(kind = 'visit' AND at > UTC_TIMESTAMP() - INTERVAL 30 DAY) AS v30, MAX(at) AS last_at
+       FROM user_activity WHERE user_id = ?`,
+    [id],
+  );
+  const devices = await rows<{
+    device: string;
+    browser: string | null;
+    os: string | null;
+    visits: number;
+    last_at: Date | string;
+  }>(
+    `SELECT device, browser, os, COUNT(*) AS visits, MAX(at) AS last_at FROM user_activity
+      WHERE user_id = ? AND kind = 'visit' AND device IS NOT NULL
+      GROUP BY device, browser, os ORDER BY last_at DESC LIMIT 8`,
+    [id],
+  );
+  const zones = await rows<{ tz: string }>(
+    `SELECT tz FROM user_activity WHERE user_id = ? AND kind = 'visit' AND tz IS NOT NULL
+      GROUP BY tz ORDER BY MAX(at) DESC LIMIT 5`,
+    [id],
+  );
+  const tabs = await rows<{ name: string; c: number }>(
+    `SELECT name, COUNT(*) AS c FROM user_activity
+      WHERE user_id = ? AND kind = 'tab' AND at > UTC_TIMESTAMP() - INTERVAL 90 DAY
+      GROUP BY name ORDER BY c DESC LIMIT 12`,
+    [id],
+  );
+  const timeline = await rows<{
+    at: Date | string;
+    kind: string;
+    name: string;
+    detail: string | null;
+    device: string | null;
+  }>(
+    `SELECT at, kind, name, detail, device FROM user_activity
+      WHERE user_id = ? OR account_id = ? ORDER BY id DESC LIMIT 60`,
+    [id, id],
+  );
+  const { placeForZone } = await import("../zone-country");
   const sub = await first<{
     plan: string;
     billing_interval: string;
@@ -289,7 +389,33 @@ export async function adminUser(id: number): Promise<AdminUserDetail | null> {
       url: s.url,
       property: s.gsc_property,
       createdAt: new Date(s.created_at).toISOString(),
+      firstSyncAt: iso(s.backfilled_at),
+      lastSyncAt: iso(s.daily_at),
+      historyDays: Number(s.history ?? 0),
+      empty: Boolean(s.gsc_empty_at) && !s.backfilled_at,
     })),
+    google: { searchConsoleSince: iso(google?.gsc), analyticsSince: iso(google?.ga) },
+    usage: {
+      visits30: Number(visits?.v30 ?? 0),
+      visitsAll: Number(visits?.all_v ?? 0),
+      lastActiveAt: iso(visits?.last_at),
+      devices: devices.map((d) => ({
+        device: d.device,
+        browser: d.browser,
+        os: d.os,
+        visits: Number(d.visits),
+        lastAt: new Date(d.last_at).toISOString(),
+      })),
+      places: [...new Set(zones.map((z) => placeForZone(z.tz).country))],
+      tabs: tabs.map((t) => ({ key: t.name, value: Number(t.c) })),
+      timeline: timeline.map((t) => ({
+        at: new Date(t.at).toISOString(),
+        kind: t.kind,
+        name: t.name,
+        detail: t.detail,
+        device: t.device,
+      })),
+    },
     subscription: sub
       ? {
           plan: sub.plan,

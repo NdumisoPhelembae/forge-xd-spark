@@ -43,6 +43,8 @@ export async function markDisconnected(userId: number, what: "gsc" | "ga"): Prom
   );
   if (what !== "gsc") return;
   await pauseShares(userId);
+  if (started.affectedRows > 0)
+    await (await import("./activity.server")).logAction(userId, "gsc_lapsed");
   if (started.affectedRows > 0) await emailOwner(userId, "started").catch(() => undefined);
 }
 
