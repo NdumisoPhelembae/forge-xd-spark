@@ -91,6 +91,52 @@ describe("account usage", { skip: !hasDb }, () => {
     assert.equal(without.total, 1);
   });
 
+  it("keeps sign ins, and shows Search Console numbers only with the owner's agreement", async () => {
+    const sub = `us${unique()}`;
+    const id = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "S" });
+    await accounts.createSession(id, IPHONE, "203.0.113.9");
+    await accounts.createSession(id, IPHONE, "not an ip");
+    const siteId = await sites.addSite(id, "pro", `https://us${unique()}.example.com`);
+    await database.exec("UPDATE sites SET gsc_property = 'sc-domain:x' WHERE id = ?", [siteId]);
+    await database.exec(
+      "INSERT INTO gsc_daily (site_id, day, clicks, impressions, ctr, position) VALUES (?, UTC_DATE() - INTERVAL 3 DAY, 7, 70, 0.1, 4), (?, UTC_DATE() - INTERVAL 40 DAY, 2, 20, 0.1, 4)",
+      [siteId, siteId],
+    );
+
+    const admin = await import("./admin.server");
+    let d = await admin.adminUser(id);
+    assert.ok(d);
+    assert.equal(d.signIns.length, 2);
+    assert.equal(d.signIns[1]?.ip, "203.0.113.9");
+    assert.equal(d.signIns[0]?.ip, null, "a bad address is not kept");
+    assert.equal(d.signIns[1]?.userAgent, IPHONE);
+    assert.equal(d.signIns[1]?.os, "iOS");
+    assert.equal(d.traffic, null, "hidden without the owner's agreement");
+
+    await database.exec("UPDATE users SET support_access_at = UTC_TIMESTAMP() WHERE id = ?", [id]);
+    d = await admin.adminUser(id);
+    assert.deepEqual(
+      d?.traffic?.sites.map((s) => [s.clicks, s.impressions, s.prevClicks, s.prevImpressions]),
+      [[7, 70, 2, 20]],
+    );
+
+    const old = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM sign_ins WHERE user_id = ?",
+      [id],
+    );
+    await database.exec(
+      "UPDATE sign_ins SET at = UTC_TIMESTAMP() - INTERVAL 13 MONTH WHERE user_id = ?",
+      [id],
+    );
+    await activity.purgeOldActivity();
+    const left = await database.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM sign_ins WHERE user_id = ?",
+      [id],
+    );
+    assert.equal(Number(old?.n), 2);
+    assert.equal(Number(left?.n), 0, "sign ins go after 12 months");
+  });
+
   it("deletes records older than 13 months", async () => {
     const sub = `uo${unique()}`;
     const id = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "O" });

@@ -639,6 +639,73 @@ function UserDetail({
               <p className="mt-2 text-sm text-muted-foreground">No sites yet.</p>
             )}
 
+            <h3 className="mt-8 text-sm font-semibold">Search Console numbers</h3>
+            {d.traffic ? (
+              <>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  The owner let ForgeXD see these on {fmtDate(d.traffic.since)}. Last 28 days, with
+                  the 28 days before.
+                </p>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {d.traffic.sites.map((s) => (
+                    <li key={s.url} className="border-l-2 border-foreground/15 pl-3">
+                      <span className="block break-all font-semibold">{s.url}</span>
+                      <span className="block tabular-nums text-muted-foreground">
+                        {s.clicks.toLocaleString("en-US")} clicks (before{" "}
+                        {s.prevClicks.toLocaleString("en-US")}) ·{" "}
+                        {s.impressions.toLocaleString("en-US")} impressions (before{" "}
+                        {s.prevImpressions.toLocaleString("en-US")})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Hidden. The owner has not let ForgeXD see their Search Console numbers, and
+                Google&apos;s rules need their agreement first. They can switch it on in the Search
+                Console panel.
+              </p>
+            )}
+
+            <h3 className="mt-8 text-sm font-semibold">Sign ins</h3>
+            {d.signIns.length ? (
+              <ol className="mt-2 space-y-2 text-sm">
+                {d.signIns.map((s, i) => (
+                  <li key={i} className="border-t border-foreground/10 pt-2">
+                    <span className="flex justify-between gap-4">
+                      <span className="font-semibold">
+                        {new Date(s.at).toLocaleString("en-ZA", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {s.ip ?? "IP not known"}
+                      </span>
+                    </span>
+                    <span className="block text-muted-foreground">
+                      {[DEVICE_NAME[s.device ?? ""], [s.browser, s.os].filter(Boolean).join(" on ")]
+                        .filter(Boolean)
+                        .join(", ") || "Device not known"}
+                    </span>
+                    {s.userAgent && (
+                      <span className="block break-all text-xs text-muted-foreground">
+                        {s.userAgent}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">
+                No sign ins recorded yet. Recording started on 18 December 2026.
+              </p>
+            )}
+
             <h3 className="mt-8 text-sm font-semibold">Usage</h3>
             <dl className="mt-2 grid grid-cols-2 gap-4 text-sm">
               <Fact name="Visits, last 30 days" value={String(d.usage.visits30)} />

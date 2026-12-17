@@ -145,6 +145,11 @@ const SECTIONS: LegalSection[] = [
             records, and they never include your Search Console figures. We use them to see which
             features help people, where people get stuck, and to support you.
           </li>
+          <li>
+            <strong className="text-foreground">Sign ins to SEO Intelligence:</strong> the time,
+            your IP address and your browser string each time you sign in, for security (such as
+            spotting a sign in you do not recognise) and support.
+          </li>
         </ul>
       </>
     ),
@@ -347,7 +352,9 @@ const SECTIONS: LegalSection[] = [
           data, use it for advertising, transfer it to data brokers, or use it to train artificial
           intelligence or machine learning models. People at ForgeXD do not read it, except with
           your permission to help with a support request, when needed for security, or when the law
-          requires it.
+          requires it. You give that permission with &ldquo;Let ForgeXD see my Search Console
+          numbers&rdquo; in the Search Console panel, and you can take it back there at any time.
+          Without it, our admin sees only totals across all connected sites together.
         </p>
         <p>
           <strong className="text-foreground">How we store and protect it:</strong> on our servers,
@@ -481,6 +488,7 @@ const SECTIONS: LegalSection[] = [
           SEO Intelligence usage records (visits, tools opened and actions): 13 months, then
           deleted, or with your account when it is closed.
         </li>
+        <li>SEO Intelligence sign in records (time, IP address and browser): 12 months.</li>
         <li>
           ForgeXD SEO Audit app usage counts: 13 months, then deleted. Because they are tied only to
           a random app ID, we cannot link them to you or find yours on request.
@@ -624,7 +632,7 @@ function PrivacyPolicy() {
           we collect it, and the choices you have.
         </p>
       }
-      updated="17 December 2026"
+      updated="18 December 2026"
       sections={SECTIONS}
     />
   );

@@ -9,6 +9,7 @@ import {
   listGscProperties,
   refreshGscNow,
   resumeGscLinks,
+  setSupportAccess,
   type GscState,
 } from "../../lib/gsc";
 import type { Property } from "../../lib/server/search-console.server";
@@ -285,6 +286,9 @@ export function LiveSearchConsole({
               {busy === "disconnect" ? "Disconnecting" : "Disconnect"}
             </button>
           </div>
+          {state.supportAccess !== null && state.supportAccess !== undefined && (
+            <SupportAccess on={state.supportAccess} />
+          )}
         </>
       )}
 
@@ -360,5 +364,51 @@ function SavedData({ stored }: { stored: NonNullable<GscState["stored"]> }) {
       </div>
       {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
     </section>
+  );
+}
+
+/**
+ * The owner's choice to let ForgeXD see their Search Console numbers, so support
+ * can help with real figures. Off unless they switch it on.
+ */
+function SupportAccess({ on }: { on: boolean }) {
+  const [value, setValue] = useState(on);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setError(null);
+    const result = await setSupportAccess({ data: { on: next } }).catch(() => ({
+      ok: false as const,
+      error: "",
+    }));
+    setSaving(false);
+    if (result.ok) setValue(next);
+    else setError(result.error || "Your choice could not be saved. Please try again.");
+  }
+
+  return (
+    <div className="mt-8 border-t border-foreground/10 pt-6">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={value}
+          disabled={saving}
+          onChange={(e) => toggle(e.target.checked)}
+          className="mt-1 size-5 accent-brand-orange"
+        />
+        <span>
+          <span className="block text-base font-semibold">
+            Let ForgeXD see my Search Console numbers
+          </span>
+          <span className="mt-1 block text-base leading-7 text-muted-foreground">
+            So we can help with your real clicks and impressions when you ask for support. Off
+            unless you switch it on, and you can switch it off at any time.
+          </span>
+        </span>
+      </label>
+      {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
+    </div>
   );
 }

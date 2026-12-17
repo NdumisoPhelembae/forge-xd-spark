@@ -102,4 +102,34 @@ export async function purgeOldActivity(): Promise<void> {
   await exec(
     `DELETE FROM user_activity WHERE at < UTC_TIMESTAMP() - INTERVAL ${KEEP_MONTHS} MONTH`,
   );
+  await exec(`DELETE FROM sign_ins WHERE at < UTC_TIMESTAMP() - INTERVAL ${SIGN_IN_MONTHS} MONTH`);
+}
+
+/** Sign in history is kept 12 months, for security and support. */
+export const SIGN_IN_MONTHS = 12;
+
+/** A sign in: when, the IP address and the browser string, for the admin. */
+export async function recordSignIn(
+  userId: number,
+  ip: string | null,
+  userAgent: string | null,
+): Promise<void> {
+  try {
+    const ua = userAgent ?? "";
+    const { browser, os } = uaFamily(ua);
+    const address = ip && /^[0-9a-fA-F.:]{3,45}$/.test(ip) ? ip : null;
+    await exec(
+      "INSERT INTO sign_ins (user_id, ip, user_agent, device, browser, os) VALUES (?, ?, ?, ?, ?, ?)",
+      [
+        userId,
+        address,
+        ua ? ua.slice(0, 512) : null,
+        ua ? deviceFor(undefined, ua) : null,
+        browser,
+        os,
+      ],
+    );
+  } catch (error) {
+    console.error("Recording a sign in failed:", error);
+  }
 }

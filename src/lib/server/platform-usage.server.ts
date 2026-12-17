@@ -36,7 +36,21 @@ export type PlatformUsage = {
   /** The most active people in the period. */
   top: Array<{ id: number; email: string; visits: number; lastAt: string }>;
   insights: string[];
+  /**
+   * Search Console clicks and impressions across all connected sites together,
+   * with the period before. Null under 3 sites, so no single account shows.
+   */
+  traffic: {
+    sites: number;
+    clicks: number;
+    impressions: number;
+    prevClicks: number;
+    prevImpressions: number;
+  } | null;
 };
+
+/** Platform totals only show once this many sites have data, so no one account stands out. */
+export const MIN_SITES_FOR_TOTALS = 3;
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const shiftDay = (day: string, by: number) =>
@@ -192,7 +206,28 @@ export async function platformUsage(days: UsagePeriod): Promise<PlatformUsage> {
   const funnelList = FUNNEL_KEYS.map((key) => ({ key, value: n(funnel?.[key]) }));
   const LOYALTY = ["once", "two_three", "four_seven", "eight_plus"];
 
+  const t = await first<{ sites: unknown; c: unknown; i: unknown; pc: unknown; pi: unknown }>(
+    `SELECT COUNT(DISTINCT CASE WHEN d.day BETWEEN ? AND ? THEN d.site_id END) AS sites,
+        SUM(CASE WHEN d.day BETWEEN ? AND ? THEN d.clicks END) AS c,
+        SUM(CASE WHEN d.day BETWEEN ? AND ? THEN d.impressions END) AS i,
+        SUM(CASE WHEN d.day BETWEEN ? AND ? THEN d.clicks END) AS pc,
+        SUM(CASE WHEN d.day BETWEEN ? AND ? THEN d.impressions END) AS pi
+       FROM gsc_daily d WHERE d.day BETWEEN ? AND ?`,
+    [from, to, from, to, from, to, prevFrom, prevTo, prevFrom, prevTo, prevFrom, to],
+  );
+  const traffic =
+    n(t?.sites) >= MIN_SITES_FOR_TOTALS
+      ? {
+          sites: n(t?.sites),
+          clicks: n(t?.c),
+          impressions: n(t?.i),
+          prevClicks: n(t?.pc),
+          prevImpressions: n(t?.pi),
+        }
+      : null;
+
   const report: PlatformUsage = {
+    traffic,
     days,
     hasData: n(any?.c) > 0,
     totals: now,

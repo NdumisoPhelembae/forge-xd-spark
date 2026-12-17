@@ -54,6 +54,8 @@ export const ACTION_NAME = {
   report_shared: "Shared a report",
   ai_used: "Used an AI feature",
   plan_changed: "Plan changed",
+  support_on: "Let ForgeXD see their Search Console numbers",
+  support_off: "Stopped ForgeXD seeing their Search Console numbers",
 } as const;
 export type ActionName = keyof typeof ACTION_NAME;
 

@@ -105,14 +105,20 @@ export async function upsertGoogleUser(profile: {
 }
 
 /** Returns the raw token for the cookie. Only its hash is stored. */
-export async function createSession(userId: number, userAgent?: string | null): Promise<string> {
+export async function createSession(
+  userId: number,
+  userAgent?: string | null,
+  ip?: string | null,
+): Promise<string> {
   const token = randomToken();
   await exec(
     `INSERT INTO sessions (id, user_id, expires_at, user_agent)
      VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL ? DAY, ?)`,
     [sha256(token), userId, SESSION_DAYS, userAgent?.slice(0, 255) ?? null],
   );
-  await (await import("./activity.server")).logAction(userId, "signed_in");
+  const activity = await import("./activity.server");
+  await activity.logAction(userId, "signed_in");
+  await activity.recordSignIn(userId, ip ?? null, userAgent ?? null);
   return token;
 }
 

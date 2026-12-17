@@ -98,6 +98,33 @@ function Report({ u, onOpenUser }: { u: PlatformUsage; onOpenUser: (id: number) 
         <Stat name="Actions" value={u.totals.actions} before={u.previous.actions} />
       </div>
 
+      {u.traffic ? (
+        <div className="mt-6 grid grid-cols-2 border border-foreground/15 bg-card md:grid-cols-3">
+          <Stat
+            name="Search clicks, all sites"
+            value={u.traffic.clicks}
+            before={u.traffic.prevClicks}
+          />
+          <Stat
+            name="Impressions, all sites"
+            value={u.traffic.impressions}
+            before={u.traffic.prevImpressions}
+          />
+          <div className="p-5">
+            <p className="t-label text-muted-foreground">Sites with data</p>
+            <p className="t-number mt-2">{u.traffic.sites.toLocaleString("en-US")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              All connected sites together. Search Console runs about two days behind.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-6 text-sm text-muted-foreground">
+          Search traffic across all sites shows once 3 or more sites have Search Console data, so no
+          single account stands out.
+        </p>
+      )}
+
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className={card}>
           <p className={label}>Worth a look</p>

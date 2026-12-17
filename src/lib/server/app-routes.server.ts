@@ -274,7 +274,9 @@ export async function handleAppRoute(request: Request): Promise<Response | null>
           email: profile.email,
         });
       }
-      const token = await createSession(userId, request.headers.get("user-agent"));
+      // xCloud's proxy sets X-Forwarded-For with the visitor's address.
+      const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || null;
+      const token = await createSession(userId, request.headers.get("user-agent"), ip);
       const next = readCookie(request.headers.get("cookie"), NEXT_COOKIE);
       if (next && (next.startsWith("/mcp/oauth/authorize?") || /^\/app#[a-z]{2,20}$/.test(next)))
         return redirect(next, [clearStateCookie(), sessionCookie(token), clearNextCookie()]);

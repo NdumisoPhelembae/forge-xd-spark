@@ -1574,6 +1574,29 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     ],
   },
+  {
+    // Sign in history for the admin (18 December 2026): when, from which IP
+    // address and browser. Kept 12 months, for security and support. And the
+    // owner's choice to let ForgeXD see their Search Console numbers, which
+    // Google's rules require before anyone at ForgeXD may look at them.
+    id: "075_sign_ins_support_access",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS sign_ins (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        ip VARCHAR(45) NULL,
+        user_agent VARCHAR(512) NULL,
+        device VARCHAR(10) NULL,
+        browser VARCHAR(40) NULL,
+        os VARCHAR(20) NULL,
+        KEY sign_ins_user (user_id, at),
+        KEY sign_ins_at (at),
+        CONSTRAINT sign_ins_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+      "ALTER TABLE users ADD COLUMN support_access_at DATETIME NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

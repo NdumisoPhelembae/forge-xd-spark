@@ -249,6 +249,30 @@ export type AdminUserDetail = {
     /** Search Console had no data for the property at the last check. */
     empty: boolean;
   }>;
+  /** Sign ins, newest first: IP address and browser, for security and support. */
+  signIns: Array<{
+    at: string;
+    ip: string | null;
+    userAgent: string | null;
+    device: string | null;
+    browser: string | null;
+    os: string | null;
+  }>;
+  /**
+   * Since when the owner lets ForgeXD see their Search Console numbers, and each
+   * site's clicks and impressions for the last 28 days against the 28 before.
+   * Null unless they switched it on: Google's rules require their agreement.
+   */
+  traffic: {
+    since: string;
+    sites: Array<{
+      url: string;
+      clicks: number;
+      impressions: number;
+      prevClicks: number;
+      prevImpressions: number;
+    }>;
+  } | null;
   /** Google connections: when they were made. No Google data. */
   google: { searchConsoleSince: string | null; analyticsSince: string | null };
   /** Usage from user_activity: devices, visits, tools and a timeline. */
@@ -357,6 +381,35 @@ export async function adminUser(id: number): Promise<AdminUserDetail | null> {
     [id, id],
   );
   const { placeForZone } = await import("../zone-country");
+  const signIns = await rows<{
+    at: Date | string;
+    ip: string | null;
+    user_agent: string | null;
+    device: string | null;
+    browser: string | null;
+    os: string | null;
+  }>(
+    "SELECT at, ip, user_agent, device, browser, os FROM sign_ins WHERE user_id = ? ORDER BY id DESC LIMIT 20",
+    [id],
+  );
+  const access = await first<{ s: Date | string | null }>(
+    "SELECT support_access_at AS s FROM users WHERE id = ?",
+    [id],
+  );
+  // Only with the owner's agreement (Google's rules for Search Console data).
+  const traffic = access?.s
+    ? await rows<{ url: string; c: number; i: number; pc: number; pi: number }>(
+        `SELECT s.url,
+            COALESCE(SUM(CASE WHEN d.day > UTC_DATE() - INTERVAL 28 DAY THEN d.clicks END), 0) AS c,
+            COALESCE(SUM(CASE WHEN d.day > UTC_DATE() - INTERVAL 28 DAY THEN d.impressions END), 0) AS i,
+            COALESCE(SUM(CASE WHEN d.day <= UTC_DATE() - INTERVAL 28 DAY THEN d.clicks END), 0) AS pc,
+            COALESCE(SUM(CASE WHEN d.day <= UTC_DATE() - INTERVAL 28 DAY THEN d.impressions END), 0) AS pi
+           FROM sites s LEFT JOIN gsc_daily d ON d.site_id = s.id AND d.day > UTC_DATE() - INTERVAL 56 DAY
+          WHERE s.user_id = ? AND s.gsc_property IS NOT NULL
+          GROUP BY s.id, s.url ORDER BY s.id`,
+        [id],
+      )
+    : null;
   const sub = await first<{
     plan: string;
     billing_interval: string;
@@ -395,6 +448,27 @@ export async function adminUser(id: number): Promise<AdminUserDetail | null> {
       empty: Boolean(s.gsc_empty_at) && !s.backfilled_at,
     })),
     google: { searchConsoleSince: iso(google?.gsc), analyticsSince: iso(google?.ga) },
+    signIns: signIns.map((s) => ({
+      at: new Date(s.at).toISOString(),
+      ip: s.ip,
+      userAgent: s.user_agent,
+      device: s.device,
+      browser: s.browser,
+      os: s.os,
+    })),
+    traffic:
+      access?.s && traffic
+        ? {
+            since: new Date(access.s).toISOString(),
+            sites: traffic.map((t) => ({
+              url: t.url,
+              clicks: Number(t.c),
+              impressions: Number(t.i),
+              prevClicks: Number(t.pc),
+              prevImpressions: Number(t.pi),
+            })),
+          }
+        : null,
     usage: {
       visits30: Number(visits?.v30 ?? 0),
       visitsAll: Number(visits?.all_v ?? 0),

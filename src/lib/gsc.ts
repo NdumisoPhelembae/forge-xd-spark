@@ -18,6 +18,8 @@ export type GscState = {
   historyFrom?: string | null;
   /** While not connected: what is still saved, paused links and any deletion date. */
   stored?: StoredData | null;
+  /** The owner lets ForgeXD see their Search Console numbers to help them. Null for others. */
+  supportAccess?: boolean | null;
 };
 
 export type GscResult = { ok: true } | { ok: false; error: string; reconnect?: boolean };
@@ -78,6 +80,18 @@ export const getGscState = createServerFn({ method: "GET" }).handler(
           : !last || Date.now() - last.getTime() > gsc.MANUAL_REFRESH_HOURS * 60 * 60 * 1000,
       pullsLeft,
       googleEmail: emails?.searchConsole ?? null,
+      supportAccess:
+        user.role === "owner"
+          ? Boolean(
+              (
+                await (
+                  await import("./server/db.server")
+                ).first<{ s: unknown }>("SELECT support_access_at AS s FROM users WHERE id = ?", [
+                  user.id,
+                ])
+              )?.s,
+            )
+          : null,
       stored:
         !connected && user.role === "owner"
           ? await (
@@ -156,6 +170,26 @@ export const refreshGscNow = createServerFn({ method: "POST" }).handler(
     });
   },
 );
+
+/**
+ * The owner lets ForgeXD see their Search Console numbers to help them, or stops
+ * it. Google's rules require this before anyone at ForgeXD may look at them.
+ */
+export const setSupportAccess = createServerFn({ method: "POST" })
+  .inputValidator((d: { on: boolean }) => ({ on: d?.on === true }))
+  .handler(async ({ data }): Promise<GscResult> => {
+    const user = await signedInUser();
+    if (!user) return { ok: false, error: "Your session ended. Please sign in again." };
+    if (user.role !== "owner") return { ok: false, error: "Only the account owner can do that." };
+    const { exec } = await import("./server/db.server");
+    await exec(
+      `UPDATE users SET support_access_at = ${data.on ? "UTC_TIMESTAMP()" : "NULL"} WHERE id = ?`,
+      [user.id],
+    );
+    const { logAction } = await import("./server/activity.server");
+    await logAction(user.id, data.on ? "support_on" : "support_off");
+    return { ok: true };
+  });
 
 /** The owner's delete button for saved Search Console data (only while disconnected). */
 export const deleteGscData = createServerFn({ method: "POST" }).handler(
