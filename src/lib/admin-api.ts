@@ -9,6 +9,8 @@ import type {
 } from "./server/admin.server";
 import type { AppAnalytics } from "./server/app-analytics.server";
 import type { PlatformUsage } from "./server/platform-usage.server";
+import type { FeedbackList } from "./server/feedback.server";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, FEEDBACK_TOOLS, type FeedbackStatus } from "./feedback";
 
 async function admin() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
@@ -98,4 +100,40 @@ export const getAdminUsage = createServerFn({ method: "POST" })
     if (!(await admin())) return null;
     const { platformUsage } = await import("./server/platform-usage.server");
     return platformUsage(data.days);
+  });
+
+/** Feedback and suggestions people sent, for the admin's Feedback tab. */
+export const getAdminFeedback = createServerFn({ method: "POST" })
+  .inputValidator((d: { status?: string; kind?: string; tool?: string }) => ({
+    status: (["open", "done", "all"] as const).find((s) => s === d?.status) ?? "open",
+    kind: FEEDBACK_KINDS.find((k) => k === d?.kind) ?? ("" as const),
+    tool: FEEDBACK_TOOLS.find((t) => t === d?.tool) ?? ("" as const),
+  }))
+  .handler(async ({ data }): Promise<FeedbackList | null> => {
+    if (!(await admin())) return null;
+    const { listFeedback } = await import("./server/feedback.server");
+    return listFeedback(data);
+  });
+
+/** Mark an entry new, read or done. */
+export const setAdminFeedbackStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: number; status: string }) => ({
+    id: Number(d?.id),
+    status: FEEDBACK_STATUSES.find((s) => s === d?.status) ?? null,
+  }))
+  .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    if (!(await admin()) || !Number.isFinite(data.id) || !data.status) return { ok: false };
+    const { setFeedbackStatus } = await import("./server/feedback.server");
+    await setFeedbackStatus(data.id, data.status as FeedbackStatus);
+    return { ok: true };
+  });
+
+/** Delete an entry for good, such as spam or a person asking to be removed. */
+export const deleteAdminFeedback = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: number }) => ({ id: Number(d?.id) }))
+  .handler(async ({ data }): Promise<{ ok: boolean }> => {
+    if (!(await admin()) || !Number.isFinite(data.id)) return { ok: false };
+    const { deleteFeedback } = await import("./server/feedback.server");
+    await deleteFeedback(data.id);
+    return { ok: true };
   });

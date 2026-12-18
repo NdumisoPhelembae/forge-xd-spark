@@ -1597,6 +1597,30 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE users ADD COLUMN support_access_at DATETIME NULL",
     ],
   },
+  {
+    // Feedback and suggestions from SEO Intelligence and the free on page audit
+    // (18 December 2026), read on the admin's Feedback tab. Kept two years. No IP
+    // address. user_id is the signed in person who sent it, if anyone; closing
+    // the account removes the link but keeps the anonymous message.
+    id: "076_feedback",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS feedback (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        created_at DATETIME NOT NULL,
+        kind VARCHAR(12) NOT NULL,
+        tool VARCHAR(24) NOT NULL,
+        area VARCHAR(40) NULL,
+        page VARCHAR(120) NULL,
+        message TEXT NOT NULL,
+        email VARCHAR(320) NULL,
+        user_id BIGINT UNSIGNED NULL,
+        status VARCHAR(8) NOT NULL DEFAULT 'new',
+        KEY feedback_created (created_at),
+        KEY feedback_status (status, created_at),
+        CONSTRAINT feedback_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

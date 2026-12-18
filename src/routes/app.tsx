@@ -1,5 +1,15 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { BarChart3, Check, ChevronLeft, DollarSign, Globe, ListChecks, Upload } from "lucide-react";
+import {
+  BarChart3,
+  Check,
+  ChevronLeft,
+  DollarSign,
+  Globe,
+  ListChecks,
+  MessageSquarePlus,
+  Upload,
+} from "lucide-react";
+import { FeedbackDialog } from "../components/feedback/FeedbackDialog";
 import { useEffect, useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { trackActivity } from "../lib/activity-api";
@@ -775,6 +785,21 @@ function Dashboard({
                       </span>
                     </Link>
                     <div className="flex items-center gap-4">
+                      {/* Feedback and suggestions, always one tap away and never in the way. */}
+                      <FeedbackDialog
+                        tool="seo-intelligence"
+                        area={TAB_LABEL[tab] ?? tab}
+                        signedInEmail={user.email}
+                      >
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-foreground/80 transition-colors hover:text-brand-orange"
+                        >
+                          <MessageSquarePlus size={18} aria-hidden />
+                          <span className="hidden sm:inline">Feedback</span>
+                          <span className="sr-only sm:hidden">Send feedback</span>
+                        </button>
+                      </FeedbackDialog>
                       <button
                         type="button"
                         onClick={() => user.role === "owner" && openTab("billing")}
@@ -1233,6 +1258,22 @@ function Dashboard({
                       )}
                     </>
                   )}
+                  {/* The same form, at the end of every tool, for people who finish reading there. */}
+                  <div className="mt-16 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-foreground/10 pt-6 text-sm text-muted-foreground print:hidden">
+                    <span>Missing something, or is something not working?</span>
+                    <FeedbackDialog
+                      tool="seo-intelligence"
+                      area={TAB_LABEL[tab] ?? tab}
+                      signedInEmail={user.email}
+                    >
+                      <button
+                        type="button"
+                        className="inline-flex min-h-11 items-center gap-2 font-semibold text-foreground underline-offset-4 hover:text-brand-orange hover:underline"
+                      >
+                        <MessageSquarePlus size={16} aria-hidden /> Tell us
+                      </button>
+                    </FeedbackDialog>
+                  </div>
                 </div>
               </main>
             </LeadRatesProvider>

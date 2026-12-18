@@ -12,6 +12,7 @@ import type {
 import { SpendCard } from "../components/seo-intelligence/SpendCard";
 import { AppAnalyticsTab } from "../components/admin/AppAnalyticsTab";
 import { UsageTab } from "../components/admin/UsageTab";
+import { FeedbackTab } from "../components/admin/FeedbackTab";
 import { ACTION_NAME, DEVICE_NAME, TAB_NAME } from "../lib/activity";
 import { fmtDate } from "../lib/format";
 
@@ -79,13 +80,15 @@ function AdminPage() {
 const TABS = [
   { id: "accounts", name: "SEO Intelligence" },
   { id: "app", name: "SEO Audit app" },
+  { id: "feedback", name: "Feedback" },
 ] as const;
 
 // SEO Intelligence is the platform's accounts (tab renamed from Accounts on
 // 14 December 2026); SEO Audit app is the phone app's usage. A link to
 // /admin#app opens the app tab. Since 17 December 2026 SEO Intelligence has two
 // views, Accounts and Usage (/admin#usage), so the platform's usage never mixes
-// with the app's.
+// with the app's. Feedback (/admin#feedback, 18 December 2026) lists what people
+// send from the feedback buttons in SEO Intelligence and the free audit.
 const VIEWS = [
   { id: "accounts", name: "Accounts" },
   { id: "usage", name: "Usage" },
@@ -97,6 +100,7 @@ function AdminTabs({ overview }: { overview: AdminOverview }) {
   const [openUser, setOpenUser] = useState<number | null>(null);
   useEffect(() => {
     if (window.location.hash === "#app") setTab("app");
+    if (window.location.hash === "#feedback") setTab("feedback");
     if (window.location.hash === "#usage") setView("usage");
   }, []);
   return (
@@ -114,7 +118,11 @@ function AdminTabs({ overview }: { overview: AdminOverview }) {
             aria-selected={tab === t.id}
             onClick={() => {
               setTab(t.id);
-              history.replaceState(null, "", t.id === "app" ? "#app" : window.location.pathname);
+              history.replaceState(
+                null,
+                "",
+                t.id === "accounts" ? window.location.pathname : `#${t.id}`,
+              );
             }}
             className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold ${
               tab === t.id
@@ -128,6 +136,8 @@ function AdminTabs({ overview }: { overview: AdminOverview }) {
       </div>
       {tab === "app" ? (
         <AppAnalyticsTab />
+      ) : tab === "feedback" ? (
+        <FeedbackTab onOpenUser={setOpenUser} />
       ) : (
         <>
           <div role="tablist" aria-label="SEO Intelligence views" className="mb-8 flex gap-2">
