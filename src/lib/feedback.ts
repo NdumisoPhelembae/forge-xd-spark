@@ -59,10 +59,19 @@ export type FeedbackCheck = { ok: true; value: FeedbackInput } | { ok: false; er
 const obj = (d: unknown) =>
   (typeof d === "object" && d !== null ? d : {}) as Record<string, unknown>;
 
+/** Replaces control characters, except the ones in keep, with the given text. */
+function controls(text: string, by: string, keep = ""): string {
+  let out = "";
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    out += (code < 32 || code === 127) && !keep.includes(ch) ? by : ch;
+  }
+  return out;
+}
+
 /** A plain, single line label: no control characters, trimmed and cut short. */
 function line(value: unknown, max: number): string | null {
-  const text = String(value ?? "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+  const text = controls(String(value ?? ""), " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -73,7 +82,10 @@ function line(value: unknown, max: number): string | null {
 export function cleanFeedbackPage(value: unknown): string | null {
   const raw = String(value ?? "").trim();
   if (!raw.startsWith("/") || raw.startsWith("//")) return null;
-  const path = raw.split(/[?#]/)[0]!.replace(/[^A-Za-z0-9/._~-]/g, "").slice(0, 120);
+  const path = raw
+    .split(/[?#]/)[0]!
+    .replace(/[^A-Za-z0-9/._~-]/g, "")
+    .slice(0, 120);
   return path || null;
 }
 
@@ -86,10 +98,7 @@ export function cleanFeedback(input: unknown): FeedbackCheck {
   if (!kind) return { ok: false, error: "Choose feedback, a suggestion or something broke." };
   const tool = FEEDBACK_TOOLS.find((t) => t === d["tool"]);
   if (!tool) return { ok: false, error: "This form is not linked to a tool. Reload the page." };
-  const message = String(d["message"] ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
-    .trim();
+  const message = controls(String(d["message"] ?? "").replace(/\r\n?/g, "\n"), "", "\t\n").trim();
   if (message.length < MIN_FEEDBACK_MESSAGE)
     return { ok: false, error: "Add a few words so we know what you mean." };
   if (message.length > MAX_FEEDBACK_MESSAGE)

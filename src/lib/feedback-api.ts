@@ -36,9 +36,8 @@ export const sendFeedback = createServerFn({ method: "POST" })
     if (server.overFeedbackLimit(ip))
       return { ok: false, error: "Thanks, we have your messages. Please try again a bit later." };
     try {
-      const { readCookie, SESSION_COOKIE, userForSession } = await import(
-        "./server/accounts.server"
-      );
+      const { readCookie, SESSION_COOKIE, userForSession } =
+        await import("./server/accounts.server");
       const user = await userForSession(
         readCookie(getRequestHeader("cookie"), SESSION_COOKIE),
       ).catch(() => null);

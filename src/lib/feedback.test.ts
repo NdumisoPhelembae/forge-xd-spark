@@ -54,7 +54,10 @@ describe("cleanFeedback", () => {
 
 describe("cleanFeedbackPage", () => {
   it("keeps only a site path", () => {
-    assert.equal(cleanFeedbackPage("/tools/free-on-page-seo-audit-tool"), "/tools/free-on-page-seo-audit-tool");
+    assert.equal(
+      cleanFeedbackPage("/tools/free-on-page-seo-audit-tool"),
+      "/tools/free-on-page-seo-audit-tool",
+    );
     assert.equal(cleanFeedbackPage("https://evil.example/x"), null);
     assert.equal(cleanFeedbackPage("//evil.example/x"), null);
     assert.equal(cleanFeedbackPage(""), null);

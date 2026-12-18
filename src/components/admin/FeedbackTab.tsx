@@ -4,11 +4,7 @@
 // done, opened as the account that sent it, or deleted.
 import { Loader2, Mail, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import {
-  deleteAdminFeedback,
-  getAdminFeedback,
-  setAdminFeedbackStatus,
-} from "../../lib/admin-api";
+import { deleteAdminFeedback, getAdminFeedback, setAdminFeedbackStatus } from "../../lib/admin-api";
 import {
   FEEDBACK_KINDS,
   FEEDBACK_KIND_NAME,
@@ -219,7 +215,9 @@ export function FeedbackTab({ onOpenUser }: { onOpenUser: (id: number) => void }
                 }`}
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  <span className={`border px-2 py-0.5 text-xs font-bold uppercase ${KIND_TONE[row.kind]}`}>
+                  <span
+                    className={`border px-2 py-0.5 text-xs font-bold uppercase ${KIND_TONE[row.kind]}`}
+                  >
                     {FEEDBACK_KIND_NAME[row.kind]}
                   </span>
                   <span className="font-semibold">{FEEDBACK_TOOL_NAME[row.tool]}</span>

@@ -10,12 +10,7 @@ import type {
 import type { AppAnalytics } from "./server/app-analytics.server";
 import type { PlatformUsage } from "./server/platform-usage.server";
 import type { FeedbackList } from "./server/feedback.server";
-import {
-  FEEDBACK_KINDS,
-  FEEDBACK_STATUSES,
-  FEEDBACK_TOOLS,
-  type FeedbackStatus,
-} from "./feedback";
+import { FEEDBACK_KINDS, FEEDBACK_STATUSES, FEEDBACK_TOOLS, type FeedbackStatus } from "./feedback";
 
 async function admin() {
   const { getRequestHeader } = await import("@tanstack/react-start/server");

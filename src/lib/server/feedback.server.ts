@@ -27,10 +27,7 @@ export function overFeedbackLimit(ip: string, now = Date.now()): boolean {
   return w.count > PER_WINDOW;
 }
 
-export async function storeFeedback(
-  entry: FeedbackInput,
-  userId: number | null,
-): Promise<void> {
+export async function storeFeedback(entry: FeedbackInput, userId: number | null): Promise<void> {
   const { background, exec } = await import("./db.server");
   await exec(
     `INSERT INTO feedback (created_at, kind, tool, area, page, message, email, user_id)

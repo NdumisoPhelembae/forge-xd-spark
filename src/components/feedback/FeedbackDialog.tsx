@@ -5,13 +5,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { CircleCheck, Loader2 } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import {
   FEEDBACK_KINDS,
   FEEDBACK_KIND_NAME,
@@ -101,17 +95,10 @@ export function FeedbackDialog({
             <CircleCheck size={28} className="text-brand-olive" aria-hidden />
             <DialogTitle className="t-page">Thanks, we have it</DialogTitle>
             <DialogDescription className="text-base leading-7 text-muted-foreground">
-              We read every message and use them to decide what to fix and build next in{" "}
-              {toolName}.
-              {signedInEmail || email.trim()
-                ? " If we need more detail, we will email you."
-                : ""}
+              We read every message and use them to decide what to fix and build next in {toolName}.
+              {signedInEmail || email.trim() ? " If we need more detail, we will email you." : ""}
             </DialogDescription>
-            <button
-              type="button"
-              onClick={() => change(false)}
-              className="btn btn-primary mt-2"
-            >
+            <button type="button" onClick={() => change(false)} className="btn btn-primary mt-2">
               Close
             </button>
           </div>
