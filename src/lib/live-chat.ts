@@ -11,5 +11,7 @@ export const TAWK_SRC = "https://embed.tawk.to/6b2549bd472a0843c241be06/1ka4qg60
 const HIDDEN_PREFIXES = ["/embed", "/admin", "/app", "/r", "/audit"];
 
 export function showLiveChat(pathname: string): boolean {
-  return !HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return !HIDDEN_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }

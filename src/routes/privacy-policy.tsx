@@ -538,8 +538,8 @@ const SECTIONS: LegalSection[] = [
           We use essential cookies to keep you signed in and to protect forms from abuse. With your
           agreement where the law requires it, we use an analytics service to understand how
           visitors use the website. The live chat on our public website pages sets its own cookies
-          so a conversation carries on as you move between pages. You can block or delete cookies
-          in your browser settings.
+          so a conversation carries on as you move between pages. You can block or delete cookies in
+          your browser settings.
         </p>
         <p>
           To apply the free plan&rsquo;s monthly limits fairly, we record a scrambled (hashed)
