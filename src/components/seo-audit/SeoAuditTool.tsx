@@ -21,6 +21,7 @@ import {
   Printer,
   RotateCcw,
   ScanSearch,
+  MessageSquarePlus,
   Share2,
   Sparkles,
 } from "lucide-react";
@@ -54,6 +55,7 @@ import { DRAFT_NOTHING_TO_FIX, LIVE_NOTHING_TO_FIX, shownBand } from "../../lib/
 import { CATEGORIES } from "./categories";
 import { auditContent, auditFetchedPage, hasHtmlMarkup } from "./run-audit";
 import { EmailReport } from "./EmailReport";
+import { FeedbackDialog } from "../feedback/FeedbackDialog";
 import type { SharedAudit } from "../../lib/free-audit-share";
 import { EmbedSnippet } from "./EmbedSnippet";
 
@@ -714,6 +716,7 @@ export function SeoAuditTool({ embedded = false }: { embedded?: boolean }) {
           />
         )}
         {result && !embedded && <NextStep result={result} url={auditedUrl} keyphrase={keyphrase} />}
+        {result && !embedded && <AuditFeedback />}
       </div>
     </>
   );
@@ -781,6 +784,29 @@ function NextStep({
         </a>
         <span className="text-sm text-primary-foreground/70">The Free plan costs nothing.</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Feedback and suggestions (18 December 2026): one quiet line after the
+ * results, where people have just used the tool. Not in the embed widget,
+ * which lives on other people's sites.
+ */
+function AuditFeedback() {
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 border border-foreground/15 bg-card px-6 py-4 text-sm print:hidden">
+      <span className="text-muted-foreground">
+        Was this audit useful? Tell us what to improve or what to add next.
+      </span>
+      <FeedbackDialog tool="free-audit" area="Audit results">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center gap-2 font-semibold text-foreground underline-offset-4 hover:text-brand-orange hover:underline"
+        >
+          <MessageSquarePlus size={16} aria-hidden /> Share feedback
+        </button>
+      </FeedbackDialog>
     </div>
   );
 }

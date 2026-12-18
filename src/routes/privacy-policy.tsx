@@ -92,6 +92,14 @@ const SECTIONS: LegalSection[] = [
             scrambled form of it and of your IP address, to stop the feature being misused.
           </li>
           <li>
+            <strong className="text-foreground">Feedback and suggestions:</strong> only if you
+            send us a message with the feedback button in SEO Intelligence or after a free audit.
+            We keep the type of message, what you wrote, the tool and page you sent it from and,
+            if you add one, your email address so we can reply. In SEO Intelligence we link the
+            message to your account instead of asking for an email. We use it only to reply to you
+            and to improve our tools, never for marketing. We do not store your IP address with it.
+          </li>
+          <li>
             <strong className="text-foreground">ForgeXD SEO Audit app:</strong> no account and
             nothing that identifies you. Section 4 explains exactly what the app sends us.
           </li>
@@ -177,6 +185,10 @@ const SECTIONS: LegalSection[] = [
             Email you a saved audit report from the free audit tool, only when you ask for one.
           </li>
           <li>Send our newsletter, only if you subscribed. Every email has an unsubscribe link.</li>
+          <li>
+            Read the feedback and suggestions you send, reply when you ask us to, and decide what
+            to fix and build next.
+          </li>
           <li>Understand how the website and SEO Intelligence are used so we can improve them.</li>
           <li>Meet our legal, tax and accounting obligations.</li>
         </ul>
@@ -502,6 +514,10 @@ const SECTIONS: LegalSection[] = [
         <li>Billing records: as long as tax law requires, usually five years.</li>
         <li>
           Contact form messages: up to two years, unless they become part of a client project.
+        </li>
+        <li>
+          Feedback and suggestions: up to two years, then deleted. Closing your SEO Intelligence
+          account removes the link to your account. To delete a message sooner, contact us.
         </li>
         <li>Newsletter subscriptions: until you unsubscribe.</li>
       </ul>
