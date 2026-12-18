@@ -459,6 +459,12 @@ const SECTIONS: LegalSection[] = [
             <strong className="text-foreground">Analytics and email providers</strong> that help us
             understand how the website is used and send account emails and our newsletter.
           </li>
+          <li>
+            <strong className="text-foreground">tawk.to</strong>, which runs the live chat on our
+            public website pages. If you start a chat, it receives what you type, any name or email
+            you give, and visit details such as the page you are on, your browser and your IP
+            address.
+          </li>
         </ul>
         <p>
           We may also disclose information when the law requires it, to protect our rights or users,
@@ -531,7 +537,9 @@ const SECTIONS: LegalSection[] = [
         <p>
           We use essential cookies to keep you signed in and to protect forms from abuse. With your
           agreement where the law requires it, we use an analytics service to understand how
-          visitors use the website. You can block or delete cookies in your browser settings.
+          visitors use the website. The live chat on our public website pages sets its own cookies
+          so a conversation carries on as you move between pages. You can block or delete cookies in
+          your browser settings.
         </p>
         <p>
           To apply the free plan&rsquo;s monthly limits fairly, we record a scrambled (hashed)
