@@ -12,6 +12,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { LiveChat } from "../components/LiveChat";
 import { getAnalyticsMeasurementId } from "../lib/analytics";
 import { DEFAULT_OG_IMAGE, SITE_NAME, organizationSchema, websiteSchema } from "../lib/site";
 
@@ -194,6 +195,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <LiveChat />
     </QueryClientProvider>
   );
 }
