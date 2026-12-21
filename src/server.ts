@@ -182,14 +182,8 @@ async function handle(request: Request, env: unknown, ctx: unknown): Promise<Res
           headers,
         });
       }
-      // Signed in pages and temporary drafts are private: never cached, never indexed.
-      if (
-        pathname === "/app" ||
-        pathname.startsWith("/app/") ||
-        pathname === "/admin" ||
-        pathname === "/draft" ||
-        pathname.startsWith("/draft/")
-      ) {
+      // Signed in pages are private: never cached, never indexed.
+      if (pathname === "/app" || pathname.startsWith("/app/") || pathname === "/admin") {
         const headers = new Headers(response.headers);
         headers.set("cache-control", "private, no-store");
         headers.set("x-robots-tag", "noindex, nofollow");

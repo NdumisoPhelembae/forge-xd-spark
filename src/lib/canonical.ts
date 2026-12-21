@@ -20,6 +20,8 @@ const STAY_ON_OLD_HOST = ["/api/", "/mcp", "/.well-known/", "/app/auth/", "/embe
 // Pages that moved. Old addresses answer with a permanent redirect.
 const MOVED_PATHS: Record<string, string> = {
   "/tools/free-seo-audit": "/tools/free-on-page-seo-audit-tool",
+  // The SEO Intelligence draft went live on /seo-intelligence (21 December 2026).
+  "/draft": "/seo-intelligence",
 };
 
 export function canonicalRedirect(request: Request): Response | null {

@@ -7,7 +7,7 @@
 // are either private or listed from their own source (blog posts come from
 // WordPress). A page that should never be indexed goes in NOT_LISTED.
 
-const NOT_LISTED = new Set(["__root", "app", "admin", "draft", "embed.seo-audit"]);
+const NOT_LISTED = new Set(["__root", "app", "admin", "embed.seo-audit"]);
 
 /** Used only where the route files cannot be listed (tests run outside the build). */
 const FALLBACK = [

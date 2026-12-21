@@ -45,6 +45,9 @@ describe("moving to forgexd.studio", () => {
 
   it("leaves the new domain alone, apart from www and http", () => {
     assert.equal(canonicalRedirect(req("https://forgexd.studio/seo-intelligence")), null);
+    const draft = canonicalRedirect(req("https://forgexd.studio/draft"));
+    assert.equal(draft?.status, 301);
+    assert.equal(where(draft), "https://forgexd.studio/seo-intelligence");
     assert.equal(
       where(canonicalRedirect(req("https://www.forgexd.studio/terms"))),
       "https://forgexd.studio/terms",
