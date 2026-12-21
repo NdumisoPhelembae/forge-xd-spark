@@ -2,7 +2,10 @@
 // ForgeXD SEO Audit phone app, from the anonymous counts in app_events. Laid
 // out like the GhostTraders tools analytics tab. Since 16 December 2026 it also
 // shows how fast pages load and check, why audits fail, and crash and error
-// reports from app_crashes. Server only.
+// reports from app_crashes. Since 21 December 2026 it adds the activation
+// funnel, audits per person, Day 7 and Day 30 return rates, crash free
+// sessions, crashes by phone system, median and P95 speed, Run again taps and
+// emailed report opens, all from data already stored. Server only.
 import { reportDayHour } from "../app-events";
 import { placeForZone } from "../zone-country";
 
@@ -43,6 +46,7 @@ export type AppAnalytics = {
     pdfs: number;
     showcase: number;
     siteClicks: number;
+    runAgain: number;
     avgScore: number | null;
   };
   /** The same totals for the period before, for comparison. */
@@ -53,7 +57,6 @@ export type AppAnalytics = {
   contentTypes: Count[];
   bands: Count[];
   failedBySource: Count[];
-  fileTypes: Count[];
   sitePages: Count[];
   siteFrom: Count[];
   showcaseFrom: Count[];
@@ -67,11 +70,66 @@ export type AppAnalytics = {
   /** People by how many days they used the app in the period. */
   loyalty: Count[];
   /** How long pages took to load and to check, for URL audits. */
-  speed: { audits: number; avgFetchMs: number | null; avgAuditMs: number | null; slow: number };
+  speed: {
+    audits: number;
+    avgFetchMs: number | null;
+    avgAuditMs: number | null;
+    p50FetchMs: number | null;
+    p95FetchMs: number | null;
+    p50AuditMs: number | null;
+    p95AuditMs: number | null;
+    slow: number;
+  };
   failReasons: Count[];
-  crashes: { crashes: number; errors: number; people: number; groups: CrashGroup[] };
+  crashes: {
+    crashes: number;
+    errors: number;
+    people: number;
+    /** Visits in the period, and how many of them ended in a crash. */
+    sessions: number;
+    crashedSessions: number;
+    /** Share of visits with no crash, 0 to 100 with one decimal; null with no visits. */
+    crashFreeSessions: number | null;
+    /** Crash and error reports by phone system and version, such as "Android 14". */
+    bySystem: Count[];
+    groups: CrashGroup[];
+  };
+  /** Unique installs at each step, in this period. */
+  funnel: Funnel;
+  /** Installs by how many audits they ran in the period. */
+  auditsPerPerson: { buckets: Count[]; average: number | null; median: number | null };
+  /** Day 7 and Day 30 return rates (see `retention`). */
+  retention: { day7: Retention; day30: Retention };
+  /** Reports emailed from the app in this period and how often they were opened. */
+  emailedReports: { sent: number; opened: number; views: number };
   insights: string[];
 };
+
+export type Funnel = {
+  opened: number;
+  audited: number;
+  engaged: number;
+  tappedThrough: number;
+};
+
+/** Of `people` first seen in the cohort window, how many came back N or more days later. */
+export type Retention = { people: number; returned: number; rate: number | null };
+
+/** One install's counts in the period, for the funnel and audits per person. */
+export type InstallCounts = { audits: number; exports: number; tapped: number };
+
+/** Buckets for audits per person, in order. */
+export const AUDIT_BUCKETS = ["0", "1", "2 to 4", "5 to 14", "15 or more"] as const;
+
+/** Most timed audits read for the median and P95. */
+const MAX_TIMINGS = 50_000;
+
+/** "Android 14" from the stored platform and system version. */
+export function systemName(platform: string | null, os: string | null): string {
+  const name =
+    platform === "ios" ? "iPhone" : platform === "web" ? "Web" : platform ? "Android" : "Unknown";
+  return os ? `${name} ${os}` : `${name}, version unknown`;
+}
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const shiftDay = (day: string, by: number) =>
@@ -88,6 +146,59 @@ export function change(now: number, before: number): number | null {
 }
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/**
+ * The value below which `p` percent of the list falls (nearest rank), or null
+ * for an empty list. MySQL has no median, so speed percentiles are worked out
+ * here.
+ */
+export function percentile(values: number[], p: number): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const rank = Math.ceil((Math.min(100, Math.max(0, p)) / 100) * sorted.length);
+  return sorted[Math.max(0, rank - 1)]!;
+}
+
+/** The activation funnel from each install's counts in the period. */
+export function funnelOf(installs: InstallCounts[]): Funnel {
+  return {
+    opened: installs.length,
+    audited: installs.filter((i) => i.audits > 0).length,
+    engaged: installs.filter((i) => i.audits >= 2 || i.exports > 0).length,
+    tappedThrough: installs.filter((i) => i.tapped > 0).length,
+  };
+}
+
+/** Installs by audits run, with the average and median per install that used the app. */
+export function auditsPerPersonOf(installs: InstallCounts[]): AppAnalytics["auditsPerPerson"] {
+  const bucket = (a: number) =>
+    a === 0 ? "0" : a === 1 ? "1" : a <= 4 ? "2 to 4" : a <= 14 ? "5 to 14" : "15 or more";
+  const tally = new Map<string, number>();
+  for (const i of installs) tally.set(bucket(i.audits), (tally.get(bucket(i.audits)) ?? 0) + 1);
+  const audits = installs.map((i) => i.audits);
+  return {
+    buckets: AUDIT_BUCKETS.map((key) => ({ key, value: tally.get(key) ?? 0 })),
+    average: audits.length
+      ? Math.round((audits.reduce((sum, a) => sum + a, 0) / audits.length) * 10) / 10
+      : null,
+    median: percentile(audits, 50),
+  };
+}
+
+/** A return rate with its counts; null rate when nobody is old enough yet. */
+export function retentionOf(people: number, returned: number): Retention {
+  return {
+    people,
+    returned,
+    rate: people > 0 ? Math.round((returned / people) * 100) : null,
+  };
+}
+
+/** Share of visits with no crash, one decimal, or null with no visits. */
+export function crashFree(sessions: number, crashed: number): number | null {
+  if (sessions <= 0) return null;
+  return Math.round(Math.max(0, 1 - crashed / sessions) * 1000) / 10;
+}
 
 /** A few plain findings worth the owner's attention. */
 export function appInsights(a: Omit<AppAnalytics, "insights">): string[] {
@@ -110,12 +221,10 @@ export function appInsights(a: Omit<AppAnalytics, "insights">): string[] {
     out.push(
       `${pct(short, t.audits)}% of audits were too short to score. People may be testing with a few lines; the app could say how many words it needs before they run it.`,
     );
-  const drafts = t.audits - urlAudits;
-  if (t.audits >= 10)
+  const f = a.funnel;
+  if (f.opened >= 10 && pct(f.audited, f.opened) < 60)
     out.push(
-      drafts > urlAudits
-        ? `Most audits (${pct(drafts, t.audits)}%) check a draft before it is published, not a live page.`
-        : `Most audits (${pct(urlAudits, t.audits)}%) check a live URL rather than a draft.`,
+      `Only ${pct(f.audited, f.opened)}% of people who opened the app ran an audit. The first screen may need to make the next step clearer.`,
     );
   const top = a.sitePages[0];
   if (top && top.value >= 3)
@@ -129,6 +238,11 @@ export function appInsights(a: Omit<AppAnalytics, "insights">): string[] {
   if (t.audits >= 10)
     out.push(
       `${pct(t.emailed + t.shared + t.pdfs, t.audits)}% of audits ended with the report emailed, shared or saved as a PDF.`,
+    );
+  const free = a.crashes.crashFreeSessions;
+  if (free !== null && free < 99 && a.crashes.sessions >= 20)
+    out.push(
+      `${free}% of visits were crash free. Most apps aim for 99% or more, so the crashes below are worth fixing first.`,
     );
   if (a.crashes.crashes)
     out.unshift(
@@ -144,6 +258,9 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
   const prevFrom = shiftDay(from, -days);
   const prevTo = shiftDay(from, -1);
   const range = [from, to];
+  // Installs first seen in a window as long as the period, ending N days ago, so
+  // every one of them has had N days to come back.
+  const cohort = (n: number) => [shiftDay(to, -(n + days - 1)), shiftDay(to, -n)];
 
   const any = await first<{ c: unknown }>("SELECT COUNT(*) AS c FROM app_events LIMIT 1");
 
@@ -179,7 +296,6 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     contentTypes,
     bands,
     failedBySource,
-    fileTypes,
     sitePages,
     siteFrom,
     showcaseFrom,
@@ -195,6 +311,13 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     crashPeople,
     crashGroups,
     crashSamples,
+    timings,
+    perInstall,
+    cohorts,
+    visits,
+    crashedVisits,
+    crashSystems,
+    reports,
   ] = await Promise.all([
     byName(from, to),
     byName(prevFrom, prevTo),
@@ -228,7 +351,6 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     group("content_type", "audit_run"),
     group("band", "audit_run"),
     group("source", "audit_failed"),
-    group("file_type", "file_read"),
     group("page", "site_opened"),
     group("origin", "site_opened"),
     group("origin", "showcase_viewed"),
@@ -283,6 +405,55 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
        WHERE id IN (SELECT MAX(id) FROM app_crashes WHERE day BETWEEN ? AND ? GROUP BY fingerprint)`,
       range,
     ),
+    // Each timed audit, newest first, for the median and P95 (capped so a busy
+    // year stays quick).
+    rows<{ f: unknown; c: unknown }>(
+      `SELECT fetch_ms AS f, audit_ms AS c FROM app_events
+       WHERE day BETWEEN ? AND ? AND name = 'audit_run' AND fetch_ms IS NOT NULL
+       ORDER BY id DESC LIMIT ${MAX_TIMINGS}`,
+      range,
+    ),
+    // Counts per install, without the install id, for the funnel and audits per person.
+    rows<{ a: unknown; x: unknown; s: unknown }>(
+      `SELECT SUM(name = 'audit_run') AS a,
+         SUM(name IN ('report_emailed', 'fix_list_shared', 'pdf_saved')) AS x,
+         SUM(name IN ('site_opened', 'showcase_viewed')) AS s
+       FROM app_events WHERE day BETWEEN ? AND ? GROUP BY install_id`,
+      range,
+    ),
+    // Each install's first and last day ever, for the Day 7 and Day 30 return rates.
+    first<{ c7: unknown; r7: unknown; c30: unknown; r30: unknown }>(
+      `SELECT SUM(f BETWEEN ? AND ?) AS c7,
+         SUM(f BETWEEN ? AND ? AND l >= f + INTERVAL 7 DAY) AS r7,
+         SUM(f BETWEEN ? AND ?) AS c30,
+         SUM(f BETWEEN ? AND ? AND l >= f + INTERVAL 30 DAY) AS r30
+       FROM (SELECT MIN(day) AS f, MAX(day) AS l FROM app_events GROUP BY install_id) t`,
+      [...cohort(7), ...cohort(7), ...cohort(30), ...cohort(30)],
+    ),
+    // Visits seen by either table, since a crash can come before any count is sent.
+    first<{ v: unknown }>(
+      `SELECT COUNT(*) AS v FROM (
+         SELECT session_id FROM app_events WHERE day BETWEEN ? AND ?
+         UNION SELECT session_id FROM app_crashes WHERE day BETWEEN ? AND ?) t`,
+      [...range, ...range],
+    ),
+    first<{ v: unknown }>(
+      `SELECT COUNT(DISTINCT session_id) AS v FROM app_crashes
+       WHERE day BETWEEN ? AND ? AND kind = 'crash'`,
+      range,
+    ),
+    rows<{ p: string | null; o: string | null; v: unknown }>(
+      `SELECT platform AS p, os_version AS o, COUNT(*) AS v FROM app_crashes
+       WHERE day BETWEEN ? AND ? GROUP BY platform, os_version`,
+      range,
+    ),
+    // Reports emailed from the app; free_audit_reports.created_at is UTC.
+    first<{ sent: unknown; opened: unknown; views: unknown }>(
+      `SELECT COUNT(*) AS sent, SUM(views > 0) AS opened, SUM(views) AS views
+       FROM free_audit_reports
+       WHERE source = 'app' AND created_at >= ? AND created_at < ? + INTERVAL 1 DAY`,
+      range,
+    ),
   ]);
 
   const count = (list: Array<{ name: string; c: unknown }>, name: string) =>
@@ -308,6 +479,18 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
   const users = n(now?.users);
   const newUsers = newIn(from, to);
   const avg = score?.s === null || score?.s === undefined ? null : Math.round(n(score.s));
+  const fetchTimes = timings.map((r) => n(r.f));
+  const auditTimes = timings.filter((r) => r.c !== null && r.c !== undefined).map((r) => n(r.c));
+  const installs: InstallCounts[] = perInstall.map((r) => ({
+    audits: n(r.a),
+    exports: n(r.x),
+    tapped: n(r.s),
+  }));
+  const systemMap = new Map<string, number>();
+  for (const r of crashSystems) {
+    const key = systemName(r.p, r.o);
+    systemMap.set(key, (systemMap.get(key) ?? 0) + n(r.v));
+  }
   const LOYALTY = ["1 day", "2 to 3 days", "4 to 7 days", "8 days or more"];
 
   const result: Omit<AppAnalytics, "insights"> = {
@@ -327,6 +510,7 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
       pdfs: count(names, "pdf_saved"),
       showcase: count(names, "showcase_viewed"),
       siteClicks: count(names, "site_opened"),
+      runAgain: count(names, "run_again"),
       avgScore: avg,
     },
     previous: {
@@ -345,7 +529,6 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
     contentTypes: counts(contentTypes),
     bands: counts(bands),
     failedBySource: counts(failedBySource),
-    fileTypes: counts(fileTypes),
     sitePages: counts(sitePages),
     siteFrom: counts(siteFrom),
     showcaseFrom: counts(showcaseFrom),
@@ -362,6 +545,10 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
       audits: n(speed?.a),
       avgFetchMs: n(speed?.a) ? Math.round(n(speed?.f)) : null,
       avgAuditMs: n(speed?.a) ? Math.round(n(speed?.c)) : null,
+      p50FetchMs: percentile(fetchTimes, 50),
+      p95FetchMs: percentile(fetchTimes, 95),
+      p50AuditMs: percentile(auditTimes, 50),
+      p95AuditMs: percentile(auditTimes, 95),
       slow: n(speed?.slow),
     },
     failReasons: counts(failReasons),
@@ -369,6 +556,12 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
       crashes: n(crashKinds.find((k) => k.kind === "crash")?.c),
       errors: n(crashKinds.find((k) => k.kind === "error")?.c),
       people: n(crashPeople?.p),
+      sessions: n(visits?.v),
+      crashedSessions: n(crashedVisits?.v),
+      crashFreeSessions: crashFree(n(visits?.v), n(crashedVisits?.v)),
+      bySystem: [...systemMap]
+        .map(([key, value]) => ({ key, value }))
+        .sort((a, b) => b.value - a.value),
       groups: crashGroups.map((g) => {
         const sample = crashSamples.find((x) => x.fingerprint === g.fingerprint);
         return {
@@ -384,6 +577,17 @@ export async function appAnalytics(days: AppPeriod): Promise<AppAnalytics> {
           versions: (g.v ?? "").split(",").filter(Boolean),
         };
       }),
+    },
+    funnel: funnelOf(installs),
+    auditsPerPerson: auditsPerPersonOf(installs),
+    retention: {
+      day7: retentionOf(n(cohorts?.c7), n(cohorts?.r7)),
+      day30: retentionOf(n(cohorts?.c30), n(cohorts?.r30)),
+    },
+    emailedReports: {
+      sent: n(reports?.sent),
+      opened: n(reports?.opened),
+      views: n(reports?.views),
     },
   };
   return { ...result, insights: appInsights(result) };

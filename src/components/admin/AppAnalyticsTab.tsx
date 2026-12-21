@@ -3,18 +3,15 @@
 // tab: period, findings worth a look, people per day, what they audit, where
 // they go on the website, devices, countries and when they come. Since
 // 16 December 2026 also how fast pages load, why audits fail, and crash and
-// error reports.
+// error reports. Since 21 December 2026 also the activation funnel, audits per
+// person, Day 7 and Day 30 return rates, crash free visits, crashes by phone
+// system, median and P95 speed, and emailed report opens. The upload and paste
+// leftovers are gone: the app checks live URLs only.
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getAdminAppAnalytics } from "../../lib/admin-api";
 import { CRASH_KIND_NAME, SCREEN_NAME } from "../../lib/app-crashes";
-import {
-  BAND_NAME,
-  CONTENT_TYPE_NAME,
-  ORIGIN_NAME,
-  REASON_NAME,
-  SOURCE_NAME,
-} from "../../lib/app-events";
+import { BAND_NAME, CONTENT_TYPE_NAME, ORIGIN_NAME, REASON_NAME } from "../../lib/app-events";
 import type { AppAnalytics, AppPeriod, CrashGroup } from "../../lib/server/app-analytics.server";
 import { fmtDate } from "../../lib/format";
 
@@ -22,16 +19,8 @@ const card = "border border-foreground/15 bg-card p-6 md:p-8";
 const label = "text-xs font-bold uppercase text-brand-orange";
 const PERIODS: AppPeriod[] = [7, 30, 90, 365];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const FILE_NAME: Record<string, string> = {
-  docx: "Word",
-  pdf: "PDF",
-  html: "HTML",
-  htm: "HTML",
-  md: "Markdown",
-  markdown: "Markdown",
-  txt: "Text",
-  other: "Other",
-};
+const share = (part: number, whole: number) =>
+  whole > 0 ? `${Math.round((part / whole) * 100)}%` : "0%";
 
 export function AppAnalyticsTab() {
   const [days, setDays] = useState<AppPeriod>(30);
@@ -101,9 +90,8 @@ export function AppAnalyticsTab() {
 
 function Report({ a }: { a: AppAnalytics }) {
   const t = a.totals;
-  const urlChecks =
-    (a.sources.find((s) => s.key === "url")?.value ?? 0) +
-    (a.failedBySource.find((s) => s.key === "url")?.value ?? 0);
+  const urlFailed = a.failedBySource.find((s) => s.key === "url")?.value ?? 0;
+  const urlChecks = (a.sources.find((s) => s.key === "url")?.value ?? 0) + urlFailed;
   return (
     <>
       <div className="mt-8 grid grid-cols-2 border border-foreground/15 bg-card md:grid-cols-4">
@@ -141,16 +129,12 @@ function Report({ a }: { a: AppAnalytics }) {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Breakdown
-          title="What they check"
-          rows={a.sources}
-          names={SOURCE_NAME}
-          note={
-            urlChecks > 0
-              ? `${a.failedBySource.find((s) => s.key === "url")?.value ?? 0} of ${urlChecks} URL checks could not load the page.`
-              : undefined
-          }
-        />
+        <FunnelCard f={a.funnel} />
+        <PerPersonCard p={a.auditsPerPerson} />
+        <RetentionCard r={a.retention} days={a.days} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Breakdown
           title="Scores"
           rows={a.bands}
@@ -158,6 +142,27 @@ function Report({ a }: { a: AppAnalytics }) {
           note={t.avgScore === null ? undefined : `Average score ${t.avgScore} out of 100.`}
         />
         <Breakdown title="Content types" rows={a.contentTypes} names={CONTENT_TYPE_NAME} />
+        <section className={card}>
+          <p className={label}>Emailed reports</p>
+          {a.emailedReports.sent === 0 ? (
+            <p className="t-body mt-4 text-muted-foreground">
+              None in this period. Counted from 21 December 2026, when reports started saying
+              whether they came from the app.
+            </p>
+          ) : (
+            <>
+              <ul className="mt-4 space-y-2 text-base">
+                <Fact name="Emailed from the app" value={a.emailedReports.sent} />
+                <Fact name="Opened at least once" value={a.emailedReports.opened} />
+                <Fact name="Opens in total" value={a.emailedReports.views} />
+              </ul>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {share(a.emailedReports.opened, a.emailedReports.sent)} of emailed reports were
+                opened. Opens count every time the link is opened, by anyone.
+              </p>
+            </>
+          )}
+        </section>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -168,19 +173,47 @@ function Report({ a }: { a: AppAnalytics }) {
               None in this period. Speed shows from the app version that sends it.
             </p>
           ) : (
-            <ul className="mt-4 space-y-2 text-base">
-              <Fact name="Average page load" value={a.speed.avgFetchMs ?? 0} unit="ms" />
-              <Fact name="Average check on the phone" value={a.speed.avgAuditMs ?? 0} unit="ms" />
-              <Fact name="Pages slower than 5 seconds" value={a.speed.slow} />
-              <Fact name="Audits timed" value={a.speed.audits} />
-            </ul>
+            <>
+              <table className="mt-4 w-full text-base">
+                <thead>
+                  <tr className="text-left text-sm text-muted-foreground">
+                    <th className="pb-2 font-normal" />
+                    <th className="pb-2 text-right font-normal">Median</th>
+                    <th className="pb-2 text-right font-normal">Slowest 5%</th>
+                    <th className="pb-2 text-right font-normal">Average</th>
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  <SpeedRow
+                    name="Page load"
+                    p50={a.speed.p50FetchMs}
+                    p95={a.speed.p95FetchMs}
+                    avg={a.speed.avgFetchMs}
+                  />
+                  <SpeedRow
+                    name="Check on the phone"
+                    p50={a.speed.p50AuditMs}
+                    p95={a.speed.p95AuditMs}
+                    avg={a.speed.avgAuditMs}
+                  />
+                </tbody>
+              </table>
+              <ul className="mt-4 space-y-2 text-base">
+                <Fact name="Pages slower than 5 seconds" value={a.speed.slow} />
+                <Fact name="Audits timed" value={a.speed.audits} />
+              </ul>
+              <p className="mt-3 text-sm text-muted-foreground">
+                In milliseconds. The median is the typical audit; the slowest 5% shows what people
+                on slow sites or networks wait.
+              </p>
+            </>
           )}
         </section>
         <Breakdown
           title="Why URL audits failed"
           rows={a.failReasons}
           names={REASON_NAME}
-          note="From the app version that sends reasons."
+          note={`${urlFailed} of ${urlChecks} URL checks could not load the page. Reasons come from the app version that sends them.`}
         />
         <section className={card}>
           <p className={label}>Crashes and errors</p>
@@ -189,6 +222,12 @@ function Report({ a }: { a: AppAnalytics }) {
             <Fact name="Caught, error screen shown" value={a.crashes.errors} />
             <Fact name="People affected" value={a.crashes.people} />
           </ul>
+          {a.crashes.crashFreeSessions !== null && (
+            <p className="mt-4 text-base">
+              <span className="font-semibold tabular-nums">{a.crashes.crashFreeSessions}%</span> of{" "}
+              {a.crashes.sessions.toLocaleString("en-US")} visits were crash free.
+            </p>
+          )}
           <p className="mt-3 text-sm text-muted-foreground">
             Reports are kept 90 days. Crashes in Android itself show in Play Console instead.
           </p>
@@ -213,6 +252,7 @@ function Report({ a }: { a: AppAnalytics }) {
             <Fact name="Reports emailed" value={t.emailed} />
             <Fact name="Fix lists shared" value={t.shared} />
             <Fact name="Saved as PDF" value={t.pdfs} />
+            <Fact name="Ran the audit again" value={t.runAgain} />
             <Fact name="SEO Intelligence screen views" value={t.showcase} />
             <Fact name="Visits (sessions)" value={t.sessions} />
           </ul>
@@ -222,7 +262,11 @@ function Report({ a }: { a: AppAnalytics }) {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Breakdown title="Files uploaded" rows={a.fileTypes} names={FILE_NAME} />
+        <Breakdown
+          title="Crash reports by phone system"
+          rows={a.crashes.bySystem}
+          note="Crashes and caught errors together, by phone system and version."
+        />
         <Breakdown title="Countries" rows={a.countries} note="From the phone's time zone." />
         <Breakdown title="Languages" rows={a.languages} />
       </div>
@@ -258,6 +302,109 @@ function Report({ a }: { a: AppAnalytics }) {
         />
       </div>
     </>
+  );
+}
+
+function FunnelCard({ f }: { f: AppAnalytics["funnel"] }) {
+  const steps = [
+    { name: "Opened the app", value: f.opened },
+    { name: "Ran an audit", value: f.audited },
+    { name: "Ran 2 or more, or kept the report", value: f.engaged },
+    { name: "Tapped through to SEO Intelligence or the website", value: f.tappedThrough },
+  ];
+  return (
+    <section className={card}>
+      <p className={label}>From opening to acting</p>
+      <ul className="mt-4 space-y-3">
+        {steps.map((s) => (
+          <li key={s.name}>
+            <div className="flex items-center justify-between gap-4 text-base">
+              <span className="min-w-0">{s.name}</span>
+              <span className="font-semibold tabular-nums">
+                {s.value.toLocaleString("en-US")}
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  {share(s.value, f.opened)}
+                </span>
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 bg-foreground/10">
+              <div
+                className="h-full bg-brand-orange"
+                style={{ width: f.opened ? `${(s.value / f.opened) * 100}%` : "0%" }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-sm text-muted-foreground">
+        People in this period. Keeping the report means emailing it, sharing the fix list or saving
+        a PDF.
+      </p>
+    </section>
+  );
+}
+
+function PerPersonCard({ p }: { p: AppAnalytics["auditsPerPerson"] }) {
+  return (
+    <Breakdown
+      title="Audits per person"
+      rows={p.buckets.map((b) => ({ ...b, key: b.key === "1" ? "1 audit" : `${b.key} audits` }))}
+      note={
+        p.average === null
+          ? undefined
+          : `Average ${p.average}, median ${p.median ?? 0} audits per person who used the app.`
+      }
+      keepOrder
+    />
+  );
+}
+
+function RetentionCard({ r, days }: { r: AppAnalytics["retention"]; days: number }) {
+  const line = (name: string, x: AppAnalytics["retention"]["day7"]) => (
+    <li className="flex items-center justify-between gap-4">
+      <span>{name}</span>
+      <span className="font-semibold tabular-nums">
+        {x.rate === null ? "Not yet" : `${x.rate}%`}
+        <span className="ml-2 text-sm font-normal text-muted-foreground">
+          {x.returned.toLocaleString("en-US")} of {x.people.toLocaleString("en-US")}
+        </span>
+      </span>
+    </li>
+  );
+  return (
+    <section className={card}>
+      <p className={label}>Coming back</p>
+      <ul className="mt-4 space-y-2 text-base">
+        {line("Back after 7 days", r.day7)}
+        {line("Back after 30 days", r.day30)}
+      </ul>
+      <p className="mt-3 text-sm text-muted-foreground">
+        People who first opened the app in a {days} day stretch ending 7 or 30 days ago, and used it
+        again that many days or more after their first day.
+      </p>
+    </section>
+  );
+}
+
+function SpeedRow({
+  name,
+  p50,
+  p95,
+  avg,
+}: {
+  name: string;
+  p50: number | null;
+  p95: number | null;
+  avg: number | null;
+}) {
+  const cell = (v: number | null) => (v === null ? "None" : v.toLocaleString("en-US"));
+  return (
+    <tr>
+      <td className="py-1">{name}</td>
+      <td className="py-1 text-right font-semibold">{cell(p50)}</td>
+      <td className="py-1 text-right font-semibold">{cell(p95)}</td>
+      <td className="py-1 text-right">{cell(avg)}</td>
+    </tr>
   );
 }
 

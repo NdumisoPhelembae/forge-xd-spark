@@ -1621,6 +1621,16 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     ],
   },
+  {
+    // Where an emailed free audit report was asked for: 'web' or 'app' (21
+    // December 2026), so the admin's SEO Audit app tab can count app reports
+    // and their opens. Older reports stay NULL.
+    id: "077_free_audit_report_source",
+    statements: [
+      `ALTER TABLE free_audit_reports ADD COLUMN source VARCHAR(8) NULL,
+        ADD KEY free_audit_reports_source (source, created_at)`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
