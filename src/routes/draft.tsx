@@ -1188,10 +1188,8 @@ function DraftSeoIntelligencePage() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">What sets it apart</p>
-          <h2 className="type-h2 max-w-4xl">
-            Why teams move beyond traffic estimates and raw dashboards
-          </h2>
-          <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
+          <h2 className="type-h2">Why teams move beyond traffic estimates and raw dashboards</h2>
+          <p className="type-lead mt-6 max-w-4xl text-muted-foreground">
             Traditional SEO suites rely on estimated third party traffic. Raw dashboards show charts
             without decisions. SEO Intelligence connects your real search, AI and revenue data into
             one system that tells you what to fix first and shows what actually moved.
@@ -1212,10 +1210,8 @@ function DraftSeoIntelligencePage() {
       <section className="bg-muted/40 px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">Inside the platform</p>
-          <h2 className="type-h2 max-w-4xl">
-            One platform for SEO, Google updates, AI search and revenue
-          </h2>
-          <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
+          <h2 className="type-h2">One platform for SEO, Google updates, AI search and revenue</h2>
+          <p className="type-lead mt-6 max-w-4xl text-muted-foreground">
             Five connected workflows covering search, Google updates, AI visibility, competitors and
             revenue, so every insight leads directly to an action you can measure.
           </p>
@@ -1227,10 +1223,10 @@ function DraftSeoIntelligencePage() {
       <section className="px-5 py-20 md:px-10 md:py-28 lg:px-16">
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">UNDERSTAND. ANALYSE. OPTIMISE.</p>
-          <h2 className="type-h2 max-w-4xl">
+          <h2 className="type-h2">
             How the SEO intelligence platform turns data into measurable growth
           </h2>
-          <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
+          <p className="type-lead mt-6 max-w-4xl text-muted-foreground">
             Built on the same structured SEO and AI search methods ForgeXD uses to grow real
             businesses. Turn website and search data into clear priorities, ship the right changes
             and track the results.
@@ -1393,50 +1389,7 @@ function DraftSeoIntelligencePage() {
             })}
           </div>
 
-          <div className="mt-6 flex flex-col gap-6 border border-foreground/15 bg-card p-7 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="eyebrow text-brand-orange">Custom</p>
-              <h3 className="type-h3 mt-3">Enterprise</h3>
-              <p className="type-body mt-2 text-muted-foreground">
-                More sites, keywords and seats than Agency, limits and terms set for your
-                organisation, and direct support from ForgeXD.
-              </p>
-            </div>
-            <Link to="/contact" className="btn btn-secondary shrink-0 self-start md:self-auto">
-              Talk to us
-              <span className="btn-icon">
-                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
-              </span>
-            </Link>
-          </div>
-
-          <div className="mt-6 flex flex-col gap-8 bg-brand-ink p-7 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-10">
-            <div className="max-w-3xl">
-              <p className="eyebrow normal-case text-brand-orange">Work with ForgeXD</p>
-              <h3 className="type-h3 mt-3">Rather have us run it with you?</h3>
-              <p className="type-body mt-3 text-primary-foreground/75">
-                Every partnership runs on SEO Intelligence, so you see the same data we work from.
-                We plan the fixes, ship them with your team or for you, and report progress in
-                clicks, leads and revenue. Limited places each quarter.
-              </p>
-              <p className="type-small mt-4 font-semibold">
-                Growth Roadmaps from $750 · Partnerships from $1,000 a month
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-col items-start gap-4">
-              <a href="/app#work" className={primaryButton}>
-                Apply to work with us <ArrowUpRight size={20} aria-hidden />
-              </a>
-              <Link
-                to="/contact"
-                className="type-small underline underline-offset-4 hover:text-brand-orange"
-              >
-                Talk to us first
-              </Link>
-            </div>
-          </div>
-
-          <details className="group mt-10 border-y border-foreground/20">
+          <details className="group mt-8 border-y border-foreground/20">
             <summary className="type-title flex cursor-pointer list-none items-center justify-between gap-6 py-6">
               Compare every feature
               <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-foreground/25 text-brand-orange transition-transform group-open:rotate-45">
@@ -1505,6 +1458,49 @@ function DraftSeoIntelligencePage() {
               </table>
             </div>
           </details>
+
+          <div className="mt-8 flex flex-col gap-6 border border-foreground/15 bg-card p-7 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="eyebrow text-brand-orange">Custom</p>
+              <h3 className="type-h3 mt-3">Enterprise</h3>
+              <p className="type-body mt-2 text-muted-foreground">
+                More sites, keywords and seats than Agency, limits and terms set for your
+                organisation, and direct support from ForgeXD.
+              </p>
+            </div>
+            <Link to="/contact" className="btn btn-secondary shrink-0 self-start md:self-auto">
+              Talk to us
+              <span className="btn-icon">
+                <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden />
+              </span>
+            </Link>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-8 bg-brand-ink p-7 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-10">
+            <div className="max-w-3xl">
+              <p className="eyebrow normal-case text-brand-orange">Work with ForgeXD</p>
+              <h3 className="type-h3 mt-3">Rather have us run it with you?</h3>
+              <p className="type-body mt-3 text-primary-foreground/75">
+                Every partnership runs on SEO Intelligence, so you see the same data we work from.
+                We plan the fixes, ship them with your team or for you, and report progress in
+                clicks, leads and revenue. Limited places each quarter.
+              </p>
+              <p className="type-small mt-4 font-semibold">
+                Growth Roadmaps from $750 · Partnerships from $1,000 a month
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-start gap-4">
+              <a href="/app#work" className={primaryButton}>
+                Apply to work with us <ArrowUpRight size={20} aria-hidden />
+              </a>
+              <Link
+                to="/contact"
+                className="type-small underline underline-offset-4 hover:text-brand-orange"
+              >
+                Talk to us first
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
