@@ -8,7 +8,7 @@ export const TAWK_SRC = "https://embed.tawk.to/6b2549bd472a0843c241be06/1ka4qg60
 // - /r/ shared reports can carry an agency's own branding for its clients.
 // - /audit/ is a private saved audit link; keeping the chat off keeps the
 //   link out of a third party's visit records.
-const HIDDEN_PREFIXES = ["/embed", "/admin", "/app", "/r", "/audit", "/draft"];
+const HIDDEN_PREFIXES = ["/embed", "/admin", "/app", "/r", "/audit"];
 
 export function showLiveChat(pathname: string): boolean {
   return !HIDDEN_PREFIXES.some(

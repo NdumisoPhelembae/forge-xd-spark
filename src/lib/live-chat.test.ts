@@ -32,8 +32,6 @@ describe("live chat pages", () => {
       "/app/billing/return",
       "/r/abc123",
       "/audit/abc123",
-      "/draft",
-      "/draft/",
     ]) {
       assert.equal(showLiveChat(path), false, path);
     }

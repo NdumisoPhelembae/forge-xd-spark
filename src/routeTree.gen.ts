@@ -14,7 +14,6 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as DraftRouteImport } from './routes/draft'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -53,11 +52,6 @@ const AppRoute = AppRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DraftRoute = DraftRouteImport.update({
-  id: '/draft',
-  path: '/draft',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
@@ -141,7 +135,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -163,7 +156,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -186,7 +178,6 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
@@ -210,7 +201,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -232,7 +222,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -254,7 +243,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
@@ -277,7 +265,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
-  DraftRoute: typeof DraftRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   TermsRoute: typeof TermsRoute
@@ -329,13 +316,6 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/draft': {
-      id: '/draft'
-      path: '/draft'
-      fullPath: '/draft'
-      preLoaderRoute: typeof DraftRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy-policy': {
@@ -445,7 +425,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AppRoute: AppRoute,
   ContactRoute: ContactRoute,
-  DraftRoute: DraftRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   SeoIntelligenceRoute: SeoIntelligenceRoute,
   TermsRoute: TermsRoute,
