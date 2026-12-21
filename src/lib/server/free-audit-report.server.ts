@@ -91,9 +91,9 @@ export async function emailFreeReport(input: {
   const token = randomToken(24);
   const tokenHash = sha256(token);
   await exec(
-    `INSERT INTO free_audit_reports (token_hash, email_hash, ip_hash, data, created_at)
-     VALUES (?, ?, ?, ?, UTC_TIMESTAMP())`,
-    [tokenHash, emailHash, ipHash, JSON.stringify(input.audit)],
+    `INSERT INTO free_audit_reports (token_hash, email_hash, ip_hash, data, source, created_at)
+     VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())`,
+    [tokenHash, emailHash, ipHash, JSON.stringify(input.audit), input.from ?? "web"],
   );
   const url = appUrl(`${REPORT_PATH}/${token}`);
   const checked = new Date(input.audit.savedAt);
