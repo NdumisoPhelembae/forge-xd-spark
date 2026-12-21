@@ -195,8 +195,8 @@ function HeroPreview() {
             </tbody>
           </table>
           <figcaption className="mt-3 text-xs text-muted-foreground">
-            Top five keywords priced in Google Ads cost per click, with AI Overview queries flagged
-            so you never waste time rewriting titles that cannot win.
+            Underperforming rankings priced in Google Ads cost per click, with AI Overview queries
+            flagged so you never waste time rewriting titles that cannot win.
           </figcaption>
         </div>
       </div>
@@ -396,8 +396,8 @@ const DIFFERENTIATORS = [
   },
   {
     icon: ShieldCheck,
-    title: "Statistical proof that every fix worked",
-    copy: "Most SEO tools suggest a rewrite and walk away. Every title and meta test here is logged and measured 28 days later against an untouched control group of similar keywords on your own site, plus visitor quality from Analytics, so seasonal swings never fool you.",
+    title: "A clear verdict on every fix",
+    copy: "Most SEO tools suggest a rewrite and walk away. Every title and meta change here is logged and judged 28 days later with a clear verdict on whether it really worked, factoring in visitor quality from Analytics so seasonal swings never fool you.",
   },
   {
     icon: Sparkles,
@@ -437,15 +437,15 @@ const PILLARS: Pillar[] = [
     items: [
       {
         name: "Visibility Gap",
-        copy: "Compares every top five keyword against what its position should earn, splits out brand searches, and prices missed clicks in Google Ads cost and leads.",
+        copy: "Finds the high ranking keywords that are losing clicks, separates brand searches from growth terms, and prices missed clicks in Google Ads cost and leads.",
       },
       {
         name: "Closed loop CTR Optimization",
-        copy: "Rewrites titles and meta descriptions to clear rules, logs every change and proves the lift 28 days later against untouched keywords on your site.",
+        copy: "Guides every title and meta rewrite, logs the change and delivers a clear verdict 28 days later on whether clicks and visitor quality really improved.",
       },
       {
         name: "Intent aware Cannibalisation",
-        copy: "Checks live Google search results and daily rank swaps before flagging competing pages, so distinct intents stay separate and interlinked.",
+        copy: "Separates true keyword competition from pages serving different search intents, so you only merge or refocus pages that genuinely compete.",
       },
       {
         name: "Bing next to Google",
@@ -537,8 +537,8 @@ const PILLARS: Pillar[] = [
   {
     id: "revenue",
     tab: "Revenue & AI Workflow",
-    eyebrow: "05 · Business proof",
-    headline: "Prove SEO revenue against paid ads and work faster with AI on your own terms",
+    eyebrow: "05 · Revenue & workflow",
+    headline: "Measure SEO revenue against paid ads and work faster with AI on your own terms",
     summary:
       "Give founders, marketing leads and agency clients plain business numbers instead of jargon, and query your entire workspace in plain English.",
     icon: BarChart3,
@@ -557,7 +557,7 @@ const PILLARS: Pillar[] = [
       },
       {
         name: "Connect your own AI assistant (MCP)",
-        copy: "Link Claude or ChatGPT securely to your live SEO Intelligence account to ask what to fix this week or draft rule checked title rewrites straight into the app.",
+        copy: "Link Claude or ChatGPT securely to your live SEO Intelligence account to ask what to fix this week or draft title and meta rewrites straight into the app.",
       },
     ],
   },
@@ -698,10 +698,10 @@ const STAGES = [
   {
     step: "03",
     title: "Optimise",
-    copy: "Work from one weekly fix list, ask the built in AI analyst or your own AI assistant via MCP, log every change and see statistical proof of what worked.",
+    copy: "Work from one weekly fix list, ask the built in AI analyst or your own AI assistant via MCP, log every change and get a clear verdict on whether it really worked.",
     points: [
       "Weekly This week action queue ranked by impact",
-      "28 day control group CTR test verdicts",
+      "28 day CTR test verdicts with confidence levels",
       "Since you joined progress and white label PDF reports",
     ],
   },
@@ -896,7 +896,7 @@ const COMPARE: {
         plans: [false, true, true, true, true],
       },
       {
-        feature: "CTR Optimization rewrites, measured after 28 days with control group",
+        feature: "CTR Optimization rewrites, judged after 28 days with a clear verdict",
         plans: [
           "2 a month",
           "No monthly cap",
@@ -1025,11 +1025,11 @@ const COMPARE: {
 const FAQS = [
   {
     q: "What is ForgeXD SEO Intelligence?",
-    a: "ForgeXD SEO Intelligence is an SEO and AI search platform built on your real Google Search Console, Google Analytics and Bing Webmaster Tools data, combined with technical site crawls, backlinks, competitor tracking, social listening, reviews and AI answer tracking. Instead of handing you raw tables, it turns everything into a prioritised fix list and proves whether each change worked.",
+    a: "ForgeXD SEO Intelligence is an SEO and AI search platform built on your real Google Search Console, Google Analytics and Bing Webmaster Tools data, combined with technical site crawls, backlinks, competitor tracking, social listening, reviews and AI answer tracking. Instead of handing you raw tables, it turns everything into a prioritised fix list and gives you a clear verdict on whether each change worked.",
   },
   {
-    q: "How is this different from traditional all in one SEO suites?",
-    a: "Most legacy suites charge over $120 a month for estimated third party traffic tables and still leave you guessing what to fix first. SEO Intelligence starts from your actual search, analytics and conversion data, measures every Google Core and Spam update against your own clicks, tests title rewrites for 28 days against a control group, tracks AI search and compares SEO directly against paid ads.",
+    q: "How is this different from traditional SEO suites?",
+    a: "Traditional SEO suites rely on estimated third party traffic and large keyword databases that still leave you deciding what to fix first. SEO Intelligence starts from your own search, analytics and conversion data, measures every Google Core and Spam update against your clicks, gives every title rewrite a clear 28 day verdict, tracks AI search and compares SEO directly against paid ads.",
   },
   {
     q: "How does Google Core and Spam update tracking work?",
@@ -1037,7 +1037,7 @@ const FAQS = [
   },
   {
     q: "Can I connect SEO Intelligence to Claude or ChatGPT?",
-    a: "Yes. Every paid plan includes a secure AI assistant connector (MCP). Connect Claude or ChatGPT in a few clicks to ask plain English questions about your live SEO data, review your weekly priorities or draft rule checked title and meta rewrites straight into the app.",
+    a: "Yes. Every paid plan includes a secure AI assistant connector (MCP) for account owners and team members. Connect Claude or ChatGPT in a few clicks to ask plain English questions about your live SEO data, review your weekly priorities or draft title and meta rewrites straight into the app.",
   },
   {
     q: "Do I need Google Search Console or Google Analytics?",
@@ -1053,11 +1053,11 @@ const FAQS = [
   },
   {
     q: "How is this different from the free on page SEO audit tool?",
-    a: "The free tool checks one page's content with no account needed. SEO Intelligence monitors your whole website across Google, Bing, AI search, technical crawls, competitors, reviews and revenue over time, then proves which fixes move the needle.",
+    a: "The free tool checks one page's content with no account needed. SEO Intelligence monitors your whole website across Google, Bing, AI search, technical crawls, competitors, reviews and revenue over time, then shows which fixes actually move the needle.",
   },
   {
     q: "Why do title and meta tests take 28 days to measure?",
-    a: "Google needs time to recrawl updated pages and test new titles with real searchers at scale. Waiting 28 settled days and comparing against untouched keywords on your own site removes short term noise so you know whether a rewrite genuinely worked.",
+    a: "Google needs time to recrawl updated pages and test new titles with real searchers at scale. Waiting 28 days filters out short term noise so you get a reliable verdict on whether a rewrite really worked.",
   },
   {
     q: "Can agencies use it for clients, or can ForgeXD run it for me?",
@@ -1151,13 +1151,11 @@ function DraftSeoIntelligencePage() {
           <div>
             <p className="eyebrow normal-case mb-4 text-brand-orange">ForgeXD SEO Intelligence</p>
             <h1 className="font-display text-[2rem] font-semibold leading-[1.12] tracking-[-0.015em] md:text-[2.75rem] lg:text-[3.25rem]">
-              The SEO intelligence platform that turns search, AI and analytics data into measurable
-              growth.
+              The SEO intelligence platform for Google, Bing and AI search
             </h1>
             <p className="type-lead mt-6 max-w-2xl text-primary-foreground/75">
-              Connect Google Search Console, Google Analytics and Bing in two clicks. Spot missed
-              clicks and Google update impacts, monitor site health and content decay, track AI
-              answers and competitors, and see which channel actually brings leads and revenue.
+              Connect your real search and analytics data in two clicks. See which rankings miss
+              clicks, how Google updates move your traffic, and where AI search mentions your brand.
             </p>
             <div className="mt-9 flex flex-wrap gap-4">
               <a href="/app" className={primaryButton}>
@@ -1191,12 +1189,12 @@ function DraftSeoIntelligencePage() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">What sets it apart</p>
           <h2 className="type-h2 max-w-4xl">
-            Why teams outgrow bloated SEO suites and raw dashboards
+            Why teams move beyond traffic estimates and raw dashboards
           </h2>
           <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
-            Traditional SEO tools sell estimated traffic tables. Raw dashboards show charts without
-            decisions. SEO Intelligence connects your real search, AI and revenue data into one
-            system that tells you what to fix first and proves what moved.
+            Traditional SEO suites rely on estimated third party traffic. Raw dashboards show charts
+            without decisions. SEO Intelligence connects your real search, AI and revenue data into
+            one system that tells you what to fix first and shows what actually moved.
           </p>
           <div className="mt-14 grid gap-6 md:grid-cols-2">
             {DIFFERENTIATORS.map(({ icon: Icon, title, copy }) => (
@@ -1215,11 +1213,11 @@ function DraftSeoIntelligencePage() {
         <div className="mx-auto max-w-[1400px]">
           <p className="eyebrow mb-4 text-brand-orange">Inside the platform</p>
           <h2 className="type-h2 max-w-4xl">
-            One platform for SEO, Google updates, AI search and revenue proof
+            One platform for SEO, Google updates, AI search and revenue
           </h2>
           <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
-            Twenty five connected tools organised into five clear workflows, so every insight leads
-            directly to an action you can measure.
+            Five connected workflows covering search, Google updates, AI visibility, competitors and
+            revenue, so every insight leads directly to an action you can measure.
           </p>
           <PillarShowcase />
         </div>
@@ -1235,7 +1233,7 @@ function DraftSeoIntelligencePage() {
           <p className="type-lead mt-6 max-w-3xl text-muted-foreground">
             Built on the same structured SEO and AI search methods ForgeXD uses to grow real
             businesses. Turn website and search data into clear priorities, ship the right changes
-            and track the proof.
+            and track the results.
           </p>
           <div className="mt-14 grid gap-px border border-foreground/15 bg-foreground/15 lg:grid-cols-3">
             {STAGES.map((stage) => (
@@ -1267,7 +1265,7 @@ function DraftSeoIntelligencePage() {
               Every paid tab includes a grounded AI analyst that explains your numbers in plain
               language without ever inventing a figure. Prefer working in Claude or ChatGPT? Connect
               your assistant through our secure MCP connector to inspect priorities, read update
-              impacts and save rule checked title rewrites straight into your account.
+              impacts and save title and meta rewrites straight into your account.
             </p>
           </div>
           <div className="border border-primary-foreground/15 bg-white/5 p-6 md:p-8">
@@ -1276,7 +1274,7 @@ function DraftSeoIntelligencePage() {
               {[
                 "What should I fix first this week across all my sites?",
                 "Did the latest Google Core or Spam update hurt any landing pages?",
-                "Which top five keywords are losing clicks to an AI Overview?",
+                "Which high ranking keywords are losing clicks to an AI Overview?",
                 "Draft a title and meta rewrite for my biggest Visibility Gap keyword.",
               ].map((prompt) => (
                 <li
