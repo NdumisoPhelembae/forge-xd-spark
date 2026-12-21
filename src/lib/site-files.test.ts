@@ -14,7 +14,15 @@ describe("site files", () => {
       pathForRouteFile("tools.free-on-page-seo-audit-tool"),
       "/tools/free-on-page-seo-audit-tool",
     );
-    for (const name of ["app", "admin", "embed.seo-audit", "__root", "blog.$slug", "r.$token"])
+    for (const name of [
+      "app",
+      "admin",
+      "draft",
+      "embed.seo-audit",
+      "__root",
+      "blog.$slug",
+      "r.$token",
+    ])
       assert.equal(pathForRouteFile(name), null, name);
     assert.equal(publicPaths()[0], "/");
     assert.ok(publicPaths().includes("/seo-intelligence"));
@@ -34,6 +42,7 @@ describe("site files", () => {
     const robots = robotsTxt();
     assert.match(robots, /Sitemap: https:\/\/forgexd\.studio\/sitemap\.xml/);
     assert.match(robots, /Disallow: \/admin/);
+    assert.match(robots, /Disallow: \/draft/);
     assert.match(robots, /User-agent: \*\nAllow: \//);
   });
 });

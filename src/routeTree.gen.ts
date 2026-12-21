@@ -14,14 +14,15 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as CaseStudiesGhosttradersRouteImport } from './routes/case-studies.ghosttraders'
+import { Route as DraftRouteImport } from './routes/draft'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as SeoIntelligenceRouteImport } from './routes/seo-intelligence'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AuditTokenRouteImport } from './routes/audit.$token'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
+import { Route as CaseStudiesGhosttradersRouteImport } from './routes/case-studies.ghosttraders'
 import { Route as EmbedSeoAuditRouteImport } from './routes/embed.seo-audit'
-import { Route as AuditTokenRouteImport } from './routes/audit.$token'
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as ServicesDigitalBusinessLaunchPackageRouteImport } from './routes/services.digital-business-launch-package'
 import { Route as ServicesSeoContentStrategyRouteImport } from './routes/services.seo-content-strategy'
@@ -49,14 +50,14 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CaseStudiesGhosttradersRoute = CaseStudiesGhosttradersRouteImport.update({
-  id: '/case-studies/ghosttraders',
-  path: '/case-studies/ghosttraders',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftRoute = DraftRouteImport.update({
+  id: '/draft',
+  path: '/draft',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
@@ -74,6 +75,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuditTokenRoute = AuditTokenRouteImport.update({
+  id: '/audit/$token',
+  path: '/audit/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/blog/',
   path: '/blog/',
@@ -84,14 +90,14 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CaseStudiesGhosttradersRoute = CaseStudiesGhosttradersRouteImport.update({
+  id: '/case-studies/ghosttraders',
+  path: '/case-studies/ghosttraders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmbedSeoAuditRoute = EmbedSeoAuditRouteImport.update({
   id: '/embed/seo-audit',
   path: '/embed/seo-audit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuditTokenRoute = AuditTokenRouteImport.update({
-  id: '/audit/$token',
-  path: '/audit/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RTokenRoute = RTokenRouteImport.update({
@@ -135,13 +141,14 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/audit/$token': typeof AuditTokenRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -156,13 +163,14 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/audit/$token': typeof AuditTokenRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -178,13 +186,14 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
-  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/draft': typeof DraftRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/seo-intelligence': typeof SeoIntelligenceRoute
   '/terms': typeof TermsRoute
-  '/blog/$slug': typeof BlogSlugRoute
-  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/audit/$token': typeof AuditTokenRoute
+  '/blog/$slug': typeof BlogSlugRoute
+  '/case-studies/ghosttraders': typeof CaseStudiesGhosttradersRoute
+  '/embed/seo-audit': typeof EmbedSeoAuditRoute
   '/r/$token': typeof RTokenRoute
   '/services/digital-business-launch-package': typeof ServicesDigitalBusinessLaunchPackageRoute
   '/services/seo-content-strategy': typeof ServicesSeoContentStrategyRoute
@@ -201,13 +210,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/case-studies/ghosttraders'
+    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
-    | '/blog/$slug'
-    | '/embed/seo-audit'
     | '/audit/$token'
+    | '/blog/$slug'
+    | '/case-studies/ghosttraders'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -222,13 +232,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/case-studies/ghosttraders'
+    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
-    | '/blog/$slug'
-    | '/embed/seo-audit'
     | '/audit/$token'
+    | '/blog/$slug'
+    | '/case-studies/ghosttraders'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -243,13 +254,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/contact'
-    | '/case-studies/ghosttraders'
+    | '/draft'
     | '/privacy-policy'
     | '/seo-intelligence'
     | '/terms'
-    | '/blog/$slug'
-    | '/embed/seo-audit'
     | '/audit/$token'
+    | '/blog/$slug'
+    | '/case-studies/ghosttraders'
+    | '/embed/seo-audit'
     | '/r/$token'
     | '/services/digital-business-launch-package'
     | '/services/seo-content-strategy'
@@ -265,13 +277,14 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
-  CaseStudiesGhosttradersRoute: typeof CaseStudiesGhosttradersRoute
+  DraftRoute: typeof DraftRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   SeoIntelligenceRoute: typeof SeoIntelligenceRoute
   TermsRoute: typeof TermsRoute
-  BlogSlugRoute: typeof BlogSlugRoute
-  EmbedSeoAuditRoute: typeof EmbedSeoAuditRoute
   AuditTokenRoute: typeof AuditTokenRoute
+  BlogSlugRoute: typeof BlogSlugRoute
+  CaseStudiesGhosttradersRoute: typeof CaseStudiesGhosttradersRoute
+  EmbedSeoAuditRoute: typeof EmbedSeoAuditRoute
   RTokenRoute: typeof RTokenRoute
   ServicesDigitalBusinessLaunchPackageRoute: typeof ServicesDigitalBusinessLaunchPackageRoute
   ServicesSeoContentStrategyRoute: typeof ServicesSeoContentStrategyRoute
@@ -311,18 +324,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/case-studies/ghosttraders': {
-      id: '/case-studies/ghosttraders'
-      path: '/case-studies/ghosttraders'
-      fullPath: '/case-studies/ghosttraders'
-      preLoaderRoute: typeof CaseStudiesGhosttradersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/contact': {
       id: '/contact'
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/draft': {
+      id: '/draft'
+      path: '/draft'
+      fullPath: '/draft'
+      preLoaderRoute: typeof DraftRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy-policy': {
@@ -346,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/audit/$token': {
+      id: '/audit/$token'
+      path: '/audit/$token'
+      fullPath: '/audit/$token'
+      preLoaderRoute: typeof AuditTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/': {
       id: '/blog/'
       path: '/blog'
@@ -360,18 +380,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/case-studies/ghosttraders': {
+      id: '/case-studies/ghosttraders'
+      path: '/case-studies/ghosttraders'
+      fullPath: '/case-studies/ghosttraders'
+      preLoaderRoute: typeof CaseStudiesGhosttradersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/embed/seo-audit': {
       id: '/embed/seo-audit'
       path: '/embed/seo-audit'
       fullPath: '/embed/seo-audit'
       preLoaderRoute: typeof EmbedSeoAuditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/audit/$token': {
-      id: '/audit/$token'
-      path: '/audit/$token'
-      fullPath: '/audit/$token'
-      preLoaderRoute: typeof AuditTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$token': {
@@ -425,13 +445,14 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AppRoute: AppRoute,
   ContactRoute: ContactRoute,
-  CaseStudiesGhosttradersRoute: CaseStudiesGhosttradersRoute,
+  DraftRoute: DraftRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   SeoIntelligenceRoute: SeoIntelligenceRoute,
   TermsRoute: TermsRoute,
-  BlogSlugRoute: BlogSlugRoute,
-  EmbedSeoAuditRoute: EmbedSeoAuditRoute,
   AuditTokenRoute: AuditTokenRoute,
+  BlogSlugRoute: BlogSlugRoute,
+  CaseStudiesGhosttradersRoute: CaseStudiesGhosttradersRoute,
+  EmbedSeoAuditRoute: EmbedSeoAuditRoute,
   RTokenRoute: RTokenRoute,
   ServicesDigitalBusinessLaunchPackageRoute:
     ServicesDigitalBusinessLaunchPackageRoute,

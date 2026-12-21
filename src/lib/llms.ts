@@ -166,6 +166,7 @@ export function robotsTxt(): string {
     "Disallow: /api/",
     "Disallow: /mcp",
     "Disallow: /embed/",
+    "Disallow: /draft",
     "",
     `Sitemap: ${absoluteUrl("/sitemap.xml")}`,
     "",
