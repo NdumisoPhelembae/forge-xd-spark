@@ -16,17 +16,45 @@ export type Tracking =
   | { status: "revenue_only" }
   /** Nothing that counts as a lead or a sale. */
   | { status: "no_key_events" }
-  /** Key events fire on most visits, so they cannot tell a lead from a visit. */
-  | { status: "suspect"; rate: number; names: string[] }
+  /**
+   * Key events fire on most visits, so they cannot tell a lead from a visit.
+   * `ordinary` lists key events named like visit events (page_view, scroll...);
+   * when it is empty, one of the lead named events fires too often.
+   */
+  | {
+      status: "suspect";
+      rate: number;
+      names: string[];
+      ordinary: string[];
+      recentRate: number | null;
+    }
+  /**
+   * The last 7 days look right, so the key events were cleaned up; the 28 day
+   * figures still include the days before it and clear by `clearsOn`.
+   */
+  | { status: "settling"; rate: number; recentRate: number; clearsOn: string; names: string[] }
   /** Leads are recorded, but too few visits from search to judge a rate. */
   | { status: "few_visits"; sessions: number; names: string[] };
 
 export type TrackingInput = {
   propertyKeyEvents: number;
   keyEventNames?: string[] | undefined;
-  organic: { sessions: number; keySessions?: number | undefined };
+  /** The 28 day window's last day (yyyy-mm-dd). */
+  end?: string | undefined;
+  organic: {
+    sessions: number;
+    keySessions?: number | undefined;
+    recent?: { start: string; sessions: number; keySessions: number } | undefined;
+  };
   channels?: ChannelReport | undefined;
 };
+
+/** Visits from search needed in the last 7 days to trust their rate. */
+export const RECENT_MIN_SESSIONS = 30;
+
+/** Events Analytics records on ordinary visits: never a lead. */
+const ORDINARY_EVENTS =
+  /^(page_view|scroll|session_start|first_visit|user_engagement|click|file_download|video_start|video_progress|view_search_results|form_start)$/i;
 
 export function trackingCheck(report: TrackingInput): Tracking {
   const names = report.keyEventNames ?? [];
@@ -35,8 +63,27 @@ export function trackingCheck(report: TrackingInput): Tracking {
     return revenue ? { status: "revenue_only" } : { status: "no_key_events" };
   const sessions = report.organic.sessions;
   const keySessions = report.organic.keySessions ?? 0;
-  if (sessions >= MIN_SITE_SESSIONS && keySessions / sessions > SUSPECT_RATE)
-    return { status: "suspect", rate: keySessions / sessions, names };
+  if (sessions >= MIN_SITE_SESSIONS && keySessions / sessions > SUSPECT_RATE) {
+    const recent = report.organic.recent;
+    const recentRate =
+      recent && recent.sessions >= RECENT_MIN_SESSIONS
+        ? recent.keySessions / recent.sessions
+        : null;
+    if (recentRate !== null && recentRate <= SUSPECT_RATE && recent) {
+      // The window clears 28 days after the first clean day.
+      const clearsOn = new Date(Date.parse(`${recent.start}T00:00:00Z`) + 28 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      return { status: "settling", rate: keySessions / sessions, recentRate, clearsOn, names };
+    }
+    return {
+      status: "suspect",
+      rate: keySessions / sessions,
+      names,
+      ordinary: names.filter((n) => ORDINARY_EVENTS.test(n)),
+      recentRate,
+    };
+  }
   if (sessions < MIN_SITE_SESSIONS) return { status: "few_visits", sessions, names };
   return { status: "ok", names, revenue, searchLeads: keySessions };
 }

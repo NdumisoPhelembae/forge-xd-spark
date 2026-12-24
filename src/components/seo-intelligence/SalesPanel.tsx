@@ -14,7 +14,7 @@ import {
   type ChannelKey,
   type ChannelReport,
 } from "../../lib/channels";
-import { fmtMonth, fmtNum } from "../../lib/format";
+import { fmtDate, fmtMonth, fmtNum } from "../../lib/format";
 import {
   Callout,
   ErrorMessage,
@@ -53,6 +53,13 @@ const NAME = Object.fromEntries(CHANNELS.map((c) => [c.key, c.label])) as Record
 const usd = (n: number) => `$${fmtNum(Math.round(n))}`;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const month = (m: string) => fmtMonth(`${m}-01T00:00:00Z`);
+/** December 2025: in sentences, where "Dec 25" reads like a date. */
+const longMonth = (m: string) =>
+  new Date(`${m}-01T00:00:00Z`).toLocaleString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 /** Sample numbers for plans without the feature, so the tab shows what it does. */
 function sample(): ChannelReport {
@@ -336,7 +343,7 @@ function Report({
         <div className="min-w-0 flex-1">
           <p className="t-number">
             Search brought {pct(search)} of your {by === "revenue" ? "revenue" : "leads"} from{" "}
-            {month(first)} to {month(last)}
+            {longMonth(first)} to {longMonth(last)}
             {ai > 0 ? `; AI assistants ${pct(ai)}.` : "."}
           </p>
           {hasRevenue && (
@@ -721,35 +728,70 @@ function TrackingCheck({ tracking }: { tracking: Tracking }) {
         does not mean search brings no business; it means Analytics is not counting it yet.
       </Callout>
     );
-  if (tracking.status === "suspect")
+  if (tracking.status === "settling")
+    return (
+      <Callout kind="note" className="mt-6" title="Key events fixed, older figures still settling">
+        In the last 7 days {Math.round(tracking.recentRate * 100)}% of visits from search triggered
+        a key event, so your key events now count real leads. The 28 day figures still include the
+        days before the change ({Math.round(tracking.rate * 100)}%) and should be right by about{" "}
+        {fmtDate(tracking.clearsOn)}. The 12 month table below still counts ordinary visits for
+        those earlier months; Analytics does not change past data.
+      </Callout>
+    );
+  if (tracking.status === "suspect") {
+    const named = tracking.ordinary.length > 0;
+    const recent =
+      tracking.recentRate === null
+        ? ""
+        : ` In the last 7 days alone it was ${Math.round(tracking.recentRate * 100)}%.`;
     return (
       <Callout
         kind="fix"
         className="mt-6"
-        title="Your key events count ordinary visits as leads"
+        title={
+          named
+            ? "Your key events count ordinary visits as leads"
+            : "One of your key events fires more often than real leads"
+        }
         details={
           <Steps
             items={[
               ...OPEN_EVENTS,
-              <>
-                Switch off every key event that is not a lead or a sale.
-                {tracking.names.length > 0 && (
+              named ? (
+                <>
+                  Switch off the key events that fire on ordinary visits:{" "}
+                  <strong>{eventNames(tracking.ordinary)}</strong>.
+                  <span className="block text-muted-foreground">
+                    All yours now:{" "}
+                    <strong className="text-foreground">{eventNames(tracking.names)}</strong>
+                  </span>
+                </>
+              ) : (
+                <>
+                  Check each key event against what it should mean. A custom event such as a form
+                  event often fires when a form is shown or started, not only when it is sent. Keep
+                  only the event that fires when an enquiry is actually sent (for example a thank
+                  you page or form_submit) and switch the others off.
                   <span className="block text-muted-foreground">
                     Yours now:{" "}
                     <strong className="text-foreground">{eventNames(tracking.names)}</strong>
                   </span>
-                )}
-              </>,
-              "Come back tomorrow and click Update Analytics now.",
+                </>
+              ),
+              "Come back tomorrow and click Update Analytics now. Analytics counts changes from that day on, so the figures settle over the next 28 days.",
             ]}
           />
         }
       >
-        {Math.round(tracking.rate * 100)}% of visits from search trigger a key event, so at least
-        one fires on ordinary visits (a page view or a scroll). Lead figures below are too high
-        until that is fixed.
+        {Math.round(tracking.rate * 100)}% of visits from search trigger a key event over the last
+        28 days.{recent}{" "}
+        {named
+          ? "At least one key event fires on ordinary visits (a page view or a scroll)."
+          : "None of your key events is a page view or a scroll, so one of them fires on most visits."}{" "}
+        Lead figures below are too high until that is fixed.
       </Callout>
     );
+  }
   return (
     <Callout kind="note" className="mt-6" title="Tracking is set up, with few visits so far">
       Analytics shows {tracking.sessions} visits from search in the last 28 days. Lead figures below

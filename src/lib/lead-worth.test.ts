@@ -61,6 +61,51 @@ test("tracking check tells set up, missing, revenue only, suspect and too few vi
   );
 });
 
+test("after a key event clean up, the last 7 days tell settling from still firing (24 December 2026)", () => {
+  const base = { propertyKeyEvents: 900, keyEventNames: ["purchase", "sign_up", "Form"] };
+  // 68% over 28 days, but 20% in the last 7: fixed, waiting for old days to leave.
+  assert.deepEqual(
+    trackingCheck({
+      ...base,
+      organic: {
+        sessions: 1000,
+        keySessions: 680,
+        recent: { start: "2026-12-16", sessions: 200, keySessions: 40 },
+      },
+    }),
+    {
+      status: "settling",
+      rate: 0.68,
+      recentRate: 0.2,
+      clearsOn: "2027-01-13",
+      names: ["purchase", "sign_up", "Form"],
+    },
+  );
+  // Still 70% in the last 7 days, and no event is named like a visit event: one fires too often.
+  const still = trackingCheck({
+    ...base,
+    organic: {
+      sessions: 1000,
+      keySessions: 680,
+      recent: { start: "2026-12-16", sessions: 200, keySessions: 140 },
+    },
+  });
+  assert.equal(still.status, "suspect");
+  assert.ok(still.status === "suspect" && still.ordinary.length === 0 && still.recentRate === 0.7);
+  // A visit event is named, and too few recent visits to judge the last 7 days.
+  const named = trackingCheck({
+    propertyKeyEvents: 900,
+    keyEventNames: ["page_view", "generate_lead"],
+    organic: {
+      sessions: 1000,
+      keySessions: 900,
+      recent: { start: "2026-12-16", sessions: 10, keySessions: 2 },
+    },
+  });
+  assert.ok(named.status === "suspect" && named.recentRate === null);
+  assert.ok(named.status === "suspect" && named.ordinary.join() === "page_view");
+});
+
 test("a lead is worth measured revenue per search lead, else the owner's figure, else nothing", () => {
   // 30 leads and $3,000 from Google over 3 months: $100 a lead. Direct revenue is ignored.
   assert.deepEqual(

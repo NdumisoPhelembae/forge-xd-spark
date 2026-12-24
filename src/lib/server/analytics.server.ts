@@ -327,6 +327,11 @@ export type Ga4Report = {
     keyEvents: number;
     /** Visits with at least one key event (reports from 2 December 2026). */
     keySessions?: number;
+    /**
+     * The last 7 days on their own (reports from 24 December 2026), so a key event
+     * clean up shows before the old days leave the 28 day window.
+     */
+    recent?: { start: string; sessions: number; keySessions: number };
     pages: OrganicPage[];
   };
   /** The property's key event names, so people see what counts as a lead. */
@@ -433,6 +438,29 @@ export async function readReport(
     keySessions += converted;
   }
 
+  // The last 7 days alone. A failure here never stops the report.
+  const recentStart = day(7, now);
+  const recent = await run({
+    dateRanges: [{ startDate: recentStart, endDate: w.end }],
+    metrics: [{ name: "sessions" }, { name: "sessionKeyEventRate" }],
+    dimensionFilter: {
+      filter: {
+        fieldName: "sessionDefaultChannelGroup",
+        stringFilter: { matchType: "EXACT", value: "Organic Search" },
+      },
+    },
+  })
+    .then((d) => {
+      const row = ((d["rows"] ?? []) as ReportRow[])[0];
+      const s = num(row?.metricValues?.[0]?.value);
+      return {
+        start: recentStart,
+        sessions: s,
+        keySessions: Math.round(s * Math.min(1, num(row?.metricValues?.[1]?.value))),
+      };
+    })
+    .catch(() => undefined);
+
   const total = await run({
     dateRanges: [dateRanges[0]],
     metrics: [{ name: "sessions" }, { name: "keyEvents" }],
@@ -463,6 +491,7 @@ export async function readReport(
       prevSessions,
       keyEvents,
       keySessions,
+      ...(recent ? { recent } : {}),
       pages: [...pages.values()]
         .filter((p) => p.sessions || p.prevSessions)
         .sort((a, b) => b.sessions - a.sessions)
