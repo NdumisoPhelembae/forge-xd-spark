@@ -170,21 +170,8 @@ export async function prepareRewrite(
     "SELECT status FROM ctr_tests WHERE user_id = ? AND keyword = ? AND page_url = ?",
     [userId, term, chosen.url],
   );
-  // The same blended benchmark the Visibility Gap shows for this keyword, when it is on the list.
-  let expected = expectedCtr(chosen.position);
-  try {
-    const { latestGapReport } = await import("./reports.server");
-    const { analyse, benchmarkFor } = await import("../visibility-gap");
-    const report = await latestGapReport(userId);
-    if (report) {
-      const a = analyse(report.rows, report.settings);
-      const row = a.nonBranded.scored.find((r) => r.query.toLowerCase() === term.toLowerCase());
-      const b = row ? benchmarkFor(chosen.position, row.question, a.curve) : null;
-      if (b) expected = Math.round(b.expected * 10000) / 10000;
-    }
-  } catch {
-    // The table value stands.
-  }
+  // The market standard for this position, as in the Visibility Gap's market lens.
+  const expected = expectedCtr(chosen.position);
   return {
     keyword: term,
     pages: pages.map(({ url, clicks, impressions }) => ({ url, clicks, impressions })),
@@ -399,10 +386,14 @@ export async function startTest(
       [userId, siteId, fields.keyword, createHash("sha256").update(fields.pageUrl).digest("hex")],
     );
     await (await import("./activity.server")).logAction(userId, "ctr_test");
+    // What each Visibility Gap lens expected at the start, so the admin's method
+    // check can compare them with what the rewrite actually gained.
+    const lensCtr = await expectedAtStart(userId, siteId, fields.keyword, baseline.position);
     const result = await exec(
       `INSERT INTO ctr_tests (user_id, site_id, keyword, page_url, old_title, old_meta, new_title, new_meta,
-       attempt, started_on, measure_on, baseline_clicks, baseline_impressions, baseline_ctr, baseline_position)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       attempt, started_on, measure_on, baseline_clicks, baseline_impressions, baseline_ctr, baseline_position,
+       market_ctr, site_ctr)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         userId,
         siteId,
@@ -419,12 +410,40 @@ export async function startTest(
         baseline.impressions,
         baseline.ctr,
         baseline.position,
+        lensCtr.market,
+        lensCtr.site,
       ],
     );
     return Number(result.insertId);
   } catch (error) {
     await giveBack();
     throw error;
+  }
+}
+
+/** The market and site expectations for a keyword when its test starts. */
+async function expectedAtStart(
+  userId: number,
+  siteId: number,
+  keyword: string,
+  position: number | null,
+): Promise<{ market: number | null; site: number | null }> {
+  const market = position === null ? null : expectedCtr(position);
+  try {
+    const { latestGapReport } = await import("./reports.server");
+    const { analyse } = await import("../visibility-gap");
+    const { gapSerpFeatures } = await import("./gap-cpc.server");
+    const report = await latestGapReport(userId, siteId);
+    if (!report) return { market, site: null };
+    const user = await first<{ plan: PlanId }>("SELECT plan FROM users WHERE id = ?", [userId]);
+    const serp = await gapSerpFeatures(report, user?.plan ?? "free").catch(() => undefined);
+    const row = analyse(report.rows, report.settings, undefined, serp, {
+      lens: "site",
+      siteUrl: report.site.url,
+    }).nonBranded.scored.find((r) => r.query.toLowerCase() === keyword.toLowerCase());
+    return { market, site: row?.siteCtr ?? null };
+  } catch {
+    return { market, site: null };
   }
 }
 

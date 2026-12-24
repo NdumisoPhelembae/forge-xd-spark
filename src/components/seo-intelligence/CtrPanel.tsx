@@ -49,7 +49,6 @@ export type Candidate = {
   impressions: number;
   missedPerMonth: number;
   /** A question search at the top: likely under an AI answer, so a rewrite may win less. */
-  likelyAi?: boolean;
 };
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
@@ -727,7 +726,6 @@ export function CtrPanel({
                           {c.query} · {c.missedPerMonth} missed{" "}
                           {c.missedPerMonth === 1 ? "click" : "clicks"} a month · position{" "}
                           {c.position.toFixed(1)}
-                          {c.likelyAi ? " · likely AI answer" : ""}
                         </option>
                       ))}
                   </select>

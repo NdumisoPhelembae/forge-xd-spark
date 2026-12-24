@@ -14,10 +14,16 @@ const row = (query: string, missedClicks: number): ScoredRow => ({
   status: missedClicks > 0 ? "underperforming" : "on-track",
   placeholder: false,
   sopCtr: 0.15,
+  marketMissed: missedClicks,
   siteCtr: null,
-  siteWeight: 0,
+  siteMissed: missedClicks,
+  siteFallback: true,
+  verdict: missedClicks > 0 ? "below_market" : "healthy",
   question: false,
   aiAnswer: null,
+  aiCited: null,
+  friction: null,
+  serpRank: null,
 });
 
 const source = (over: Partial<LeadSource> = {}): LeadSource => ({

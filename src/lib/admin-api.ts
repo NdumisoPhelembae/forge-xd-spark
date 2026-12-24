@@ -137,3 +137,12 @@ export const deleteAdminFeedback = createServerFn({ method: "POST" })
     await deleteFeedback(data.id);
     return { ok: true };
   });
+
+/** How close each Visibility Gap lens came to what CTR tests gained (totals only). */
+export const getMethodCheck = createServerFn({ method: "GET" }).handler(
+  async (): Promise<import("./server/method-check.server").MethodCheck | null> => {
+    if (!(await admin())) return null;
+    const { methodCheck } = await import("./server/method-check.server");
+    return methodCheck();
+  },
+);

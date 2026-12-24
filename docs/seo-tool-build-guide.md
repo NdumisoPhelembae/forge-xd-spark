@@ -53,6 +53,9 @@ These are the values the tool uses. Each one names its source and where it appli
 
 ### 2.1 Visibility Gap (SOP-001)
 
+Since 24 December 2026 the report has two lenses, market (this table) and the site itself; see
+"Visibility Gap: two lenses" in section 6. The 7 December blend is retired.
+
 - Scope: queries with average position 5.0 or better only. Positions 6 and beyond are a
   ranking problem, not a CTR problem.
 - Expected CTR by position: 1.0 to 1.9 = 28%, 2.0 to 2.9 = 15%, 3.0 to 3.9 = 11%,
@@ -1619,39 +1622,63 @@ WordPress or outside tool, so nothing to keep in sync). Only admin emails get in
 Actions beyond removal (changing plans, comping a month) are to be decided as needs show; plan
 changes must go through Stripe.
 
-### Google's AI clicks (7 December 2026)
-Since 1 December 2026, Search Console's Generative AI features report shows clicks, impressions and
-CTR from AI Overviews and AI Mode (no average position). It is not in the Search Analytics API or the
-bulk export yet, with no date given. AI clicks and impressions are already inside the Web totals the
-tool reads, unlabelled, so Visibility Gap and every other number stay correct. Decision (Ndumiso):
-wait for Google's API rather than build a manual upload; when the API has it, add AI clicks, AI share
-of clicks and AI CTR by page.
+### Google's AI clicks (7 December 2026, updated 24 December 2026)
+Since 9 December 2026 the Search Analytics API returns generative AI data: `scope: "generativeAi"`
+with `type: "web"` gives clicks, impressions and CTR from AI Overviews and AI Mode together, by
+page, country, device or date, from 18 May 2026, with no queries and no average position. The
+default scope (`overall`) already includes AI results, so every other number stays as it was.
+The AI visibility gap tab reads it by page (below).
 
-### Visibility Gap in the AI era (approved 7 December 2026)
-SOP-001's table alone overstates missed clicks where AI answers take clicks (Ndumiso's own
-informational keywords at positions 1 to 2 with an AI Overview get 0 to 5 clicks; his CTR gap
-article already says the benchmarks are approximations to check against your own data, and that
-titles cannot close a structural gap from AI Overviews). Now:
-- Expected CTR is blended: the site's own typical (median) CTR at that position from the same
-  report's keywords, brand searches, the 2.5% placeholder and keywords under 20 impressions left
-  out, with question style searches ("what is", "how to", "vs", questions) on their own curve.
-  Site weight = 70% x (keywords at that position / 30), none under 5 keywords; the SOP table keeps
-  at least 30%. Recomputed on every report, so it follows AI answers as they change.
-  `siteCurve`, `benchmarkFor`, `isQuestion` in `src/lib/visibility-gap.ts`; each row carries
-  `sopCtr`, `siteCtr`, `siteWeight`, `question` (internal only). Clients see only the expected
-  CTR and one plain line: what a result at that position typically earns, adjusted to how
-  searches like theirs behave today. Never show SOP codes, our benchmark table, weights or the
-  formula anywhere a client or their AI assistant can see them (Ndumiso, 7 December 2026: these
-  are internal references with no value to clients). Keywords whose AI answer already cites the
-  site show "Cited" instead of "Get cited".
-- AI answer label: "seen" when Google's saved results show an AI Overview (paid plans: the top 20
-  Visibility Gap keywords are checked weekly, about $0.06 a site); "likely" for a question search
-  under position 3 with no check. "seen" keywords get "Get cited" (to AI answers) instead of
-  Rewrite and leave the CTR Optimization list; "likely" ones stay, labelled. The report says how
-  many missed clicks sit under AI answers.
-- The CTR editor, the connector, This week and digests use the same blended benchmark. CTR test
-  verdicts still judge against the SOP table plus the comparison group (unchanged).
-When Google adds AI clicks to the Search Console API, per keyword AI clicks replace the estimate.
+### Visibility Gap: two lenses (locked by Ndumiso, 24 December 2026)
+Replaces the 7 December blend. Ndumiso: "we gonna have two types of visibility gap", one against
+the industry standard (the original method) and one against the site itself, both with the
+results page context. The blend answered neither question and is gone.
+- Scope stays SOP-001: Search Console average position 1.0 to 5.0. Positions 6 to 10 are a
+  ranking problem and belong on Opportunities, with no missed clicks number (below 5 the rates
+  are too noisy to give a missed clicks figure).
+- Position always comes from Search Console, the same source as the clicks and impressions.
+  The weekly results check is a cross check only: when the site's blue link sat 2 or more places
+  from Search Console's average, the row shows "On Google at the last check: N" (an AI Overview
+  citation can make Search Console's position look higher than the blue link).
+- Market lens (the default, and what the CTR editor, digests, This week, All sites, missed leads
+  and the connector use): SOP-001's table, unchanged.
+- Site lens: the site's own impressions weighted CTR at the same position bracket, from its other
+  non brand keywords (the keyword itself left out, the 2.5% placeholder left out). Keywords with an
+  AI Overview at the last check are compared with the site's other AI Overview keywords, the rest
+  with the rest, so the AI Overview is never counted twice. A group needs 5 other keywords and
+  1,000 other impressions; otherwise that keyword uses the market and says "Market standard used".
+- Verdict from both: below both = Fix first; below market only = Normal for your site (results
+  page, niche or brand); below site only = Hidden win; neither = healthy; too little site data =
+  below market only, no verdict shown.
+- Friction from the weekly check (no invented multipliers): high = AI Overview (cited or not) or
+  map pack; moderate = ads, someone else's featured snippet, People also ask, videos; low = none.
+  The site's own snippet is not friction. Keywords not checked show no friction and are never
+  assumed (the wording guess "likely AI answer" is gone). The report says how many listed keywords
+  were checked, and splits off missed clicks on heavy friction pages ("Heavy friction" tile).
+- AI Overview not citing the site: Get cited links to the AI visibility gap tab instead of a
+  rewrite; cited ones show Cited. They leave the CTR Optimization list.
+- Clients see the two lens names, one line on what each compares with, the verdict and friction
+  labels. Never the table, thresholds, weights or formulas (unchanged rule).
+- CTR tests store `market_ctr` and `site_ctr` at the start (migration 079). The admin's Usage view
+  has a method check: per lens, clicks it said were missing against clicks the rewrites gained,
+  totals across all accounts only, shown from 5 measured tests.
+Code: `analyse(rows, settings, cpcs, serp, { lens, siteUrl })`, `frictionFor`, `sameSite` in
+`src/lib/visibility-gap.ts`; `gapSerpFeatures` adds `siteRank`; `src/lib/server/method-check.server.ts`.
+
+### AI visibility gap (locked by Ndumiso, 24 December 2026)
+A tab under AI search (paid plans), next to GEO, which keeps its own purpose and is not changed.
+- Ranked on page 1, not cited: the Visibility Gap's checked keywords where the site's blue link is
+  in the top 10, Google shows an AI Overview and does not cite the site, with the sites it cites
+  and how often over the last 35 days ("AI Overview in 3 of 4 checks, cited you in 1").
+- Who the AI Overviews cite instead: cited domains counted once per keyword across those keywords.
+- Your pages in Google's AI answers (Search Console, 28 settled days, kept a day per site in
+  `ai_gap_pages`, deleted with the site and with the rest of the Search Console data): strong in
+  search but almost absent from AI answers (1,000+ impressions, under 1% from AI), and shown a lot
+  by AI but rarely clicked (200+ AI impressions, under 0.5% AI CTR). The second is a prompt to
+  check the page is up to date, not a diagnosis.
+- Labels: Google's AI Overviews and AI Mode only, together, by page; not other AI assistants (the
+  AI answers tab covers those).
+Code: `src/lib/server/ai-gap.server.ts`, `src/components/seo-intelligence/AiGapPanel.tsx`.
 
 ## Progress since you joined (8 December 2026)
 

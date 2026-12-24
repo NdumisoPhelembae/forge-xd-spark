@@ -34,7 +34,7 @@ export type StoredGapReport = {
   /** The previous Google Ads price for top keywords whose price changed at the last check. */
   cpcsBefore?: Record<string, { cpc: number; on: string }>;
   /** What Google shows on the top keywords (paid plans): AI Overview and sources, snippet, ads. */
-  serp?: Record<string, import("../serp-features").SerpFeatures>;
+  serp?: import("../visibility-gap").SerpMap;
   /** Missed clicks priced in leads, when Google Analytics is connected for the site. */
   leads?: import("../missed-leads").MissedLeads;
 };

@@ -8,7 +8,14 @@ import { exec, first, rows } from "./db.server";
 import type { SerpFeatures } from "../serp-features";
 import { COUNTRIES } from "../matrix";
 import { planFor, type PlanId } from "../plans";
-import { analyse, ESTIMATE_KEY, isBranded, typicalCpc, type CpcMap } from "../visibility-gap";
+import {
+  analyse,
+  ESTIMATE_KEY,
+  isBranded,
+  typicalCpc,
+  type CpcMap,
+  type SerpMap,
+} from "../visibility-gap";
 import type { StoredGapReport } from "./reports.server";
 
 /** Keywords priced per site: the ones with the most missed clicks (Ndumiso, 30 November 2026). */
@@ -376,30 +383,43 @@ export async function requestGapSerps(
   );
 }
 
-/** Search features for the report's top keywords, by lower case keyword. */
+/**
+ * What Google showed for the report's top keywords at the last weekly check,
+ * with where the site's blue link ranked, by lower case keyword.
+ */
 export async function gapSerpFeatures(
   report: StoredGapReport,
   plan: PlanId,
-): Promise<Record<string, SerpFeatures> | undefined> {
+): Promise<SerpMap | undefined> {
   if (!planFor(plan).limits.autoCpc) return undefined;
   const location = await cpcLocation(report.site.id);
   if (location === null) return undefined;
   const keywords = topKeywords(report, MAX_SERP_KEYWORDS);
   if (!keywords.length) return undefined;
-  const list = await rows<{ keyword: string; features: string }>(
-    `SELECT keyword, features FROM dfs_serp
+  const list = await rows<{ keyword: string; features: string; items: string | null }>(
+    `SELECT keyword, features, items FROM dfs_serp
       WHERE location = ? AND device = ? AND features IS NOT NULL
         AND fetched_at > UTC_TIMESTAMP() - INTERVAL 30 DAY
         AND keyword IN (${keywords.map(() => "?").join(",")})
       ORDER BY id DESC`,
     [location, await deviceFor(report.site.id), ...keywords],
   );
-  const out: Record<string, SerpFeatures> = {};
+  const { sameSite } = await import("../visibility-gap");
+  const out: SerpMap = {};
   for (const r of list) {
     const k = r.keyword.toLowerCase();
     if (out[k]) continue;
     try {
-      out[k] = JSON.parse(r.features) as SerpFeatures;
+      const features = JSON.parse(r.features) as SerpFeatures;
+      let siteRank: number | null = null;
+      try {
+        const items = JSON.parse(r.items ?? "[]") as Array<{ rank?: number; domain?: string }>;
+        const mine = items.find((i) => i.domain && sameSite(i.domain, report.site.url));
+        siteRank = typeof mine?.rank === "number" ? mine.rank : null;
+      } catch {
+        // No organic list: no rank.
+      }
+      out[k] = { ...features, siteRank };
     } catch {
       // Skip a broken row.
     }

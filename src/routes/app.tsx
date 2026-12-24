@@ -13,6 +13,7 @@ import { FeedbackDialog } from "../components/feedback/FeedbackDialog";
 import { useEffect, useMemo, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { trackActivity } from "../lib/activity-api";
+import { AiGapPanel } from "../components/seo-intelligence/AiGapPanel";
 import { GapReport } from "../components/seo-intelligence/GapReport";
 import { AccountMenu } from "../components/seo-intelligence/AccountMenu";
 import { BillingPanel } from "../components/seo-intelligence/BillingPanel";
@@ -472,6 +473,7 @@ type Tab =
   | "analytics"
   | "aivisits"
   | "aianswers"
+  | "aigap"
   | "backlinks"
   | "mentions"
   | "reviews"
@@ -501,7 +503,8 @@ const GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
   },
   { id: "updates", label: "Google updates", tabs: ["updates"] },
   { id: "content", label: "Content", tabs: ["groups", "ctr", "gaps", "clusters"] },
-  { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aivisits"] },
+  // AI visibility gap (24 December 2026) sits beside GEO, which keeps its own purpose.
+  { id: "ai", label: "AI search", tabs: ["geo", "aianswers", "aigap", "aivisits"] },
   { id: "social", label: "Social listening", tabs: ["mentions", "reviews", "listening"] },
   { id: "links", label: "Links", tabs: ["backlinks"] },
   // Its own tab (9 December 2026), between Links and Site health (Ndumiso's order).
@@ -532,6 +535,7 @@ const INSIGHT_TABS: Tab[] = [
 const FREE_HIDDEN: Tab[] = [
   "aivisits",
   "aianswers",
+  "aigap",
   "backlinks",
   "mentions",
   "reviews",
@@ -562,6 +566,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "clusters", label: "Clusters" },
   { id: "matrix", label: "Competitors" },
   { id: "aianswers", label: "AI answers" },
+  { id: "aigap", label: "AI visibility gap" },
   { id: "backlinks", label: "Backlinks" },
   { id: "aivisits", label: "AI visits" },
   { id: "landing", label: "Landing pages" },
@@ -748,7 +753,12 @@ function Dashboard({
   const [uploading, setUploading] = useState(false);
   const [rewriteKeyword, setRewriteKeyword] = useState<string | null>(null);
   const analysis = useMemo(
-    () => (report ? analyse(report.rows, report.settings, report.cpcs, report.serp) : null),
+    () =>
+      report
+        ? analyse(report.rows, report.settings, report.cpcs, report.serp, {
+            siteUrl: report.site.url,
+          })
+        : null,
     [report],
   );
   const kpiValues = analysis
@@ -914,6 +924,9 @@ function Dashboard({
                   {tab === "aianswers" && plan.id !== "free" && (
                     <AiAnswersPanel onUpgrade={() => openTab("billing")} />
                   )}
+                  {tab === "aigap" && plan.id !== "free" && (
+                    <AiGapPanel onUpgrade={() => openTab("billing")} />
+                  )}
                   {tab === "aivisits" && analytics?.open && (
                     <AnalyticsPanel
                       state={analytics}
@@ -1037,7 +1050,6 @@ function Dashboard({
                         .filter((row) => row.aiAnswer !== "seen")
                         .map((row) => ({
                           query: row.query,
-                          likelyAi: row.aiAnswer === "likely",
                           position: row.position,
                           ctr: row.ctr,
                           expectedCtr: row.expectedCtr,

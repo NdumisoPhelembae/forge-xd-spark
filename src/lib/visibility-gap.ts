@@ -1,5 +1,6 @@
 // Visibility Gap engine (SOP-001). Pure functions, safe on the client and the
 // server. Rules: docs/seo-tool-build-guide.md, section 2.1.
+import type { SerpFeatures } from "./serp-features";
 
 export type QueryRow = {
   query: string;
@@ -10,26 +11,65 @@ export type QueryRow = {
   position: number;
 };
 
+/** What Google showed for a keyword at the last weekly check, plus where the site ranked. */
+export type SerpCheck = SerpFeatures & {
+  /** The site's blue link position on Google at that check, when it was in the results. */
+  siteRank?: number | null;
+};
+/** Weekly checks by lower case keyword (paid plans, the report's top keywords). */
+export type SerpMap = Record<string, SerpCheck>;
+
+/** Which benchmark a report is read against. */
+export type Lens = "market" | "site";
+
+/**
+ * How the keyword reads against both benchmarks:
+ * fix_first: below the market and below the site's own norm.
+ * site_wide: below the market but normal for the site (niche, results page or brand).
+ * hidden_win: fine against the market but below what the site usually earns.
+ * healthy: at or above both.
+ * below_market: below the market, with too little site data to compare.
+ */
+export type Verdict = "fix_first" | "site_wide" | "hidden_win" | "healthy" | "below_market";
+
+/** Things on the results page that take clicks before the blue links. */
+export type FrictionTag =
+  | "ai_overview_cited"
+  | "ai_overview"
+  | "local_pack"
+  | "ads"
+  | "snippet"
+  | "people_also_ask"
+  | "video";
+
+export type Friction = { level: "low" | "moderate" | "high"; tags: FrictionTag[] };
+
 export type ScoredRow = QueryRow & {
-  /** The blended benchmark: the site's own click through rate at this position, mixed with the SOP table. */
+  /** The expected click through rate in the lens the report is read in. */
   expectedCtr: number;
+  /** Missed clicks in the lens the report is read in. */
   missedClicks: number;
   status: "underperforming" | "on-track";
   placeholder: boolean;
-  /** The SOP-001 table value for this position. */
+  /** The market expectation for this position (internal: never shown as a table). */
   sopCtr: number;
-  /** The site's typical click through rate for searches like this at this position, when known. */
+  marketMissed: number;
+  /** The site's own click through rate at this position, without this keyword. Null when too little data. */
   siteCtr: number | null;
-  /** How much of the benchmark comes from the site's own curve (0 to 0.7). */
-  siteWeight: number;
-  /** A question style search ("what is", "how to"...), the kind AI answers take over. */
+  siteMissed: number;
+  /** The site lens fell back to the market for this keyword (too little data in its group). */
+  siteFallback: boolean;
+  verdict: Verdict;
+  /** A question style search ("what is", "how to"...). */
   question: boolean;
-  /**
-   * "seen": Google showed an AI answer for it at the last check; "likely": a
-   * question style search at the top with no check yet. A title rewrite may
-   * not recover these clicks.
-   */
-  aiAnswer: "seen" | "likely" | null;
+  /** "seen": Google showed an AI Overview at the last weekly check. Never guessed. */
+  aiAnswer: "seen" | null;
+  /** The AI Overview cites the site. Null when there is no AI Overview or no check. */
+  aiCited: boolean | null;
+  /** What sits on the results page. Null when the keyword was not checked. */
+  friction: Friction | null;
+  /** The site's blue link position on Google at the last check, when it differs from Search Console's by 2 or more. */
+  serpRank: number | null;
 };
 
 export type GapGroup = {
@@ -41,8 +81,10 @@ export type GapGroup = {
   /** Underperforming keywords left out of the list for having too few impressions. */
   belowMinimum: number;
   belowMinimumMissedClicks: number;
-  /** Missed clicks on listed keywords that sit under an AI answer (seen or likely). */
+  /** Missed clicks on listed keywords with an AI Overview at the last check. */
   aiMissedClicks: number;
+  /** Missed clicks on listed keywords whose results page has heavy friction. */
+  frictionMissedClicks: number;
 };
 
 export type GapSettings = {
@@ -76,8 +118,11 @@ export type GapAnalysis = {
   /** Listed keywords priced with their own Google Ads cost per click. */
   cpcFromAds: number;
   fewKeywords: boolean;
-  /** The site's own curve the benchmarks were mixed from. */
-  curve: SiteCurve;
+  lens: Lens;
+  /** Listed non brand keywords that had a weekly results check. */
+  checked: number;
+  /** Non brand keywords in scope measured against the site's own data, and those that fell back to the market. */
+  siteCoverage: { own: number; fallback: number };
 };
 
 export const MAX_POSITION = 5;
@@ -95,25 +140,21 @@ export function expectedCtr(position: number): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// The blended benchmark (Ndumiso, 7 December 2026). AI answers now take clicks
-// at the top positions, more on question searches, so the SOP table alone
-// overstates missed clicks. Each keyword is measured against the site's own
-// typical click through rate at that position (from the same report's
-// keywords, brand searches left out, question searches on their own curve),
-// mixed with the SOP table. The site's share grows with how many keywords it
-// has there, up to 70%; the SOP table always keeps at least 30%, so a site
-// whose titles are all weak cannot hide that from itself.
+// Two lenses (Ndumiso, 24 December 2026; replaces the 7 December blend).
+// Market: the original method, SOP-001's table. Site: what the site itself
+// earns at that position, from its other non brand keywords, weighted by
+// impressions and leaving the keyword itself out. A keyword with an AI Overview
+// at the last check is compared with the site's other AI Overview keywords, so
+// the AI Overview is not counted twice. A group needs 5 other keywords and
+// 1,000 other impressions; with less, the site lens uses the market for that
+// keyword and says so. Neither lens is shown to clients as a formula.
 
-/** The most the site's own curve can count for. */
-export const SITE_WEIGHT_MAX = 0.7;
-/** Keywords at a position (of one kind) for the site's curve to count in full. */
-export const SITE_FULL_KEYWORDS = 30;
-/** Fewer keywords than this and the SOP table is used alone. */
+/** Other keywords needed in a group for the site lens. */
 export const SITE_MIN_KEYWORDS = 5;
-/** Keywords with fewer impressions are too noisy to shape the site's curve. */
-export const CURVE_MIN_IMPRESSIONS = 20;
+/** Other impressions needed in a group for the site lens. */
+export const SITE_MIN_IMPRESSIONS = 1000;
 
-/** Question style searches: the ones AI answers take over most. */
+/** Question style searches. Kept as a label only; it never decides anything now. */
 export function isQuestion(query: string): boolean {
   const q = query.trim().toLowerCase();
   return (
@@ -132,48 +173,41 @@ function bracket(position: number): number {
   return Math.min(4, Math.max(0, Math.floor(position) - 1));
 }
 
-export type SiteCurve = Record<"question" | "other", Array<{ ctr: number | null; n: number }>>;
+const bareHost = (d: string) =>
+  d
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#:]/)[0] ?? "";
 
-function median(list: number[]): number {
-  const s = [...list].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+/** The domain is the site or one of its subdomains. */
+export function sameSite(domain: string, siteHost: string): boolean {
+  const d = bareHost(domain);
+  const h = bareHost(siteHost);
+  return Boolean(h) && (d === h || d.endsWith(`.${h}`));
 }
 
-/** The site's typical click through rate at each position, for question searches and the rest. */
-export function siteCurve(rows: QueryRow[], brandTerms: string[]): SiteCurve {
-  const buckets = {
-    question: Array.from({ length: 5 }, () => [] as number[]),
-    other: Array.from({ length: 5 }, () => [] as number[]),
-  };
-  for (const r of rows) {
-    if (expectedCtr(r.position) === null) continue;
-    if (r.impressions < CURVE_MIN_IMPRESSIONS) continue;
-    if (Math.abs(r.ctr - 0.025) < 0.00005) continue; // Search Console placeholder
-    if (isBranded(r.query, brandTerms)) continue;
-    buckets[isQuestion(r.query) ? "question" : "other"][bracket(r.position)]!.push(r.ctr);
-  }
-  const shape = (list: number[][]) =>
-    list.map((b) => ({ ctr: b.length >= SITE_MIN_KEYWORDS ? median(b) : null, n: b.length }));
-  return { question: shape(buckets.question), other: shape(buckets.other) };
+/**
+ * Friction from the results page. High: an AI Overview or a map pack.
+ * Moderate: ads, someone else's featured snippet, People also ask or videos.
+ * Low: none of these. What a check shows is on the page, usually above
+ * positions 1 to 5.
+ */
+export function frictionFor(check: SerpCheck, siteHost: string): Friction {
+  const tags: FrictionTag[] = [];
+  if (check.aiOverview)
+    tags.push(
+      check.aiCited.some((d) => sameSite(d, siteHost)) ? "ai_overview_cited" : "ai_overview",
+    );
+  if (check.localPack) tags.push("local_pack");
+  if (check.ads) tags.push("ads");
+  if (check.snippet && !sameSite(check.snippet, siteHost)) tags.push("snippet");
+  if (check.peopleAlsoAsk) tags.push("people_also_ask");
+  if (check.video) tags.push("video");
+  const high = check.aiOverview || check.localPack;
+  return { level: high ? "high" : tags.length ? "moderate" : "low", tags };
 }
-
-/** The benchmark for one keyword: SOP table, site curve and how they are mixed. */
-export function benchmarkFor(
-  position: number,
-  question: boolean,
-  curve: SiteCurve | null,
-): { expected: number; sop: number; site: number | null; weight: number } | null {
-  const sop = expectedCtr(position);
-  if (sop === null) return null;
-  const cell = curve?.[question ? "question" : "other"][bracket(position)];
-  if (!cell || cell.ctr === null) return { expected: sop, sop, site: null, weight: 0 };
-  const weight = SITE_WEIGHT_MAX * Math.min(1, cell.n / SITE_FULL_KEYWORDS);
-  return { expected: weight * cell.ctr + (1 - weight) * sop, sop, site: cell.ctr, weight };
-}
-
-/** What Google showed for a keyword at the last check (only the AI answer matters here). */
-export type AiAnswerMap = Record<string, { aiOverview: boolean }>;
 
 /** Whether a title rewrite can win this keyword's clicks back. */
 export function rewriteable(row: Pick<ScoredRow, "aiAnswer">): boolean {
@@ -220,31 +254,94 @@ export function isBranded(query: string, brandTerms: string[]): boolean {
   });
 }
 
-function scoreRow(row: QueryRow, curve: SiteCurve | null, serp?: AiAnswerMap): ScoredRow | null {
-  const question = isQuestion(row.query);
-  const b = benchmarkFor(row.position, question, curve);
-  if (b === null) return null;
-  const expected = Math.round(b.expected * 10000) / 10000;
-  const missed = Math.max(0, Math.round((expected - row.ctr) * row.impressions));
-  const seen = serp?.[row.query.toLowerCase()];
+type Baseline = Map<string, { clicks: number; impressions: number; n: number }>;
+
+const missedFor = (expected: number, row: QueryRow) =>
+  Math.max(0, Math.round((expected - row.ctr) * row.impressions));
+
+function groupKey(position: number, ai: boolean): string {
+  return `${bracket(position)}:${ai ? "ai" : "plain"}`;
+}
+
+/** The site lens's raw totals per group, from non brand, measured keywords in scope. */
+function baselines(rows: QueryRow[], brandTerms: string[], serp?: SerpMap): Baseline {
+  const out: Baseline = new Map();
+  for (const r of rows) {
+    if (expectedCtr(r.position) === null || r.impressions <= 0) continue;
+    if (Math.abs(r.ctr - 0.025) < 0.00005) continue; // Search Console placeholder
+    if (isBranded(r.query, brandTerms)) continue;
+    const key = groupKey(r.position, Boolean(serp?.[r.query.toLowerCase()]?.aiOverview));
+    const g = out.get(key) ?? { clicks: 0, impressions: 0, n: 0 };
+    g.clicks += r.ctr * r.impressions;
+    g.impressions += r.impressions;
+    g.n += 1;
+    out.set(key, g);
+  }
+  return out;
+}
+
+function scoreRow(
+  row: QueryRow,
+  base: Baseline,
+  branded: boolean,
+  lens: Lens,
+  siteHost: string,
+  serp?: SerpMap,
+): ScoredRow | null {
+  const market = expectedCtr(row.position);
+  if (market === null) return null;
+  const check = serp?.[row.query.toLowerCase()];
+  const placeholder = Math.abs(row.ctr - 0.025) < 0.00005;
+
+  // The site lens: the group without this keyword.
+  let siteCtr: number | null = null;
+  if (!branded) {
+    const g = base.get(groupKey(row.position, Boolean(check?.aiOverview)));
+    if (g) {
+      const self = !placeholder && row.impressions > 0;
+      const n = g.n - (self ? 1 : 0);
+      const impressions = g.impressions - (self ? row.impressions : 0);
+      const clicks = g.clicks - (self ? row.ctr * row.impressions : 0);
+      if (n >= SITE_MIN_KEYWORDS && impressions >= SITE_MIN_IMPRESSIONS)
+        siteCtr = Math.round((clicks / impressions) * 10000) / 10000;
+    }
+  }
+  const marketMissed = missedFor(market, row);
+  const siteMissed = siteCtr === null ? marketMissed : missedFor(siteCtr, row);
+  const belowMarket = row.ctr < market;
+  const belowSite = siteCtr !== null && row.ctr < siteCtr;
+  const verdict: Verdict =
+    siteCtr === null
+      ? belowMarket
+        ? "below_market"
+        : "healthy"
+      : belowMarket && belowSite
+        ? "fix_first"
+        : belowMarket
+          ? "site_wide"
+          : belowSite
+            ? "hidden_win"
+            : "healthy";
+  const expected = lens === "site" && siteCtr !== null ? siteCtr : market;
+  const rank = check?.siteRank ?? null;
   return {
     ...row,
     expectedCtr: expected,
-    missedClicks: missed,
+    missedClicks: lens === "site" ? siteMissed : marketMissed,
     status: row.ctr < expected ? "underperforming" : "on-track",
     // Exactly 2.5% is a common Search Console placeholder, not a measured rate.
-    placeholder: Math.abs(row.ctr - 0.025) < 0.00005,
-    sopCtr: b.sop,
-    siteCtr: b.site,
-    siteWeight: Math.round(b.weight * 100) / 100,
-    question,
-    aiAnswer: seen
-      ? seen.aiOverview
-        ? "seen"
-        : null
-      : question && row.position < 3
-        ? "likely"
-        : null,
+    placeholder,
+    sopCtr: market,
+    marketMissed,
+    siteCtr,
+    siteMissed,
+    siteFallback: siteCtr === null,
+    verdict,
+    question: isQuestion(row.query),
+    aiAnswer: check?.aiOverview ? "seen" : null,
+    aiCited: check?.aiOverview ? check.aiCited.some((d) => sameSite(d, siteHost)) : null,
+    friction: check ? frictionFor(check, siteHost) : null,
+    serpRank: rank !== null && Math.abs(rank - row.position) >= 2 ? rank : null,
   };
 }
 
@@ -262,6 +359,9 @@ function group(rows: ScoredRow[], minImpressions: number): GapGroup {
     belowMinimumMissedClicks: small.reduce((sum, row) => sum + row.missedClicks, 0),
     aiMissedClicks: underperforming
       .filter((row) => row.aiAnswer)
+      .reduce((sum, row) => sum + row.missedClicks, 0),
+    frictionMissedClicks: underperforming
+      .filter((row) => row.friction?.level === "high")
       .reduce((sum, row) => sum + row.missedClicks, 0),
   };
 }
@@ -309,13 +409,23 @@ export function analyse(
   rows: QueryRow[],
   settings: GapSettings,
   cpcs?: CpcMap,
-  serp?: AiAnswerMap,
+  serp?: SerpMap,
+  options: { lens?: Lens; siteUrl?: string } = {},
 ): GapAnalysis {
+  const lens = options.lens ?? "market";
+  const siteHost = bareHost(options.siteUrl ?? "");
   const scored: ScoredRow[] = [];
   let outOfScope = 0;
-  const curve = siteCurve(rows, settings.brandTerms);
+  const base = baselines(rows, settings.brandTerms, serp);
   for (const row of rows) {
-    const result = scoreRow(row, curve, serp);
+    const result = scoreRow(
+      row,
+      base,
+      isBranded(row.query, settings.brandTerms),
+      lens,
+      siteHost,
+      serp,
+    );
     if (result) scored.push(result);
     else outOfScope += 1;
   }
@@ -351,7 +461,12 @@ export function analyse(
       ? nonBranded.underperforming.filter((row) => (ads[row.query.toLowerCase()] ?? 0) > 0).length
       : 0,
     fewKeywords: nonBrandedRows.length < MIN_KEYWORDS,
-    curve,
+    lens,
+    checked: nonBranded.underperforming.filter((row) => row.friction !== null).length,
+    siteCoverage: {
+      own: nonBrandedRows.filter((row) => !row.siteFallback).length,
+      fallback: nonBrandedRows.filter((row) => row.siteFallback).length,
+    },
   };
 }
 

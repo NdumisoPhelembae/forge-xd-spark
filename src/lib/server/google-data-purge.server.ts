@@ -25,6 +25,7 @@ const GSC_TABLES = [
   "update_impacts",
   "url_inspections",
   "inspection_runs",
+  "ai_gap_pages",
 ];
 /** Built from Search Console data: removed only when the owner deletes. */
 const OWNER_TABLES = ["report_shares", "ai_insights", "ai_reads"];

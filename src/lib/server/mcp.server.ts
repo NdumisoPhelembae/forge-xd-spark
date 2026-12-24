@@ -120,7 +120,7 @@ async function visibilityGap(user: AppUser, args: Json) {
   const report = await withCpcFor(latest, user.plan);
   const { gapSerpFeatures } = await import("./gap-cpc.server");
   const serp = await gapSerpFeatures(report, user.plan).catch(() => undefined);
-  const a = analyse(report.rows, report.settings, report.cpcs, serp);
+  const a = analyse(report.rows, report.settings, report.cpcs, serp, { siteUrl: site.url });
   const months = report.settings.months || 1;
   const { leadsFor } = await import("./missed-leads.server");
   const leads = await leadsFor(user, report).catch(() => undefined);
@@ -134,11 +134,27 @@ async function visibilityGap(user: AppUser, args: Json) {
     expectedCtrPercent: pct(r.expectedCtr),
     aiAnswer:
       r.aiAnswer === "seen"
-        ? "Google shows an AI answer: a title rewrite may not recover these clicks; work on being cited"
-        : r.aiAnswer === "likely"
-          ? "Question search at the top: likely under an AI answer"
-          : null,
+        ? r.aiCited
+          ? "Google shows an AI Overview that cites the site"
+          : "Google shows an AI Overview that does not cite the site: a title rewrite may not recover these clicks; work on being cited"
+        : null,
+    resultsPageFriction: r.friction
+      ? { level: r.friction.level, features: r.friction.tags }
+      : "not checked",
+    verdict: r.siteFallback
+      ? "too little site data to compare with the site's own norm"
+      : {
+          fix_first: "below the market and below the site's own norm: fix first",
+          site_wide:
+            "below the market but normal for this site: likely the results page, niche or brand",
+          hidden_win: "fine against the market but below the site's own norm: a hidden quick win",
+          healthy: "healthy",
+          below_market: "below the market",
+        }[r.verdict],
+    siteNormCtrPercent: r.siteCtr === null ? null : pct(r.siteCtr),
+    googlePositionAtLastCheck: r.serpRank,
     missedClicksPerMonth: Math.round(r.missedClicks / months),
+    missedClicksPerMonthAgainstSiteNorm: Math.round(r.siteMissed / months),
     googleAdsCpcUsd: report.cpcs?.[r.query.toLowerCase()] ?? null,
     placeholderCtr: r.placeholder,
     searchFeatures: serp?.[r.query.toLowerCase()] ?? null,
@@ -174,7 +190,7 @@ async function visibilityGap(user: AppUser, args: Json) {
     brandedMissedClicks: Math.round(a.branded.missedClicks / months),
     keywords: a.nonBranded.underperforming.slice(0, limit).map(keyword),
     method:
-      "Positions 1 to 5 only; expected CTR is what a result at that position typically earns, adjusted to how the site's own searches behave (question searches separately, since AI answers take their clicks); brand searches separated. aiAnswer marks keywords under an AI answer, where being cited matters more than a new title. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes. Missed leads are missed clicks times the ranking page's Google Analytics key events per visit from Google search (last 28 days); pages with fewer than 30 such visits use the site rate.",
+      "Positions 1 to 5 only; expected CTR is what a result at that position typically earns across the market. siteNormCtrPercent is what this site usually earns at that position from its other keywords (keywords with an AI Overview compared with each other), and verdict reads the two together. Brand searches separated. aiAnswer marks keywords with an AI Overview at the last weekly check, where being cited matters more than a new title; keywords that were not checked are never assumed. resultsPageFriction says what sits on Google's results page: high (AI Overview or map pack), moderate (ads, someone else's snippet, People also ask, videos) or low. googlePositionAtLastCheck appears when Google showed the site's blue link 2 or more places from Search Console's average position. A CTR of exactly 2.5% is likely a Search Console placeholder. searchFeatures (top keywords, weekly) shows whether Google puts an AI Overview (and which domains it cites), a featured snippet (and whose), ads or People also ask above the results; an AI Overview or someone else's snippet explains a low CTR that no title rewrite fixes. Missed leads are missed clicks times the ranking page's Google Analytics key events per visit from Google search (last 28 days); pages with fewer than 30 such visits use the site rate.",
   };
 }
 

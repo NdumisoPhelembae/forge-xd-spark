@@ -1631,6 +1631,28 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         ADD KEY free_audit_reports_source (source, created_at)`,
     ],
   },
+  {
+    // AI visibility gap (24 December 2026): the page level read of Search
+    // Console's generative AI data, kept a day per site. Deleted with the site
+    // and with the rest of the Search Console data.
+    id: "078_ai_gap_pages",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS ai_gap_pages (
+        site_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        data MEDIUMTEXT NOT NULL,
+        fetched_at DATETIME NOT NULL,
+        CONSTRAINT ai_gap_pages_site_fk FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    ],
+  },
+  {
+    // What each Visibility Gap lens expected when a CTR test started (24 December
+    // 2026), for the admin's method check against what the rewrite gained.
+    id: "079_ctr_test_lens",
+    statements: [
+      "ALTER TABLE ctr_tests ADD COLUMN market_ctr DOUBLE NULL, ADD COLUMN site_ctr DOUBLE NULL",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -8,7 +8,6 @@ import {
   expectedCtr,
   isQuestion,
   rewriteable,
-  siteCurve,
   isBranded,
   monthsFromFilters,
   parseBrandTerms,
@@ -190,26 +189,27 @@ describe("analyse with Google Ads cost per click (Agency)", () => {
   });
 });
 
-describe("blended benchmark (Ndumiso, 7 December 2026)", () => {
-  // 30 question searches at position 1.x with a typical 6% click rate, 30 other
-  // searches there at 18%, all with 1,000 impressions.
-  const curveRows = (n: number, prefix: string, ctr: number) =>
+describe("two lenses (Ndumiso, 24 December 2026)", () => {
+  // 6 searches at position 1.x earning 6% with 1,000 impressions each, and 6 earning 18%.
+  const group = (n: number, prefix: string, ctr: number, position = 1.4) =>
     Array.from({ length: n }, (_, i) => ({
       query: `${prefix} ${i}`,
       clicks: Math.round(ctr * 1000),
       impressions: 1000,
       ctr,
-      position: 1.4,
+      position,
     }));
-  const rows = [
-    ...curveRows(30, "what is lot size", 0.06),
-    ...curveRows(30, "lot size calculator", 0.18),
-    { query: "what is a pip", clicks: 5, impressions: 2000, ctr: 0.0025, position: 1.5 },
-    { query: "ghosttraders login", clicks: 900, impressions: 1000, ctr: 0.9, position: 1.1 },
-  ];
   const settings = { brandTerms: ["ghosttraders"], cpc: 0, months: 1 };
+  const none = {
+    aiCited: [],
+    snippet: null,
+    peopleAlsoAsk: false,
+    ads: false,
+    video: false,
+    localPack: false,
+  };
 
-  it("tells question searches from the rest", () => {
+  it("labels question searches but never guesses an AI Overview from the wording", () => {
     for (const q of [
       "what is a pip",
       "how to read candles",
@@ -219,53 +219,121 @@ describe("blended benchmark (Ndumiso, 7 December 2026)", () => {
       assert.equal(isQuestion(q), true, q);
     for (const q of ["lot size calculator", "forex course south africa"])
       assert.equal(isQuestion(q), false, q);
+    const a = analyse(
+      [{ query: "what is a pip", clicks: 5, impressions: 2000, ctr: 0.0025, position: 1.5 }],
+      settings,
+    );
+    assert.equal(a.nonBranded.scored[0]!.aiAnswer, null);
   });
 
-  it("builds the site's curve per position, brand searches and thin keywords left out", () => {
-    const c = siteCurve(rows, settings.brandTerms);
-    assert.equal(c.question[0]?.ctr, 0.06);
-    assert.equal(c.other[0]?.ctr, 0.18);
-    assert.equal(c.other[0]?.n, 30, "the brand search is not in it");
-    assert.equal(c.question[1]?.ctr, null, "no keywords at position 2");
-  });
-
-  it("mixes 70% site and 30% SOP once 30 keywords sit at a position", () => {
+  it("reads the market lens on the SOP table, as the original method", () => {
+    const rows = [...group(6, "calc", 0.18)];
     const a = analyse(rows, settings);
-    const pip = a.nonBranded.scored.find((r) => r.query === "what is a pip")!;
-    // 0.7 x 6% + 0.3 x 28% (the SOP table at position 1).
-    assert.equal(pip.expectedCtr, 0.126);
-    assert.equal(pip.sopCtr, 0.28);
-    assert.equal(pip.siteCtr, 0.06);
-    assert.equal(pip.siteWeight, 0.7);
-    // (12.6% - 0.25%) x 2,000 = 247, instead of 555 on the SOP table alone.
-    assert.equal(pip.missedClicks, 247);
-    assert.equal(pip.aiAnswer, "likely", "a question search at the top");
+    const r = a.nonBranded.scored[0]!;
+    assert.equal(r.expectedCtr, 0.28);
+    assert.equal(r.missedClicks, 100); // (28% - 18%) x 1,000
+    assert.equal(a.lens, "market");
   });
 
-  it("leans on the SOP table when the site has few keywords at a position", () => {
-    const few = [...curveRows(15, "what is margin", 0.06), rows[60]!];
-    const pip = analyse(few, settings).nonBranded.scored.find((r) => r.query === "what is a pip")!;
-    // 16 of 30 keywords (the keyword itself counts): 37% site, 63% SOP.
-    const w = (0.7 * 16) / 30;
-    assert.equal(pip.siteWeight, 0.37);
-    assert.equal(pip.expectedCtr, Math.round((w * 0.06 + (1 - w) * 0.28) * 10000) / 10000);
-    const none = analyse([rows[60]!], settings).nonBranded.scored[0]!;
-    assert.equal(none.expectedCtr, 0.28);
-    assert.equal(none.siteCtr, null);
+  it("builds the site lens from the other keywords, weighted by impressions", () => {
+    const rows = [
+      ...group(5, "calc", 0.18),
+      { query: "big calc", clicks: 300, impressions: 3000, ctr: 0.1, position: 1.2 },
+      { query: "ghosttraders login", clicks: 900, impressions: 1000, ctr: 0.9, position: 1.1 },
+    ];
+    const a = analyse(rows, settings, undefined, undefined, { lens: "site" });
+    const big = a.nonBranded.scored.find((r) => r.query === "big calc")!;
+    // The other 5 keywords: 900 clicks over 5,000 impressions = 18%. The brand search is left out.
+    assert.equal(big.siteCtr, 0.18);
+    assert.equal(big.expectedCtr, 0.18);
+    assert.equal(big.missedClicks, 240); // (18% - 10%) x 3,000
+    assert.equal(big.marketMissed, 540); // (28% - 10%) x 3,000
+    assert.equal(big.verdict, "fix_first");
+    const calc = a.nonBranded.scored.find((r) => r.query === "calc 0")!;
+    // Without itself: 4 x 180 + 300 = 1,020 clicks over 7,000 impressions.
+    assert.equal(calc.siteCtr, Math.round((1020 / 7000) * 10000) / 10000);
+    assert.equal(calc.verdict, "site_wide", "below the market, above its own site");
   });
 
-  it("uses Google's saved results for the AI answer label, and keeps rewrites for the rest", () => {
-    const serp = {
-      "what is a pip": { aiOverview: true },
-      "lot size calculator 3": { aiOverview: false },
-    };
-    const a = analyse(rows, settings, undefined, serp);
+  it("falls back to the market with too little site data, and says so", () => {
+    const rows = [...group(4, "calc", 0.18)];
+    const a = analyse(rows, settings, undefined, undefined, { lens: "site" });
+    const r = a.nonBranded.scored[0]!;
+    assert.equal(r.siteFallback, true);
+    assert.equal(r.siteCtr, null);
+    assert.equal(r.expectedCtr, 0.28);
+    assert.equal(r.verdict, "below_market");
+    assert.deepEqual(a.siteCoverage, { own: 0, fallback: 4 });
+  });
+
+  it("needs 1,000 other impressions in a group", () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      query: `tiny ${i}`,
+      clicks: 20,
+      impressions: 150,
+      ctr: 20 / 150,
+      position: 1.3,
+    }));
+    const r = analyse(rows, settings, undefined, undefined, { lens: "site" }).nonBranded.scored[0]!;
+    assert.equal(r.siteFallback, true, "5 others but only 750 impressions");
+  });
+
+  it("finds hidden wins: fine against the market, weak for this site", () => {
+    const rows = [
+      ...group(6, "strong", 0.45),
+      { query: "weak one", clicks: 300, impressions: 1000, ctr: 0.3, position: 1.4 },
+    ];
+    const r = analyse(rows, settings).nonBranded.scored.find((x) => x.query === "weak one")!;
+    assert.equal(r.status, "on-track", "above 28% in the market lens");
+    assert.equal(r.verdict, "hidden_win");
+  });
+
+  it("compares AI Overview keywords with each other, not with the rest", () => {
+    const rows = [
+      ...group(6, "plain", 0.2),
+      ...group(6, "what is", 0.03),
+      { query: "what is a pip", clicks: 20, impressions: 1000, ctr: 0.02, position: 1.4 },
+    ];
+    const serp: Record<string, typeof none & { aiOverview: boolean }> = {};
+    for (let i = 0; i < 6; i++) serp[`what is ${i}`] = { ...none, aiOverview: true };
+    serp["what is a pip"] = { ...none, aiOverview: true };
+    const a = analyse(rows, settings, undefined, serp, {
+      lens: "site",
+      siteUrl: "ghosttraders.co",
+    });
     const pip = a.nonBranded.scored.find((r) => r.query === "what is a pip")!;
+    assert.equal(pip.siteCtr, 0.03, "the AI Overview group, not 20%");
     assert.equal(pip.aiAnswer, "seen");
+    assert.equal(pip.aiCited, false);
+    assert.deepEqual(pip.friction, { level: "high", tags: ["ai_overview"] });
     assert.equal(rewriteable(pip), false);
-    const calc = a.nonBranded.scored.find((r) => r.query === "lot size calculator 3")!;
-    assert.equal(calc.aiAnswer, null);
-    assert.equal(rewriteable(calc), true);
-    assert.ok(a.nonBranded.aiMissedClicks >= pip.missedClicks);
+  });
+
+  it("tags friction from the weekly check and splits off heavy friction clicks", () => {
+    const rows = [
+      { query: "map search", clicks: 10, impressions: 1000, ctr: 0.01, position: 1.5 },
+      { query: "ad search", clicks: 10, impressions: 1000, ctr: 0.01, position: 1.5 },
+      { query: "clean search", clicks: 10, impressions: 1000, ctr: 0.01, position: 1.5 },
+      { query: "cited search", clicks: 10, impressions: 1000, ctr: 0.01, position: 1.5 },
+      { query: "unchecked", clicks: 10, impressions: 1000, ctr: 0.01, position: 1.5 },
+    ];
+    const serp = {
+      "map search": { ...none, aiOverview: false, localPack: true },
+      "ad search": { ...none, aiOverview: false, ads: true, snippet: "rival.com" },
+      "clean search": { ...none, aiOverview: false, snippet: "www.ghosttraders.co" },
+      "cited search": { ...none, aiOverview: true, aiCited: ["blog.ghosttraders.co"], siteRank: 6 },
+    };
+    const a = analyse(rows, settings, undefined, serp, { siteUrl: "https://ghosttraders.co/" });
+    const by = (q: string) => a.nonBranded.scored.find((r) => r.query === q)!;
+    assert.equal(by("map search").friction?.level, "high");
+    assert.deepEqual(by("ad search").friction, { level: "moderate", tags: ["ads", "snippet"] });
+    assert.deepEqual(by("clean search").friction, { level: "low", tags: [] }, "own snippet");
+    assert.equal(by("cited search").aiCited, true);
+    assert.deepEqual(by("cited search").friction?.tags, ["ai_overview_cited"]);
+    assert.equal(by("cited search").serpRank, 6, "Search Console says 1.5, Google shows 6th");
+    assert.equal(by("unchecked").friction, null, "never assumed");
+    assert.equal(a.checked, 4);
+    // Map pack and AI Overview: 2 x 270 heavy friction missed clicks.
+    assert.equal(a.nonBranded.frictionMissedClicks, 540);
   });
 });

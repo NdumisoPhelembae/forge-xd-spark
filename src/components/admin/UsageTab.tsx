@@ -4,7 +4,8 @@
 // those for the user. Tapping a person opens their account.
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getAdminUsage } from "../../lib/admin-api";
+import { getAdminUsage, getMethodCheck } from "../../lib/admin-api";
+import type { LensCheck, MethodCheck } from "../../lib/server/method-check.server";
 import { ACTION_NAME, DEVICE_NAME, FUNNEL, TAB_NAME } from "../../lib/activity";
 import type { PlatformUsage, UsagePeriod } from "../../lib/server/platform-usage.server";
 import { fmtDate } from "../../lib/format";
@@ -83,7 +84,81 @@ export function UsageTab({ onOpenUser }: { onOpenUser: (id: number) => void }) {
       ) : (
         <Report u={data} onOpenUser={onOpenUser} />
       )}
+      <MethodCheckCard />
     </>
+  );
+}
+
+/**
+ * How close each Visibility Gap lens came to what CTR test rewrites gained,
+ * across all accounts. Totals only: single tests are users' own data.
+ */
+function MethodCheckCard() {
+  const [m, setM] = useState<MethodCheck | null | undefined>(undefined);
+  useEffect(() => {
+    getMethodCheck()
+      .then(setM)
+      .catch(() => setM(null));
+  }, []);
+  if (!m) return null;
+  const row = (name: string, l: LensCheck | null) =>
+    l ? (
+      <tr key={name} className="border-t border-foreground/10">
+        <td className="py-3 pr-4 font-semibold">{name}</td>
+        <td className="py-3 pr-4 text-right tabular-nums">{l.tests}</td>
+        <td className="py-3 pr-4 text-right tabular-nums">{l.predicted.toLocaleString("en-US")}</td>
+        <td className="py-3 pr-4 text-right tabular-nums">{l.gained.toLocaleString("en-US")}</td>
+        <td className="py-3 pr-4 text-right tabular-nums">
+          {l.predicted > 0 ? `${Math.round((l.gained / l.predicted) * 100)}%` : "None"}
+        </td>
+        <td className="py-3 pr-4 text-right tabular-nums">
+          {l.medianError.toLocaleString("en-US")}
+        </td>
+        <td className="py-3 text-right tabular-nums">
+          {l.overstated} of {l.tests}
+        </td>
+      </tr>
+    ) : (
+      <tr key={name} className="border-t border-foreground/10">
+        <td className="py-3 pr-4 font-semibold">{name}</td>
+        <td colSpan={6} className="py-3 text-muted-foreground">
+          Needs at least 5 measured tests
+        </td>
+      </tr>
+    );
+  return (
+    <section className={`mt-6 ${card}`}>
+      <p className={label}>Visibility Gap method check</p>
+      <p className="t-body mt-3 max-w-3xl text-muted-foreground">
+        For every measured CTR test on a keyword in positions 1 to 5: the clicks each lens said were
+        missing, against the clicks the rewrite gained over the same impressions. {m.measured} test
+        {m.measured === 1 ? "" : "s"} measured so far, across all accounts. The site lens is stored
+        from 24 December 2026, so older tests count for the market lens only.
+      </p>
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="t-label text-muted-foreground">
+            <tr>
+              <th className="py-2 pr-4">Lens</th>
+              <th className="py-2 pr-4 text-right">Tests</th>
+              <th className="py-2 pr-4 text-right">Clicks it said were missing</th>
+              <th className="py-2 pr-4 text-right">Clicks gained</th>
+              <th className="py-2 pr-4 text-right">Share won back</th>
+              <th className="py-2 pr-4 text-right">Typical miss, clicks</th>
+              <th className="py-2 text-right">Expected more than gained</th>
+            </tr>
+          </thead>
+          <tbody>
+            {row("Against the market", m.market)}
+            {row("Against the site itself", m.site)}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        The closer the share won back is to 100% and the smaller the typical miss, the more accurate
+        the lens. A rewrite rarely wins everything, so some overstatement is expected.
+      </p>
+    </section>
   );
 }
 

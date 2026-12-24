@@ -3,7 +3,7 @@ import { WorkPrompt } from "./WorkPrompt";
 import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./TopSpot";
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
-import { matches, type SerpFeatures } from "../../lib/serp-features";
+import type { SerpFeatures } from "../../lib/serp-features";
 import { FeatureTags } from "./FeatureTags";
 import {
   ArrowRight,
@@ -35,8 +35,11 @@ import {
   DEFAULT_MIN_IMPRESSIONS,
   MIN_KEYWORDS,
   type CpcMap,
+  type Friction,
   type GapAnalysis,
+  type Lens,
   type ScoredRow,
+  type Verdict,
 } from "../../lib/visibility-gap";
 import { PERIODS, usd } from "../../lib/gap-format";
 import { usd as moneyUsd, type Worth } from "../../lib/lead-worth";
@@ -116,6 +119,86 @@ function SortHeader({
   );
 }
 
+const VERDICT: Partial<Record<Verdict, { label: string; detail: string; tone: string }>> = {
+  fix_first: {
+    label: "Fix first",
+    detail: "Below the market and below what your own site usually earns at this position.",
+    tone: "border-brand-orange text-brand-orange",
+  },
+  hidden_win: {
+    label: "Hidden win",
+    detail:
+      "Fine against the market, but below what your own site usually earns at this position. Often a quick title win.",
+    tone: "border-brand-olive text-brand-olive",
+  },
+  site_wide: {
+    label: "Normal for your site",
+    detail:
+      "Below the market, but about what your site earns at this position. Usually the results page, your niche or brand recognition, more than this one title.",
+    tone: "border-foreground/25 text-muted-foreground",
+  },
+};
+
+const FRICTION: Record<Friction["level"], { label: string; detail: string; tone: string }> = {
+  low: {
+    label: "Clean results page",
+    detail:
+      "Nothing big takes clicks before the blue links. The best place for a title and description rewrite.",
+    tone: "border-brand-olive/60 text-brand-olive",
+  },
+  moderate: {
+    label: "Some friction",
+    detail:
+      "Ads, a featured snippet, People also ask or videos sit on the page. A rewrite still helps, with less upside.",
+    tone: "border-foreground/25 text-muted-foreground",
+  },
+  high: {
+    label: "Heavy friction",
+    detail:
+      "An AI Overview or a map pack takes clicks first, so a better title alone may not win them back.",
+    tone: "border-brand-orange/60 text-brand-orange",
+  },
+};
+
+/** Verdict, results page friction and a position check for one keyword. */
+function RowSignals({ row, lens }: { row: ScoredRow; lens: Lens }) {
+  const verdict = row.siteFallback ? undefined : VERDICT[row.verdict];
+  const friction = row.friction ? FRICTION[row.friction.level] : undefined;
+  const style = "whitespace-nowrap border px-1.5 py-0.5 text-sm font-semibold leading-5";
+  if (!verdict && !friction && row.serpRank === null && !(lens === "site" && row.siteFallback))
+    return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1.5">
+      {verdict && (
+        <span title={verdict.detail} className={`${style} ${verdict.tone}`}>
+          {verdict.label}
+        </span>
+      )}
+      {friction && (
+        <span title={friction.detail} className={`${style} ${friction.tone}`}>
+          {friction.label}
+        </span>
+      )}
+      {row.serpRank !== null && (
+        <span
+          title="Search Console averages every search, device and day. At the last check of Google's results, your blue link sat here. An AI Overview citation can make Search Console's position look higher than the blue link."
+          className={`${style} border-foreground/25 text-muted-foreground`}
+        >
+          On Google at the last check: {row.serpRank}
+        </span>
+      )}
+      {lens === "site" && row.siteFallback && (
+        <span
+          title="Your site has too few keywords at this position to compare with, so the market standard is used for this one."
+          className={`${style} border-foreground/15 text-muted-foreground`}
+        >
+          Market standard used
+        </span>
+      )}
+    </span>
+  );
+}
+
 function GapTable({
   rows,
   price,
@@ -129,7 +212,10 @@ function GapTable({
   leads,
   caption,
   aside,
+  lens = "market",
 }: {
+  /** Which benchmark the report is read against. */
+  lens?: Lens;
   /** What the list shows, above the table on the left. */
   caption?: ReactNode;
   /** A link about rows left out, above the table on the right. */
@@ -202,7 +288,11 @@ function GapTable({
               <SortHeader
                 label="Expected CTR"
                 column="expectedCtr"
-                hint="What a result at that position typically earns, adjusted to how searches like yours behave today, including searches where Google shows an AI answer."
+                hint={
+                  lens === "site"
+                    ? "What your own site usually earns at that position, from your other keywords. Keywords with an AI Overview are compared with your other AI Overview keywords."
+                    : "What a result at that position typically earns across the market."
+                }
                 {...header}
               />
               <SortHeader
@@ -262,15 +352,8 @@ function GapTable({
                         2.5% placeholder
                       </span>
                     )}
+                    <RowSignals row={row} lens={lens} />
                     <FeatureTags features={serp?.[row.query.toLowerCase()]} site={site} />
-                    {row.aiAnswer && !serp?.[row.query.toLowerCase()]?.aiOverview && (
-                      <span
-                        className="ml-2 inline-block border border-brand-orange/50 px-2 py-0.5 text-sm text-brand-orange"
-                        title="A question search at the top of Google: these usually show an AI answer, which takes clicks a title cannot win back."
-                      >
-                        {row.aiAnswer === "seen" ? "AI answer" : "Likely AI answer"}
-                      </span>
-                    )}
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>{row.position.toFixed(1)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{num(row.impressions)}</td>
@@ -325,7 +408,7 @@ function GapTable({
                         >
                           Rewrite
                         </button>
-                      ) : serp?.[row.query.toLowerCase()]?.aiCited.some((d) => matches(d, site)) ? (
+                      ) : row.aiCited ? (
                         <span
                           className="whitespace-nowrap text-sm font-semibold text-brand-olive"
                           title="Google's AI answer already cites your page for this search."
@@ -334,9 +417,9 @@ function GapTable({
                         </span>
                       ) : (
                         <a
-                          href="/app#aianswers"
+                          href="/app#aigap"
                           className="whitespace-nowrap text-sm font-semibold text-muted-foreground hover:text-brand-orange"
-                          title="Google shows an AI answer for this search: a new title may not win these clicks back. Work on being cited instead."
+                          title="Google shows an AI Overview for this search and does not cite you: a new title may not win these clicks back. See who it cites instead."
                         >
                           Get cited
                         </a>
@@ -785,18 +868,78 @@ function CpcNotice({ report, analysis }: { report: StoredGapReport; analysis: Ga
   );
 }
 
+/** Market or your own site: the same keywords, read against two benchmarks. */
+function LensSwitch({
+  lens,
+  onLens,
+  analysis,
+}: {
+  lens: Lens;
+  onLens: (lens: Lens) => void;
+  analysis: GapAnalysis;
+}) {
+  const options: Array<{ id: Lens; label: string; detail: string }> = [
+    {
+      id: "market",
+      label: "Against the market",
+      detail: "What a result at each position typically earns across the market.",
+    },
+    {
+      id: "site",
+      label: "Against your own site",
+      detail: "What your own site usually earns at each position, from your other keywords.",
+    },
+  ];
+  const { own, fallback } = analysis.siteCoverage;
+  return (
+    <div className="mt-8 print:hidden">
+      <div role="radiogroup" aria-label="Compare against" className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={lens === o.id}
+            onClick={() => onLens(o.id)}
+            className={`min-h-11 border px-4 text-left text-sm font-semibold ${
+              lens === o.id
+                ? "border-foreground bg-foreground text-background"
+                : "border-foreground/20 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {options.find((o) => o.id === lens)!.detail}{" "}
+        {lens === "site" &&
+          (own === 0
+            ? "Your site has too few keywords at these positions to compare with yet, so every keyword uses the market standard."
+            : fallback > 0
+              ? `${num(fallback)} keyword${fallback === 1 ? " has" : "s have"} too few others at the same position, so ${fallback === 1 ? "it uses" : "they use"} the market standard.`
+              : "")}
+      </p>
+    </div>
+  );
+}
+
 function GapReportBody({
   report,
   analysis,
   onRewrite,
   isPast,
   toolbar,
+  lens,
+  onLens,
 }: {
   report: StoredGapReport;
   analysis: GapAnalysis;
   onRewrite?: ((keyword: string) => void) | undefined;
   isPast: boolean;
   toolbar: ReactNode;
+  lens: Lens;
+  onLens: (lens: Lens) => void;
 }) {
   const { months } = report.settings;
   const rows = analysis.nonBranded.underperforming;
@@ -814,6 +957,7 @@ function GapReportBody({
   const [money, setMoney] = useState(!leadsOk && !free);
   const minImpressions = report.settings.minImpressions ?? DEFAULT_MIN_IMPRESSIONS;
   const aiMissed = Math.round(analysis.nonBranded.aiMissedClicks / (months || 1));
+  const frictionMissed = Math.round(analysis.nonBranded.frictionMissedClicks / (months || 1));
   const hidden = analysis.nonBranded.belowMinimum;
 
   function openSettings() {
@@ -839,8 +983,8 @@ function GapReportBody({
           },
         ]),
     { label: "Keywords to fix", value: num(rows.length) },
-    ...(aiMissed > 0 && !leadsOk
-      ? [{ label: "Under an AI answer", value: num(aiMissed), sub: "missed clicks a month" }]
+    ...(frictionMissed > 0 && !leadsOk
+      ? [{ label: "Heavy friction", value: num(frictionMissed), sub: "missed clicks a month" }]
       : []),
   ].slice(0, 4);
 
@@ -923,7 +1067,15 @@ function GapReportBody({
         </div>
       )}
 
+      <LensSwitch lens={lens} onLens={onLens} analysis={analysis} />
       <StatTiles items={stats} />
+      <p className="mt-3 text-sm text-muted-foreground">
+        {free
+          ? "Google's results pages are checked weekly on paid plans, to show what takes clicks before your listing."
+          : analysis.checked > 0
+            ? `Google's results page was checked for ${num(analysis.checked)} of the ${num(rows.length)} listed keywords this month. The rest are not assumed either way.`
+            : "Google's results pages have not been checked for these keywords yet. They are checked weekly."}
+      </p>
       {report.leads?.status === "ok" && report.leads.worth && (
         <MissedWorth worth={report.leads.worth} />
       )}
@@ -954,17 +1106,17 @@ function GapReportBody({
               title={
                 <>
                   {num(aiMissed)} missed click{aiMissed === 1 ? "" : "s"} a month sit under an AI
-                  answer
+                  Overview
                 </>
               }
               action={
-                <a href="/app#aianswers" className={calloutAction}>
-                  Open AI search <ArrowRight size={15} aria-hidden />
+                <a href="/app#aigap" className={calloutAction}>
+                  Open AI visibility gap <ArrowRight size={15} aria-hidden />
                 </a>
               }
             >
-              A new title may not win these back. Getting cited in the answer can. They are marked
-              in the list below.
+              A new title may not win these back. Getting cited in the AI Overview can. They are
+              marked in the list below.
             </Callout>
           )}
           {analysis.fewKeywords && (
@@ -1023,6 +1175,7 @@ function GapReportBody({
           restLabel={report.settings.cpc > 0 ? "avg" : "est"}
           serp={free ? undefined : report.serp}
           site={report.site.url}
+          lens={lens}
           leads={report.leads?.status === "ok" ? report.leads.byKeyword : undefined}
           caption={
             <>
@@ -1251,6 +1404,9 @@ export function GapReport({
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [viewing, setViewing] = useState<StoredGapReport | null>(null);
   const [loading, setLoading] = useState(false);
+  // Two ways to read the same keywords (Ndumiso, 24 December 2026): against the
+  // market, the original method, or against the site's own other keywords.
+  const [lens, setLens] = useState<Lens>("market");
 
   useEffect(() => {
     if (!keepsHistory) return;
@@ -1262,8 +1418,13 @@ export function GapReport({
   const shown = viewing ?? report;
   const shownAnalysis = useMemo(
     () =>
-      viewing ? analyse(viewing.rows, viewing.settings, viewing.cpcs, viewing.serp) : analysis,
-    [viewing, analysis],
+      viewing || lens === "site"
+        ? analyse(shown.rows, shown.settings, shown.cpcs, shown.serp, {
+            lens,
+            siteUrl: shown.site.url,
+          })
+        : analysis,
+    [viewing, analysis, lens, shown],
   );
 
   async function pick(id: number) {
@@ -1293,6 +1454,9 @@ export function GapReport({
         ...(ads ? ["Google Ads CPC (USD)"] : []),
         ...(priced ? ["Ad value a month (USD)"] : []),
         ...(leads ? ["Missed leads a month"] : []),
+        "Compared with",
+        "Verdict",
+        "Results page",
         "2.5% placeholder",
       ],
       shownAnalysis.nonBranded.underperforming.map((row) => {
@@ -1308,6 +1472,9 @@ export function GapReport({
           ...(ads ? [ads[row.query.toLowerCase()]?.toFixed(2) ?? ""] : []),
           ...(priced ? [(monthly * cpcFor(row.query, shown.settings, shown.cpcs)).toFixed(2)] : []),
           ...(leads ? [leads[row.query.toLowerCase()]?.leads.toFixed(1) ?? ""] : []),
+          lens === "site" && !row.siteFallback ? "Your own site" : "The market",
+          row.siteFallback ? "" : (VERDICT[row.verdict]?.label ?? ""),
+          row.friction ? FRICTION[row.friction.level].label : "Not checked",
           row.placeholder ? "Yes" : "",
         ];
       }),
@@ -1388,6 +1555,8 @@ export function GapReport({
       onRewrite={viewing ? undefined : onRewrite}
       isPast={Boolean(viewing)}
       toolbar={toolbar}
+      lens={lens}
+      onLens={setLens}
     />
   );
 }

@@ -28,6 +28,7 @@ export const TAB_NAME: Record<string, string> = {
   clusters: "Clusters",
   matrix: "Competitors",
   aianswers: "AI answers",
+  aigap: "AI visibility gap",
   backlinks: "Backlinks",
   aivisits: "AI visits",
   landing: "Landing pages",
