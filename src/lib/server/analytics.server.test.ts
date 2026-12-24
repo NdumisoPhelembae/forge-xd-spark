@@ -154,10 +154,11 @@ describe("Google Analytics data", { skip: !hasDb }, () => {
     await ga4.chooseGa4Property(userId, siteId, "properties/123", f);
     assert.equal(
       bodies.length,
-      5,
-      "five reports per read: AI, search, totals, channels and ad spend",
+      6,
+      "six reports per read: AI, search, search's last 7 days, totals, channels and ad spend",
     );
     const stored = await ga4.latestReportFor(siteId);
+    assert.equal(stored?.organic.recent?.sessions, 1200, "the last 7 days are read on their own");
     const channels = stored?.channels;
     assert.ok(channels, "sales by channel stored with the report");
     assert.equal(channels.months.length, 12);
