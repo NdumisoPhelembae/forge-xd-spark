@@ -41,7 +41,26 @@ export async function refreshFeed(f: typeof fetch = fetch, force = false): Promi
   }
   const response = await f(FEED_URL, { signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`Google update feed answered ${response.status}`);
-  const updates = parseFeed(await response.json());
+  const feed: unknown = await response.json();
+  const updates = parseFeed(feed);
+  const started = new Set(updates.map((u) => u.id));
+  const listed = new Set(
+    (Array.isArray(feed) ? (feed as Array<Record<string, unknown>>) : []).map((x) =>
+      String(x["id"] ?? "").slice(0, 60),
+    ),
+  );
+  const saved = await rows<{ id: string; begin_on: Date | string }>(
+    "SELECT id, begin_on FROM google_updates",
+  );
+  for (const s of saved) {
+    const now = updates.find((u) => u.id === s.id);
+    const announcedOnly = listed.has(s.id) && !started.has(s.id);
+    // A corrected start, or an update that has only been announced: what was
+    // measured against the old date is wrong, so it goes and is measured again.
+    if (announcedOnly || (now && now.begin !== iso(s.begin_on)))
+      await exec("DELETE FROM update_impacts WHERE update_id = ?", [s.id]);
+    if (announcedOnly) await exec("DELETE FROM google_updates WHERE id = ?", [s.id]);
+  }
   for (const u of updates)
     await exec(
       `INSERT INTO google_updates (id, title, kind, begin_on, end_on, fetched_at)

@@ -21,6 +21,50 @@ describe("Google updates", { skip: !hasDb }, () => {
     await database.closeDatabase();
   });
 
+  it("drops an update that was only announced, and measures again when its start is corrected", async () => {
+    const id = `p${unique()}`;
+    const entry = (notes: Array<{ when: string; text: string }>) =>
+      (async () =>
+        Response.json([
+          {
+            id,
+            external_desc: "Test 2026 core update",
+            begin: `${daysAgo(30)}T10:00:00+00:00`,
+            service_name: "Ranking",
+            updates: notes,
+          },
+        ])) as unknown as typeof fetch;
+    const sub = `gu${unique()}`;
+    const userId = await accounts.upsertGoogleUser({ sub, email: `${sub}@example.com`, name: "P" });
+    const siteId = await sites.addSite(userId, "starter", `https://gu${unique()}.example.com`);
+    const measured = () =>
+      database.exec(
+        "INSERT INTO update_impacts (site_id, update_id, data, computed_at) VALUES (?, ?, '{}', UTC_TIMESTAMP())",
+        [siteId, id],
+      );
+    const saved = async () => (await updates.recentUpdates()).find((u) => u.id === id)?.begin;
+    await updates.refreshFeed(entry([]), true);
+    await measured();
+    assert.equal(await saved(), daysAgo(30));
+
+    const announced = { when: `${daysAgo(30)}T10:00:00+00:00`, text: "Preannounced the update." };
+    await updates.refreshFeed(entry([announced]), true);
+    assert.equal(await saved(), undefined);
+    assert.equal((await updates.impactsFor(siteId))[id], undefined);
+
+    const released = (n: number) => ({
+      when: `${daysAgo(n)}T10:00:00+00:00`,
+      text: "Released it.",
+    });
+    await updates.refreshFeed(entry([released(20), announced]), true);
+    await measured();
+    await updates.refreshFeed(entry([released(20), announced]), true);
+    assert.ok((await updates.impactsFor(siteId))[id], "the same start keeps the read");
+    await updates.refreshFeed(entry([released(18), announced]), true);
+    assert.equal(await saved(), daysAgo(18));
+    assert.equal((await updates.impactsFor(siteId))[id], undefined);
+  });
+
   it("reads the feed and measures a site before and after", async () => {
     const id = `t${unique()}`;
     const feed = (async () =>

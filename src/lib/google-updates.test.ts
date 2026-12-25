@@ -21,7 +21,7 @@ test("the feed keeps ranking updates only, newest first", () => {
     },
     {
       id: "b2",
-      external_desc: "December 2026 core update",
+      external_desc: "November 2026 core update",
       begin: "2026-11-24T15:02:00+00:00",
       service_name: "Ranking",
     },
@@ -41,6 +41,66 @@ test("the feed keeps ranking updates only, newest first", () => {
   );
   assert.deepEqual(parseFeed("nope"), []);
   assert.equal(kindOf("March 2024 helpful content update"), "helpful");
+});
+
+test("an update Google has only announced is left out, and starts on its release day", () => {
+  // The feed as it stood on 25 December 2026.
+  const january = {
+    id: "jan",
+    external_desc: "January 2027 core update",
+    begin: "2026-12-16T18:00:00+00:00",
+    service_name: "Ranking",
+    updates: [
+      { when: "2026-12-16T22:51:05+00:00", text: "Preannounced the January 2027 core update." },
+    ],
+  };
+  const december = {
+    id: "dec",
+    external_desc: "December 2026 core update",
+    begin: "2026-11-24T15:02:00+00:00",
+    end: "2026-12-18T10:10:00+00:00",
+    service_name: "Ranking",
+    updates: [
+      {
+        when: "2026-12-18T10:09:53+00:00",
+        text: "The rollout was complete as of December 18, 2026.",
+      },
+      {
+        when: "2026-12-16T16:35:47+00:00",
+        text: "Released the December 2026 core update on December 2, 2026. This core update applies to all.",
+      },
+      { when: "2026-11-24T15:03:11+00:00", text: "Preannounced the December 2026 core update." },
+    ],
+  };
+  const november = {
+    id: "nov",
+    external_desc: "November 2026 core update",
+    begin: "2026-11-10T18:06:00+00:00",
+    end: "2026-11-24T10:00:00+00:00",
+    service_name: "Ranking",
+    updates: [
+      { when: "2026-11-10T18:07:00+00:00", text: "Released the November 2026 core update." },
+    ],
+  };
+  const starts = (feed: unknown) => parseFeed(feed).map((u) => [u.id, u.begin]);
+  assert.deepEqual(starts([january, december, november]), [
+    ["dec", "2026-12-02"],
+    ["nov", "2026-11-10"],
+  ]);
+  // Even with other wording, an update named after a later month has not started.
+  assert.deepEqual(starts([{ ...january, updates: [{ text: "Scheduled for January." }] }]), []);
+  // Once released, it counts from the day Google gives, or the day of the note.
+  const released = (text: string) => ({
+    ...january,
+    updates: [{ when: "2027-01-12T17:00:00+00:00", text }, ...january.updates],
+  });
+  assert.deepEqual(
+    starts([released("Released the January 2027 core update on January 9, 2027.")]),
+    [["jan", "2027-01-09"]],
+  );
+  assert.deepEqual(starts([released("Released the January 2027 core update.")]), [
+    ["jan", "2027-01-12"],
+  ]);
 });
 
 test("windows: 56 days each side once settled, equal early reads before that", () => {

@@ -1824,3 +1824,7 @@ Storage: `free_audit_reports` (migration 068). Only the results are kept, never 
 The data account ran out of money unnoticed and the weekly Google checks stopped. Two things now prevent that:
 - **Low balance email** (`data-balance.server.ts`, migration 080): the hourly job reads the account's balance (a free call). Under $10 (`DATAFORSEO_LOW_BALANCE_USD` changes it) it emails the alerts address, with a reminder every 3 days; when empty it emails again, then daily. A top up resets it. Admin > System status shows the balance.
 - **Last Google check** (`LastCheckNote.tsx`) on the Visibility Gap and Competitors. Ndumiso: only an admin should see it. The server only sends the date to admin emails, so it is never in a customer's data.
+
+## Announced Google updates are not started updates (25 December 2026)
+
+Google now lists core updates on its dashboard before they start, so an entry's own begin can be the announcement. `startOf` in `google-updates.ts` reads the entry's notes: "Preannounced" with no "Released" note means it has not started and is left out everywhere (no marks, reads or emails); a "Released ... on <date>" note gives the real start. A corrected start clears the stored reads so they are measured again. Migration 081 removes the January 2027 read that was made and emailed too early, and lets the real January emails be sent.

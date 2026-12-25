@@ -24,6 +24,10 @@ export type GoogleUpdate = {
 
 const ymd = (iso: string) => iso.slice(0, 10);
 
+/** The id an entry is stored under. */
+const feedId = (raw: Record<string, unknown>, title: string, begin: string) =>
+  String(raw["id"] ?? `${ymd(begin)}-${title}`).slice(0, 60);
+
 export function kindOf(title: string): UpdateKind {
   const t = title.toLowerCase();
   if (t.includes("core")) return "core";
@@ -33,7 +37,35 @@ export function kindOf(title: string): UpdateKind {
   return "other";
 }
 
-/** Ranking updates from Google's feed, newest first. Outages (crawling, indexing, serving) are left out. */
+const MONTHS =
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
+
+/**
+ * The day an update really started, or null when Google has only announced it.
+ * Since November 2026 Google lists core updates before they start: the entry's
+ * own begin is then the announcement, and a later line says "Released the ...
+ * update on December 2, 2026" (sometimes posted two weeks after that day).
+ */
+export function startOf(title: string, begin: string, notes: unknown): string | null {
+  const list = (Array.isArray(notes) ? notes : []) as Array<Record<string, unknown>>;
+  const text = (n: Record<string, unknown>) => String(n["text"] ?? "").trim();
+  // An update named after a month that starts later than the entry was announced early.
+  const named = /^([a-z]+) (\d{4})\b/i.exec(title);
+  const month = named ? MONTHS.indexOf(named[1]!.toLowerCase()) + 1 : 0;
+  const early = month > 0 && `${named![2]}-${String(month).padStart(2, "0")}` > begin.slice(0, 7);
+  if (!early && !list.some((n) => /\bpre-?announced\b/i.test(text(n)))) return ymd(begin);
+  const release = list.find((n) => /^\W*released\b/i.test(text(n)));
+  if (!release) return null;
+  const said = /\bon ([a-z]+) (\d{1,2}), (\d{4})/i.exec(text(release));
+  const m = said ? MONTHS.indexOf(said[1]!.toLowerCase()) + 1 : 0;
+  if (said && m) return `${said[3]}-${String(m).padStart(2, "0")}-${said[2]!.padStart(2, "0")}`;
+  const when = String(release["when"] ?? release["created"] ?? "");
+  return /^\d{4}-\d{2}-\d{2}/.test(when) ? ymd(when) : null;
+}
+
+/** Ranking updates from Google's feed that have started, newest first. Outages (crawling, indexing, serving) are left out. */
 export function parseFeed(input: unknown): GoogleUpdate[] {
   if (!Array.isArray(input)) return [];
   const out: GoogleUpdate[] = [];
@@ -44,15 +76,17 @@ export function parseFeed(input: unknown): GoogleUpdate[] {
     if (!title || !/^\d{4}-\d{2}-\d{2}/.test(begin)) continue;
     if (service && !/ranking/i.test(service)) continue;
     if (!/update/i.test(title)) continue;
+    const start = startOf(title, begin, raw["updates"]);
+    if (!start) continue;
     const end =
       typeof raw["end"] === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw["end"])
         ? ymd(raw["end"])
         : null;
     out.push({
-      id: String(raw["id"] ?? `${ymd(begin)}-${title}`).slice(0, 60),
+      id: feedId(raw, title, begin),
       title: title.slice(0, 200),
       kind: kindOf(title),
-      begin: ymd(begin),
+      begin: start,
       end,
     });
   }

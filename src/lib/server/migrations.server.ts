@@ -1661,6 +1661,20 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
         ADD COLUMN balance_level VARCHAR(5) NULL, ADD COLUMN balance_emailed_at DATETIME NULL`,
     ],
   },
+  {
+    // The January 2027 core update was only announced on 16 December 2026, and
+    // was measured and emailed as if it had started. Its results go, and its
+    // emails stay on record under another name so the real ones can be sent.
+    // The old fetch time makes the next hourly job read the feed again.
+    id: "081_announced_updates",
+    statements: [
+      "DELETE FROM update_impacts WHERE update_id = 'fU879N8NogSGvAqh2dqp'",
+      "DELETE FROM google_updates WHERE id = 'fU879N8NogSGvAqh2dqp'",
+      `UPDATE email_log SET ref = CONCAT('announced:', ref)
+        WHERE kind = 'google_update' AND ref LIKE '%:fU879N8NogSGvAqh2dqp%'`,
+      "UPDATE google_updates SET fetched_at = '2000-01-01 00:00:00'",
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {
