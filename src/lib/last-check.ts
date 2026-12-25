@@ -1,11 +1,19 @@
-// The date of the last Google check, shown on the Visibility Gap and Competitors
-// to ForgeXD admins only (Ndumiso, 25 December 2026). Client safe.
+// The date of each site's last Google check, for the admin page only, never the
+// customer portal (Ndumiso, 25 December 2026). Client safe.
 export type LastCheck = {
   /** The newest check, or null when none was ever saved. */
   at: string | null;
   /** Keywords checked in the last 8 days (checks run weekly), out of `of`. */
   recent: number;
   of: number;
+};
+
+export type SiteChecks = {
+  siteId: number;
+  url: string;
+  /** Null when the site has no keywords there to check. */
+  gap: LastCheck | null;
+  competitors: LastCheck | null;
 };
 
 /** The last check across tracked keywords, from each one's own check date (yyyy-mm-dd). */

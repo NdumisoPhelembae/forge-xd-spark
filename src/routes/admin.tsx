@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import logoAsset from "../assets/forgexd-logo-cropped.png";
 import { getAdminOverview, getAdminUser, getAdminUsers, removeAdminUser } from "../lib/admin-api";
+import type { LastCheck, SiteChecks } from "../lib/last-check";
 import type {
   AdminOverview,
   AdminSort,
@@ -250,6 +251,7 @@ function Admin({ overview: o }: { overview: AdminOverview }) {
       </div>
 
       <SystemStatus o={o} />
+      <GoogleChecks sites={o.googleChecks} />
       <Users />
       <SpendCard />
     </>
@@ -307,6 +309,61 @@ function SystemStatus({ o }: { o: AdminOverview }) {
             : ", kept on this server only. Set up offsite storage so a server failure cannot lose them."}
         </li>
       </ul>
+    </section>
+  );
+}
+
+/** When Google was last checked for each site: red when the weekly checks are behind. */
+function GoogleChecks({ sites }: { sites: SiteChecks[] }) {
+  const cell = (c: LastCheck | null) =>
+    c ? (
+      <span className={c.recent < c.of ? "text-destructive" : ""}>
+        <span className="font-semibold">{c.at ? fmtDate(c.at) : "Never checked"}</span>
+        <span className="block text-sm">
+          {c.recent} of {c.of} keywords in the last 8 days{c.recent < c.of ? ", behind" : ""}
+        </span>
+      </span>
+    ) : (
+      <span className="text-muted-foreground">No keywords yet</span>
+    );
+  return (
+    <section className={`mt-6 ${card}`}>
+      <p className={label}>Last Google check</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Google is checked weekly for each paid site. Red means some keywords are behind.
+      </p>
+      {sites.length === 0 ? (
+        <p className="mt-4 text-base">No sites with keywords to check yet.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[36rem] text-left text-base">
+            <thead>
+              <tr className="border-b border-foreground/15 text-sm text-muted-foreground">
+                <th scope="col" className="py-2 pr-4 font-semibold">
+                  Site
+                </th>
+                <th scope="col" className="py-2 pr-4 font-semibold">
+                  Visibility Gap
+                </th>
+                <th scope="col" className="py-2 font-semibold">
+                  Competitors
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sites.map((s) => (
+                <tr key={s.siteId} className="border-b border-foreground/10 align-top">
+                  <th scope="row" className="py-3 pr-4 font-semibold">
+                    {s.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  </th>
+                  <td className="py-3 pr-4">{cell(s.gap)}</td>
+                  <td className="py-3">{cell(s.competitors)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

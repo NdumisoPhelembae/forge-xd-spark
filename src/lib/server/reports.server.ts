@@ -35,8 +35,6 @@ export type StoredGapReport = {
   cpcsBefore?: Record<string, { cpc: number; on: string }>;
   /** What Google shows on the top keywords (paid plans): AI Overview and sources, snippet, ads. */
   serp?: import("../visibility-gap").SerpMap;
-  /** When Google was last checked for the top keywords. Sent to ForgeXD admins only. */
-  lastCheck?: import("../last-check").LastCheck;
   /** Missed clicks priced in leads, when Google Analytics is connected for the site. */
   leads?: import("../missed-leads").MissedLeads;
 };

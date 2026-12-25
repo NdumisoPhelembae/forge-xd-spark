@@ -48,12 +48,7 @@ export const getMatrixState = createServerFn({ method: "GET" })
     const user = await signedInUser();
     if (!user) return null;
     const mod = await import("./server/matrix.server");
-    const state = await mod.matrixState(user, data.months, data.country);
-    // Only a ForgeXD admin is sent the date of the last Google check.
-    const { isAdmin } = await import("./server/admin.server");
-    if (!isAdmin(user.email) || !state.rows.length) return state;
-    const { lastCheckOf } = await import("./last-check");
-    return { ...state, lastCheck: lastCheckOf(state.rows.map((r) => r.checkedOn)) };
+    return mod.matrixState(user, data.months, data.country);
   });
 
 export const saveMatrixSettings = createServerFn({ method: "POST" })

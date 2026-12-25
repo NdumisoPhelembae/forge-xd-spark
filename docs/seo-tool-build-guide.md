@@ -1823,7 +1823,7 @@ Storage: `free_audit_reports` (migration 068). Only the results are kept, never 
 
 The data account ran out of money unnoticed and the weekly Google checks stopped. Two things now prevent that:
 - **Low balance email** (`data-balance.server.ts`, migration 080): the hourly job reads the account's balance (a free call). Under $10 (`DATAFORSEO_LOW_BALANCE_USD` changes it) it emails the alerts address, with a reminder every 3 days; when empty it emails again, then daily. A top up resets it. Admin > System status shows the balance.
-- **Last Google check** (`LastCheckNote.tsx`) on the Visibility Gap and Competitors. Ndumiso: only an admin should see it. The server only sends the date to admin emails, so it is never in a customer's data.
+- **Last Google check** (`data-checks.server.ts`): on the admin page only, one row per paid site for the Visibility Gap and Competitors. Ndumiso: nothing marked admin only belongs on the customer portal, even when only admins can see it.
 
 ## Announced Google updates are not started updates (25 December 2026)
 

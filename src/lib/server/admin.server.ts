@@ -29,6 +29,8 @@ export type AdminOverview = {
   connected: { searchConsole: number; analytics: number; sites: number };
   cost: { dataMonthUsd: number; aiMonthUsd: number };
   /** Paid data health: paused until, failures in a row, the last error from the provider. */
+  /** When Google was last checked for each paid site's keywords. */
+  googleChecks: import("../last-check").SiteChecks[];
   dataHealth: {
     pausedUntil: string | null;
     failures: number;
@@ -122,6 +124,10 @@ export async function adminOverview(): Promise<AdminOverview> {
       GROUP BY pattern ORDER BY sites DESC, pattern LIMIT 10`,
   ).catch(() => []);
   return {
+    googleChecks: await (await import("./data-checks.server")).siteChecks().catch((error) => {
+      console.error("Reading the last Google checks failed:", error);
+      return [];
+    }),
     skips: skips.map((r) => ({ pattern: r.pattern, sites: Number(r.sites) })),
     dataHealth: {
       pausedUntil:

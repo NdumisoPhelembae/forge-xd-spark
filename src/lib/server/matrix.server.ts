@@ -469,8 +469,6 @@ export type MatrixState = {
   compare: { months: number; options: number[] };
   spend: { month: number; budget: number };
   historyMonths: number;
-  /** When Google was last checked for these keywords. Sent to ForgeXD admins only. */
-  lastCheck?: import("../last-check").LastCheck;
 };
 
 type SnapshotRow = {

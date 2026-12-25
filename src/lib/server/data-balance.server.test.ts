@@ -130,5 +130,40 @@ describe("balance check and last check date", { skip: !hasDb }, () => {
     const days = (Date.now() - Date.parse(check!.at!)) / 86_400_000;
     assert.ok(days > 1.5 && days < 2.5, `newest check, got ${days} days`);
     assert.equal(await lastGapCheck(report, "free"), undefined);
+
+    // The admin's list: paid sites with keywords, by their main country.
+    const { siteChecks } = await import("./data-checks.server");
+    const mine = async () => (await siteChecks()).find((s) => s.siteId === siteId);
+    await database.exec("UPDATE users SET plan = 'pro' WHERE id = ?", [userId]);
+    assert.equal(await mine(), undefined, "nothing to check yet");
+    await database.exec(
+      "INSERT INTO matrix_settings (site_id, location, device, competitors) VALUES (?, 2710, 'mobile', '[]')",
+      [siteId],
+    );
+    for (const [keyword, days] of [
+      ["a", 3],
+      ["b", 25],
+      ["c", null],
+    ] as const) {
+      const { insertId } = await database.exec(
+        "INSERT INTO matrix_keywords (site_id, user_id, keyword, intent) VALUES (?, ?, ?, 'x')",
+        [siteId, userId, keyword],
+      );
+      if (days !== null)
+        await database.exec(
+          "INSERT INTO matrix_snapshots (keyword_id, captured_on, competitors, gap, location) VALUES (?, UTC_DATE() - INTERVAL ? DAY, '[]', 'x', 2710)",
+          [insertId, days],
+        );
+    }
+    const listed = await mine();
+    assert.equal(listed?.gap, null);
+    assert.equal(listed?.competitors?.recent, 1);
+    assert.equal(listed?.competitors?.of, 3);
+    assert.equal(
+      listed?.competitors?.at,
+      new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10),
+    );
+    await database.exec("UPDATE users SET plan = 'free' WHERE id = ?", [userId]);
+    assert.equal(await mine(), undefined, "free sites are not checked weekly");
   });
 });
