@@ -265,13 +265,21 @@ function SystemStatus({ o }: { o: AdminOverview }) {
     <section className={`mt-6 ${card}`}>
       <p className={label}>System</p>
       <ul className="mt-4 space-y-3 text-base leading-7">
-        <li className={paused ? "text-destructive" : ""}>
+        <li className={paused || o.dataHealth.balanceLevel === "empty" ? "text-destructive" : ""}>
           <span className="font-semibold">Competitor data: </span>
-          {paused
-            ? `paused until ${new Date(paused).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })} after repeated failures.`
-            : o.dataHealth.failures > 0
-              ? `working, ${o.dataHealth.failures} recent failure${o.dataHealth.failures === 1 ? "" : "s"}.`
-              : "working."}
+          {o.dataHealth.balanceLevel === "empty"
+            ? "stopped, the data account is out of money."
+            : paused
+              ? `paused until ${new Date(paused).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })} after repeated failures.`
+              : o.dataHealth.failures > 0
+                ? `working, ${o.dataHealth.failures} recent failure${o.dataHealth.failures === 1 ? "" : "s"}.`
+                : "working."}
+          {o.dataHealth.balance !== null && (
+            <span className="block text-sm text-muted-foreground">
+              Balance: ${Math.max(0, o.dataHealth.balance).toFixed(2)}
+              {o.dataHealth.balanceAt ? `, read ${ago(o.dataHealth.balanceAt)}` : ""}.
+            </span>
+          )}
           {o.dataHealth.lastError && (paused || o.dataHealth.failures > 0) && (
             <span className="block text-sm text-muted-foreground">
               Last error from the provider: {o.dataHealth.lastError}

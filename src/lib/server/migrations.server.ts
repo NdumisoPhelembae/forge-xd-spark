@@ -1653,6 +1653,14 @@ export const MIGRATIONS: Array<{ id: string; statements: string[] }> = [
       "ALTER TABLE ctr_tests ADD COLUMN market_ctr DOUBLE NULL, ADD COLUMN site_ctr DOUBLE NULL",
     ],
   },
+  {
+    // The data account's balance, for the owner's low balance email (25 December 2026).
+    id: "080_data_balance",
+    statements: [
+      `ALTER TABLE dfs_health ADD COLUMN balance DOUBLE NULL, ADD COLUMN balance_at DATETIME NULL,
+        ADD COLUMN balance_level VARCHAR(5) NULL, ADD COLUMN balance_emailed_at DATETIME NULL`,
+    ],
+  },
 ];
 
 export async function runMigrations(pool: Pool): Promise<void> {

@@ -4,6 +4,7 @@ import { TopSpotCell, TopSpotError, TopSpotHeader, TopSpotsProvider } from "./To
 import { fmtDate, fmtNum } from "../../lib/format";
 import { useRouter } from "@tanstack/react-router";
 import type { SerpFeatures } from "../../lib/serp-features";
+import { LastCheckNote } from "./LastCheckNote";
 import { FeatureTags } from "./FeatureTags";
 import {
   ArrowRight,
@@ -1076,6 +1077,7 @@ function GapReportBody({
             ? `Google's results page was checked for ${num(analysis.checked)} of the ${num(rows.length)} listed keywords this month. The rest are not assumed either way.`
             : "Google's results pages have not been checked for these keywords yet. They are checked weekly."}
       </p>
+      {!isPast && <LastCheckNote check={report.lastCheck} />}
       {report.leads?.status === "ok" && report.leads.worth && (
         <MissedWorth worth={report.leads.worth} />
       )}

@@ -32,6 +32,7 @@ import {
   type MatrixRow,
   type Priority,
 } from "../../lib/matrix";
+import { LastCheckNote } from "./LastCheckNote";
 import { MatrixIdeas } from "./MatrixIdeas";
 import {
   addMatrixKeywords,
@@ -711,6 +712,7 @@ export function MatrixPanel({
           }
         />
       )}
+      <LastCheckNote check={state.lastCheck} />
       {state.waiting > 0 && (
         <p
           className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"

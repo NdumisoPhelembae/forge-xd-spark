@@ -29,7 +29,15 @@ export type AdminOverview = {
   connected: { searchConsole: number; analytics: number; sites: number };
   cost: { dataMonthUsd: number; aiMonthUsd: number };
   /** Paid data health: paused until, failures in a row, the last error from the provider. */
-  dataHealth: { pausedUntil: string | null; failures: number; lastError: string | null };
+  dataHealth: {
+    pausedUntil: string | null;
+    failures: number;
+    lastError: string | null;
+    /** The data account's balance in dollars at the last hourly read. */
+    balance: number | null;
+    balanceAt: string | null;
+    balanceLevel: "ok" | "low" | "empty" | null;
+  };
   backup: { lastAt: string | null; offsite: boolean };
   /** Addresses users mark as not meant for search, most sites first: candidates for the built-in rules. */
   skips: { pattern: string; sites: number }[];
@@ -101,7 +109,12 @@ export async function adminOverview(): Promise<AdminOverview> {
     paused_until: Date | string | null;
     failures: number;
     last_error: string | null;
-  }>("SELECT paused_until, failures, last_error FROM dfs_health WHERE id = 1").catch(() => null);
+    balance: number | null;
+    balance_at: Date | string | null;
+    balance_level: "ok" | "low" | "empty" | null;
+  }>(
+    "SELECT paused_until, failures, last_error, balance, balance_at, balance_level FROM dfs_health WHERE id = 1",
+  ).catch(() => null);
   const { lastBackup } = await import("./backup.server");
   const backup = await lastBackup().catch(() => null);
   const skips = await rows<{ pattern: string; sites: number }>(
@@ -117,6 +130,9 @@ export async function adminOverview(): Promise<AdminOverview> {
           : null,
       failures: Number(health?.failures ?? 0),
       lastError: health?.last_error ?? null,
+      balance: health?.balance == null ? null : Number(health.balance),
+      balanceAt: health?.balance_at ? new Date(health.balance_at).toISOString() : null,
+      balanceLevel: health?.balance_level ?? null,
     },
     backup: { lastAt: backup?.at ?? null, offsite: Boolean(backup?.offsite) },
     users: {

@@ -16,6 +16,7 @@ import {
   type CpcMap,
   type SerpMap,
 } from "../visibility-gap";
+import type { LastCheck } from "../last-check";
 import type { StoredGapReport } from "./reports.server";
 
 /** Keywords priced per site: the ones with the most missed clicks (Ndumiso, 30 November 2026). */
@@ -425,6 +426,32 @@ export async function gapSerpFeatures(
     }
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * When Google was last checked for the report's top keywords, however long ago,
+ * and how many were checked in the last week. For the admin only.
+ */
+export async function lastGapCheck(
+  report: StoredGapReport,
+  plan: PlanId,
+): Promise<LastCheck | undefined> {
+  if (!planFor(plan).limits.autoCpc) return undefined;
+  const location = await cpcLocation(report.site.id);
+  const keywords = topKeywords(report, MAX_SERP_KEYWORDS);
+  if (location === null || !keywords.length) return undefined;
+  const list = await rows<{ at: Date | string; recent: number }>(
+    `SELECT MAX(fetched_at) AS at, MAX(fetched_at) > UTC_TIMESTAMP() - INTERVAL 8 DAY AS recent
+       FROM dfs_serp WHERE location = ? AND device = ? AND keyword IN (${keywords.map(() => "?").join(",")})
+      GROUP BY keyword`,
+    [location, await deviceFor(report.site.id), ...keywords],
+  );
+  const times = list.map((r) => new Date(r.at).getTime());
+  return {
+    at: times.length ? new Date(Math.max(...times)).toISOString() : null,
+    recent: list.filter((r) => Number(r.recent)).length,
+    of: keywords.length,
+  };
 }
 
 export async function cpcState(report: StoredGapReport | null, plan: PlanId): Promise<CpcState> {

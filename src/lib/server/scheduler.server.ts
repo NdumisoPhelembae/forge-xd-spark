@@ -58,6 +58,10 @@ export async function runJobs(): Promise<void> {
         );
       }
     }
+    // Emails the owner before the data account runs out of money.
+    await (await import("./data-balance.server"))
+      .checkBalance()
+      .catch((error) => console.error("Reading the data balance failed:", error));
     const matrix = await import("./matrix.server");
     await matrix
       .weeklyJob()

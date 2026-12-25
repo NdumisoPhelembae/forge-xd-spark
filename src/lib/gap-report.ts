@@ -32,10 +32,16 @@ async function withCpc(
 ): Promise<StoredGapReport | null> {
   if (!report) return null;
   const { plan } = user;
-  const { cpcBefore, cpcMap, cpcState, gapSerpFeatures } = await import("./server/gap-cpc.server");
+  const { cpcBefore, cpcMap, cpcState, gapSerpFeatures, lastGapCheck } =
+    await import("./server/gap-cpc.server");
   const cpcs = await cpcMap(report, plan);
   const before = await cpcBefore(report, plan);
   const serp = await gapSerpFeatures(report, plan).catch(() => undefined);
+  // Only a ForgeXD admin is sent the date of the last Google check.
+  const { isAdmin } = await import("./server/admin.server");
+  const lastCheck = isAdmin(user.email)
+    ? await lastGapCheck(report, plan).catch(() => undefined)
+    : undefined;
   const { leadsFor } = await import("./server/missed-leads.server");
   const leads = await leadsFor(user, { ...report, ...(cpcs ? { cpcs } : {}) }).catch((error) => {
     console.error("Missed leads failed:", error);
@@ -44,6 +50,7 @@ async function withCpc(
   return {
     ...report,
     ...(serp ? { serp } : {}),
+    ...(lastCheck ? { lastCheck } : {}),
     ...(leads ? { leads } : {}),
     ...(cpcs ? { cpcs } : {}),
     ...(before && Object.keys(before).length ? { cpcsBefore: before } : {}),
